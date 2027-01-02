@@ -13,14 +13,14 @@ describe('PourLeDossier', () => {
     expect(screen.getByText('Pour le dossier')).toBeTruthy()
     expect(valeur('N de dossier').value).toBe('004176')
     expect(valeur('Siren').value).toBe('812 445 901')
-    expect(valeur('Denomination').value).toBe('SCI DU PARC')
-    for (const libelle of ['N de dossier', 'Siren', 'Denomination']) expect(valeur(libelle).readOnly, libelle).toBe(true)
+    expect(valeur('Dénomination').value).toBe('SCI DU PARC')
+    for (const libelle of ['N de dossier', 'Siren', 'Dénomination']) expect(valeur(libelle).readOnly, libelle).toBe(true)
   })
 
   it('une affaire purement judiciaire, sans SIREN, n\'a pas de champ Siren vide', () => {
     render(<PourLeDossier dossier={contexteDossier({ numero: '2026J00087', siren: '', type: 'JUD', nom: 'DUPONT Jean' })} />)
     expect(valeur('N de dossier').value).toBe('2026J00087')
     expect(screen.queryByLabelText('Siren')).toBeNull()
-    expect(valeur('Denomination').value).toBe('DUPONT Jean')
+    expect(valeur('Dénomination').value).toBe('DUPONT Jean')
   })
 })

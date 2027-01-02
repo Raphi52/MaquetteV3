@@ -534,7 +534,7 @@ public sealed class SessionAccueil : IAsyncDisposable
         // au total, la ou l'ancienne disposition en occupait 10.
         // « A traiter » tient toute la MOITIE DROITE sur les 5 lignes : c'est la
         // tuile la plus utilisee de la journee, elle ne doit jamais demander de scroll.
-        new("alertes",     "A traiter",    new() { Colonne = 7, Ligne = 1, Largeur = 6,  Hauteur = 3 }, "alerte", true),
+        new("alertes",     "À traiter",    new() { Colonne = 7, Ligne = 1, Largeur = 6,  Hauteur = 3 }, "alerte", true),
         // « Mes taches du jour » : les constats CALCULES sur les dossiers
         // (AlertesGreffe.ReleverCalculees) que « A traiter » ne montre plus
         // depuis le 17/09/2026. Ils portent le mecanisme TASK DRIVEN : le clic
@@ -547,7 +547,7 @@ public sealed class SessionAccueil : IAsyncDisposable
         // tableau que les widgets metier (PanneauDemandes).
         // Hors disposition « Bandeau » elle est eteinte : sa pose par defaut est
         // rangee SOUS les widgets metier, ou elle ne recouvre rien.
-        new("alertes-bis", "A traiter BIS", new() { Colonne = 1, Ligne = 12, Largeur = 12, Hauteur = 3 }, "alerte"),
+        new("alertes-bis", "À traiter BIS", new() { Colonne = 1, Ligne = 12, Largeur = 12, Hauteur = 3 }, "alerte"),
         new("taches",      "Mes taches du jour", new() { Colonne = 7, Ligne = 4, Largeur = 6, Hauteur = 2 }, "alerte"),
         // Moitie gauche, apres le retrait de « Mes affaires recentes »
         // (17/09/2026) : plus aucun trou dans la grille, les 5 lignes x 6
@@ -555,11 +555,11 @@ public sealed class SessionAccueil : IAsyncDisposable
         // Le journal des gestes de l'equipe : reserve au chef de greffe (le
         // compte qui VALIDE). C'est une LISTE : il prend la hauteur (3 lignes)
         // laissee libre en haut a gauche.
-        new("activite",    "Activite des utilisateurs", new() { Colonne = 1, Ligne = 1, Largeur = 3, Hauteur = 3 }, "action"),
+        new("activite",    "Activité des utilisateurs", new() { Colonne = 1, Ligne = 1, Largeur = 3, Hauteur = 3 }, "action"),
         // Les actualites sont REDIGEES (pannes INPI, alertes fraude CNG), la ou
         // « A traiter » est CALCULEE sur les dossiers : deux tuiles distinctes,
         // sinon un message ecrit se perdrait au milieu de lignes calculees.
-        new("actualites",  "Actualites", new() { Colonne = 4, Ligne = 1, Largeur = 3, Hauteur = 1 }, "attente"),
+        new("actualites",  "Actualités", new() { Colonne = 4, Ligne = 1, Largeur = 3, Hauteur = 1 }, "attente"),
         new("nouveautes",  "Nouveautes",   new() { Colonne = 4, Ligne = 2, Largeur = 3, Hauteur = 2 }, "attente"),
         // La performance est une bande de chiffres : elle gagne a etre LARGE,
         // elle occupe donc toute la largeur du bas de la moitie gauche.
@@ -601,7 +601,7 @@ public sealed class SessionAccueil : IAsyncDisposable
     public static readonly Disposition[] Dispositions =
     [
         // 1. Le gros widget « A traiter BIS » sur tout le haut de l'ecran.
-        new("bandeau", "Bandeau", "« A traiter BIS » en bande sur tout le haut",
+        new("bandeau", "Bandeau", "« À traiter BIS » en bande sur tout le haut",
             ["alertes", .. TuilesMetier],
             [
                 P("alertes-bis", 1, 1, 12, 3),
@@ -612,10 +612,10 @@ public sealed class SessionAccueil : IAsyncDisposable
                 P("performance", 1, 6, 12, 2)
             ]),
         // 2. Le « A traiter » habituel sur la moitie droite (poses par defaut).
-        new("lateral", "Latéral", "« A traiter » sur la moitie droite",
+        new("lateral", "Latéral", "« À traiter » sur la moitié droite",
             ["alertes-bis", .. TuilesMetier], []),
         // 3. Les huit petits widgets metier, un par categorie, en tete.
-        new("metiers", "Par métier", "Un petit widget par categorie metier",
+        new("metiers", "Par métier", "Un petit widget par catégorie métier",
             ["alertes", "alertes-bis"],
             [
                 P("metier-arrivees",      1,  1, 3, 3),
@@ -927,7 +927,7 @@ public sealed class SessionAccueil : IAsyncDisposable
         {
             case "alertes" or "alertes-bis":
                 var groupes = AlertesParCategorie;
-                if (groupes.Length == 0) spans.Add(S(T("Aucune alerte a afficher")));
+                if (groupes.Length == 0) spans.Add(S(T("Aucune alerte à afficher")));
                 foreach (var g in groupes.Take(3))
                     spans.Add(S(B(g.Lignes.Sum(x => x.Nombre).ToString()), T(" "), T(g.Categorie)));
                 break;
@@ -953,7 +953,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             case "actualites":
                 var actu = ActualitesVues.Actifs.FirstOrDefault();
                 spans.Add(actu is null
-                    ? S(T("Aucune actualite en cours"))
+                    ? S(T("Aucune actualité en cours"))
                     : S(B(actu.Fiche.Libelle), T(" "), T(actu.Titre)));
                 break;
             case "nouveautes":
@@ -976,7 +976,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             case var id when id.StartsWith("metier-"):
                 var lignesMetier = MetierLignes(MetierCategorie(id));
                 var plusChargee = lignesMetier.OrderByDescending(x => x.Nombre).FirstOrDefault();
-                spans.Add(S(B(lignesMetier.Sum(x => x.Nombre).ToString()), T(" a traiter")));
+                spans.Add(S(B(lignesMetier.Sum(x => x.Nombre).ToString()), T(" à traiter")));
                 if (plusChargee is not null) spans.Add(S(T(plusChargee.Titre)));
                 break;
         }
@@ -1249,23 +1249,23 @@ public sealed class SessionAccueil : IAsyncDisposable
     /// </summary>
     public static readonly Nouveaute[] Nouveautes =
     [
-        new("MENU",     "boussole",     "vert",   "Cherchez par geste", "154 procedures",
+        new("MENU",     "boussole",     "vert",   "Cherchez par geste", "154 procédures",
             "Le menu ne liste plus des modules mais des GESTES : tapez « immatriculer », "
-            + "« radier », « nantir » et la procedure remonte directement, sans passer par "
-            + "l'arborescence. Les 154 procedures du greffe sont couvertes."),
-        new("PROFIL",   "profil",       "bleu",   "Votre metier seul",  "le reste s'efface",
-            "Votre profil metier (greffier, formaliste, comptable) masque les ecrans qui ne "
-            + "vous concernent pas. Rien n'est supprime : le profil se change a tout moment "
+            + "« radier », « nantir » et la procédure remonte directement, sans passer par "
+            + "l'arborescence. Les 154 procédures du greffe sont couvertes."),
+        new("PROFIL",   "profil",       "bleu",   "Votre métier seul",  "le reste s'efface",
+            "Votre profil métier (greffier, formaliste, comptable) masque les écrans qui ne "
+            + "vous concernent pas. Rien n'est supprimé : le profil se change a tout moment "
             + "depuis votre nom, en haut a droite."),
-        new("ACCUEIL",  "megaphone",    "or",     "Publiez une actualite", "vu par le greffe",
-            "Le widget Actualites permet d'ecrire une annonce visible par tout le greffe sur "
-            + "son accueil. Utile pour une consigne du jour ou une indisponibilite : elle "
-            + "s'affiche jusqu'a sa date de fin."),
-        new("AFFICHAGE","clair-sombre", "violet", "Vingt-neuf themes",  "choix retenu",
+        new("ACCUEIL",  "megaphone",    "or",     "Publiez une actualité", "vu par le greffe",
+            "Le widget Actualités permet d'écrire une annonce visible par tout le greffe sur "
+            + "son accueil. Utile pour une consigne du jour ou une indisponibilité : elle "
+            + "s'affiche jusqu'à sa date de fin."),
+        new("AFFICHAGE","clair-sombre", "violet", "Vingt-neuf thèmes",  "choix retenu",
             "Clair, sombre, violet pilules, noir et orange, argile et corail, quatre roses "
-            + "(Barbie, petale poudre, rose et noir, nuit framboise) et vingt tableaux vivants : le theme se "
-            + "choisit dans la liste des reglages de l'entete. Le choix est retenu poste par "
-            + "poste et reapplique au prochain demarrage.")
+            + "(Barbie, petale poudre, rose et noir, nuit framboise) et vingt tableaux vivants : le thème se "
+            + "choisit dans la liste des réglages de l'entête. Le choix est retenu poste par "
+            + "poste et reapplique au prochain démarrage.")
     ];
 
     // Le module de la nouveaute DEPLIEE, ou null quand tout est replie. Un seul
@@ -1471,7 +1471,7 @@ public sealed class SessionAccueil : IAsyncDisposable
             ctx.Recouvert ? null : Profil());
 
         var chiffres = new ChiffresVue(ChiffreDeplie, comptes.Connus ? chiffreArriveesTotal : null,
-            !comptes.Connus ? "" : chiffreEnTete is null ? "rien a traiter" : $"{chiffreEnTete.Nombre} : {chiffreEnTete.Titre}",
+            !comptes.Connus ? "" : chiffreEnTete is null ? "rien à traiter" : $"{chiffreEnTete.Nombre} : {chiffreEnTete.Titre}",
             chiffreEnTete?.Titre, AnneauArrivees(chiffreArrivees),
             Math.Clamp(chiffreTraites?.Atteinte ?? 0, 0, 100), chiffreTraites?.Valeur ?? "-", chiffreTraites?.ObjectifTexte,
             horsDelaiNombre > 0, chiffreHorsDelai?.Part ?? 0, chiffreHorsDelai?.Valeur ?? "-", chiffreHorsDelai?.ObjectifTexte,
@@ -1606,7 +1606,7 @@ public sealed class SessionAccueil : IAsyncDisposable
                ouverte is null ? [] : MetierDemandes(idTuile, ouverte)
                    .Select(d => new DemandeVue(d.Chrono, d.Societe, d.Siren, d.Type, d.RecuLe, d.Anciennete, d.Etat))
                    .ToArray(),
-               MetierEstDeploye(idTuile) ? "Reduire le widget" : "Fermer le panneau", !Comptes.Demo);
+               MetierEstDeploye(idTuile) ? "Réduire le widget" : "Fermer le panneau", !Comptes.Demo);
 
     /// <summary>
     /// Le corps d'un widget metier : deux panneaux, comme la maquette metier du

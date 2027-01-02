@@ -251,18 +251,18 @@ export interface VueCloture {
 const Classements = ['Insuffisance d\'actif', 'Extinction du passif', 'Conversion en liquidation', 'Report']
 
 const Lignes: LigneClot[] = [
-  { role: '2024/00318', affaire: 'SARL BOULANGERIE DUVAL', demandeur: 'Me LEROY', defendeur: 'SARL BOULANGERIE DUVAL', chambre: '1re', audience: '2026-09-15', heureAppel: '09:00', classement: 'Insuffisance d\'actif', limiteExamen: '2026-09-12', aFacturer: true, dernierCourrier: '28/08/2026', dossier: '2024B00318', numPc: 'PC-2024-0118', heureDebut: '08:30', dirigeants: 'DUVAL Marc', liquidateurs: 'Me LEROY', forfait: '450,00', huissier: 'SCP HUISSIERS REIMS', codePostalVille: '51100 Reims', acteSaisine: 'Assignation', depot: '2026-03-04', facturation: 'Facturee' },
-  { role: '2024/00407', affaire: 'SAS TRANSPORTS MARNE', demandeur: 'Me BLANC', defendeur: 'SAS TRANSPORTS MARNE', chambre: '2e', audience: '2026-09-15', heureAppel: '09:30', classement: 'Extinction du passif', limiteExamen: '2026-09-05', aFacturer: false, dernierCourrier: '12/08/2026', dossier: '2024B00407', numPc: 'PC-2024-0207', heureDebut: '09:00', dirigeants: 'MARTIN Luc', liquidateurs: 'Me BLANC', forfait: '450,00', huissier: '', codePostalVille: '51000 Chalons', acteSaisine: 'Requete', depot: '2026-05-19', facturation: 'A facturer' },
-  { role: '2023/01120', affaire: 'EURL COIFFURE MARIE', demandeur: 'Me LEROY', defendeur: 'EURL COIFFURE MARIE', chambre: '1re', audience: '2026-09-22', heureAppel: '10:15', classement: 'Conversion en liquidation', limiteExamen: '2026-09-20', aFacturer: true, dernierCourrier: '02/09/2026', dossier: '2023B01120', numPc: 'PC-2023-0920', heureDebut: '10:00', dirigeants: 'MARIE Sophie', liquidateurs: 'Me LEROY', forfait: '620,00', huissier: 'SCP HUISSIERS REIMS', codePostalVille: '51100 Reims', acteSaisine: 'Assignation', depot: '2025-11-02', facturation: 'Facturee' },
-  { role: '2025/00044', affaire: 'SCI DU MOULIN', demandeur: 'Me PETIT', defendeur: 'SCI DU MOULIN', chambre: '3e', audience: '2026-09-29', heureAppel: '11:00', classement: 'Report', limiteExamen: '2026-10-02', aFacturer: false, dernierCourrier: '', dossier: '2025B00044', numPc: 'PC-2025-0044', heureDebut: '10:45', dirigeants: 'BERTIN Andre', liquidateurs: 'Me PETIT', forfait: '380,00', huissier: '', codePostalVille: '51200 Epernay', acteSaisine: 'Requete', depot: '2024-06-12', facturation: 'A facturer' },
-  { role: '2022/00876', affaire: 'SARL PLOMBERIE NORD', demandeur: 'Me BLANC', defendeur: 'SARL PLOMBERIE NORD', chambre: '2e', audience: '2026-10-06', heureAppel: '14:00', classement: 'Insuffisance d\'actif', limiteExamen: '2026-09-30', aFacturer: true, dernierCourrier: '19/07/2026', dossier: '2022B00876', numPc: 'PC-2022-0876', heureDebut: '13:30', dirigeants: 'NOEL Patrick', liquidateurs: 'Me BLANC', forfait: '450,00', huissier: 'SCP HUISSIERS NORD', codePostalVille: '51100 Reims', acteSaisine: 'Assignation', depot: '2022-09-08', facturation: 'Facturee' },
+  { role: '2024/00318', affaire: 'SARL BOULANGERIE DUVAL', demandeur: 'Me LEROY', defendeur: 'SARL BOULANGERIE DUVAL', chambre: '1re', audience: '2026-09-15', heureAppel: '09:00', classement: 'Insuffisance d\'actif', limiteExamen: '2026-09-12', aFacturer: true, dernierCourrier: '28/08/2026', dossier: '2024B00318', numPc: 'PC-2024-0118', heureDebut: '08:30', dirigeants: 'DUVAL Marc', liquidateurs: 'Me LEROY', forfait: '450,00', huissier: 'SCP HUISSIERS REIMS', codePostalVille: '51100 Reims', acteSaisine: 'Assignation', depot: '2026-03-04', facturation: 'Facturée' },
+  { role: '2024/00407', affaire: 'SAS TRANSPORTS MARNE', demandeur: 'Me BLANC', defendeur: 'SAS TRANSPORTS MARNE', chambre: '2e', audience: '2026-09-15', heureAppel: '09:30', classement: 'Extinction du passif', limiteExamen: '2026-09-05', aFacturer: false, dernierCourrier: '12/08/2026', dossier: '2024B00407', numPc: 'PC-2024-0207', heureDebut: '09:00', dirigeants: 'MARTIN Luc', liquidateurs: 'Me BLANC', forfait: '450,00', huissier: '', codePostalVille: '51000 Chalons', acteSaisine: 'Requête', depot: '2026-05-19', facturation: 'À facturer' },
+  { role: '2023/01120', affaire: 'EURL COIFFURE MARIE', demandeur: 'Me LEROY', defendeur: 'EURL COIFFURE MARIE', chambre: '1re', audience: '2026-09-22', heureAppel: '10:15', classement: 'Conversion en liquidation', limiteExamen: '2026-09-20', aFacturer: true, dernierCourrier: '02/09/2026', dossier: '2023B01120', numPc: 'PC-2023-0920', heureDebut: '10:00', dirigeants: 'MARIE Sophie', liquidateurs: 'Me LEROY', forfait: '620,00', huissier: 'SCP HUISSIERS REIMS', codePostalVille: '51100 Reims', acteSaisine: 'Assignation', depot: '2025-11-02', facturation: 'Facturée' },
+  { role: '2025/00044', affaire: 'SCI DU MOULIN', demandeur: 'Me PETIT', defendeur: 'SCI DU MOULIN', chambre: '3e', audience: '2026-09-29', heureAppel: '11:00', classement: 'Report', limiteExamen: '2026-10-02', aFacturer: false, dernierCourrier: '', dossier: '2025B00044', numPc: 'PC-2025-0044', heureDebut: '10:45', dirigeants: 'BERTIN Andre', liquidateurs: 'Me PETIT', forfait: '380,00', huissier: '', codePostalVille: '51200 Epernay', acteSaisine: 'Requête', depot: '2024-06-12', facturation: 'À facturer' },
+  { role: '2022/00876', affaire: 'SARL PLOMBERIE NORD', demandeur: 'Me BLANC', defendeur: 'SARL PLOMBERIE NORD', chambre: '2e', audience: '2026-10-06', heureAppel: '14:00', classement: 'Insuffisance d\'actif', limiteExamen: '2026-09-30', aFacturer: true, dernierCourrier: '19/07/2026', dossier: '2022B00876', numPc: 'PC-2022-0876', heureDebut: '13:30', dirigeants: 'NOEL Patrick', liquidateurs: 'Me BLANC', forfait: '450,00', huissier: 'SCP HUISSIERS NORD', codePostalVille: '51100 Reims', acteSaisine: 'Assignation', depot: '2022-09-08', facturation: 'Facturée' },
 ]
 
 const TeinteClassement: Record<string, Teinte> = {
   'Insuffisance d\'actif': 'orange', 'Extinction du passif': 'vert', 'Conversion en liquidation': 'rouge', Report: 'ardoise',
 }
-const TeinteSaisine: Record<string, Teinte> = { Assignation: 'orange', Requete: 'bleu' }
-const TeinteFacturation: Record<string, Teinte> = { Facturee: 'vert', 'A facturer': 'orange' }
+const TeinteSaisine: Record<string, Teinte> = { Assignation: 'orange', 'Requête': 'bleu' }
+const TeinteFacturation: Record<string, Teinte> = { 'Facturée': 'vert', 'À facturer': 'orange' }
 
 /** Le forfait en euros (« 450,00 » -> 450). */
 const forfaitDe = (l: LigneClot): number => Number(l.forfait.replace(/\s/g, '').replace(',', '.')) || 0
@@ -312,8 +312,8 @@ const memesCriteres = (a: CriteresCloture, b: CriteresCloture) =>
 /** Les vues toujours la : les criteres de facturation, d'examen et de classement de l'ecran. */
 export const VuesPrereglees: VueEnregistree<CriteresCloture>[] = [
   { cle: 'toutes', libelle: 'Toutes', criteres: SansCritere },
-  { cle: 'a-facturer', libelle: 'A facturer', criteres: { ...SansCritere, critAFacturer: true } },
-  { cle: 'examen-depasse', libelle: 'Limite d\'examen depassee', criteres: { ...SansCritere, critExamenDepasse: true } },
+  { cle: 'a-facturer', libelle: 'À facturer', criteres: { ...SansCritere, critAFacturer: true } },
+  { cle: 'examen-depasse', libelle: 'Limite d\'examen dépassée', criteres: { ...SansCritere, critExamenDepasse: true } },
   { cle: 'insuffisance', libelle: 'Insuffisance d\'actif', criteres: { ...SansCritere, critTypes: new Set(['Insuffisance d\'actif']) } },
 ]
 
@@ -618,7 +618,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
   const exportCoches = ongletEnrolementsEnBase
     ? actionsExportCopie({
         fichier: convocations ? 'convocations-a-imprimer.csv' : 'instances-enrolees.csv',
-        entetes: ['Defendeur', 'Role', 'PC', 'Demandeur', 'Acte de saisine', 'Audience', 'Convocation', 'Examen survenu'],
+        entetes: ['Défendeur', 'Role', 'PC', 'Demandeur', 'Acte de saisine', 'Audience', 'Convocation', 'Examen survenu'],
         lignes: () => instancesCochees.map((e) => [e.defendeur, e.role, e.numPc, e.demandeur, e.acteSaisine,
                                                    `${dateCourte(e.audience)} ${e.heureAudience}`.trim(),
                                                    `${e.convocation} ${dateCourte(e.dateConvocation)}`.trim(), dateCourte(e.examenSurvenu)]),
@@ -626,14 +626,14 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
     : etapeSelection
       ? actionsExportCopie({
           fichier: 'selection-pc.csv',
-          entetes: ["Nom de l'Affaire", 'PC', 'Chambre', "Date d'audience", 'Type de classement', 'Limite Examen', 'A facturer', 'Forfait'],
+          entetes: ["Nom de l'Affaire", 'PC', 'Chambre', "Date d'audience", 'Type de classement', 'Limite Examen', 'À facturer', 'Forfait'],
           lignes: () => pcCochees.map((l) => [l.affaire, l.numPc, l.chambre, `${dateCourte(l.audience)} ${l.heureAppel}`.trim(), l.classement,
                                               dateCourte(l.limiteExamen), l.aFacturer ? 'oui' : '',
                                               l.auForfait === undefined || l.auForfait === null ? montant(forfaitDe(l)) : l.auForfait ? 'au forfait' : '']),
         })
       : actionsExportCopie({
           fichier: 'enrolement-requete.csv',
-          entetes: ['Defendeur', 'Role', 'PC', 'Demandeur', 'Acte de saisine', 'Audience', 'Depot', 'Facturation'],
+          entetes: ['Défendeur', 'Role', 'PC', 'Demandeur', 'Acte de saisine', 'Audience', 'Dépôt', 'Facturation'],
           lignes: () => pcCochees.map((l) => [l.defendeur, l.role, l.numPc, l.demandeur, l.acteSaisine, dateCourte(l.audience),
                                               dateCourte(l.depot), l.facturation]),
         })
@@ -681,12 +681,12 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
           <button className={`rig-bascule${critAFacturer ? ' rig-bascule--actif' : ''}`}
                   onClick={() => setCritAFacturer(!critAFacturer)}>
             <span className="rig-bascule__temoin"></span>
-            <span>A facturer uniquement</span>
+            <span>À facturer uniquement</span>
           </button>
           <button className={`rig-bascule${critExamenDepasse ? ' rig-bascule--actif' : ''}`}
                   onClick={() => setCritExamenDepasse(!critExamenDepasse)}>
             <span className="rig-bascule__temoin"></span>
-            <span>Limite d'examen depassee</span>
+            <span>Limite d'examen dépassée</span>
           </button>
         </div>
 
@@ -721,25 +721,25 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
         <Annonce texte={annonce} />
       </aside>
 
-      <ListeModerne etiquette="Procedures collectives a cloturer">
-        <EnteteListe titreMontre titre={etapeSelection ? 'Selection des procedures collectives' : convocations ? 'Convocations a imprimer' : 'Enrolement et requete'}
+      <ListeModerne etiquette="Procédures collectives à clôturer">
+        <EnteteListe titreMontre titre={etapeSelection ? 'Sélection des procédures collectives' : convocations ? 'Convocations à imprimer' : 'Enrôlement et requête'}
                      synthese={ongletEnrolementsEnBase
                        ? <>{instancesAffichees.length}{convocations
-                             ? (instancesAffichees.length > 1 ? ' instances a imprimer en convocation' : ' instance a imprimer en convocation')
-                             : (instancesAffichees.length > 1 ? ' instances de cloture enrolees' : ' instance de cloture enrolee')}
+                             ? (instancesAffichees.length > 1 ? ' instances à imprimer en convocation' : ' instance à imprimer en convocation')
+                             : (instancesAffichees.length > 1 ? ' instances de clôture enrôlées' : ' instance de clôture enrôlée')}
                            {` sur ${source?.total ?? 0}, les plus recentes d'abord`}</>
                        : <>{trouvees.length}{trouvees.length > 1 ? ' affaires' : ' affaire'}{` sur ${enBase ? vue.total : lignes.length} · `}
-                       <b>{aFacturer}</b>{' a facturer · '}
+                       <b>{aFacturer}</b>{' à facturer · '}
                        {enBase ? <><b>{auForfait}</b>{' au forfait'}</> : <>{'forfaits '}<b>{montant(forfaits)}</b></>}</>}
-                     filtre={{ valeur: critAffaire, changer: setCritAffaire, indication: 'Aller a une affaire…',
+                     filtre={{ valeur: critAffaire, changer: setCritAffaire, indication: 'Aller à une affaire…',
                                // Une instance relue ne porte pas son dossier : Entrée n'ouvre rien dans cet onglet.
                                valider: () => { if (!ongletEnrolementsEnBase && trouvees.length === 1) ouvrirDossier(trouvees[0]!.dossier) } }} />
         <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Affaires" />
         <div className="rig-onglets" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4) 0' }}>
           <button className={`rig-onglet${etapeSelection ? ' rig-onglet--actif' : ''}`}
-                  onClick={() => setEtapeSelection(true)}>Selection PC</button>
+                  onClick={() => setEtapeSelection(true)}>Sélection PC</button>
           <button className={`rig-onglet${etapeSelection ? '' : ' rig-onglet--actif'}`}
-                  onClick={() => setEtapeSelection(false)}>Enrolement / requete</button>
+                  onClick={() => setEtapeSelection(false)}>Enrôlement / requête</button>
         </div>
 
         {/* Les cartes et les vues chiffrent la sélection de PC : absentes de l'onglet des instances relues en base. */}
@@ -753,11 +753,11 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
               return { cle: c, libelle: c, valeur: somme, texte: montant(somme), teinte: TeinteClassement[c] ?? 'gris',
                        actif: critTypes.has(c), choisir: () => basculer(c) }
             }) },
-          { cle: 'a-facturer', titre: 'A facturer', valeur: aFacturer, complement: `sur ${trouvees.length}`,
+          { cle: 'a-facturer', titre: 'À facturer', valeur: aFacturer, complement: `sur ${trouvees.length}`,
             teinte: 'orange',
             actif: critAFacturer, choisir: () => setCritAFacturer(!critAFacturer),
-            indication: critAFacturer ? 'Toutes les affaires' : 'Seulement les affaires a facturer' },
-          { cle: 'examen', titre: 'Limite d\'examen depassee', valeur: depassees, complement: `sur ${trouvees.length}`,
+            indication: critAFacturer ? 'Toutes les affaires' : 'Seulement les affaires à facturer' },
+          { cle: 'examen', titre: 'Limite d\'examen dépassée', valeur: depassees, complement: `sur ${trouvees.length}`,
             teinte: 'rouge',
             actif: critExamenDepasse, choisir: () => setCritExamenDepasse(!critExamenDepasse),
             indication: critExamenDepasse ? 'Toutes les affaires' : 'Seulement les limites depassees' },
@@ -798,12 +798,12 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                 // Colonnes de « 1-4-5 Selection PC » (RIG v2) : les secondaires sont dans la ligne depliee.
                 <tr>
                   <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={trouvees.length === 0} />
-                  <th aria-label="Deplier"></th>
+                  <th aria-label="Déplier"></th>
                   <th>Nom de l'Affaire</th>
                   <th>Date d'audience</th>
                   <th>Type de classement</th>
                   <th>Limite Examen</th>
-                  <th>A facturer</th>
+                  <th>À facturer</th>
                   <th className="rig-lm-droite">Forfait</th>
                   <th aria-label="Actions"></th>
                 </tr>
@@ -812,7 +812,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                 // sous le défendeur, puis ce que l'enrôlement a posé (appel, convocation, 4CLO de la PC survenu).
                 <tr>
                   <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={instancesAffichees.length === 0} />
-                  <th>Defendeur</th>
+                  <th>Défendeur</th>
                   <th>Demandeur</th>
                   <th>Acte de saisine</th>
                   <th>Audience</th>
@@ -823,11 +823,11 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                 // Colonnes de « 2-3 Enrolement Requete » (RIG v2) : N Role et N PC sous le defendeur.
                 <tr>
                   <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={trouvees.length === 0} />
-                  <th>Defendeur</th>
+                  <th>Défendeur</th>
                   <th>Demandeur</th>
                   <th>Acte de saisine</th>
                   <th>Audience</th>
-                  <th>Depot</th>
+                  <th>Dépôt</th>
                   <th>Facturation</th>
                 </tr>
               )}
@@ -838,14 +838,14 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                   <CelluleCase cochee={selection.estCochee(cleInstance(e))} basculer={(plage) => selection.basculer(cleInstance(e), plage)}
                                libelle={convocations ? `Imprimer la convocation — ${e.role} · ${e.numPc}` : `Cocher l'instance ${e.role} · ${e.numPc}`} />
                   <CelluleIdentite nom={e.defendeur} objet={`${e.role} · ${e.numPc}`}
-                                   titre={`${e.defendeur} — role ${e.role} (repertoire ${e.repertoire}) · ${e.numPc}`} />
+                                   titre={`${e.defendeur} — role ${e.role} (répertoire ${e.repertoire}) · ${e.numPc}`} />
                   <td title={e.demandeur}>{e.demandeur}</td>
                   <td title={e.acteSaisine}>{e.acteSaisine}</td>
                   <td className="rig-table__mono" title={[e.chambre && `chambre ${e.chambre}`, e.classement && `classement ${e.classement}`,
                                                           e.heureAppel && `appel a ${e.heureAppel}`].filter(Boolean).join(' · ')}>
                     {dateCourte(e.audience)} {e.heureAudience}
                   </td>
-                  <td className="rig-table__mono" title={e.huissierConvocation ? `convocation adressee a l'huissier ${e.huissierConvocation}` : undefined}>
+                  <td className="rig-table__mono" title={e.huissierConvocation ? `convocation adressée a l'huissier ${e.huissierConvocation}` : undefined}>
                     {e.convocation} {dateCourte(e.dateConvocation)}
                     {e.huissierConvocation ? <div className="rig-lm-identite__objet">huissier {e.huissierConvocation}</div> : null}
                   </td>
@@ -854,7 +854,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
               ))}
               {ongletEnrolementsEnBase && instancesAffichees.length === 0 && (
                 <tr><td colSpan={NbColonnesEnrolement} className="rig-table__vide">
-                  {lignesEnrol.length > 0 ? 'Aucune instance ne repond a ce filtre.'
+                  {lignesEnrol.length > 0 ? 'Aucune instance ne répond à ce filtre.'
                                           : enrolements?.message ?? 'Aucune instance de clôture enrôlée.'}
                 </td></tr>
               )}
@@ -893,7 +893,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                         <td className="rig-lm-cellule-menu">
                           <MenuLigne libelle={`Actions de l'affaire ${ligne.numPc}`} actions={[
                             ouvrir,
-                            { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : ligne.role) },
+                            { libelle: estOuverte ? 'Replier la ligne' : 'Déplier la ligne', agir: () => setOuverte(estOuverte ? null : ligne.role) },
                           ]} />
                         </td>
                       </>
@@ -912,8 +912,8 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                   {estOuverte && (
                     <LigneDetail nom={ligne.affaire} precisions={ligne.numPc} fermer={() => setOuverte(null)}
                                  colonnes={NbColonnesSelection} actions={[{ ...ouvrir, fort: true }]} champs={[
-                      { libelle: 'Heure de debut', valeur: ligne.heureDebut },
-                      { libelle: 'Dernier courrier envoye', valeur: ligne.dernierCourrier },
+                      { libelle: 'Heure de début', valeur: ligne.heureDebut },
+                      { libelle: 'Dernier courrier envoyé', valeur: ligne.dernierCourrier },
                       { libelle: 'Dirigeants', valeur: ligne.dirigeants },
                       { libelle: 'Liquidateurs', valeur: ligne.liquidateurs },
                       { libelle: 'Juges commissaires', valeur: (ligne.juges ?? []).join(' / ') },
@@ -925,7 +925,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                 )
               })}
               {!ongletEnrolementsEnBase && trouvees.length === 0 && (
-                <tr><td colSpan={nbColonnes} className="rig-table__vide">Aucune affaire ne repond a ces filtres.</td></tr>
+                <tr><td colSpan={nbColonnes} className="rig-table__vide">Aucune affaire ne répond à ces filtres.</td></tr>
               )}
             </tbody>
           </table>
@@ -934,15 +934,15 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
         {ongletEnrolementsEnBase ? (
           // Les instances affichées et, parmi elles, celles dont le 4CLO de la PC est survenu ; une instance relue n'ouvre pas de dossier.
           <PiedListe>
-            <span><b>{instancesAffichees.length}</b>{instancesAffichees.length > 1 ? ' instances affichees' : ' instance affichee'}</span>
+            <span><b>{instancesAffichees.length}</b>{instancesAffichees.length > 1 ? ' instances affichées' : ' instance affichée'}</span>
             <span>Examen survenu <b>{instancesAffichees.filter((e) => e.examenSurvenu !== '').length}</b></span>
           </PiedListe>
         ) : (
           <PiedListe aide="Clic sur une ligne pour ouvrir le dossier.">
-            <span><b>{trouvees.length}</b>{trouvees.length > 1 ? ' affaires affichees' : ' affaire affichee'}</span>
+            <span><b>{trouvees.length}</b>{trouvees.length > 1 ? ' affaires affichées' : ' affaire affichée'}</span>
             {enBase ? <span>Au forfait <b>{auForfait}</b></span> : <span>Forfaits <b>{montant(forfaits)}</b></span>}
-            <span>A facturer <b>{aFacturer}</b></span>
-            <span>Limite depassee <b>{depassees}</b></span>
+            <span>À facturer <b>{aFacturer}</b></span>
+            <span>Limite dépassée <b>{depassees}</b></span>
           </PiedListe>
         )}
 
@@ -962,9 +962,9 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
 
         {etapeSelection && lignesEnrolement.length > 0 && (
           // La grille d'enrôlement de RIG v2 (ultDGVEnrolement, OPE_SELECT_PC.cs:311-409) : une ligne par liquidateur des PC affichées.
-          <section aria-label="Grille d'enrolement" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
+          <section aria-label="Grille d'enrôlement" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
             <Mosaique>
-              <Bloc titre="Enrolement sur saisine d'office : une ligne par liquidateur" teinte="orange" large>
+              <Bloc titre="Enrôlement sur saisine d'office : une ligne par liquidateur" teinte="orange" large>
                 <div className="rig-table-cadre">
                 <table className="rig-table">
                   <thead>
@@ -1033,7 +1033,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
         {etapeSelection && requetesOuvertes && (
           // L'« Enrôlement sur requête » de RIG v2 (2-3 Enrolement Requete\OPE_ENROLEMENT_REQUETE.cs) : une requête PAR PC, par lot. Chaque ligne
           // part seule (son refus n'empêche pas les autres) ; un champ refusé est rouge avec son message, une ligne écrite montre ce qu'elle a fait.
-          <section aria-label="Enrolement sur requete" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
+          <section aria-label="Enrôlement sur requête" style={{ margin: 'var(--rig-esp-3) var(--rig-esp-4)' }}>
             <Mosaique>
               <Bloc titre={`Enrôlement sur requête : une requête par procédure (${lignesRequetes.length})`} teinte="violet" large>
                 <div className="rig-table-cadre">
@@ -1054,7 +1054,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                         const erreurLigne = r?.etat === 'refusee' && (Object.keys(r.erreurs).length === 0 || autres.length > 0)
                           ? (autres.length > 0 ? autres.join(' ') : r.message)
                           : disparue ? `${numPc} n’est plus à clôturer : enrôlée ou sortie de la sélection depuis. Sa requête ne part pas.`
-                          : sansReponse ? `${numPc} est partie sans réponse : vérifiez dans « Enrolement / requete » si elle est enrôlée.` : null
+                          : sansReponse ? `${numPc} est partie sans réponse : vérifiez dans « Enrôlement / requête » si elle est enrôlée.` : null
                         return (
                           <Fragment key={id}>
                             <tr className={r?.etat === 'refusee' ? 'rig-eg-ligne--erreur' : ecrite ? 'rig-eg-parlot__ecrite' : undefined} data-etat={r?.etat ?? 'a-faire'}>

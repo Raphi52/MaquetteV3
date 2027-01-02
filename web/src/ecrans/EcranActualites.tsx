@@ -109,9 +109,9 @@ export interface VueActualites extends VueDeSession {
 
 /** Le titre du formulaire et son bouton, au mot de RIG v2 (FORM_SAISIE_NEWS : « Ajouter / Modifier / Dupliquer une actualité »). */
 const Editions = {
-  ajout: { titre: 'Nouvelle actualite', bouton: "Publier l'actualite" },
-  modification: { titre: 'Modifier une actualite', bouton: 'Enregistrer la modification' },
-  duplication: { titre: 'Dupliquer une actualite', bouton: 'Publier la copie' },
+  ajout: { titre: 'Nouvelle actualité', bouton: "Publier l'actualité" },
+  modification: { titre: 'Modifier une actualité', bouton: 'Enregistrer la modification' },
+  duplication: { titre: 'Dupliquer une actualité', bouton: 'Publier la copie' },
 } as const
 
 const pont: PontDeSession<VueActualites> = {
@@ -226,7 +226,7 @@ export function EcranActualites() {
             </>
           ) : (
             <label className="rig-saisie-champ rig-saisie-champ--pleine">
-              <span className="rig-saisie-champ__libelle">Retirer apres (jours) — 0 = epingle</span>
+              <span className="rig-saisie-champ__libelle">Retirer après (jours) — 0 = epingle</span>
               <Saisie className="rig-saisie-champ__saisie" type="number" min="0" max="365" quand="change"
                       valeur={vue.jours} changer={(v) => geste('Jours', v)} />
             </label>
@@ -252,17 +252,17 @@ export function EcranActualites() {
         )}
 
         </Bloc>
-        <Bloc titre={branchee ? 'Source' : 'Source partagee'} teinte="gris" large>
+        <Bloc titre={branchee ? 'Source' : 'Source partagée'} teinte="gris" large>
           <div className="rig-alerte__detail">{vue.cheminPartage}</div>
         </Bloc>
         </Mosaique>
       </aside>
 
-      <ListeModerne etiquette="Actualites publiees">
-        <EnteteListe titre="Actualites publiees" detail={vue.cheminPartage}
-                     synthese={<><b>{n}</b>{n > 1 ? ' actualites · ' : ' actualite · '}<b>{epinglees}</b>{epinglees > 1 ? ' epinglees · ' : ' epinglee · '}
+      <ListeModerne etiquette="Actualités publiées">
+        <EnteteListe titre="Actualités publiées" detail={vue.cheminPartage}
+                     synthese={<><b>{n}</b>{n > 1 ? ' actualités · ' : ' actualité · '}<b>{epinglees}</b>{epinglees > 1 ? ' epinglees · ' : ' epinglee · '}
                        <b>{alertes}</b>{alertes > 1 ? ' alertes' : ' alerte'}</>}
-                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a une actualite…' }} />
+                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller à une actualité…' }} />
         {vue.sourceV2 && <p className="rig-eg-note" role="note">{vue.sourceV2}</p>}
         {branchee && <ProvenanceEcran mode={vue.mode} message={vue.motifLecture} quoi="Actualités" />}
         {vue.mode === 'serveur' && vue.motifLecture && <p className="rig-eg-note" role="alert">{vue.motifLecture}</p>}
@@ -304,24 +304,24 @@ export function EcranActualites() {
                         (OPE_RESULTAT._SelectionChanged). */}
                     {branchee && (
                       <>
-                        <button className="rig-lm-outil" title={b.pourquoiPas || 'Corriger cette actualite (une nouvelle version la remplace)'}
+                        <button className="rig-lm-outil" title={b.pourquoiPas || 'Corriger cette actualité (une nouvelle version la remplace)'}
                                 disabled={!!b.pourquoiPas} onClick={() => geste('Modifier', idx)}>Modifier</button>{' '}
-                        <button className="rig-lm-outil" title="Publier une copie de cette actualite pour ce greffe"
+                        <button className="rig-lm-outil" title="Publier une copie de cette actualité pour ce greffe"
                                 onClick={() => geste('Dupliquer', idx)}>Dupliquer</button>{' '}
                       </>
                     )}
-                    <button className="rig-lm-outil" title={b.pourquoiPas || "Retirer cette actualite de l'accueil"}
+                    <button className="rig-lm-outil" title={b.pourquoiPas || "Retirer cette actualité de l'accueil"}
                             disabled={!!b.pourquoiPas} onClick={() => geste('Retirer', idx)}>Retirer</button>
                   </td>
                 </tr>
                 )
               })}
               {vue.liste.length === 0 && (
-                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucune actualite. La premiere publiee s'affichera sur l'accueil de tous les postes.</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucune actualité. La première publiée s'affichera sur l'accueil de tous les postes.</td></tr>
               )}
               {vue.liste.length > 0 && affichees.length === 0 && (
                 <tr><td colSpan={NbColonnes} className="rig-table__vide">
-                  {`Aucune des ${vue.liste.length} actualites ne contient « ${cherche} ».`}
+                  {`Aucune des ${vue.liste.length} actualités ne contient « ${cherche} ».`}
                 </td></tr>
               )}
             </tbody>
@@ -348,7 +348,7 @@ export function EcranActualites() {
         ]} />
 
         <PiedListe>
-          <span><b>{n}</b>{n > 1 ? ' actualites affichees' : ' actualite affichee'}</span>
+          <span><b>{n}</b>{n > 1 ? ' actualités affichées' : ' actualité affichée'}</span>
           <span>Epinglees <b>{epinglees}</b></span>
           <span>Alertes <b>{alertes}</b></span>
         </PiedListe>

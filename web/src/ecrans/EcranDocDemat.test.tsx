@@ -9,7 +9,7 @@ afterEach(() => { cleanup(); retirerFauxPont() })
 const liens = (c: HTMLElement) => [...c.querySelectorAll('.rig-menu__lien')].map((b) => b.textContent)
 
 describe('EcranDocDemat', () => {
-  it('ouvre le premier dossier deplie, sa premiere piece selectionnee', () => {
+  it('ouvre le premier dossier deplie, sa première pièce sélectionnée', () => {
     const { container } = render(<EcranDocDemat ouvrirDossier={vi.fn()} />)
     expect(container.querySelector('.rig-proc__corps > .rig-lm-tete.rig-panneau input')).toBeTruthy()
     expect(container.querySelector('.rig-proc__corps > .rig-criteres.rig-panneau .rig-menu__lien--actif')).toBeTruthy()
@@ -17,16 +17,16 @@ describe('EcranDocDemat', () => {
     expect(container.querySelector('.rig-panneau .rig-panneau')).toBeNull()
     expect([...container.querySelectorAll('.rig-menu__tete')].map((b) => b.textContent))
       .toEqual(['▸2026B008113', '▸2019B002332', '▸2011B005121'])
-    expect(liens(container)).toEqual(['STATStatuts constitutifs', 'CNICarte d\'identite du gerant', 'DOMJustificatif de domiciliation'])
+    expect(liens(container)).toEqual(['STATStatuts constitutifs', 'CNICarte d\'identité du gérant', 'DOMJustificatif de domiciliation'])
     expect(container.querySelector('.rig-menu__lien--actif')!.textContent).toBe('STATStatuts constitutifs')
     expect(container.querySelector('.rig-resultats-proc__compte')!.textContent).toBe('Statuts constitutifs')
-    expect(valeurAffichee('Date de la piece')).toBe('28/08/2026')
+    expect(valeurAffichee('Date de la pièce')).toBe('28/08/2026')
     // « À lire » seul (conv-2576) : la piece ne se modifie pas ici, aucun champ bloque.
-    expect(libellesZone('Piece dematerialisee', 'à lire')).toEqual(['Abrege de la piece', 'Date de la piece', 'Libelle affiche', 'Etat', 'Controle de la piece'])
+    expect(libellesZone('Pièce dématérialisée', 'à lire')).toEqual(['Abrégé de la pièce', 'Date de la pièce', 'Libellé affiche', 'État', 'Contrôle de la pièce'])
     expect(document.querySelector('.rig-resultats-proc input')).toBeNull()
   })
 
-  it('un dossier se deplie et se replie ; la recherche ouvre les dossiers trouves, par piece ou par numero', () => {
+  it('un dossier se deplie et se replie ; la recherche ouvre les dossiers trouves, par pièce ou par numéro', () => {
     const { container } = render(<EcranDocDemat ouvrirDossier={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: /2019B00233/ }))
     expect(liens(container)).toHaveLength(5)
@@ -48,15 +48,15 @@ describe('EcranDocDemat', () => {
     expect(liens(container)).toHaveLength(2)
   })
 
-  it('une piece choisie s\'affiche ; « Voir » remonte son dossier, les actions s\'annoncent', () => {
+  it('une pièce choisie s\'affiche ; « Voir » remonte son dossier, les actions s\'annoncent', () => {
     const ouvrirDossier = vi.fn()
     const { container } = render(<EcranDocDemat ouvrirDossier={ouvrirDossier} />)
-    fireEvent.click(screen.getByRole('button', { name: 'CNICarte d\'identite du gerant' }))
-    expect(valeurAffichee('Controle de la piece')).toBe('A verifier')
+    fireEvent.click(screen.getByRole('button', { name: 'CNICarte d\'identité du gérant' }))
+    expect(valeurAffichee('Contrôle de la pièce')).toBe('À vérifier')
 
     // Aucune action n'enregistre rien : elle le dit, jamais un faux succes (lot 11).
-    fireEvent.click(screen.getByRole('button', { name: 'Verifier la carte d\'identite' }))
-    expect(container.querySelector('p.rig-nonmaq__texte')!.textContent).toBe('Démonstration : rien n’est enregistré — « Verifier la carte d\'identite ».')
+    fireEvent.click(screen.getByRole('button', { name: 'Vérifier la carte d\'identité' }))
+    expect(container.querySelector('p.rig-nonmaq__texte')!.textContent).toBe('Démonstration : rien n’est enregistré — « Vérifier la carte d\'identité ».')
 
     fireEvent.click(screen.getByRole('button', { name: 'Voir' }))
     expect(ouvrirDossier).toHaveBeenCalledWith('2026B00811')
@@ -71,7 +71,7 @@ describe('EcranDocDemat', () => {
     ],
   }
 
-  it('branche : les pieces de la base, groupees par dossier, la premiere choisie, sans « exemple »', async () => {
+  it('branche : les pièces de la base, groupées par dossier, la première choisie, sans « exemple »', async () => {
     const pont = installerFauxPont({ 'EcranDocDemat.Pieces': () => base })
     const { container } = render(<EcranDocDemat ouvrirDossier={vi.fn()} />)
     await waitFor(() => expect([...container.querySelectorAll('.rig-menu__tete')].map((b) => b.textContent)).toEqual(['▸0041512', '▸D00421']))
@@ -79,15 +79,15 @@ describe('EcranDocDemat', () => {
     expect(liens(container)).toEqual(['KBISExtrait Kbis', 'STATStatuts'])
     expect(container.querySelector('.rig-menu__lien--actif')!.textContent).toBe('KBISExtrait Kbis')
     expect(valeurAffichee('Nom du fichier')).toBe('kbis.pdf')
-    expect(valeurAffichee('Etat Infogreffe')).toBe('ACQ')
+    expect(valeurAffichee('État Infogreffe')).toBe('ACQ')
     expect(screen.queryByText(/de démonstration/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'STATStatuts' }))
-    expect(valeurAffichee('Etat')).toBe('Supprimée')
+    expect(valeurAffichee('État')).toBe('Supprimée')
     // Sans date de piece (DMCOPJ_DATE_PIECE NULL) : le champ reste vide (capture du 27/11/2026 : « undefined/undefined/ »).
-    expect(valeurAffichee('Date de la piece')).toBe('—')
+    expect(valeurAffichee('Date de la pièce')).toBe('—')
   })
 
-  it('sans serveur : la demonstration, marquee « exemple » ; en panne : le motif et aucune piece', async () => {
+  it('sans serveur : la démonstration, marquée « exemple » ; en panne : le motif et aucune pièce', async () => {
     installerFauxPont({ 'EcranDocDemat.Pieces': () => ({ mode: 'demo', pieces: [], total: 0 }) })
     const { container, unmount } = render(<EcranDocDemat ouvrirDossier={vi.fn()} />)
     await waitFor(() => expect(screen.getByText(/Pièces de démonstration/)).toBeTruthy())

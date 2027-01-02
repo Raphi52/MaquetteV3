@@ -76,15 +76,15 @@ public static partial class RecherchePalette
     /// <summary>Les filtres de « Mon travail », dans l'ordre de la barre (Tab passe au suivant).</summary>
     public static readonly (string Code, string Libelle)[] Filtres =
     [
-        ("tout", "Tout"), ("moi", "A moi"), ("horsDelai", "Hors delai"), ("semaine", "Cette semaine")
+        ("tout", "Tout"), ("moi", "À moi"), ("horsDelai", "Hors délai"), ("semaine", "Cette semaine")
     ];
 
     /// <summary>Les fichiers hors du greffe que la palette propose pour une societe.</summary>
     public static readonly SourceExterne[] HorsGreffe =
     [
         new("FIBEN", "FIBEN", "cotation et incidents de paiement, Banque de France"),
-        new("IDG", "Interdits de gerer", "fichier national des interdits de gerer", "PROC_FNIG"),
-        new("RBE", "Beneficiaires effectifs", "registre des beneficiaires effectifs", "PROC_BE")
+        new("IDG", "Interdits de gérer", "fichier national des interdits de gérer", "PROC_FNIG"),
+        new("RBE", "Bénéficiaires effectifs", "registre des bénéficiaires effectifs", "PROC_BE")
     ];
 
     /// <summary>Nombre de lignes de travail montrees ; le compte total reste donne.</summary>
@@ -202,21 +202,21 @@ public static partial class RecherchePalette
         var jours = JeuDemo.JoursDepuis(d);
         var detail = $"Demande du {d.Creation} · {d.Client}".TrimEnd(' ', '·');
         if (valide)
-            return new("dem", d.Numero, d.Dossier, "PROC_DEMANDE", d.Nom, detail, "Validee", "ok", "ok",
+            return new("dem", d.Numero, d.Dossier, "PROC_DEMANDE", d.Nom, detail, "Validée", "ok", "ok",
                        d.Utilisateur, d.Creation2, 3, jours, null, d.Siren, false);
         if (!d.EnCours)
             return new("dem", d.Numero, d.Dossier, "PROC_DEMANDE", d.Nom, detail, d.Etat,
-                       d.Etat == "Validee" ? "ok" : "", d.Statut, d.Utilisateur, d.Creation2, 3, jours, null,
+                       d.Etat == "Validée" ? "ok" : "", d.Statut, d.Utilisateur, d.Creation2, 3, jours, null,
                        d.Siren, false);
 
         var reste = JeuDemo.DelaiLegalJours - jours;
         return reste < 0
             ? new("dem", d.Numero, d.Dossier, "PROC_DEMANDE", d.Nom, detail, $"J+{jours}", "al", "alerte",
                   d.Utilisateur, d.Creation2, 0, jours,
-                  $"Delai legal de {JeuDemo.DelaiLegalJours} jours depasse de {Jours(-reste)}", d.Siren, true)
+                  $"Délai légal de {JeuDemo.DelaiLegalJours} jours dépassé de {Jours(-reste)}", d.Siren, true)
             : new("dem", d.Numero, d.Dossier, "PROC_DEMANDE", d.Nom, detail, d.Etat, "", "action",
                   d.Utilisateur, d.Creation2, 1, jours,
-                  reste == 0 ? "Dernier jour du delai legal" : $"Reste {Jours(reste)} sur le delai legal",
+                  reste == 0 ? "Dernier jour du délai légal" : $"Reste {Jours(reste)} sur le délai légal",
                   d.Siren, true);
     }
 
@@ -251,10 +251,10 @@ public static partial class RecherchePalette
         var titre = $"{a.TypeDemande} - {a.Nom}";
         var detail = $"Courrier · {a.ModeLisible} · {a.Horodatage}";
         if (a.NumDemande.Length == 0)
-            return new("cou", a.Numero, "", "PROC_ARRIVEE", titre, detail, "A rattacher", "", "action",
+            return new("cou", a.Numero, "", "PROC_ARRIVEE", titre, detail, "À rattacher", "", "action",
                        a.Utilisateur, a.Instant, 1, jours, null, "", true);
         return !a.Numerise
-            ? new("cou", a.Numero, a.NumDemande, "PROC_ARRIVEE", titre, detail, "A numeriser", "", "attente",
+            ? new("cou", a.Numero, a.NumDemande, "PROC_ARRIVEE", titre, detail, "À numériser", "", "attente",
                   a.Utilisateur, a.Instant, 2, jours, null, "", false)
             : new("cou", a.Numero, a.NumDemande, "PROC_ARRIVEE", titre, detail, $"Rattache a {a.NumDemande}", "ok", "ok",
                   a.Utilisateur, a.Instant, 3, jours, null, "", false);
@@ -264,7 +264,7 @@ public static partial class RecherchePalette
     {
         var jours = (int)(JeuDemo.Aujourdhui.Date - a.DateDepot.Date).TotalDays;
         var titre = $"{a.Description} - {a.Denomination}";
-        var detail = $"{a.CategorieLisible} · depose le {a.Depose}" + (a.Confidentiel ? " · confidentiel" : "");
+        var detail = $"{a.CategorieLisible} · déposé le {a.Depose}" + (a.Confidentiel ? " · confidentiel" : "");
         if (!a.Numerisable)
             return new("doc", a.Depot, a.Dossier, "PROC_ACTES_NUM", titre, detail, "Papier", "", "neutre",
                        "", a.DateDepot, 3, jours, null, "", false);
@@ -274,7 +274,7 @@ public static partial class RecherchePalette
         return a.Demat
             ? new("doc", a.Depot, a.Dossier, "PROC_ACTES_NUM", titre, detail, "Numerise", "ok", "ok",
                   "", a.DateDepot, 3, jours, null, "", false)
-            : new("doc", a.Depot, a.Dossier, "PROC_ACTES_NUM", titre, detail, "A numeriser", "", "attente",
+            : new("doc", a.Depot, a.Dossier, "PROC_ACTES_NUM", titre, detail, "À numériser", "", "attente",
                   "", a.DateDepot, 2, jours, null, "", false);
     }
 

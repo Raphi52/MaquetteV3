@@ -127,7 +127,7 @@ internal static class PersonnesRcs
     {
         int identite;
         await using (var r = await geste.LireAsync("SELECT IdIdentite FROM rcs.Dossier WHERE Id = @d AND IdIdentite IS NOT NULL", ct, new SqlParameter("@d", idDossier)))
-            identite = await r.ReadAsync(ct) ? r.GetInt32(0) : throw new InvalidOperationException($"rcs.Dossier {idDossier.ToString(CultureInfo.InvariantCulture)} sans identite : rien a declarer.");
+            identite = await r.ReadAsync(ct) ? r.GetInt32(0) : throw new InvalidOperationException($"rcs.Dossier {idDossier.ToString(CultureInfo.InvariantCulture)} sans identité : rien à déclarer.");
         await geste.InsererAsync(table, "IdDossier", new Dictionary<string, object?>(valeurs) { ["IdDossier"] = idDossier, ["IdIdentite"] = identite }, ct);
     }
 

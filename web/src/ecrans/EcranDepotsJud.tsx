@@ -75,12 +75,12 @@ interface Instance {
 
 const Etapes: Etape[] = [
   { code: 'ETP_INFO_DEMANDE', libelle: 'Demande' },
-  { code: 'ETP_INSTANCE_RECHERCHE', libelle: 'Etape de recherche d\'instance' },
-  { code: 'ETP_ENTITE_JUDICIAIRE_READONLY', libelle: 'Entite judiciaire (lecture seule)' },
+  { code: 'ETP_INSTANCE_RECHERCHE', libelle: 'Étape de recherche d\'instance' },
+  { code: 'ETP_ENTITE_JUDICIAIRE_READONLY', libelle: 'Entité judiciaire (lecture seule)' },
   { code: 'ETP_INSTANCE_SUMMARY', libelle: 'Informations sur l\'instance' },
-  { code: 'ETP_EVENEMENT_SURVENU', libelle: 'Nouvel evenement survenu' },
+  { code: 'ETP_EVENEMENT_SURVENU', libelle: 'Nouvel évènement survenu' },
   { code: 'ETP_FACTU_GESTCOM', libelle: 'Facturation et gestion commerciale' },
-  { code: 'ETP_POST_VAL_INSTANCE', libelle: 'Recapitulatif instance' },
+  { code: 'ETP_POST_VAL_INSTANCE', libelle: 'Récapitulatif instance' },
 ]
 
 /** Ce que le pont rend (Pont/EcranDepotsJud.cs, VueDepotsJud). */
@@ -199,7 +199,7 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Etapes du depot</Intitule>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Étapes du dépôt</Intitule>
 
         {Etapes.map((etape) => (
           <button key={etape.code} className={`rig-bascule${etapeCourante === etape.code ? ' rig-bascule--actif' : ''}`}
@@ -212,7 +212,7 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
         <div className="rig-criteres__bloc">
           <Intitule className="rig-kicker">Instance</Intitule>
           <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Denomination</span>
+            <span className="rig-saisie-champ__libelle">Dénomination</span>
             <input className="rig-saisie-champ__saisie" value={denomination} onChange={(e) => setDenomination(e.target.value)} />
           </label>
         </div>
@@ -221,8 +221,8 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
       <ListeModerne etiquette="Instances">
         <EnteteListe titreMontre titre={Etapes.find((e) => e.code === etapeCourante)!.libelle}
                      synthese={<>{trouvees.length}{trouvees.length > 1 ? ' instances · ' : ' instance · '}<b>{enCours}</b>
-                       {' en cours · '}<b>{aFacturer}</b>{' a facturer'}</>}
-                     filtre={{ valeur: numInstance, changer: setNumInstance, indication: 'Aller a une instance…',
+                       {' en cours · '}<b>{aFacturer}</b>{' à facturer'}</>}
+                     filtre={{ valeur: numInstance, changer: setNumInstance, indication: 'Aller à une instance…',
                                valider: () => { if (trouvees.length === 1) ouvrirDossier(trouvees[0]!.dossier) } }} />
 
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Instances" />}
@@ -230,25 +230,25 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
         {etapeCourante === 'ETP_EVENEMENT_SURVENU' && (
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
             <Mosaique>
-              <Bloc titre="Nouvel evenement survenu" teinte="orange" large>
-                <ZoneSaisir titre="Evenement survenu" nombre={3}>
+              <Bloc titre="Nouvel évènement survenu" teinte="orange" large>
+                <ZoneSaisir titre="Évènement survenu" nombre={3}>
                   <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">Evenement survenu</span>
+                    <span className="rig-saisie-champ__libelle">Évènement survenu</span>
                     <select className="rig-saisie-champ__saisie" value={evenement} onChange={(e) => setSaisie({ ...saisie, evenement: e.target.value })}
                             disabled={ouverte === null}>
                       {ouverte === null && <option value="">Depliez une instance de la liste</option>}
-                      {horsListe && <option value="">Choisissez un evenement</option>}
+                      {horsListe && <option value="">Choisissez un évènement</option>}
                       {codes.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.libelle}</option>)}
                     </select>
                   </label>
                   <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">Date de l'evenement</span>
+                    <span className="rig-saisie-champ__libelle">Date de l'évènement</span>
                     <input className="rig-saisie-champ__saisie" type="date" value={dateEvenement}
                            onChange={(e) => setSaisie({ ...saisie, date: e.target.value })} />
                   </label>
                   <label className="rig-eg-case">
                     <input type="checkbox" checked={certificat} onChange={(e) => { const { certificat: _, ...reste } = saisie; setSaisie(e.currentTarget.checked ? { ...reste, certificat: true } : reste) }} />
-                    <span>Editer un certificat de dépôt</span>
+                    <span>Éditer un certificat de dépôt</span>
                   </label>
                 </ZoneSaisir>
                 {ouverte !== null && motifCodes !== null && <p className="rig-eg-note" role="note">{motifCodes}</p>}
@@ -257,7 +257,7 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
                 {ouverte !== null && !disparue && (
                   <div style={{ paddingTop: 'var(--rig-esp-2)' }}>
                     <button className="rig-bouton rig-bouton--fort" disabled={envoi || evenement === ''} onClick={() => void deposer(ouverte)}>
-                      Enregistrer le depot sur {ouverte}</button>
+                      Enregistrer le dépôt sur {ouverte}</button>
                   </div>
                 )}
               </Bloc>
@@ -275,12 +275,12 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
             <thead>
               <tr>
                 <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={trouvees.length === 0} />
-                <th aria-label="Deplier"></th>
+                <th aria-label="Déplier"></th>
                 <th>Instance</th>
                 <th>Nature</th>
-                <th>Enrolement</th>
-                <th>Dernier evenement</th>
-                <th>Etat</th>
+                <th>Enrôlement</th>
+                <th>Dernier évènement</th>
+                <th>État</th>
                 <th aria-label="Actions"></th>
               </tr>
             </thead>
@@ -302,7 +302,7 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
                     <td className="rig-lm-cellule-menu">
                       <MenuLigne libelle={`Actions de l'instance ${inst.numero}`} actions={[
                         ...actions,
-                        { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : inst.numero) },
+                        { libelle: estOuverte ? 'Replier la ligne' : 'Déplier la ligne', agir: () => setOuverte(estOuverte ? null : inst.numero) },
                       ]} />
                     </td>
                   </tr>
@@ -310,7 +310,7 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
                     <LigneDetail nom={inst.denomination} precisions={inst.numero} fermer={() => setOuverte(null)}
                                  colonnes={NbColonnes} actions={actions} champs={[
                       { libelle: 'Chambre', valeur: inst.chambre },
-                      { libelle: 'A facturer', valeur: inst.aFacturer ? 'oui' : '' },
+                      { libelle: 'À facturer', valeur: inst.aFacturer ? 'oui' : '' },
                       { libelle: 'Dossier', valeur: inst.dossier },
                     ]} />
                   )}
@@ -318,20 +318,20 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
                 )
               })}
               {trouvees.length === 0 && (
-                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucune instance ne repond a cette recherche.</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucune instance ne répond à cette recherche.</td></tr>
               )}
             </tbody>
           </table>
         </div>
 
         <PiedListe>
-          <span><b>{trouvees.length}</b>{trouvees.length > 1 ? ' instances affichees' : ' instance affichee'}</span>
+          <span><b>{trouvees.length}</b>{trouvees.length > 1 ? ' instances affichées' : ' instance affichée'}</span>
           <span>En cours <b>{enCours}</b></span>
-          <span>A facturer <b>{aFacturer}</b></span>
+          <span>À facturer <b>{aFacturer}</b></span>
         </PiedListe>
         <BarreSelection nombre={cochees.length} vider={selection.vider} actions={actionsExportCopie({
           fichier: 'instances-selection.csv',
-          entetes: ['Instance', 'Denomination', 'Nature', 'Chambre', 'Enrolement', 'Dernier evenement', 'Etat', 'A facturer', 'Dossier'],
+          entetes: ['Instance', 'Dénomination', 'Nature', 'Chambre', 'Enrôlement', 'Dernier évènement', 'État', 'À facturer', 'Dossier'],
           lignes: () => cochees.map((l) => [l.numero, l.denomination, l.nature, l.chambre, dateCourte(l.ouverture), l.dernierEvenement, l.etat,
                                             l.aFacturer ? 'oui' : '', l.dossier]),
         })} />

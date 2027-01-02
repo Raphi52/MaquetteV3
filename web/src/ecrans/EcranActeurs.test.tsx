@@ -54,33 +54,33 @@ describe('EcranActeurs', () => {
     expect(compte(container)).toBe('4 acteurs')
     expect(lignes(container)).toHaveLength(4)
     expect(fiche(container)).toBeNull()
-    ligne('Maitre LEROY Antoine')
-    expect(fiche(container)).toBe('Maitre LEROY Antoine')
-    expect(valeur('Debut de fonction')).toBe('08/01/2018')
+    ligne('Maître LEROY Antoine')
+    expect(fiche(container)).toBe('Maître LEROY Antoine')
+    expect(valeur('Début de fonction')).toBe('08/01/2018')
     expect(valeur('Fin de fonction')).toBe('—')
     expect(valeur('SIREN')).toBe('402 118 553')
     expect(puces(container)).toEqual([
-      'Administrateur judiciaire', 'Commissaire a l\'execution du plan',
+      'Administrateur judiciaire', 'Commissaire à l\'exécution du plan',
       'Commissaire priseur', 'Mandataire conciliation', 'RDC liquidation MDJ',
     ])
     // Statuts : Distinct().Order() apres « Tous ».
     expect([...(screen.getByLabelText('Statut', { selector: 'select' }) as HTMLSelectElement).options].map((o) => o.text))
-      .toEqual(['Tous', 'En fonction', 'Retiree'])
+      .toEqual(['Tous', 'En fonction', 'Retirée'])
     expect(screen.getByRole('note').textContent).toContain('de démonstration')
-    ligne('Maitre LEROY Antoine')
+    ligne('Maître LEROY Antoine')
     expect(fiche(container)).toBeNull()
   })
 
-  it('la barre cherche un nom, parcourt la liste aux fleches, et les types d\'acteur en sont les puces', async () => {
+  it('la barre cherche un nom, parcourt la liste aux flèches, et les types d\'acteur en sont les puces', async () => {
     const { container } = await ouvrir()
     const champ = screen.getByLabelText('Rechercher un nom, un abrégé…') as HTMLInputElement
     fireEvent.change(champ, { target: { value: 'bla' } })
     expect(lignes(container)).toHaveLength(1)
     fireEvent.keyDown(champ, { key: 'Enter' })
-    expect(fiche(container)).toBe('Maitre BLANC Sophie')
+    expect(fiche(container)).toBe('Maître BLANC Sophie')
     fireEvent.change(champ, { target: { value: '' } })
     fireEvent.keyDown(champ, { key: 'ArrowUp' })
-    expect(fiche(container)).toBe('Maitre LEROY Antoine')
+    expect(fiche(container)).toBe('Maître LEROY Antoine')
     // Les types presents parmi les actifs, avec leur compte ; un mot ecrit dans la barre pose aussi un choix du panneau.
     expect([...container.querySelectorAll('.rig-lm-vue')].map((p) => p.textContent)).toEqual(['Greffier 1', 'Juge 1', 'Mandataire 2'])
     // « manda » ne trouve aucun nom : le type reste offert, Tab le pose.
@@ -109,7 +109,7 @@ describe('EcranActeurs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Exporter' }))
     expect(telecharger).toHaveBeenCalledTimes(1)
     // Decocher la case de la ligne ne choisit pas l'acteur.
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher l\'acteur Maitre BLANC Sophie (BLANC)' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher l\'acteur Maître BLANC Sophie (BLANC)' }))
     expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
     expect(fiche(container)).toBeNull()
   })
@@ -131,7 +131,7 @@ describe('EcranActeurs', () => {
   })
 
   // Branche sur la base (lot 14) : les acteurs du pont, sans un exemple ; deux acteurs de meme abrege (deux tables) restent deux.
-  it('en base, les acteurs lus et eux seuls, chacun par sa cle ; en panne, le motif et aucun acteur', async () => {
+  it('en base, les acteurs lus et eux seuls, chacun par sa clé ; en panne, le motif et aucun acteur', async () => {
     const enBase: VueActeurs = { mode: 'serveur', message: null, total: 3,
       acteurs: [lu('J14A', 'Juge', 'Juge-1'), lu('J14A', 'Mandataire', 'Mandataire-1'), lu('X14', 'Expert', 'Expert-2', false)] }
     const { container } = await ouvrir(enBase)
@@ -147,7 +147,7 @@ describe('EcranActeurs', () => {
 
   // « Enregistrer les coordonnees » (lot 9 du parcours complet) : en base, telephone, fax et courriel partent au pont avec la cle de
   // la ligne ; fait, l'ecran relit la base ; refuse, le motif de RIG v2. La demonstration reste en lecture, sans bouton.
-  it('en base, « Enregistrer les coordonnees » envoie la cle et les coordonnees, puis relit ; un refus est dit', async () => {
+  it('en base, « Enregistrer les coordonnées » envoie la clé et les coordonnées, puis relit ; un refus est dit', async () => {
     let fait = false
     const enregistrer = vi.fn((...args: unknown[]) => {
       const tel = args[1] as string
@@ -164,28 +164,28 @@ describe('EcranActeurs', () => {
     await vi.waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranActeurs.Acteurs'))
     await screen.findByText('MR J14ANOM')
     ligne('MR J14ANOM')
-    const tel = await screen.findByLabelText('Telephone') as HTMLInputElement
+    const tel = await screen.findByLabelText('Téléphone') as HTMLInputElement
     // « À saisir / À lire » (conv-2576) : les trois coordonnees se saisissent, le reste de la fiche se lit.
-    expect(libellesZone('Coordonnees', 'à saisir')).toEqual(['Telephone', 'Fax', 'E-mail'])
-    expect(libellesZone('Identite', 'à lire')).toEqual(['Civilite', 'Abrege', 'Nom', 'Prenom', 'Complement de nom', 'Adresse'])
+    expect(libellesZone('Coordonnées', 'à saisir')).toEqual(['Téléphone', 'Fax', 'E-mail'])
+    expect(libellesZone('Identité', 'à lire')).toEqual(['Civilité', 'Abrégé', 'Nom', 'Prénom', 'Complément de nom', 'Adresse'])
     expect(libellesZone('Fonction', 'à saisir')).toBeNull()
     fireEvent.change(tel, { target: { value: '12' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les coordonnees' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les coordonnées' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Refus « Téléphone » : Numéro de téléphone invalide.')
-    fireEvent.change(screen.getByLabelText('Telephone'), { target: { value: '0123456789' } })
+    fireEvent.change(screen.getByLabelText('Téléphone'), { target: { value: '0123456789' } })
     fireEvent.change(screen.getByLabelText('E-mail'), { target: { value: 'juge@exemple.fr' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les coordonnees' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer les coordonnées' }))
     expect((await screen.findByRole('status')).textContent).toBe('Coordonnées du juge J14ANOM enregistrées.')
     expect(enregistrer).toHaveBeenLastCalledWith('Parquetier-1', '0123456789', '', 'juge@exemple.fr')
     expect(pont.appels.mock.calls.filter((x) => x[0] === 'EcranActeurs.Acteurs')).toHaveLength(2)
-    await vi.waitFor(() => expect(valeur('Telephone')).toBe('0123456789'))
+    await vi.waitFor(() => expect(valeur('Téléphone')).toBe('0123456789'))
     cleanup()
     retirerFauxPont()
     await ouvrir()
-    ligne('Maitre LEROY Antoine')
+    ligne('Maître LEROY Antoine')
     expect(document.querySelector('.rig-eg-zone--saisir')).toBeNull()
-    expect(libellesZone('Identite', 'à lire')).toContain('Telephone')
-    expect(screen.queryByRole('button', { name: 'Enregistrer les coordonnees' })).toBeNull()
+    expect(libellesZone('Identité', 'à lire')).toContain('Téléphone')
+    expect(screen.queryByRole('button', { name: 'Enregistrer les coordonnées' })).toBeNull()
   })
 })
 

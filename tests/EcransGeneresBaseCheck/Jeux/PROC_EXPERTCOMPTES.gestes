@@ -4,9 +4,9 @@
 geste: Agir Approvisionner
 ids: 2626011
 resultat: refuse
-message: Veuillez saisir un montant valide ; Veuillez selectionner une partie valide.
+message: Veuillez saisir un montant valide ; Veuillez sélectionner une partie valide.
 erreur: Montant = Veuillez saisir un montant valide
-erreur: Partie = Veuillez selectionner une partie valide
+erreur: Partie = Veuillez sélectionner une partie valide
 ---
 # 2. Une partie qui n'est pas de l'instance 2001R26001 : la partie en rouge. Jumeau accepté : bloc 3 (ALPHA).
 geste: Agir Approvisionner
@@ -14,8 +14,8 @@ ids: 2626011
 valeur: Partie = ZORRO
 valeur: Montant = 100
 resultat: refuse
-message: Veuillez selectionner une partie valide : « ZORRO » n'est pas une partie de l'instance 2001R26001.
-erreur: Partie = Veuillez selectionner une partie valide : « ZORRO » n'est pas une partie de l'instance 2001R26001.
+message: Veuillez sélectionner une partie valide : « ZORRO » n'est pas une partie de l'instance 2001R26001.
+erreur: Partie = Veuillez sélectionner une partie valide : « ZORRO » n'est pas une partie de l'instance 2001R26001.
 ---
 # 3. Une consignation complémentaire de 300 reçue d'ALPHA le 01/07/2001 : COMPTE_MESURE (RCC, banque par défaut CDC26, chèque) et l'évènement
 # EXRCC de TYPE_OPERATION (« Le 01/07/2001, réception d'une consignation complémentaire »).
@@ -84,9 +84,9 @@ message: Etat des comptes d'expertises arrêté au 31/12/2001 : 2 comptes, solde
 geste: Agir Demander une consignation
 ids: 2626011
 resultat: refuse
-message: Veuillez saisir un montant valide ; Veuillez selectionner une partie valide.
+message: Veuillez saisir un montant valide ; Veuillez sélectionner une partie valide.
 erreur: Montant = Veuillez saisir un montant valide
-erreur: Partie = Veuillez selectionner une partie valide
+erreur: Partie = Veuillez sélectionner une partie valide
 ---
 # 11. La demande initiale de 1 000 à ALPHA sur 2001E26011 (m_CreateDC :503-525) : COMPTE_MESURE DCI, date limite dans 15 jours par défaut
 #     (Form_Activate :386-388), non acquittée ; puis l'évènement EXDCI (m_CreateDC rend « C » :526, que m_GererEP traite).
@@ -174,8 +174,8 @@ controle: SELECT COUNT(*) FROM jeu.EvenementV2 WHERE EVNPR_ID_MSINS = 2626015 AN
 geste: Agir Saisir un ordre de paiement
 ids: 2626015
 resultat: refuse
-message: Veuillez selectionner une partie valide
-erreur: Partie = Veuillez selectionner une partie valide
+message: Veuillez sélectionner une partie valide
+erreur: Partie = Veuillez sélectionner une partie valide
 ---
 # 19. L'ordre fait à GAMMA, le 11/09/2001 : le montant proposé = taxations 600 - consignations 0 - ordres 0 (:2019-2023) ; OP, la partie et
 #     l'expert (m_Create :352-379) ; OP n'a pas d'évènement dans RIG_DEV.

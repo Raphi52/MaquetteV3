@@ -63,7 +63,7 @@ export function Application({ vue, geste, plan, saisies = false }: ProprietesApp
     const numero = ++envoye.current
     Promise.resolve(planCourant.current({ nom, valeur: valeur ?? null, numero })).catch((erreur: unknown) => {
       // Le C# a retenu le numero avant d'echouer ; on cesse d'attendre sa vue.
-      console.error('[plan] geste en echec', nom, erreur)
+      console.error('[plan] geste en échec', nom, erreur)
       envoye.current = 0
       redessiner()
     })
@@ -98,7 +98,7 @@ export function Application({ vue, geste, plan, saisies = false }: ProprietesApp
     let vivant = true
     appeler<string | null>('EcranAide.AOuvrirAuDemarrage')
       .then((code) => { if (vivant && code) gestePlan('ouvrirCode', code) })
-      .catch((erreur: unknown) => console.error('[aide] premiere ouverture non lue', erreur))
+      .catch((erreur: unknown) => console.error('[aide] première ouverture non lue', erreur))
     return () => { vivant = false }
   }, [barre, gestePlan])
 

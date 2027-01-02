@@ -37,12 +37,12 @@ public sealed class SignatureDeFond(ServiceChaines chaines, CatalogueGreffes cat
             catch (BaseGreffeInjoignable e)
             {
                 bilan.Add(new SignatureGreffe(fiche.Code, 0, e.Message));
-                journal.LogInformation("Signature des evenements du greffe {Greffe} remise au passage suivant : {Cause}", fiche.Code, e.Message);
+                journal.LogInformation("Signature des évènements du greffe {Greffe} remise au passage suivant : {Cause}", fiche.Code, e.Message);
             }
             catch (SqlException e)
             {
                 bilan.Add(new SignatureGreffe(fiche.Code, 0, e.Message));
-                journal.LogWarning(EvenementSignatureImpossible, e, "Signature des evenements du greffe {Greffe} impossible : {Cause}", fiche.Code, e.Message);
+                journal.LogWarning(EvenementSignatureImpossible, e, "Signature des évènements du greffe {Greffe} impossible : {Cause}", fiche.Code, e.Message);
             }
         }
         return bilan;
@@ -60,7 +60,7 @@ public sealed class SignatureDeFond(ServiceChaines chaines, CatalogueGreffes cat
             catch (SqlException e)
             {
                 // La base commune (le catalogue) ne repond pas : le passage suivant reessaiera.
-                journal.LogWarning(EvenementSignatureImpossible, e, "Signature des evenements : catalogue des greffes illisible ({Cause})", e.Message);
+                journal.LogWarning(EvenementSignatureImpossible, e, "Signature des évènements : catalogue des greffes illisible ({Cause})", e.Message);
             }
         }
     }

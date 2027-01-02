@@ -102,7 +102,7 @@ const NbColonnes = 7
 
 /** Ce que l'agent remplit dans la zone « Bordereau » : les seuls champs changes. */
 interface SaisieBordereau { libelle?: string; imprimante?: string; nombreTexte?: string; nombre?: number }
-const IMPRIMANTE = 'Greffe - Etage 1', NOMBRE = 50
+const IMPRIMANTE = 'Greffe - Étage 1', NOMBRE = 50
 
 export interface ProprietesEcranArchivage {
   /** Remonte le NUMERO de dossier de la formalite cliquee : l'ecran ne connait pas la visionneuse. */
@@ -208,7 +208,7 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
         </div>
 
         <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Selection</Intitule>
+          <Intitule className="rig-kicker">Sélection</Intitule>
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Type RCS</span>
             <select className="rig-saisie-champ__saisie" value={typeRcs} onChange={(e) => setTypeRcs(e.target.value)}>
@@ -237,19 +237,19 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
             <span className="rig-saisie-champ__libelle">Liste</span>
             <select className="rig-saisie-champ__saisie" value={liste} onChange={(e) => setListe(e.target.value)}>
               <option value="COMPLETE">Liste complete</option>
-              <option value="CONTROLE">Liste de controle</option>
+              <option value="CONTROLE">Liste de contrôle</option>
             </select>
           </label>
         </div>
       </aside>
 
-      <ListeModerne etiquette="Formalites retenues">
-        <EnteteListe titre="Formalites retenues"
+      <ListeModerne etiquette="Formalités retenues">
+        <EnteteListe titre="Formalités retenues"
                      synthese={<>{affichees.length}{affichees.length > 1 ? ' retenues' : ' retenue'}{' sur '}{vue !== null && enBase ? vue.total : Lignes.length}
-                       {enBase ? '' : <>{' · '}<b>{pieces}</b>{pieces > 1 ? ' pieces' : ' piece'}</>}{' · bordereau non prepare'}</>}
-                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a une formalite…',
+                       {enBase ? '' : <>{' · '}<b>{pieces}</b>{pieces > 1 ? ' pièces' : ' pièce'}</>}{' · bordereau non prépare'}</>}
+                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller à une formalité…',
                                valider: () => { if (affichees.length === 1) ouvrirDossier(affichees[0]!.dossier) } }} />
-        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Formalites" />
+        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Formalités" />
         {vue !== null && enBase && vue.motif && <p className="rig-eg-note" role="note">{vue.motif}</p>}
         {vue !== null && enBase && vue.total >= vue.maxBordereau && (
           <p className="rig-eg-note" role="note">{`${vue.total} dossiers : RIG v2 n'admet le bordereau que pour moins de ${vue.maxBordereau} dossiers.`}</p>
@@ -260,7 +260,7 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
             { titre: 'Bordereau', champs: 3, contenu: <>
               <ZoneSaisir titre="Bordereau" nombre={enBase ? 2 : 3}>
                 <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Libelle de la liste</span>
+                  <span className="rig-saisie-champ__libelle">Libellé de la liste</span>
                   <input className="rig-saisie-champ__saisie" value={libelleListe} onChange={(e) => setLibelleListe(e.target.value)} />
                 </label>
                 {!enBase && (
@@ -273,7 +273,7 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
                 <label className="rig-saisie-champ">
                   <span className="rig-saisie-champ__libelle">Imprimante</span>
                   <select className="rig-saisie-champ__saisie" value={imprimante} onChange={(e) => setImprimante(e.target.value)}>
-                    <option>Greffe - Etage 1</option>
+                    <option>Greffe - Étage 1</option>
                     <option>Greffe - Accueil</option>
                     <option>PDF (fichier)</option>
                   </select>
@@ -286,7 +286,7 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
                 </ZoneLire>
               )}
               <div className="rig-registre-gestes rig-gestes-hauts">
-                <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={envoi} onClick={() => void preparer()}>Preparer le bordereau</button>
+                <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={envoi} onClick={() => void preparer()}>Préparer le bordereau</button>
               </div>
             </> },
           ]} />
@@ -309,9 +309,9 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
                 <th>Dossier</th>
                 <th>Type RCS</th>
                 <th>Date de radiation</th>
-                <th>Dernier depot</th>
-                <th className="rig-table__centre">Pieces</th>
-                <th>Etat</th>
+                <th>Dernier dépôt</th>
+                <th className="rig-table__centre">Pièces</th>
+                <th>État</th>
               </tr>
             </thead>
             <tbody>
@@ -325,16 +325,16 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
                     <td className="rig-table__mono">{dateCourte(ligne.radiation)}</td>
                     <td className="rig-table__mono">{ligne.dernierDepot ? dateCourte(ligne.dernierDepot) : ''}</td>
                     <td className="rig-table__centre">{ligne.pieces ?? ''}</td>
-                    <td><PointEtat teinte="orange">A archiver</PointEtat></td>
+                    <td><PointEtat teinte="orange">À archiver</PointEtat></td>
                   </tr>
                 )
               })}
               {retenues.length === 0 && (
-                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucune formalite dans cette plage de radiation.</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucune formalité dans cette plage de radiation.</td></tr>
               )}
               {retenues.length > 0 && affichees.length === 0 && (
                 <tr><td colSpan={NbColonnes} className="rig-table__vide">
-                  {`Aucune des ${retenues.length} formalites ne contient « ${filtreRapide.trim()} ».`}
+                  {`Aucune des ${retenues.length} formalités ne contient « ${filtreRapide.trim()} ».`}
                 </td></tr>
               )}
             </tbody>
@@ -347,13 +347,13 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
                           entetes: ['Dossier', 'Dénomination', 'Type RCS', 'Date de radiation', 'Dernier dépôt', 'Pièces', 'État'],
                           lignes: () => cochees.map((l) => [
                             l.dossier, l.denomination, l.type, dateCourte(l.radiation),
-                            l.dernierDepot ? dateCourte(l.dernierDepot) : '', l.pieces !== undefined ? String(l.pieces) : '', 'A archiver',
+                            l.dernierDepot ? dateCourte(l.dernierDepot) : '', l.pieces !== undefined ? String(l.pieces) : '', 'À archiver',
                           ]),
                         })} />
 
         <PiedListe>
-          <span><b>{affichees.length}</b>{affichees.length > 1 ? ' formalites affichees' : ' formalite affichee'}</span>
-          {!enBase && <span>Pieces <b>{pieces}</b></span>}
+          <span><b>{affichees.length}</b>{affichees.length > 1 ? ' formalités affichées' : ' formalité affichée'}</span>
+          {!enBase && <span>Pièces <b>{pieces}</b></span>}
         </PiedListe>
       </ListeModerne>
     </div>

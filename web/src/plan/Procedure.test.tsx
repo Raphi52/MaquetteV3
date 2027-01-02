@@ -45,7 +45,7 @@ it('Demandes garde ses zones, ses filtres et sa saisie quand on change les panne
   const filtres = screen.getByRole('button', { name: /Filtres/ })
   fireEvent.click(filtres)
   expect(liste.classList.contains('rig-lm--filtres')).toBe(true)
-  const champ = screen.getByPlaceholderText('Aller a une demande…')
+  const champ = screen.getByPlaceholderText('Aller à une demande…')
   fireEvent.change(champ, { target: { value: 'test' } })
   const lectures = pont.appels.mock.calls.length
   for (const mode of ['clair', 'sombre', 'verre', 'theme'] as const) {
@@ -59,7 +59,7 @@ it('Demandes garde ses zones, ses filtres et sa saisie quand on change les panne
   expect(pont.appels.mock.calls).toHaveLength(lectures)
   fireEvent.click(filtres)
   expect(liste.classList.contains('rig-lm--criteres-replies')).toBe(true)
-  fireEvent.click(screen.getByTitle("Revenir a l'affaire"))
+  fireEvent.click(screen.getByTitle("Revenir à l'affaire"))
   expect(plan).toHaveBeenCalledWith('retourDossier')
 })
 

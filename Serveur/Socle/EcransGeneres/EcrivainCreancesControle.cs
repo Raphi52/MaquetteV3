@@ -174,7 +174,7 @@ internal sealed class EcrivainControleCreances : IEcrivainEcran
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
 
     internal const string Valider = "Valider le contrôle", Refuser = "Refuser";
-    internal const string ParamPc = "N° de PC", ParamEtat = "Etat créance", ParamDateActe = "Date acte introductif";
+    internal const string ParamPc = "N° de PC", ParamEtat = "État créance", ParamDateActe = "Date acte introductif";
     internal const string RefuseeAuControle = "Créance refusée lors du contrôle";
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)

@@ -117,12 +117,12 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
     <div className="rig-proc__corps">
 
       <aside className="rig-criteres rig-panneau">
-        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Flux recus</Intitule>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Flux reçus</Intitule>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Mode</span>
           <select className="rig-saisie-champ__saisie" value={mode} onChange={(e) => setMode(e.target.value)}>
-            <option value="EDI">EDI (teletransmission)</option>
+            <option value="EDI">EDI (télétransmission)</option>
             <option value="TOUS">Tous les modes</option>
           </select>
         </label>
@@ -136,12 +136,12 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
         )}
 
         <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Etat du canal</Intitule>
+          <Intitule className="rig-kicker">État du canal</Intitule>
           {vue && (
             <div className="rig-alerte">
               <span className={`rig-filet-v rig-filet-v--${recus.length > 0 ? 'ok' : 'action'}`}></span>
               <span className="rig-alerte__corps" style={{ minWidth: 'max-content' }}>
-                <span className="rig-alerte__titre">{recus.length > 0 ? 'Canal au vert' : 'Aucun flux recu'}</span>{' '}
+                <span className="rig-alerte__titre">{recus.length > 0 ? 'Canal au vert' : 'Aucun flux reçu'}</span>{' '}
                 <span className="rig-alerte__detail">{vue.dernier}</span>
               </span>
             </div>
@@ -149,10 +149,10 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
         </div>
       </aside>
 
-      <ListeModerne etiquette="Teletransmissions">
-        <EnteteListe titre="Teletransmissions"
-                     synthese={vue && <>{affiches.length}{' flux · '}<b>{aNumeriser}</b>{' a numeriser · '}<b>{sansDemande}</b>{' sans demande'}</>}
-                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a un flux…',
+      <ListeModerne etiquette="Télétransmissions">
+        <EnteteListe titre="Télétransmissions"
+                     synthese={vue && <>{affiches.length}{' flux · '}<b>{aNumeriser}</b>{' à numériser · '}<b>{sansDemande}</b>{' sans demande'}</>}
+                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller à un flux…',
                                valider: () => { if (affiches.length === 1) aller(affiches[0]!) } }} />
 
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Flux" />}
@@ -172,17 +172,17 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
             <thead>
               <tr>
                 <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affiches.length === 0} />
-                <th>Emetteur</th>
+                <th>Émetteur</th>
                 <th>Mode</th>
                 <th>Demande</th>
                 <th>Numerise</th>
-                <th>Recu le</th>
+                <th>Reçu le</th>
               </tr>
             </thead>
             <tbody>
               {affichesAvecCle.map(({ f, cle }) => (
                 <tr key={cle} onClick={() => aller(f)} className={selection.estCochee(cle) ? 'rig-lm-cochee' : undefined}
-                    title={f.numDemande.length > 0 ? `Ouvrir l'affaire ${f.numDemande}` : 'Aucune affaire rattachee'}>
+                    title={f.numDemande.length > 0 ? `Ouvrir l'affaire ${f.numDemande}` : 'Aucune affaire rattachée'}>
                   <CelluleCase cochee={selection.estCochee(cle)} basculer={(plage) => selection.basculer(cle, plage)}
                                libelle={`Cocher le flux ${f.numero}`} />
                   <CelluleIdentite nom={f.nom}
@@ -210,13 +210,13 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
         <BarreSelection nombre={coches.length} vider={selection.vider}
                         actions={actionsExportCopie({
                           fichier: 'teletransmissions-selection.csv',
-                          entetes: ['N Flux', 'Emetteur', 'References', 'Mode', 'Demande', 'Numerise', 'Recu le'],
+                          entetes: ['N Flux', 'Émetteur', 'Références', 'Mode', 'Demande', 'Numerise', 'Reçu le'],
                           lignes: () => coches.map((f) => [f.numero, f.nom, f.references, f.modeLisible, f.numDemande, f.numerise ? 'oui' : 'non', f.horodatage]),
                         })} />
 
         <PiedListe aide="Clic sur un flux pour ouvrir son affaire.">
           <span><b>{affiches.length}</b>{affiches.length > 1 ? ' flux affiches' : ' flux affiche'}</span>
-          <span>A numeriser <b>{aNumeriser}</b></span>
+          <span>À numériser <b>{aNumeriser}</b></span>
           <span>Sans demande <b>{sansDemande}</b></span>
         </PiedListe>
       </ListeModerne>

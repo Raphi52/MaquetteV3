@@ -24,7 +24,7 @@ public static class ActionsXaction
     [
         new("1GDMNX", "demande du XACTION"),
         new("XRACTIO", "corriger l'action RCS"),
-        new("XREVENEM", "corriger un evenement RCS"),
+        new("XREVENEM", "corriger un évènement RCS"),
         new("XRINRCS", "corriger une inscription RCS"),
         new("XRDEMAND", "corriger la demande"),
         new("XRPASCFE", "corriger la fonction CFE"),

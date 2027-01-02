@@ -13,12 +13,12 @@ function espion() {
 }
 
 describe('corps des tuiles', () => {
-  it('« A traiter » : groupes repliables, compte = CHARGE, pastille au palier, pas de filet ; detail sur reglage', () => {
+  it('« A traiter » : groupes repliables, compte = CHARGE, pastille au palier, pas de filet ; détail sur réglage', () => {
     const { geste, gestes } = espion()
     const vue = {
       vide: false, afficherDetail: true,
       groupes: [
-        { categorie: 'Arrivees', repliee: false, charge: 41, lignes: [ligne('a1', 22, 'DAS'), ligne('a2', 19, 'DAS qualifies')] },
+        { categorie: 'Arrivées', repliee: false, charge: 41, lignes: [ligne('a1', 22, 'DAS'), ligne('a2', 19, 'DAS qualifies')] },
         { categorie: 'DCA', repliee: true, charge: 3, lignes: [] },
       ],
     }
@@ -26,7 +26,7 @@ describe('corps des tuiles', () => {
     const tetes = container.querySelectorAll('.rig-groupe-tete')
     expect(morceaux(tetes[0]!)).toEqual(['<span>', ' ', '<span>', ' ', '<span>'])
     expect(tetes[0]!.getAttribute('aria-expanded')).toBe('true')
-    expect(tetes[0]!.getAttribute('title')).toBe('Replier la categorie Arrivees')
+    expect(tetes[0]!.getAttribute('title')).toBe('Replier la catégorie Arrivées')
     expect(tetes[1]!.getAttribute('aria-expanded')).toBe('false')
     expect(tetes[1]!.querySelector('.rig-groupe-tete__chevron')!.className).toBe('rig-groupe-tete__chevron rig-groupe-tete__chevron--replie')
     expect(tetes[0]!.querySelector('.rig-groupe-tete__compte')!.textContent).toBe('41')
@@ -49,7 +49,7 @@ describe('corps des tuiles', () => {
     expect(container.querySelector('.rig-vide')!.textContent).toBe('Aucune tache en attente sur les dossiers connus.')
   })
 
-  it('Actualites : filet et type nommes, auteur — horodatage en trois morceaux, « Rediger »', () => {
+  it('Actualités : filet et type nommes, auteur — horodatage en trois morceaux, « Rédiger »', () => {
     const { geste, gestes } = espion()
     const vue = { etat: 'A jour', actifs: [{ filet: 'alerte', type: 'FRAUDE', titre: 'Alerte CNG', message: 'Signalement', auteur: 'Greffe', horodatage: '17/11 09:00' }] }
     const { container } = render(<Actualites vue={vue} geste={geste} />)
@@ -62,7 +62,7 @@ describe('corps des tuiles', () => {
     expect(gestes()).toEqual([['rediger', null]])
   })
 
-  it('Activite : filtre par agent (nom (login)), total et comptes en morceaux', () => {
+  it('Activité : filtre par agent (nom (login)), total et comptes en morceaux', () => {
     const { geste, gestes } = espion()
     const vue = {
       filtre: '', total: 12,
@@ -81,9 +81,9 @@ describe('corps des tuiles', () => {
     expect(gestes()).toEqual([['activite', 'cmartin']])
   })
 
-  it('Nouveautes : icone puis module, un seul detail deplie', () => {
+  it('Nouveautes : icône puis module, un seul détail deplie', () => {
     const { geste, gestes } = espion()
-    const n = { module: 'MENU', pictogramme: 'boussole', teinte: 'vert', action: 'Cherchez', suite: '154 procedures', detail: 'Le menu...', ouverte: true }
+    const n = { module: 'MENU', pictogramme: 'boussole', teinte: 'vert', action: 'Cherchez', suite: '154 procédures', detail: 'Le menu...', ouverte: true }
     const { container } = render(<Nouveautes nouveautes={[n, { ...n, module: 'PROFIL', ouverte: false }]} geste={geste} />)
     const [l1, l2] = [...container.querySelectorAll('.rig-nouv__ligne')]
     expect(morceaux(l1!.querySelector('.rig-nouv__module'))).toEqual(['<svg>', 'MENU'])
@@ -96,13 +96,13 @@ describe('corps des tuiles', () => {
   })
 
   const panneau: PanneauDemandesVue = {
-    ouverte: ligne('a1', 22, 'DAS a numeriser'), titreFermer: 'Reduire le widget', sansListe: false,
+    ouverte: ligne('a1', 22, 'DAS à numériser'), titreFermer: 'Réduire le widget', sansListe: false,
     demandes: [{ chrono: '004131', societe: 'BODACC', siren: '-', type: 'BODACC', recuLe: '07/08/2026', anciennete: 33, etat: 'Validee' }],
   }
   const metier: MetierVue = {
-    deploye: true, registre: 'RCS', titre: 'Arrivees', charge: 66, palierCharge: 'haut', menuOuvert: true,
-    gestes: ['Numeriser', 'Qualifier'], titreOuvrir: 'Aller vers Ecran a1', filtre: '', filtreActif: false,
-    urgents: 0, demat: 35, lignes: [ligne('a1', 22, 'DAS a numeriser'), ligne('a2', 19, 'DAS qualifies')], active: 'a1', panneau,
+    deploye: true, registre: 'RCS', titre: 'Arrivées', charge: 66, palierCharge: 'haut', menuOuvert: true,
+    gestes: ['Numériser', 'Qualifier'], titreOuvrir: 'Aller vers Écran a1', filtre: '', filtreActif: false,
+    urgents: 0, demat: 35, lignes: [ligne('a1', 22, 'DAS à numériser'), ligne('a2', 19, 'DAS qualifies')], active: 'a1', panneau,
   }
 
   it('widget METIER : en-tete, menu des gestes, recherche, compteurs, alertes, panneau des demandes', () => {
@@ -153,7 +153,7 @@ describe('corps des tuiles', () => {
     expect(ouvrir.getAttribute('title')).toBe("Choisir une alerte d'abord")
   })
 
-  it('sous un vrai compte, le panneau n\'invente pas de demandes : il renvoie a l\'ecran', () => {
+  it('sous un vrai compte, le panneau n\'invente pas de demandes : il renvoie a l\'écran', () => {
     const { geste, gestes } = espion()
     const { container } = render(<Metier id="metier-das" vue={{ ...metier, panneau: { ...panneau, demandes: [], sansListe: true } }} geste={geste} />)
     const droite = container.querySelector('.rig-metier__droite')!
@@ -164,7 +164,7 @@ describe('corps des tuiles', () => {
 
   it('« A traiter BIS » : choisir une alerte la SELECTIONNE (geste bisChoisir)', () => {
     const { geste, gestes } = espion()
-    const vue = { vide: false, active: 'a1', panneau: { ...panneau, demandes: [] }, groupes: [{ categorie: 'Arrivees', repliee: false, charge: 22, lignes: [ligne('a1', 22, 'DAS')] }] }
+    const vue = { vide: false, active: 'a1', panneau: { ...panneau, demandes: [] }, groupes: [{ categorie: 'Arrivées', repliee: false, charge: 22, lignes: [ligne('a1', 22, 'DAS')] }] }
     const { container } = render(<AlertesBis vue={vue} geste={geste} />)
     expect(morceaux(container.firstElementChild)).toEqual(['<div>', ' ', ' ', '<div>', ' '])
     expect(container.querySelector('.rig-vide')!.textContent).toBe('Aucune demande ne correspond à la recherche.')
@@ -172,12 +172,12 @@ describe('corps des tuiles', () => {
     expect(gestes()).toEqual([['bisChoisir', 'a1']])
   })
 
-  it('Reglages de « A traiter » : categories, alertes, niveau, ordre, plafond, detail', () => {
+  it('Réglages de « A traiter » : catégories, alertes, niveau, ordre, plafond, détail', () => {
     const { geste, gestes } = espion()
     const vue = {
       genre: 'alertes' as const, niveauMini: 1, tri: 'gravite', limite: 5, afficherDetail: false, mesures: [],
-      categories: [{ id: 'Arrivees', libelle: 'Arrivees', titre: 'Afficher ou masquer toutes les alertes de Arrivees', actif: true }],
-      alertes: [{ id: 'a1', libelle: 'DAS', titre: 'Mene vers Ecran', actif: false }],
+      categories: [{ id: 'Arrivées', libelle: 'Arrivées', titre: 'Afficher ou masquer toutes les alertes de Arrivées', actif: true }],
+      alertes: [{ id: 'a1', libelle: 'DAS', titre: 'Mene vers Écran', actif: false }],
     }
     const { container } = render(<Reglages vue={vue} geste={geste} />)
     const [niveau, ordre] = [...container.querySelectorAll('select')]
@@ -192,14 +192,14 @@ describe('corps des tuiles', () => {
     plafond.value = '9'
     plafond.dispatchEvent(new Event('change', { bubbles: true }))
     fireEvent.click(container.querySelectorAll('.rig-bascule')[2]!)
-    expect(gestes()).toEqual([['categorie', 'Arrivees'], ['surveiller', 'a1'], ['niveau', '3'], ['tri', 'titre'], ['limite', '9'], ['detail', null]])
+    expect(gestes()).toEqual([['categorie', 'Arrivées'], ['surveiller', 'a1'], ['niveau', '3'], ['tri', 'titre'], ['limite', '9'], ['detail', null]])
   })
 
-  it('Reglages d\'une tuile sans reglage propre : renvoie aux reglages de l\'entete', () => {
+  it('Réglages d\'une tuile sans réglage propre : renvoie aux réglages de l\'entête', () => {
     const { geste } = espion()
     const { container } = render(<Reglages vue={{ genre: 'aucun', categories: [], alertes: [], niveauMini: 0, tri: '', limite: 0, afficherDetail: false, mesures: [] }} geste={geste} />)
     expect(container.querySelector('.rig-vide')!.textContent!.replace(/\s+/g, ' ').trim())
-      .toBe("Cette tuile n'a pas de reglage propre. Pour la retirer de l'accueil, ouvrir les reglages en haut a droite.")
+      .toBe("Cette tuile n'a pas de réglage propre. Pour la retirer de l'accueil, ouvrir les réglages en haut a droite.")
   })
 
   // Les listes a choix multiples des reglages (plan-d19f5870, lot 6) : « Tout » / « Aucun » remonte le geste de la liste pour chaque
@@ -207,12 +207,12 @@ describe('corps des tuiles', () => {
   const bascule = (id: string, libelle: string, actif: boolean) => ({ id, libelle, titre: null, actif })
   const reglagesAlertes = {
     genre: 'alertes' as const, niveauMini: 1, tri: 'gravite', limite: 5, afficherDetail: false, mesures: [],
-    categories: [bascule('Arrivees', 'Arrivees', true), bascule('DCA', 'DCA', false)],
+    categories: [bascule('Arrivées', 'Arrivées', true), bascule('DCA', 'DCA', false)],
     alertes: [bascule('a1', 'DAS à numériser', false), bascule('a2', 'DAS qualifiés', true), bascule('a3', 'Dépôts des comptes', false),
       bascule('a4', 'Radiations', false)],
   }
 
-  it('Reglages : « Tout » coche chaque choix encore décoché, « Aucun » décoche les cochés, par le geste de la liste', () => {
+  it('Réglages : « Tout » coche chaque choix encore décoché, « Aucun » décoche les cochés, par le geste de la liste', () => {
     const { geste, gestes } = espion()
     const { container, rerender } = render(<Reglages vue={reglagesAlertes} geste={geste} />)
     const barres = [...container.querySelectorAll('.rig-choix-multiples')]
@@ -229,16 +229,16 @@ describe('corps des tuiles', () => {
     rerender(<Reglages vue={{ ...reglagesAlertes, categories: reglagesAlertes.categories.map((c) => ({ ...c, actif: true })) }} geste={geste} />)
     expect(tout(0).textContent).toBe('Aucun')
     fireEvent.click(tout(0))
-    expect(gestes().slice(4)).toEqual([['categorie', 'Arrivees'], ['categorie', 'DCA']])
+    expect(gestes().slice(4)).toEqual([['categorie', 'Arrivées'], ['categorie', 'DCA']])
   })
 
-  it('Reglages : le filtre des alertes ne garde que les libellés qui le contiennent, et « Tout » ne porte que sur eux', () => {
+  it('Réglages : le filtre des alertes ne garde que les libellés qui le contiennent, et « Tout » ne porte que sur eux', () => {
     const { geste, gestes } = espion()
     const { container } = render(<Reglages vue={reglagesAlertes} geste={geste} />)
     const filtre = container.querySelector<HTMLInputElement>('input[aria-label="Filtrer alertes surveillées"]')!
     fireEvent.change(filtre, { target: { value: 'das' } })
     const libelles = () => [...container.querySelectorAll('.rig-bascule')].map((b) => b.textContent!.trim())
-    expect(libelles()).toEqual(['Arrivees', 'DCA', 'DAS à numériser', 'DAS qualifiés', 'Afficher le detail sous chaque alerte'])
+    expect(libelles()).toEqual(['Arrivées', 'DCA', 'DAS à numériser', 'DAS qualifiés', 'Afficher le détail sous chaque alerte'])
     fireEvent.click(container.querySelectorAll('.rig-choix-multiples__tout')[1]!)
     expect(gestes()).toEqual([['surveiller', 'a1']])
     fireEvent.change(filtre, { target: { value: 'depot' } })
@@ -247,7 +247,7 @@ describe('corps des tuiles', () => {
     expect(libelles()).toHaveLength(7)
   })
 
-  it('Reglages de « Performance » : « Tout » sur les mesures affichées remonte « mesure »', () => {
+  it('Réglages de « Performance » : « Tout » sur les mesures affichées remonte « mesure »', () => {
     const { geste, gestes } = espion()
     const vue = {
       genre: 'performance' as const, niveauMini: 0, tri: '', limite: 0, afficherDetail: false, categories: [], alertes: [],
@@ -258,9 +258,9 @@ describe('corps des tuiles', () => {
     expect(gestes()).toEqual([['mesure', 'Hors délai']])
   })
 
-  it('Reglages : une liste d\'un seul choix n\'a pas de barre', () => {
+  it('Réglages : une liste d\'un seul choix n\'a pas de barre', () => {
     const { geste } = espion()
-    const vue = { ...reglagesAlertes, categories: [bascule('Arrivees', 'Arrivees', true)], alertes: [bascule('a1', 'DAS', false)] }
+    const vue = { ...reglagesAlertes, categories: [bascule('Arrivées', 'Arrivées', true)], alertes: [bascule('a1', 'DAS', false)] }
     const { container } = render(<Reglages vue={vue} geste={geste} />)
     expect(container.querySelector('.rig-choix-multiples')).toBeNull()
   })

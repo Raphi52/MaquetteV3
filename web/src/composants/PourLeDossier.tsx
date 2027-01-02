@@ -35,7 +35,7 @@ export function PourLeDossier({ dossier }: ProprietesPourLeDossier) {
           </label>
         )}
       <label className="rig-saisie-champ rig-saisie-champ--pleine">
-        <span className="rig-saisie-champ__libelle">Denomination</span>
+        <span className="rig-saisie-champ__libelle">Dénomination</span>
         <input className="rig-saisie-champ__saisie" value={dossier.nom} readOnly />
       </label>
       </div>

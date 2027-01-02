@@ -69,7 +69,7 @@ public static class EcritureArchivage
                                       "dossiers (VALIDER reste grisé). Rien n'est enregistré.");
 
         var (idProcessus, _, refusProcessus) = await EditionsV2.DemandeProcessusValideeAsync(geste, CodeProcessus,
-            $"Editions de bordereaux. Sélection du {recherche.Du:dd/MM/yyyy} au {recherche.Au:dd/MM/yyyy}", ct);
+            $"Éditions de bordereaux. Sélection du {recherche.Du:dd/MM/yyyy} au {recherche.Au:dd/MM/yyyy}", ct);
         if (refusProcessus is not null) return IssueGeste.Refuser($"{refusProcessus} Rien n'est enregistré.");
 
         var nomAgent = geste.Agent.NomAffiche.Length > 50 ? geste.Agent.NomAffiche[..50] : geste.Agent.NomAffiche;

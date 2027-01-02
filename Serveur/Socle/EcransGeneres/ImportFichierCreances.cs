@@ -102,7 +102,7 @@ internal static class ImportFichierCreances
             return Illisible(geste, nom, codeGreffe, e.Message);
         }
         // ArchiveFile (OPE_INTEGRER_INTEGCREANCE.cs:273-276) : rien d'importe.
-        if (ids.Count == 0) return Refuser("Aucune créance n'a pu être importée. Veuillez verifier le fichier à intégrer ou contacter AMITEL.");
+        if (ids.Count == 0) return Refuser("Aucune créance n'a pu être importée. Veuillez vérifier le fichier à intégrer ou contacter AMITEL.");
 
         var statistiques = await StatistiquesAsync(geste, Couper(nom, 80), ct);
         var message = $"{ids.Count} créance{S(ids.Count)} du fichier « {nom} » (format {lu.Type}) importée{S(ids.Count)} en attente d'intégration. " +

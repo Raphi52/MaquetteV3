@@ -33,7 +33,7 @@ public static class SignalementErreurs
         }
         catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException or OperationCanceledException)
         {
-            System.Diagnostics.Debug.WriteLine($"[supervision] erreur de l'ecran non transmise ({programme}) : {e.Message}");
+            System.Diagnostics.Debug.WriteLine($"[supervision] erreur de l'écran non transmise ({programme}) : {e.Message}");
             return null;
         }
     }

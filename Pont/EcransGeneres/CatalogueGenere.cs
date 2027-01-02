@@ -30,7 +30,7 @@ public static class CatalogueGenere
             foreach (var ecran in domaine.Ecrans())
             {
                 if (!parCode.TryAdd(ecran.Code, ecran))
-                    throw new InvalidOperationException($"{ecran.Code} est decrit deux fois (domaine {type.Name}).");
+                    throw new InvalidOperationException($"{ecran.Code} est décrit deux fois (domaine {type.Name}).");
             }
         }
 

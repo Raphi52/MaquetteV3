@@ -311,7 +311,7 @@ function FenetreAide({ lignes, fermer }: { lignes: LigneCorrespondance[]; fermer
            aria-label="Touches de cet écran" tabIndex={-1} onKeyDown={touche} onMouseDown={retenir}>
         <div className="rig-vged__aide-tete">
           <Intitule className="rig-kicker">Touches de cet écran · avec l'ancienne touche</Intitule>
-          <button type="button" className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer (Echap)"
+          <button type="button" className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer (Échap)"
                   aria-label="Fermer l'aide" onClick={fermer}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
           </button>

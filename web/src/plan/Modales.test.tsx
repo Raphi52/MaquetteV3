@@ -13,7 +13,7 @@ function geste() {
 }
 
 describe('Modales du plan de travail', () => {
-  it('Imprimer : libelle en morceaux, trois listes, exemplaires, recto-verso ; le voile ferme, le cadre non', () => {
+  it('Imprimer : libellé en morceaux, trois listes, exemplaires, recto-verso ; le voile ferme, le cadre non', () => {
     const { plan, gestes } = geste()
     const { container } = render(<Impression plan={plan} vue={{
       libelle: 'Kbis a jour', imprimantes: ['FILE1', 'FILE2'], files: ['Aucune'], papiers: ['NORMAL'],
@@ -39,10 +39,10 @@ describe('Modales du plan de travail', () => {
     expect(gestes()).toEqual([['imprimante', 'FILE2'], ['exemplaires', '3'], ['rectoVerso', null], ['fermerImpression', null]])
   })
 
-  it('Envoyer par mail : destinataire en direct, message type, Envoyer eteint sans destinataire', () => {
+  it('Envoyer par mail : destinataire en direct, message type, Envoyer éteint sans destinataire', () => {
     const { plan, gestes } = geste()
     const { container } = render(<EnvoiMail plan={plan} vue={{
-      libelle: 'Kbis a jour', destinataires: ['a@exemple.fr'], messages: ['Transmission de piece', 'Convocation'],
+      libelle: 'Kbis a jour', destinataires: ['a@exemple.fr'], messages: ['Transmission de pièce', 'Convocation'],
       message: 0, corps: 'Madame, Monsieur', destinataire: '', peutEnvoyer: false,
     }} />)
     const cadre = container.querySelector('.rig-impression')!
@@ -73,7 +73,7 @@ describe('Modales du plan de travail', () => {
   })
 
   // Lot 39 du plan-9ec7f16d : le courrier vide ne demande que ses cases, cochees au depart comme dans RIG v2.
-  it('Écrire un courrier vide : quatre cases, ni destinataire ni canal ; une case decochee part au C#', () => {
+  it('Écrire un courrier vide : quatre cases, ni destinataire ni canal ; une case décochée part au C#', () => {
     const { plan, gestes } = geste()
     const { container } = render(<EcritureCourrier plan={plan} vue={{
       numero: 1, libelle: 'Courrier vide', dossier: '2026B00914 GRILLE CONSEIL', libre: false, destinataire: '', adresse: '', texte: '', canal: 'courrier', courriel: '', modeleCourriel: '', modelesCourriel: [],
@@ -106,7 +106,7 @@ describe('Modales du plan de travail', () => {
 
   // Lot 24 du plan-78e3a1ea (TRA-013) : la fenetre « Écrire » d'un courrier de la barre, avant de l'ecrire -- destinataire, adresse, canal ;
   // le courriel ne montre son adresse et son modele que choisi ; « Écrire » part au C#, le voile ferme.
-  it('Écrire un courrier : destinataire et adresse de la page, canal courrier puis courriel (adresse, modele), Écrire', () => {
+  it('Écrire un courrier : destinataire et adresse de la page, canal courrier puis courriel (adresse, modèle), Écrire', () => {
     const { plan, gestes } = geste()
     const vue = {
       numero: 1, libelle: 'Courrier Divers RCS', dossier: '2026B00914 GRILLE CONSEIL', libre: false, destinataire: 'GRILLE CONSEIL',
@@ -147,12 +147,12 @@ describe('Modales du plan de travail', () => {
     expect(gestes()).toEqual([['courrierTexte', 'Ligne une'], ['courrierDestinataire', 'Maître X']])
   })
 
-  it('Nouvel element : la cible, une tuile par nature avec son icone, Annuler', () => {
+  it('Nouvel élément : la cible, une tuile par nature avec son icône, Annuler', () => {
     const { plan, gestes } = geste()
     const { container } = render(<Nouveau plan={plan} vue={{
       cible: 'Dossier RCS', natures: [{ code: 'dossier', titre: 'Nouveau dossier', extension: '' }, { code: 'pdf', titre: 'Document PDF', extension: 'PDF' }],
     }} />)
-    expect(morceaux(container.querySelector('.rig-kicker')!)).toEqual(['<img>', 'Nouvel element dans « ', 'Dossier RCS', ' »'])
+    expect(morceaux(container.querySelector('.rig-kicker')!)).toEqual(['<img>', 'Nouvel élément dans « ', 'Dossier RCS', ' »'])
     const [dossierN, pdf] = container.querySelectorAll('.rig-tuile-nature')
     expect(morceaux(dossierN!)).toEqual(['<svg>', ' ', '<span>'])
     expect(morceaux(pdf!)).toEqual(['<svg>', ' ', '<span>', '<span>'])
@@ -163,11 +163,11 @@ describe('Modales du plan de travail', () => {
   })
 
   // Les vues du menu, comme Pont/PlanTravail.cs (VueMenuNoeud) les rend.
-  const dossier = { titre: 'Depot n A2024/038654', x: 300, y: 400.5, estPiece: false, pieces: 2, copie: 'A2024/038654', copieNumero: true }
+  const dossier = { titre: 'Dépôt n A2024/038654', x: 300, y: 400.5, estPiece: false, pieces: 2, copie: 'A2024/038654', copieNumero: true }
   const piece = { titre: 'Kbis a jour', x: 1, y: 1, estPiece: true, pieces: 0, copie: 'Kbis a jour', copieNumero: false }
   const items = (c: Element) => [...c.querySelectorAll('.rig-ctx button')].map((b) => b.textContent)
 
-  it('Menu du clic droit : pose sous le pointeur ; un dossier s\'imprime et s\'envoie ENTIER, ses pieces annoncees', () => {
+  it('Menu du clic droit : pose sous le pointeur ; un dossier s\'imprime et s\'envoie ENTIER, ses pièces annoncees', () => {
     const { plan, gestes } = geste()
     const { container } = render(<MenuNoeud plan={plan} vue={dossier} />)
     const menu = container.querySelector('.rig-ctx') as HTMLElement
@@ -181,7 +181,7 @@ describe('Modales du plan de travail', () => {
     expect(gestes()).toEqual([['menuImprimer', null], ['menuEnvoyer', null]])
   })
 
-  it('une piece s\'ouvre dans une fenetre, s\'imprime, s\'envoie, se copie par son libelle ; pas d\'operation de dossier', () => {
+  it('une pièce s\'ouvre dans une fenêtre, s\'imprime, s\'envoie, se copie par son libellé ; pas d\'opération de dossier', () => {
     const { plan, gestes } = geste()
     const { container } = render(<MenuNoeud plan={plan} vue={piece} />)
     expect(items(container)).toEqual(['Ouvrir dans une fenêtre', 'Imprimer', 'Envoyer par mail', 'Copier le libellé', 'Renommer', 'Dupliquer', 'Supprimer'])
@@ -191,7 +191,7 @@ describe('Modales du plan de travail', () => {
     expect(gestes()).toEqual([['menuFenetre', null], ['fermerMenu', null], ['menuSupprimer', null]])
   })
 
-  it('une piece du greffe : les gestes qu\'elle n\'a pas sont grises, leur raison dans l\'info-bulle', () => {
+  it('une pièce du greffe : les gestes qu\'elle n\'a pas sont grisés, leur raison dans l\'info-bulle', () => {
     const { plan, gestes } = geste()
     const { container } = render(<MenuNoeud plan={plan} vue={{ ...piece, refus: { imprimer: 'Pas encore branchée', detacher: null, sauvegarder: null, envoiMail: 'Pas encore branché' } }} />)
     const [fenetre, imprimer, envoyer] = container.querySelectorAll<HTMLButtonElement>('.rig-ctx button')
@@ -202,7 +202,7 @@ describe('Modales du plan de travail', () => {
     expect(gestes()).toEqual([['menuFenetre', null]])
   })
 
-  it('ouvert pres du bord (carte du bas), le menu remonte et recule pour rester entier dans la fenetre', () => {
+  it('ouvert pres du bord (carte du bas), le menu remonte et recule pour rester entier dans la fenêtre', () => {
     // jsdom ne mesure rien : le menu fait ici 180 x 300 px, la fenetre 1024 x 768.
     const mesure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
       .mockReturnValue({ width: 180, height: 300, x: 0, y: 0, top: 0, left: 0, right: 180, bottom: 300, toJSON: () => ({}) })
@@ -213,11 +213,11 @@ describe('Modales du plan de travail', () => {
     mesure.mockRestore()
   })
 
-  it('une fiche ou un dossier vide : rien a imprimer ni a envoyer ; un dossier d\'une piece le dit au singulier', () => {
+  it('une fiche ou un dossier vide : rien à imprimer ni à envoyer ; un dossier d\'une pièce le dit au singulier', () => {
     const { plan } = geste()
-    const { container, rerender } = render(<MenuNoeud plan={plan} vue={{ ...dossier, titre: 'Informations des depots', pieces: 0, copie: 'Informations des depots', copieNumero: false }} />)
+    const { container, rerender } = render(<MenuNoeud plan={plan} vue={{ ...dossier, titre: 'Informations des dépôts', pieces: 0, copie: 'Informations des dépôts', copieNumero: false }} />)
     expect(items(container)).toEqual(['Copier le libellé', 'Renommer', 'Nouvel élément ici…', 'Tout déplier', 'Tout replier', 'Dupliquer', 'Supprimer'])
-    rerender(<MenuNoeud plan={plan} vue={{ ...dossier, titre: 'Depot n 2024/0141', pieces: 1, copie: '2024/0141' }} />)
+    rerender(<MenuNoeud plan={plan} vue={{ ...dossier, titre: 'Dépôt n 2024/0141', pieces: 1, copie: '2024/0141' }} />)
     expect(items(container).slice(0, 3)).toEqual(['Imprimer (1 pièce)', 'Envoyer par mail (1 pièce)', 'Copier le n° 2024/0141'])
   })
 
@@ -253,7 +253,7 @@ describe('Modales du plan de travail : des panneaux, dans les jetons du panneau'
     return [
       render(<Impression plan={plan} vue={{ libelle: 'Kbis a jour', imprimantes: ['FILE1'], files: ['Aucune'], papiers: ['NORMAL'],
         imprimante: 'FILE1', file: 'Aucune', papier: 'NORMAL', exemplaires: 1, rectoVerso: true }} />).container,
-      render(<EnvoiMail plan={plan} vue={{ libelle: 'Kbis a jour', destinataires: [], messages: ['Transmission de piece'], message: 0,
+      render(<EnvoiMail plan={plan} vue={{ libelle: 'Kbis a jour', destinataires: [], messages: ['Transmission de pièce'], message: 0,
         corps: 'Madame, Monsieur', destinataire: '', peutEnvoyer: false }} />).container,
       render(<Nouveau plan={plan} vue={{ cible: 'Dossier RCS', natures: [{ code: 'pdf', titre: 'Document PDF', extension: 'PDF' }] }} />).container,
       render(<MenuNoeud plan={plan} vue={{ titre: 'Kbis a jour', x: 1, y: 1, estPiece: true, pieces: 0, copie: 'Kbis a jour', copieNumero: false }} />).container,
@@ -273,7 +273,7 @@ describe('Modales du plan de travail : des panneaux, dans les jetons du panneau'
     }
   })
 
-  it('jumeau : une fenetre sans panneau garde le fond opaque de la page ; dans un panneau, il serait vu', () => {
+  it('jumeau : une fenêtre sans panneau garde le fond opaque de la page ; dans un panneau, il serait vu', () => {
     const { container } = render(<div className="rig-voile rig-voile--haut"><div className="rig-impression"></div></div>)
     const boite = container.querySelector('.rig-impression')!
     expect(auRepos(boite, regles).map((r) => r.declarations).join(';')).toContain('background: var(--rig-fond)')
@@ -285,7 +285,7 @@ describe('Modales du plan de travail : des panneaux, dans les jetons du panneau'
     expect(horsDuPanneau(menu, [{ selecteur: '.rig-ctx__item--danger:hover', declarations: 'color: #F04438' }], permis)).toHaveLength(1)
   })
 
-  it('une fenetre flotte sur le dossier, pas sur la peinture : sa part de surface va a mi-chemin du plein (Verre 75 %), tiree des jetons', () => {
+  it('une fenêtre flotte sur le dossier, pas sur la peinture : sa part de surface va a mi-chemin du plein (Verre 75 %), tirée des jetons', () => {
     // En Verre (50 %), le blanc du Kbis passait sous les libelles de l'impression (abysses, capture du 19/12/2026).
     for (const c of fenetres()) {
       const cadre = c.querySelector('.rig-panneau')!

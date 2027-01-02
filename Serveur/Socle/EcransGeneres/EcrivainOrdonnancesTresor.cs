@@ -92,7 +92,7 @@ internal sealed class EcrivainOrdonnancesTresor : IEcrivainEcran
             if (!pc.Comptabilisees)
             { erreurs.Add(IssueGeste.Ligne(cle, "Une ou plusieurs écritures de cette procédure n'ont pas été comptabilisées.")); continue; }
             if (pc.Solde > 0)
-            { erreurs.Add(IssueGeste.Ligne(cle, "Cette procédure est créditrice pour le TPG. Il peut s'agir d'une anomalie. Edition bloquée.")); continue; }
+            { erreurs.Add(IssueGeste.Ligne(cle, "Cette procédure est créditrice pour le TPG. Il peut s'agir d'une anomalie. Édition bloquée.")); continue; }
             if (simplifiee && await AutrePayeurAsync(geste, pc.Client, ct) is { } autre)
             { erreurs.Add(IssueGeste.Ligne(cle, autre)); continue; }
             if (globale && await DemandeEnCoursAsync(geste, pc.Client, ct) is { } enCours)
@@ -449,7 +449,7 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
         // 3 - Libération des numéros (:1218-1270), dans l'année du rôle (« Left(strRoleComplet, 4) »).
         var annee = int.TryParse(o.Role.AsSpan(0, Math.Min(4, o.Role.Length)), NumberStyles.None, CultureInfo.InvariantCulture, out var a) ? a : geste.Maintenant.Year;
         if (o.Repertoire is { } rep && await RendreAsync(geste, "JGAFF", rep, annee, motif, ct) is { } r1)
-            return $"Une erreur est survenue lors de la libération du n° de repertoire de l'instance {o.Role} ({r1}) : rien n'est modifié.";
+            return $"Une erreur est survenue lors de la libération du n° de répertoire de l'instance {o.Role} ({r1}) : rien n'est modifié.";
         if (o.NumeroDecision is { } dec && o.TypeNumeroDecision is { } typeDec && await RendreAsync(geste, typeDec, dec, annee, motif, ct) is { } r2)
             return $"Une erreur est survenue lors de la libération du n° de décision judiciaire liée à l'instance {o.Role} ({r2}) : rien n'est modifié.";
         if (o.TypeRole is { } typeRole && await RendreAsync(geste, typeRole, o.Role, annee, motif, ct) is { } r3)

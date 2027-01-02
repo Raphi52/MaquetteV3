@@ -133,7 +133,7 @@ public sealed partial class SessionPlanTravail
         return DocumentsDesPieces.GetValueOrDefault(greffe + "|" + n.Cle)?.Etat switch
         {
             EtatDocument.Base => EnLecture,
-            EtatDocument.VidiGed => new("absent", "Pièce numérisée non reprise", "Son fichier n'est pas encore dans la GED de RIG V3 : il a été numérisé par RIG v2 et n'a pas été repris (RigV3.Transfert pieces)."),
+            EtatDocument.VidiGed => new("absent", "Pièce numérisée non reprise", "Son fichier n'est pas encore dans la GED de RIG V3 : il a été numérisé par RIG v2 et n'a pas été repris (RigV3.Transfert pièces)."),
             EtatDocument.NonNumerise => new("absent", "Pièce pas encore numérisée", "La base du greffe n'a aucun document pour cette pièce."),
             EtatDocument.NonNumerisable => new("absent", "Pièce sans document", "Le greffe l'a déclarée non numérisable."),
             EtatDocument.Web => new("web", "Annonce publiée au BODACC", "Elle se lit sur le site du BODACC.", Bouton: "Ouvrir l'annonce"),

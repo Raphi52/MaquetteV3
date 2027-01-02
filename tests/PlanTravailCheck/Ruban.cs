@@ -23,14 +23,14 @@ internal static partial class Programme
 
         // --- Une rubrique, puis une piece : la couleur de l'onglet est celle du classeur.
         Faire("arbreDeplier");
-        const string rubrique = "Depots d'actes";
+        const string rubrique = "Dépôts d'actes";
         Faire("arbreRubrique", Id(rubrique));
         var teinte = Ligne(D().Arbre, rubrique)!.Groupe;
         Exiger(D().Ruban.SurElement && Element() is { Genre: "rubrique", Titre: rubrique } r && r.Groupe == teinte && teinte > 0
                && r.Pieces == Ligne(D().Arbre, rubrique)!.Compte && r.Pieces > 0 && r.Id == Id(rubrique),
             $"ruban : toucher une rubrique ouvre son onglet, a sa teinte ({teinte}), avec ses pieces ({Element()?.Pieces})");
         Faire("elementAgir", "imprimer");
-        Exiger(s.Vue().Impression?.Libelle == $"{rubrique} ({Element()!.Pieces} pieces)", $"ruban : « Imprimer » porte la rubrique entiere (lu : {s.Vue().Impression?.Libelle})");
+        Exiger(s.Vue().Impression?.Libelle == $"{rubrique} ({Element()!.Pieces} pièces)", $"ruban : « Imprimer » porte la rubrique entiere (lu : {s.Vue().Impression?.Libelle})");
         Faire("fermerImpression");
 
         // --- « Tout deplier » ouvre aussi les sous-dossiers replies ; faux avant : ils gardaient leur propre repli.

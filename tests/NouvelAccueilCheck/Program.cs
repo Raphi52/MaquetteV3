@@ -43,8 +43,8 @@ Exiger(CibleDe(236) == "PROC_DAS" && CibleDe(37) == "PROC_VNOTIF" && CibleDe(59)
 
 // Les alertes que RIG v2 ouvre dans la liste des demandes (DESCRIPTION_ALERTE.DESCALRT_PROCESSUS vide, lu le 23/12/2026 : 243, 282, 217, 33, et 287 pour
 // les regularisations d'occultation) y menent ; les deux « en reclamations » a creer sont une part de la 33. La 190 ouvre ACTREJ_CMDWEB.
-string[] auxDemandes = ["DAS : Formalites IMR a numeriser", "Formalites d'occultation d'adresse", "Regularisations", "Regularisations d'occultation d'adresse",
-                        "En reclamations > 15 jours", "Notifications en reclamations > 15 jours", "DAS en reclamations > 15 jours"];
+string[] auxDemandes = ["DAS : Formalités IMR à numériser", "Formalités d'occultation d'adresse", "Régularisations", "Régularisations d'occultation d'adresse",
+                        "En réclamations > 15 jours", "Notifications en réclamations > 15 jours", "DAS en réclamations > 15 jours"];
 var ailleurs = auxDemandes.Select(titre => types.Single(t => t.Titre == titre)).Where(t => t.Cible != "PROC_DEMANDE").Select(t => $"{t.Titre} -> {t.Cible}").ToArray();
 Exiger(ailleurs.Length == 0, $"une alerte que RIG v2 ouvre dans la liste des demandes mene aux demandes ({string.Join(" ; ", ailleurs)})");
 Exiger(CibleDe(190) == "PROC_ACTREJ_CMD_WEB", $"les commandes web en attente de numerisation menent aux actes web non transmis ({CibleDe(190)})");
@@ -197,7 +197,7 @@ try
         $"les taches : les demandes en cours de l'agent, et de lui seul ({l.Taches.Total})");
     Exiger(l.Delais!.Lignes[0] is { Nom: "TRANSNORD SA", Repere: "+4 j", Gravite: 3, Numero: "004151" } && l.Delais.Lignes.Count(x => x.Gravite == 3) == JeuDemo.DemandesHorsDelai().Length && l.Delais.Total == JeuDemo.Demandes.Count(d => d.EnCours),
         $"les delais : le plus en retard d'abord, autant de retards que l'accueil en compte ({l.Delais.Total} demandes)");
-    Exiger(l.Audiences is { Total: 0 } au && au.Lignes.Length == 3 && au.Lignes[0] is { Nom: "Procedure collective", Detail: "9 h, 1re chambre, 14 affaires", Repere: "15 sept.", Heure: null },
+    Exiger(l.Audiences is { Total: 0 } au && au.Lignes.Length == 3 && au.Lignes[0] is { Nom: "Procédure collective", Detail: "9 h, 1re chambre, 14 affaires", Repere: "15 sept.", Heure: null },
         "les audiences : aucune aujourd'hui, la prochaine avec sa date, son heure et ses affaires");
     Exiger(l.Ordonnances!.Total == l.Ordonnances.Lignes.Length && l.Ordonnances.Total > 0 && l.Ordonnances.Lignes.All(x => x.Detail.Length > 0 && !x.Detail.StartsWith("Rôle", StringComparison.Ordinal)), $"les ordonnances a signer, chacune avec son objet ({l.Ordonnances.Total})");
     Exiger(l.Collegues!.Lignes.Length > 0 && l.Collegues.Lignes.All(x => x.Detail != JeuDemo.Comptes[0].Signature && x.Numero is not null), $"les dossiers tenus par un AUTRE agent, jamais les siens ({l.Collegues.Total})");

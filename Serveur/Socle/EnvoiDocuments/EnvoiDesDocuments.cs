@@ -253,7 +253,7 @@ public sealed class EnvoiDesDocuments(ServiceCourriels courriels, OptionsCourrie
             {
                 erreurs += groupe.Count();
                 messages.Add($"Courriel pour {groupe.First().A} non traité : {ex.Message}");
-                journal.LogError(ex, "Envoi des documents du greffe {Greffe} : un groupe de la file n'est pas traite ({Cause}).", greffe, ex.Message);
+                journal.LogError(ex, "Envoi des documents du greffe {Greffe} : un groupe de la file n'est pas traité ({Cause}).", greffe, ex.Message);
             }
         }
         return new PassageEnvoi(relances, groupes, envoyes, erreurs, [.. messages]);

@@ -1246,7 +1246,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         if (attentes.Count > 1) return (null, $"Il n'y a plusieurs changements de juges commissaires en attente pour la décision judiciaire {role}");
         var a = attentes[0];
         if (a.Signe is { } signe)
-            return (null, $"Le changement de juge commissaire en attente pour la décision judiciaire {role} à déjà été traité le {signe.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)}");
+            return (null, $"Le changement de juge commissaire en attente pour la décision judiciaire {role} a déjà été traité le {signe.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)}");
         string? rolePc = null;
         if (a.Pc is { } idPc)
             await using (var r = await geste.LireAsync("SELECT NumeroProcedure AS PRCLL_NUM_PC FROM pcol.ProcedureCollective WHERE Id = @p", ct, new SqlParameter("@p", idPc)))

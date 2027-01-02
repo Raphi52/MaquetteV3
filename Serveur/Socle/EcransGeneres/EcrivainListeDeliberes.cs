@@ -32,7 +32,7 @@ internal sealed class EcrivainListeDeliberes : IEcrivainEcran
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
 
     /// <summary>Les gestes du descripteur (Surveiller.cs), au mot pres (frmListeDelibere.cs:53, :61).</summary>
-    internal const string Editer = "Editer le résultat", Repousses = "Délibérés repoussés non rendus";
+    internal const string Editer = "Éditer le résultat", Repousses = "Délibérés repoussés non rendus";
 
     /// <summary>
     /// Les colonnes du tableau, dans l'ordre de la grille de RIG v2 (frmListeDelibere.Designer.cs:120-205) : numLigne n'a pas de titre
@@ -41,7 +41,7 @@ internal sealed class EcrivainListeDeliberes : IEcrivainEcran
     internal static readonly string[] Entetes =
         ["", "N° Role", "N° Joint", "NomAffaire", "Date Délib", "Code Plum.", "Durée Delib", "Type DJ prévue", "Date prev.", "Juge", "Localisation"];
 
-    internal const string SansLigne = "« Editer le résultat » n'est actif qu'avec au moins un délibéré à l'écran : RIG v2 le grise sans résultat.";
+    internal const string SansLigne = "« Éditer le résultat » n'est actif qu'avec au moins un délibéré à l'écran : RIG v2 le grise sans résultat.";
     internal const string ClasseurNonRepris =
         "« Délibérés repoussés non rendus » ouvre un classeur Excel sur le poste (EXECUTE_EXCEL de RIG v2) : RIG v3 ne produit pas de classeur, rien n'est édité.";
     internal const string LigneDisparue = "Une affaire de la liste n'est plus dans la base du greffe : relancez la recherche.";

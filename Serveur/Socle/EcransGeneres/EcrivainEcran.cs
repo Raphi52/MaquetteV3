@@ -308,14 +308,14 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     public async Task<int> InsererAsync(string table, string colonneId, IReadOnlyDictionary<string, object?> valeurs, CancellationToken ct)
     {
         if (!TableEcrite().IsMatch(table) || !Identifiant().IsMatch(colonneId) || valeurs.Keys.Any(c => !Identifiant().IsMatch(c)))
-            throw new InvalidOperationException($"Geste refuse par le socle : insertion illisible dans « {table} » ({colonneId}, {string.Join(", ", valeurs.Keys)}).");
+            throw new InvalidOperationException($"Geste refusé par le socle : insertion illisible dans « {table} » ({colonneId}, {string.Join(", ", valeurs.Keys)}).");
         ArreterSiVerification();
         if (Echanges.DepotsDemat.De(table) is { } vue) return await InsererDepotAsync(vue, valeurs, ct);
         await using (var lu = await LireAsync("SELECT COLUMNPROPERTY(OBJECT_ID(@t), @c, 'IsIdentity')", ct,
                          new SqlParameter("@t", table), new SqlParameter("@c", colonneId)))
         {
             if (!await lu.ReadAsync(ct) || lu.IsDBNull(0))
-                throw new InvalidOperationException($"Geste refuse par le socle : la colonne {table}.{colonneId} n'existe pas dans la base du greffe.");
+                throw new InvalidOperationException($"Geste refusé par le socle : la colonne {table}.{colonneId} n'existe pas dans la base du greffe.");
             if (lu.GetInt32(0) == 1)
             {
                 await lu.CloseAsync();
@@ -331,7 +331,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
             return donnee;
         }
         if (!AncienneTable().IsMatch(table))
-            throw new InvalidOperationException($"Geste refuse par le socle : {table}.{colonneId} n'est pas une colonne IDENTITY ; MAX + 1 redonnerait le numero d'une ligne supprimee (regles.md R13).");
+            throw new InvalidOperationException($"Geste refusé par le socle : {table}.{colonneId} n'est pas une colonne IDENTITY ; MAX + 1 redonnerait le numéro d'une ligne supprimée (regles.md R13).");
         int id;
         await using (var max = await LireAsync($"SELECT ISNULL(MAX({colonneId}), 0) + 1 FROM {table} WITH (UPDLOCK, HOLDLOCK)", ct))
         {
@@ -415,7 +415,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     public async Task RangerSupprimeeAsync(string table, int id, CancellationToken ct)
     {
         ArreterSiVerification();
-        if (table is not ("pcol.Audience" or "edi.Edition" or "rcs.Depot" or "rcs.ActeDepose") && !SuretesRcs.TablesSupprimees.Contains(table) && !SuppressionEnCascade.TablesRangees.Contains(table)) throw new InvalidOperationException($"Aucune ligne supprimee ne se range pour {table}.");
+        if (table is not ("pcol.Audience" or "edi.Edition" or "rcs.Depot" or "rcs.ActeDepose") && !SuretesRcs.TablesSupprimees.Contains(table) && !SuppressionEnCascade.TablesRangees.Contains(table)) throw new InvalidOperationException($"Aucune ligne supprimée ne se range pour {table}.");
         await using var ranger = new SqlCommand($"""
             INSERT INTO soc.LigneSupprimee (TableV3, IdLigne, Contenu, SupprimeePar, SupprimeeLe)
             SELECT @t, a.Id, (SELECT x.* FROM {table} AS x WHERE x.Id = a.Id FOR JSON PATH, WITHOUT_ARRAY_WRAPPER), @par, @le FROM {table} AS a WHERE a.Id = @id
@@ -513,10 +513,10 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
         {
             lire.Parameters.Add(new SqlParameter("@id", System.Data.SqlDbType.Int) { Value = idCompte });
             await using var r = await lire.ExecuteReaderAsync(ct);
-            if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Geste refuse par le socle : le compte {idCompte} n'existe pas dans la base du greffe.");
+            if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Geste refusé par le socle : le compte {idCompte} n'existe pas dans la base du greffe.");
             compte = r.GetString(0);
             if (!Agent.EstAmitel && (r.GetBoolean(1) || r.GetBoolean(2)))
-                throw new InvalidOperationException($"Geste refuse par le socle : le compte {compte} n'est pas gerable par {Agent.CompteWindows}.");
+                throw new InvalidOperationException($"Geste refusé par le socle : le compte {compte} n'est pas gérable par {Agent.CompteWindows}.");
         }
         var comptabilite = new List<string>();
         foreach (var m in menus)
@@ -525,11 +525,11 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
             {
                 lire.Parameters.Add(new SqlParameter("@f", System.Data.SqlDbType.NVarChar, 40) { Value = m.Fonction });
                 await using var r = await lire.ExecuteReaderAsync(ct);
-                if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Geste refuse par le socle : la fonction {m.Fonction} n'existe pas (soc.Fonction).");
+                if (!await r.ReadAsync(ct)) throw new InvalidOperationException($"Geste refusé par le socle : la fonction {m.Fonction} n'existe pas (soc.Fonction).");
                 if (RepriseDroits.EstFonctionVb6(r.GetString(0)))
-                    throw new InvalidOperationException($"Geste refuse par le socle : {m.Fonction} est une fonction de l'ancien systeme, aucun menu de comptabilite ne la donne.");
+                    throw new InvalidOperationException($"Geste refusé par le socle : {m.Fonction} est une fonction de l'ancien système, aucun menu de comptabilité ne la donne.");
                 if (!Agent.Voit(r.GetBoolean(2), r.GetBoolean(3)))
-                    throw new InvalidOperationException($"Geste refuse par le socle : la fonction {m.Fonction} n'est pas attribuable par {Agent.CompteWindows}.");
+                    throw new InvalidOperationException($"Geste refusé par le socle : la fonction {m.Fonction} n'est pas attribuable par {Agent.CompteWindows}.");
                 if (r.GetBoolean(1)) comptabilite.Add(m.Fonction);
             }
             await using (var ecrire = new SqlCommand(m.Ajouter
@@ -543,7 +543,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
                 ecrire.Parameters.Add(new SqlParameter("@f", System.Data.SqlDbType.NVarChar, 40) { Value = m.Fonction });
                 ecrire.Parameters.Add(new SqlParameter("@d", System.Data.SqlDbType.NVarChar, 80) { Value = m.Detail.Length > 80 ? m.Detail[..80] : m.Detail });
                 if (await ecrire.ExecuteNonQueryAsync(ct) != 1)
-                    throw new InvalidOperationException($"Geste refuse par le socle : le compte {compte} {(m.Ajouter ? "a deja" : "n'a pas")} le droit direct « {m.Fonction} ».");
+                    throw new InvalidOperationException($"Geste refusé par le socle : le compte {compte} {(m.Ajouter ? "a déjà" : "n'a pas")} le droit direct « {m.Fonction} ».");
             }
             var role = $"menu {m.Fonction}";
             await JournalGestes.EcrireDroitAsync(Base, Transaction, Agent, ecran, idCompte, compte, role.Length > 40 ? role[..40] : role, m.Ajouter, ct);
@@ -570,13 +570,13 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     public static void ExigerEcritureV2(string sql)
     {
         if (MotDeStructure().IsMatch(sql))
-            throw new InvalidOperationException($"Geste refuse par le socle : une ecriture ne change pas la structure de la base (« {Couper(sql)} »).");
+            throw new InvalidOperationException($"Geste refusé par le socle : une écriture ne change pas la structure de la base (« {Couper(sql)} »).");
         var cibles = Cible().Matches(sql).Select(m => m.Groups["table"].Value.Replace("[", "").Replace("]", "")).ToList();
         if (cibles.Count == 0)
-            throw new InvalidOperationException($"Geste refuse par le socle : aucune table ecrite reconnue (INSERT INTO, UPDATE, DELETE FROM, MERGE INTO) dans « {Couper(sql)} ».");
+            throw new InvalidOperationException($"Geste refusé par le socle : aucune table écrite reconnue (INSERT INTO, UPDATE, DELETE FROM, MERGE INTO) dans « {Couper(sql)} ».");
         var interdites = cibles.Where(t => !SchemasEcrits.Any(s => t.StartsWith(s + ".", StringComparison.OrdinalIgnoreCase))).ToList();
         if (interdites.Count > 0)
-            throw new InvalidOperationException($"Geste refuse par le socle : un ecran genere n'ecrit que {string.Join(", ", SchemasEcrits.Select(s => s + ".*"))} de la base du greffe (ecrit : {string.Join(", ", interdites)}).");
+            throw new InvalidOperationException($"Geste refusé par le socle : un écran généré n'écrit que {string.Join(", ", SchemasEcrits.Select(s => s + ".*"))} de la base du greffe (écrit : {string.Join(", ", interdites)}).");
     }
 
     [GeneratedRegex(@"^(v2|rec|commun|ref|rcs|pcol|doc|fac|edi)\.[A-Za-z0-9_]+$", RegexOptions.CultureInvariant)]
@@ -621,10 +621,10 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
                      .OrderBy(t => t.FullName, StringComparer.Ordinal))
         {
             var ecrivain = (IEcrivainEcran)(Activator.CreateInstance(type, nonPublic: true)
-                ?? throw new InvalidOperationException($"Ecrivain {type.FullName} : impossible de le creer."));
+                ?? throw new InvalidOperationException($"Écrivain {type.FullName} : impossible de le créer."));
             if (!parProcedure.TryAdd(ecrivain.Procedure, ecrivain))
                 throw new InvalidOperationException(
-                    $"Procedure {ecrivain.Procedure} ecrite par deux ecrivains : {parProcedure[ecrivain.Procedure].GetType().FullName} et {type.FullName}.");
+                    $"Procédure {ecrivain.Procedure} écrite par deux écrivains : {parProcedure[ecrivain.Procedure].GetType().FullName} et {type.FullName}.");
         }
         return new EcrivainsEcrans(parProcedure);
     }
@@ -703,11 +703,11 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
             if (issue is IssueGeste.Fait fait)
             {
                 if (fait.Traces.Length == 0)
-                    throw new InvalidOperationException($"Ecrivain {auteur} : un geste ecrit sans trace au journal des gestes (mode d'emploi, point 5).");
+                    throw new InvalidOperationException($"Écrivain {auteur} : un geste écrit sans trace au journal des gestes (mode d'emploi, point 5).");
                 foreach (var t in fait.Traces)
                 {
                     if (!JournalGestes.Verbes.ContainsKey(t.Verbe))
-                        throw new InvalidOperationException($"Ecrivain {auteur} : verbe « {t.Verbe} » absent du journal des gestes ({string.Join(", ", JournalGestes.Verbes.Keys)}).");
+                        throw new InvalidOperationException($"Écrivain {auteur} : verbe « {t.Verbe} » absent du journal des gestes ({string.Join(", ", JournalGestes.Verbes.Keys)}).");
                     await JournalGestes.EcrireAsync(baseGreffe, tx, agent, ecran, t.Famille, t.Objet, t.IdObjet, t.Verbe, t.Avant, t.Apres, ct);
                 }
             }
@@ -745,7 +745,7 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
                 return new ResultatGeste(false, r.Motif) { Erreurs = r.Erreurs, Propositions = r.Propositions, Remplacements = r.Remplacements };
             default:
                 await tx.RollbackAsync(CancellationToken.None);
-                throw new InvalidOperationException($"Ecrivain {auteur} : issue inconnue {issue.GetType().Name}.");
+                throw new InvalidOperationException($"Écrivain {auteur} : issue inconnue {issue.GetType().Name}.");
         }
     }
 
@@ -769,7 +769,7 @@ public sealed class EcrivainsEcrans(IReadOnlyDictionary<string, IEcrivainEcran> 
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            Journal?.LogError(e, "Geste enregistre par {Ecrivain}, mais ses editions {Editions} n'ont pas pu dire si elles s'ouvrent : « Visualiser » n'y est pas offert.",
+            Journal?.LogError(e, "Geste enregistre par {Ecrivain}, mais ses éditions {Editions} n'ont pas pu dire si elles s'ouvrent : « Visualiser » n'y est pas offert.",
                 auteur, string.Join(", ", editions.Select(x => x.IdEdition)));
             return editions;
         }

@@ -73,7 +73,7 @@ function dansUneLigne(cellules: ReactNode, surClic = vi.fn(), surDouble = vi.fn(
 }
 
 describe('ListeModerne', () => {
-  it('le cadre : la colonne des resultats en carte de surface, nommee', () => {
+  it('le cadre : la colonne des résultats en carte de surface, nommée', () => {
     render(<ListeModerne etiquette="Affaires"><p>contenu</p></ListeModerne>)
     const cadre = screen.getByRole('region', { name: 'Affaires' })
     expect(cadre.tagName).toBe('SECTION')
@@ -84,7 +84,7 @@ describe('ListeModerne', () => {
   // Lot 7 du plan, mesure a 900x700 : overflow:hidden coupait tout ce qui passait sous la carte (pied a 1236 px,
   // carte finie a 688, rien ne defilait). Entree qui ferait echouer ce test si la correction etait fausse : une
   // feuille ou .rig-lm reste en overflow:hidden, ou ou la carte garde la hauteur plancher de 300 px en fenetre etroite.
-  it('le cadre ne coupe rien : coins arrondis gardes, contenu atteignable ; en fenetre etroite, la carte prend sa hauteur', () => {
+  it('le cadre ne coupe rien : coins arrondis gardes, contenu atteignable ; en fenêtre étroite, la carte prend sa hauteur', () => {
     const cadre = declarations('.rig-lm')
     expect(cadre['border-radius']).toBe('12px')
     // auto coupe aux coins arrondis comme hidden, mais ce qui depasse se fait defiler au lieu de disparaitre.
@@ -97,7 +97,7 @@ describe('ListeModerne', () => {
   // Capture du 25/11/2026 (Recherche d'affaires) : les criteres de gauche restaient a meme le fond gris, champs gris
   // sur gris, a cote de la liste blanche. Entree qui ferait echouer ce test : une feuille ou .rig-criteres n'a pas le
   // fond, les coins ou le filet de .rig-lm (l'ancien code n'avait qu'un filet a droite, sans fond ni coins).
-  it('les criteres de gauche sont la meme carte que la liste : fond, coins et filet identiques', () => {
+  it('les critères de gauche sont la même carte que la liste : fond, coins et filet identiques', () => {
     const liste = declarations('.rig-lm')
     const criteres = declarations('.rig-criteres', null, feuilleEcrans)
     for (const propriete of ['background', 'border-radius', 'box-shadow']) {
@@ -110,7 +110,7 @@ describe('ListeModerne', () => {
   // Capture du 25/11/2026 (Factures) : le bloc Encaissement, pose DANS la carte de la liste, gardait la saisie grise de
   // base (.rig-saisie-champ__saisie, fond --rig-fond-2) sous un panneau de criteres passe au blanc. Entree qui ferait
   // echouer ce test : une feuille ou les champs de .rig-lm n'ont pas exactement le libelle et la saisie des criteres.
-  it('les champs poses dans la liste ont le meme style que ceux des criteres', () => {
+  it('les champs poses dans la liste ont le même style que ceux des critères', () => {
     for (const element of ['.rig-saisie-champ__saisie', '.rig-saisie-champ__libelle']) {
       const criteres = declarations(`.rig-criteres ${element}`, null, feuilleEcrans)
       expect(Object.keys(criteres).length).toBeGreaterThan(0)
@@ -123,7 +123,7 @@ describe('ListeModerne', () => {
   // par le bord de la colonne, pose sur la premiere ligne. Entree qui ferait echouer ce test si la correction etait
   // fausse : une regle de fenetre etroite qui rend a .rig-table-cadre une hauteur bornee (max-height: 70vh, l'ancien
   // code) ou fixe (height).
-  it('en fenetre etroite, une seule zone defile : la grille ne borne pas sa hauteur dans la colonne', () => {
+  it('en fenêtre étroite, une seule zone defile : la grille ne borne pas sa hauteur dans la colonne', () => {
     const bornees = regles()
       .filter((r) => r.media === ETROIT && r.selecteurs.some((s) => s.includes('.rig-table-cadre')))
       .filter((r) => 'max-height' in r.declarations || 'height' in r.declarations)
@@ -150,7 +150,7 @@ describe('outils de texte', () => {
 
   // Lot 2 (capture Gestion des audiences) : « Mme LEROY » donnait ML, « M. DUVAL » MD. Entree qui ferait echouer
   // ce test si la correction etait fausse : « Mme LEROY » (ou « Maître DUPONT », accent compris).
-  it('initiales : une civilite ne donne pas d\'initiale (juges, experts)', () => {
+  it('initiales : une civilité ne donne pas d\'initiale (juges, experts)', () => {
     expect(initiales('Mme LEROY')).toBe('L')
     expect(initiales('M. DUVAL')).toBe('D')
     expect(initiales('MLLE PETIT Anne')).toBe('PA')
@@ -164,7 +164,7 @@ describe('outils de texte', () => {
 
   // Lot 6 : chaque ecran recopiait le normaliser() de la Recherche d'affaires. Entree qui ferait echouer ce test :
   // « Clôturée » (accent et casse) contre « cloturee ».
-  it('normaliser : sans casse ni accents, la cle du filtre « Aller a… »', () => {
+  it('normaliser : sans casse ni accents, la clé du filtre « Aller a… »', () => {
     expect(normaliser('Clôturée ÉLAN Dépôt')).toBe('cloturee elan depot')
     expect(normaliser('Clôturée').includes(normaliser('CLOTUREE'))).toBe(true)
     expect(normaliser('')).toBe('')
@@ -172,7 +172,7 @@ describe('outils de texte', () => {
 
   // Lot 3 : le capital EUR/CHF/USD de l'Ouverture de dossier se formatait a part. Entree qui ferait echouer ce
   // test : 50 000 CHF, que l'ancien montant() ecrivait « 50 000,00 € ».
-  it('montant : une autre devise et un nombre de decimales, l\'euro a deux decimales par defaut', () => {
+  it('montant : une autre devise et un nombre de décimales, l\'euro a deux décimales par défaut', () => {
     expect(montant(50000, { devise: 'CHF', decimales: 0 })).toBe('50 000 CHF')
     expect(montant(11000, { devise: 'EUR', decimales: 0 })).toBe('11 000 EUR')
     expect(montant(0.5, { devise: 'USD' })).toBe('0,50 USD')
@@ -189,7 +189,7 @@ describe('outils de texte', () => {
     expect(teinteStatut('inconnu')).toBe('gris')
   })
 
-  it('rangAvatar : une teinte stable par nom, toujours dans la palette declaree', () => {
+  it('rangAvatar : une teinte stable par nom, toujours dans la palette déclarée', () => {
     const noms = ['AMIENS BILLARDS', 'BATIPRO SARL', 'SCI DU PARC', 'MARTIN EURL', 'COMPTOIR DU NORD', 'X', '']
     for (const nom of noms) {
       const rang = rangAvatar(nom)
@@ -201,32 +201,32 @@ describe('outils de texte', () => {
     expect(new Set(noms.map(rangAvatar)).size).toBeGreaterThan(1)
   })
 
-  it('montant : a la francaise, deux decimales, euro', () => {
+  it('montant : a la française, deux décimales, euro', () => {
     expect(montant(1379.3).replace(/\s/g, ' ')).toBe('1 379,30 €')
     expect(montant(0)).toBe('0,00 €')
   })
 
-  it('montant : milliers separes par une espace insecable normale, pas l\'espace fine quasi invisible a 12 px', () => {
+  it('montant : milliers separes par une espace insécable normale, pas l\'espace fine quasi invisible a 12 px', () => {
     expect(montant(1379.3)).toBe('1\u00a0379,30 €')
     expect(montant(1379.3)).not.toContain('\u202f')
   })
 
   it('texteCsv : point-virgule, guillemets doubles seulement quand il le faut', () => {
-    expect(texteCsv(['N°', 'Libelle'], [['004176', 'Modification - SCI "DU" PARC'], ['1', 'a;b']]))
-      .toBe('N°;Libelle\r\n004176;"Modification - SCI ""DU"" PARC"\r\n1;"a;b"')
+    expect(texteCsv(['N°', 'Libellé'], [['004176', 'Modification - SCI "DU" PARC'], ['1', 'a;b']]))
+      .toBe('N°;Libellé\r\n004176;"Modification - SCI ""DU"" PARC"\r\n1;"a;b"')
   })
 })
 
 describe('EnteteListe', () => {
-  it('titre, synthese et champ « Aller a… » qui filtre ; Echap vide le champ sans aller plus loin', () => {
+  it('titre, synthèse et champ « Aller a… » qui filtre ; Échap vide le champ sans aller plus loin', () => {
     const changer = vi.fn()
     const valider = vi.fn()
-    render(<EnteteListe titre="Affaires" synthese={<>15 resultats</>} detail="7 instance"
-                        filtre={{ valeur: 'sci', changer, indication: 'Aller a une affaire…', valider }} />)
+    render(<EnteteListe titre="Affaires" synthese={<>15 résultats</>} detail="7 instance"
+                        filtre={{ valeur: 'sci', changer, indication: 'Aller à une affaire…', valider }} />)
     // L'onglet dit deja le titre : avec un champ, il n'est que lu par un lecteur d'ecran.
     expect(screen.getByText('Affaires').className).toBe('rig-lm-titre rig-lm-lu')
-    expect(screen.getByText('15 resultats').title).toBe('7 instance')
-    const champ = screen.getByLabelText('Aller a une affaire…')
+    expect(screen.getByText('15 résultats').title).toBe('7 instance')
+    const champ = screen.getByLabelText('Aller à une affaire…')
     fireEvent.change(champ, { target: { value: 'scib' } })
     expect(changer).toHaveBeenLastCalledWith('scib')
     fireEvent.keyDown(champ, { key: 'Enter' })
@@ -235,7 +235,7 @@ describe('EnteteListe', () => {
     expect(changer).toHaveBeenLastCalledWith('')
   })
 
-  it('Echap dans un champ deja vide n\'est pas retenu : l\'application le recoit', () => {
+  it('Échap dans un champ déjà vide n\'est pas retenu : l\'application le recoit', () => {
     render(<EnteteListe titre="Affaires" filtre={{ valeur: '', changer: vi.fn(), indication: 'Aller a…' }} />)
     expect(fireEvent.keyDown(screen.getByLabelText('Aller a…'), { key: 'Escape' })).toBe(true)
   })
@@ -252,7 +252,7 @@ describe('EnteteListe', () => {
   // le champ etait affiche, mais l'ecoute de Ctrl K, posee par un effet DIFFERE, ne l'etait pas encore. Ici, Ctrl K
   // part dans la micro-tache ou le champ apparait, avant tout effet differe. Entree qui ferait echouer ce test :
   // l'ecoute posee par useEffect (touche non prise).
-  it('Ctrl K est pris des que le champ est affiche, pas un effet differe plus tard', async () => {
+  it('Ctrl K est pris dès que le champ est affiché, pas un effet differe plus tard', async () => {
     const drapeau = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean | undefined }
     const avant = drapeau.IS_REACT_ACT_ENVIRONMENT
     drapeau.IS_REACT_ACT_ENVIRONMENT = false
@@ -278,7 +278,7 @@ describe('EnteteListe', () => {
     }
   })
 
-  it('ecran cache (onglet non montre) : Ctrl K n\'est ni pris ni detourne', () => {
+  it('écran cache (onglet non montre) : Ctrl K n\'est ni pris ni detourne', () => {
     render(<EcranVisible.Provider value={false}>
       <EnteteListe titre="Affaires" filtre={{ valeur: '', changer: vi.fn(), indication: 'Aller a…' }} />
     </EcranVisible.Provider>)
@@ -306,7 +306,7 @@ describe('EnteteListe', () => {
 
 describe('CartesChiffrees', () => {
   // Sept natures pleines et une vide (GED judiciaire en montrait onze sur trois lignes) : six puces, les plus fournies, dans l'ordre de l'ecran.
-  it('une carte montre ses six parts les plus fournies, jamais une vide, sauf celle qui est posee', () => {
+  it('une carte montre ses six parts les plus fournies, jamais une vide, sauf celle qui est posée', () => {
     const parts = (posee?: string) => ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'vide'].map((l, i) => ({
       cle: l, libelle: l, valeur: l === 'vide' ? 0 : i + 1, teinte: 'bleu' as const, actif: l === posee, choisir: vi.fn() }))
     const { container, rerender } = render(<CartesChiffrees cartes={[{ cle: 'n', titre: 'Nature', valeur: 7, segments: parts() }]} />)
@@ -317,7 +317,7 @@ describe('CartesChiffrees', () => {
     expect(puces()).toEqual(['c', 'd', 'e', 'f', 'g', 'vide'])
   })
 
-  it('clic carte ou part : chacun son filtre, la part ne declenche pas la carte', () => {
+  it('clic carte ou part : chacun son filtre, la part ne déclenché pas la carte', () => {
     const carte = vi.fn()
     const instance = vi.fn()
     const mesure = vi.fn()
@@ -378,7 +378,7 @@ describe('VuesListe et ChoixTri', () => {
     expect(screen.queryByText('+ Nouvelle vue')).toBeNull()
   })
 
-  it('« + Nouvelle vue » demande un nom : Entree enregistre, Echap ou un nom vide n\'enregistrent rien', () => {
+  it('« + Nouvelle vue » demande un nom : Entrée enregistre, Échap ou un nom vide n\'enregistrent rien', () => {
     const enregistrer = vi.fn()
     render(<VuesListe vues={[]} active={null} choisir={vi.fn()} enregistrer={enregistrer}>
       <button>Exporter</button>
@@ -400,7 +400,7 @@ describe('VuesListe et ChoixTri', () => {
 
   // Lot 2 (Experts) : deux groupes de puces dans une liste s'appelaient tous deux « Vues ». Entree qui ferait
   // echouer ce test : etiquette="Vues des mesures", rendue « Vues » par l'ancien composant.
-  it('l\'etiquette nomme le groupe de puces (« Vues » par defaut) : deux groupes d\'une liste se distinguent', () => {
+  it('l\'étiquette nomme le groupe de puces (« Vues » par défaut) : deux groupes d\'une liste se distinguent', () => {
     render(<>
       <VuesListe vues={[{ cle: 'a', libelle: 'Actifs' }]} active="a" choisir={vi.fn()} />
       <VuesListe etiquette="Vues des mesures" vues={[{ cle: 'm', libelle: 'Mesures en cours' }]} active="m" choisir={vi.fn()} />
@@ -409,7 +409,7 @@ describe('VuesListe et ChoixTri', () => {
     expect(screen.getByRole('group', { name: 'Vues des mesures' }).textContent).toBe('Mesures en cours')
   })
 
-  it('« Trier » : l\'ordre d\'origine puis les cles de l\'ecran ; le sens s\'inverse seulement sur une cle', () => {
+  it('« Trier » : l\'ordre d\'origine puis les cles de l\'écran ; le sens s\'inverse seulement sur une clé', () => {
     const choisir = vi.fn()
     const inverser = vi.fn()
     const { rerender } = render(<ChoixTri cles={[['Nom', 'Nom'], ['Solde', 'Solde']]} cleActive={null} ascendant
@@ -422,7 +422,7 @@ describe('VuesListe et ChoixTri', () => {
 
     rerender(<ChoixTri cles={[['Nom', 'Nom'], ['Solde', 'Solde']]} cleActive="Solde" ascendant={false}
                        choisir={choisir} inverser={inverser} origine="Plus recentes" />)
-    fireEvent.click(screen.getByRole('button', { name: 'Ordre decroissant, inverser' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ordre décroissant, inverser' }))
     expect(inverser).toHaveBeenCalledTimes(1)
     fireEvent.change(screen.getByLabelText('Trier'), { target: { value: '' } })
     expect(choisir).toHaveBeenLastCalledWith(null)
@@ -442,7 +442,7 @@ describe('useVuesDeSession', () => {
 
   // Lot 3 : six ecrans recopiaient leur tableau de module, son « enregistrer » et son « oublier ». Entree qui
   // ferait echouer ce test : fermer puis rouvrir l'ecran (la vue doit rester), ou un autre ecran (il ne la voit pas).
-  it('enregistre les criteres courants pour la session : la vue survit a la fermeture de l\'ecran, pas aux autres ecrans', () => {
+  it('enregistre les critères courants pour la session : la vue survit a la fermeture de l\'écran, pas aux autres écrans', () => {
     const vue = render(<Ecran ecran="RechAffaires" criteres={{ nature: 'collective', soldeMin: '' }} />)
     expect(dernier!.active).toBeNull()
     act(() => dernier!.enregistrer('Mes collectives'))
@@ -465,7 +465,7 @@ describe('useVuesDeSession', () => {
     expect(dernier!.vues.map((v) => v.cle)).toEqual(['toutes'])
   })
 
-  it('oublierVuesDeSession repart d\'une session sans vue ajoutee (les tests des ecrans s\'en servent)', () => {
+  it('oublierVuesDeSession repart d\'une session sans vue ajoutée (les tests des écrans s\'en servent)', () => {
     const premier = render(<Ecran ecran="Clients" criteres={{ nature: 'x', soldeMin: '' }} />)
     act(() => dernier!.enregistrer('X'))
     premier.unmount()
@@ -477,18 +477,18 @@ describe('useVuesDeSession', () => {
 })
 
 describe('cellules du tableau', () => {
-  it('identite, pastille, point d\'etat : nom gras, objet gris, sans rond d\'initiales', () => {
+  it('identité, pastille, point d\'état : nom gras, objet gris, sans rond d\'initiales', () => {
     const { container } = dansUneLigne(<>
       <CelluleIdentite nom="SCI DU PARC" objet="Modification · 004176" titre="tout" apres={<span className="rig-badge">V2</span>} />
-      <td><Pastille teinte="orange">Procedure collective</Pastille></td>
-      <td><PointEtat teinte="rouge">Radiee</PointEtat></td>
+      <td><Pastille teinte="orange">Procédure collective</Pastille></td>
+      <td><PointEtat teinte="rouge">Radiée</PointEtat></td>
     </>)
     expect(container.querySelector('.rig-lm-avatar')).toBeNull()
     expect(screen.getByText('SCI DU PARC').tagName).toBe('B')
     expect(screen.getByText('Modification · 004176').className).toBe('rig-lm-identite__objet')
     expect(container.querySelector('td')!.title).toBe('tout')
-    expect(screen.getByText('Procedure collective').className).toBe('rig-lm-pastille rig-lm-t-orange')
-    expect(screen.getByText('Radiee').className).toBe('rig-lm-etat rig-lm-t-rouge')
+    expect(screen.getByText('Procédure collective').className).toBe('rig-lm-pastille rig-lm-t-orange')
+    expect(screen.getByText('Radiée').className).toBe('rig-lm-etat rig-lm-t-rouge')
   })
 
   // Lot 5 (Correspondances, capture orange) : un etat revenu a la ligne centrait son point ENTRE les deux lignes.
@@ -510,7 +510,7 @@ describe('cellules du tableau', () => {
     expect(declarations('.rig-lm-pastille i')['vertical-align']).toBe('middle')
   })
 
-  it('MontantBarre : barre proportionnelle au plus grand, zero gris sans barre', () => {
+  it('MontantBarre : barre proportionnelle au plus grand, zéro gris sans barre', () => {
     const { container } = render(<>
       <MontantBarre valeur={142.5} max={415} texte="142,50 €" />
       <MontantBarre valeur={0} max={415} texte="0,00 €" />
@@ -527,7 +527,7 @@ describe('cellules du tableau', () => {
     const surClic = vi.fn()
     const surDouble = vi.fn()
     dansUneLigne(<CelluleChevron ouverte={false} basculer={basculer} />, surClic, surDouble)
-    const chevron = screen.getByRole('button', { name: 'Deplier la ligne' })
+    const chevron = screen.getByRole('button', { name: 'Déplier la ligne' })
     expect(chevron.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(chevron)
     fireEvent.doubleClick(chevron)
@@ -576,7 +576,7 @@ describe('cellules du tableau', () => {
     expect(laisse[0]!.declarations['margin-right']).toContain('var(--rig-lm-fiche)')
   })
 
-  it('MenuLigne : « … » ouvre les actions sans toucher a la ligne ; une action ferme le menu ; Echap ne va pas plus loin', () => {
+  it('MenuLigne : « … » ouvre les actions sans toucher a la ligne ; une action ferme le menu ; Échap ne va pas plus loin', () => {
     const ouvrir = vi.fn()
     const surClic = vi.fn()
     const surDouble = vi.fn()
@@ -690,7 +690,7 @@ describe('cellules du tableau', () => {
     }
   })
 
-  it('MenuLigne : remonte au-dessus de la derniere ligne quand le menu serait coupe en bas', () => {
+  it('MenuLigne : remonte au-dessus de la dernière ligne quand le menu serait coupé en bas', () => {
     const mesure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       if (this.classList.contains('rig-lm-menu')) return new DOMRect(500, window.innerHeight - 40, 24, 22)
       return new DOMRect(0, 0, 190, 96)
@@ -704,7 +704,7 @@ describe('cellules du tableau', () => {
     }
   })
 
-  it('HabitDesListes : la classe va aux listes posees a la racine de l\'ecran, jamais a une liste dans une liste ; sans elle, rien', () => {
+  it('HabitDesListes : la classe va aux listes posées a la racine de l\'écran, jamais a une liste dans une liste ; sans elle, rien', () => {
     const { container } = render(
       <HabitDesListes.Provider value="rig-panneau">
         <ListeModerne etiquette="Dehors"><ListeModerne etiquette="Dedans"><p>ligne</p></ListeModerne></ListeModerne>
@@ -736,7 +736,7 @@ describe('cellules du tableau', () => {
 
 // /draft du 17/12/2026 (conv-2696) : Raphael a choisi « La barre », partout -- des lignes sur UN etage, un trait de la couleur de l'etat,
 // plus de carte par ligne ni d'en-tete noir (conv-2427, dont reste la selection). Entree qui ferait echouer ces tests : le socle du 09/12.
-describe('lignes a un etage', () => {
+describe('lignes a un étage', () => {
   const P = '.rig-lm .rig-table.rig-lm-table'
   it('une ligne tient en 40 px, un filet la separe de la suivante', () => {
     expect(declarations(P)).toMatchObject({ 'border-collapse': 'separate', 'border-spacing': '0' })
@@ -746,7 +746,7 @@ describe('lignes a un etage', () => {
     expect(declarations(`${P} tbody tr.rig-lm-detail td`)).toMatchObject({ height: '0', padding: '0', border: '0' })
   })
 
-  it('le trait de gauche prend la couleur de l\'etat que la ligne porte, dans les huit teintes ; une alerte et une erreur passent devant', () => {
+  it('le trait de gauche prend la couleur de l\'état que la ligne porte, dans les huit teintes ; une alerte et une erreur passent devant', () => {
     for (const t of ['bleu', 'orange', 'ardoise', 'vert', 'rouge', 'violet', 'cyan', 'gris'])
       expect(declarations(`${P} tbody tr:has(.rig-lm-etat.rig-lm-t-${t})`)['--rig-lm-trait']).toBe(`var(--rig-liste-${t})`)
     expect(declarations(`${P} tbody tr.rig-table__ligne--alerte`)['--rig-lm-trait']).toBe('var(--rig-alerte)')
@@ -754,7 +754,7 @@ describe('lignes a un etage', () => {
     expect(declarations(`${P} tbody td:first-child::before`).background).toBe('var(--rig-lm-trait)')
   })
 
-  it('les titres de colonne tiennent dans un bandeau à l’accent ; la colonne triee se lit en accent', () => {
+  it('les titres de colonne tiennent dans un bandeau à l’accent ; la colonne triée se lit en accent', () => {
     expect(declarations(`${P} thead th`)).toMatchObject({ background: 'color-mix(in srgb, var(--rig-accent) 13%, var(--rig-lm-fond))', color: 'var(--rig-texte)' })
     expect(declarations(`${P} thead th[aria-sort="ascending"]`).color).toBe('var(--rig-accent)')
     expect(declarations(`${P} thead th[aria-sort="descending"]`).color).toBe('var(--rig-accent)')
@@ -764,7 +764,7 @@ describe('lignes a un etage', () => {
   // (web/src/ecrans/formes, TableLignes) posent le meme tableau du socle, avec leurs propres rangees : ligne en erreur et son
   // message dessous, ligne depliee rig-eg-detail, case native. Entree qui ferait echouer ce test : une ligne dont le fond
   // efface le rouge de rig-ecrans-generes.css (moins precis), ou un message d'erreur separe de sa ligne par un filet.
-  it('ecrans generes : la ligne en erreur garde son rouge, son message et son detail se lisent avec elle', () => {
+  it('écrans generes : la ligne en erreur garde son rouge, son message et son détail se lisent avec elle', () => {
     expect(regles().some((r) => r.selecteurs.some((s) => s.startsWith(`${P} tbody tr:is(.rig-eg-ligne--erreur`))
       && r.declarations.background?.includes('var(--rig-erreur)'))).toBe(true)
     // La rangee suivie de sa suite n'a pas de filet (selecteur :has, coupe aux virgules par le lecteur de feuille).
@@ -773,14 +773,14 @@ describe('lignes a un etage', () => {
     expect(declarations('.rig-lm .rig-lm-table .rig-eg-case-cellule input[type="checkbox"]')['border-radius']).toBe('50%')
   })
 
-  it('CelluleIdentite : l\'objet a la suite du nom ; il prend ce que le nom laisse, sans disparaitre', () => {
+  it('CelluleIdentite : l\'objet a la suite du nom ; il prend ce que le nom laisse, sans disparaître', () => {
     const { container } = dansUneLigne(<CelluleIdentite nom="SCI DU PARC" objet="Modification · 004176" />)
     expect([...container.querySelector('.rig-lm-identite')!.children].map((e) => e.className)).toEqual(['rig-lm-identite__nom', 'rig-lm-identite__objet'])
     expect(declarations('.rig-lm-identite__nom').flex).toBe('0 1 auto')
     expect(declarations('.rig-lm-identite__objet')).toMatchObject({ flex: '1 1 0', 'min-width': 'min(70px, 30%)', 'max-width': 'max-content' })
   })
 
-  it('CelluleDouble : un haut en gras, un bas en gris a la suite ; la date peut etre en chasse fixe', () => {
+  it('CelluleDouble : un haut en gras, un bas en gris a la suite ; la date peut être en chasse fixe', () => {
     const { container } = dansUneLigne(<>
       <CelluleDouble haut="Demandes" bas="Dossier 004176" titre="Demandes" />
       <CelluleDouble haut="01/09/2026" bas="R. VILAIN" mono />
@@ -801,13 +801,13 @@ describe('lignes a un etage', () => {
       <CelluleChevron aDroite ouverte={false} basculer={basculer} />
     </>, surClic)
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir le dossier 004176' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Deplier la ligne' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Déplier la ligne' }))
     expect([ouvrir.mock.calls.length, basculer.mock.calls.length, surClic.mock.calls.length]).toEqual([1, 1, 0])
     expect(container.querySelectorAll('td')[1]!.className).toBe('rig-lm-cellule-chevron rig-lm-cellule-chevron--droite')
   })
 })
 
-describe('selection de plusieurs lignes', () => {
+describe('sélection de plusieurs lignes', () => {
   function Liste({ cles, actions }: { cles: string[]; actions: (cochees: string[]) => ActionLigne[] }) {
     const selection = useSelectionListe(cles)
     return (<>
@@ -821,11 +821,11 @@ describe('selection de plusieurs lignes', () => {
     </>)
   }
 
-  it('cocher une ligne ne la choisit pas ; la barre compte et agit sur les cochees ; la croix vide la selection', () => {
+  it('cocher une ligne ne la choisit pas ; la barre compte et agit sur les cochées ; la croix vide la sélection', () => {
     const agir = vi.fn()
     const surClic = vi.fn()
     const { container } = render(<div onClick={surClic}><Liste cles={['D1', 'D2', 'D3']}
-      actions={(cochees) => [{ libelle: 'Exporter la selection', agir: () => agir(cochees) }]} /></div>)
+      actions={(cochees) => [{ libelle: 'Exporter la sélection', agir: () => agir(cochees) }]} /></div>)
     expect(screen.queryByRole('toolbar')).toBeNull()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D3' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D1' }))
@@ -834,7 +834,7 @@ describe('selection de plusieurs lignes', () => {
     expect([...container.querySelectorAll('tr.rig-lm-cochee')]).toHaveLength(2)
     expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('2sélectionnées')
     // Dans l'ordre de la liste, pas dans l'ordre des clics.
-    fireEvent.click(screen.getByRole('button', { name: 'Exporter la selection' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter la sélection' }))
     expect(agir).toHaveBeenCalledWith(['D1', 'D3'])
     fireEvent.click(screen.getByRole('button', { name: 'Vider la sélection' }))
     expect(screen.queryByRole('toolbar')).toBeNull()
@@ -853,7 +853,7 @@ describe('selection de plusieurs lignes', () => {
     expect(tout.getAttribute('aria-checked')).toBe('false')
   })
 
-  it('la barre des vues generees : geste fort en accent, raison d\'un geste grise au survol, note apres les gestes', () => {
+  it('la barre des vues générées : geste fort en accent, raison d\'un geste grise au survol, note après les gestes', () => {
     render(<BarreSelection nombre={2} vider={() => {}} actions={[
       { libelle: 'Valider', agir: () => {}, fort: true },
       { libelle: 'Rejeter', agir: () => {}, desactive: true, titre: 'Aucune ligne cochée ne se rejette' },
@@ -864,7 +864,7 @@ describe('selection de plusieurs lignes', () => {
     expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('Par lot : une ligne refusée')
   })
 
-  it('une question a confirmer prend la place des gestes, meme sans ligne cochee (geste du menu « … »)', () => {
+  it('une question à confirmer prend la place des gestes, même sans ligne cochée (geste du menu « … »)', () => {
     const oui = vi.fn()
     const non = vi.fn()
     render(<BarreSelection nombre={0} vider={() => {}} actions={[{ libelle: 'Valider', agir: () => {} }]}
@@ -878,7 +878,7 @@ describe('selection de plusieurs lignes', () => {
     expect([oui.mock.calls.length, non.mock.calls.length]).toEqual([1, 1])
   })
 
-  it('une ligne qui quitte la liste quitte la selection', () => {
+  it('une ligne qui quitte la liste quitte la sélection', () => {
     const { rerender } = render(<Liste cles={['D1', 'D2']} actions={() => []} />)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D1' }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher D2' }))
@@ -889,7 +889,7 @@ describe('selection de plusieurs lignes', () => {
 
 // Demande du 25/11/2026 (conv-2132) : « replie le panneau de criteres des listes derriere un bouton, pour que la liste
 // prenne toute la largeur comme sur la maquette » (la maquette « Tout reuni » n'a pas de panneau a gauche).
-describe('panneau de criteres replie derriere un bouton', () => {
+describe('panneau de critères replie derrière un bouton', () => {
   afterEach(() => { act(() => oublierRepliCriteres()) })
 
   /** Un ecran comme les vrais : le panneau de criteres et la liste, freres dans le corps de l'ecran. */
@@ -911,13 +911,13 @@ describe('panneau de criteres replie derriere un bouton', () => {
   const bouton = () => screen.queryByRole('button', { name: /Filtres/ })
   const cadre = (c: HTMLElement) => c.querySelector('section.rig-lm')!
 
-  it('sans panneau de criteres a cote, aucun bouton : la liste est deja pleine largeur', () => {
+  it('sans panneau de critères a cote, aucun bouton : la liste est déjà pleine largeur', () => {
     const { container } = render(<Ecran avecPanneau={false} />)
     expect(bouton()).toBeNull()
     expect(cadre(container).classList.contains('rig-lm--criteres-replies')).toBe(false)
   })
 
-  it('replie par defaut, comme la maquette ; un clic l\'ouvre, un second le replie', () => {
+  it('replie par défaut, comme la maquette ; un clic l\'ouvre, un second le replie', () => {
     const { container } = render(<Ecran />)
     expect(bouton()!.getAttribute('aria-expanded')).toBe('false')
     expect(cadre(container).classList.contains('rig-lm--criteres-replies')).toBe(true)
@@ -928,7 +928,7 @@ describe('panneau de criteres replie derriere un bouton', () => {
     expect(cadre(container).classList.contains('rig-lm--criteres-replies')).toBe(true)
   })
 
-  it('le choix vaut pour toute la session : un autre ecran ouvert ensuite garde le panneau ouvert', () => {
+  it('le choix vaut pour toute la session : un autre écran ouvert ensuite garde le panneau ouvert', () => {
     const premier = render(<Ecran />)
     fireEvent.click(bouton()!)
     premier.unmount()
@@ -937,7 +937,7 @@ describe('panneau de criteres replie derriere un bouton', () => {
     expect(cadre(container).classList.contains('rig-lm--criteres-replies')).toBe(false)
   })
 
-  it('le bouton compte les criteres remplis : un filtre cache ne passe pas inapercu', () => {
+  it('le bouton compte les critères remplis : un filtre cache ne passe pas inaperçu', () => {
     render(<Ecran />)
     expect(bouton()!.textContent).toBe('Filtres')
     fireEvent.change(screen.getByLabelText('N° Affaire'), { target: { value: '004176' } })
@@ -948,7 +948,7 @@ describe('panneau de criteres replie derriere un bouton', () => {
     expect(bouton()!.textContent).toBe('Filtres1')
   })
 
-  it('chaque critere rempli est un jeton de la barre ; un clic le vide dans le panneau et relance la recherche de l\'ecran', async () => {
+  it('chaque critère rempli est un jeton de la barre ; un clic le vide dans le panneau et relance la recherche de l\'écran', async () => {
     const rechercher = vi.fn()
     render(<Ecran criteres={<><label className="rig-saisie-champ"><span className="rig-saisie-champ__libelle">Depuis le</span><input type="date" /></label>
                             <button type="button" className="rig-bouton rig-bouton--fort" onClick={rechercher}>Rechercher</button></>} />)
@@ -964,14 +964,14 @@ describe('panneau de criteres replie derriere un bouton', () => {
     await vi.waitFor(() => expect(rechercher).toHaveBeenCalledTimes(1))
   })
 
-  it('une saisie de l\'ACTION, dans le meme panneau, se compte au bouton mais n\'est pas un critere de la barre', () => {
+  it('une saisie de l\'ACTION, dans le même panneau, se compte au bouton mais n\'est pas un critère de la barre', () => {
     render(<Ecran criteres={<div data-saisies-action><input aria-label="Cabinet" /></div>} />)
     fireEvent.change(screen.getByLabelText('Cabinet'), { target: { value: 'CB18' } })
     expect(bouton()!.textContent).toBe('Filtres1')
     expect(document.querySelector('.rig-lm-jeton')).toBeNull()
   })
 
-  it('la feuille cache le panneau et donne toute la largeur a la liste quand il est replie', () => {
+  it('la feuille cache le panneau et donne toute la largeur a la liste quand il est replié', () => {
     const regle = (selecteur: string) => {
       const i = feuille.indexOf(selecteur + ' {')
       return i < 0 ? '' : feuille.slice(i, feuille.indexOf('}', i))
@@ -982,7 +982,7 @@ describe('panneau de criteres replie derriere un bouton', () => {
 })
 
 // La barre (/draft du 17/12/2026, conv-2696, proposition 4) : les criteres s'ecrivent dans le champ.
-describe('la barre : un critere s\'ecrit, se pose et se retire', () => {
+describe('la barre : un critère s\'écrit, se pose et se retire', () => {
   /** Une liste avec un champ, deux vues, une carte qui filtre et des facettes : ses filtres poses sont les siens. */
   function Liste({ annees = ['2026', '2024'] }: { annees?: string[] }) {
     const [texte, poserTexte] = useState('')
@@ -1009,7 +1009,7 @@ describe('la barre : un critere s\'ecrit, se pose et se retire', () => {
     expect([...ligne.querySelectorAll('.rig-lm-vue, .rig-lm-carte')].map((p) => p.textContent)).toEqual(['2026 9', 'En cours3', 'Toutes', 'Clôturées 2'])
   })
 
-  it('le debut d\'un critere montre sa suite ; Tab le pose, ce qui le precede reste la recherche', () => {
+  it('le début d\'un critère montre sa suite ; Tab le pose, ce qui le précède reste la recherche', () => {
     render(<Liste />)
     ecrire('opale en c')
     expect(suite()).toBe('opale en coursTab')
@@ -1020,7 +1020,7 @@ describe('la barre : un critere s\'ecrit, se pose et se retire', () => {
     expect(suite()).toBeNull()
   })
 
-  it('sans accent ni casse, et une valeur discrete se complete aussi ; sans critere en vue, Tab quitte le champ', () => {
+  it('sans accent ni casse, et une valeur discrete se complete aussi ; sans critère en vue, Tab quitte le champ', () => {
     render(<Liste />)
     ecrire('CLOT')
     fireEvent.keyDown(champ(), { key: 'Tab' })
@@ -1035,7 +1035,7 @@ describe('la barre : un critere s\'ecrit, se pose et se retire', () => {
     expect(fireEvent.keyDown(champ(), { key: 'Tab' })).toBe(true)
   })
 
-  it('l\'espace pose un critere entier, pas un debut de mot', () => {
+  it('l\'espace pose un critère entier, pas un début de mot', () => {
     render(<Liste />)
     ecrire('en c ')
     expect(champ().value).toBe('en c ')
@@ -1045,7 +1045,7 @@ describe('la barre : un critere s\'ecrit, se pose et se retire', () => {
 
   // Le geste le plus courant de RIG : un numero de dossier ecrit avec ses espaces. Entree qui ferait echouer ce test : l'annee gardee en
   // critere, et « B 00490 » cherche seul.
-  it('« 2026 B 00490 » est un numero de dossier : l\'annee posee a l\'espace redevient du texte', () => {
+  it('« 2026 B 00490 » est un numéro de dossier : l\'année posée a l\'espace redevient du texte', () => {
     render(<Liste />)
     ecrire('2026')
     ecrire('2026 ')
@@ -1058,7 +1058,7 @@ describe('la barre : un critere s\'ecrit, se pose et se retire', () => {
     expect([champ().value, jetons()]).toEqual(['2026 B 00490', []])
   })
 
-  it('un jeton se retire d\'un clic, ou par Retour arriere dans un champ vide ; la vue neutre n\'en est pas un', () => {
+  it('un jeton se retire d\'un clic, ou par Retour arrière dans un champ vide ; la vue neutre n\'en est pas un', () => {
     render(<Liste />)
     expect(jetons()).toEqual([])
     // Dans l'ordre ou l'agent les pose : Retour arriere retire le dernier.
@@ -1076,13 +1076,13 @@ describe('la barre : un critere s\'ecrit, se pose et se retire', () => {
     expect(document.activeElement).toBe(champ())
   })
 
-  it('des vues sans « Toutes » sont des onglets : la vue montree n\'est pas un critere qu\'on retire', () => {
+  it('des vues sans « Toutes » sont des onglets : la vue montrée n\'est pas un critère qu\'on retire', () => {
     render(<ListeModerne><EnteteListe titre="Annonces" filtre={{ valeur: '', changer: vi.fn(), indication: 'Aller a…' }} />
-      <VuesListe vues={[{ cle: 'a', libelle: 'A envoyer' }, { cle: 'b', libelle: 'Deja envoyees' }]} active="a" choisir={vi.fn()} /></ListeModerne>)
+      <VuesListe vues={[{ cle: 'a', libelle: 'À envoyer' }, { cle: 'b', libelle: 'Déjà envoyées' }]} active="a" choisir={vi.fn()} /></ListeModerne>)
     expect(jetons()).toEqual([])
   })
 
-  it('la croix vide la recherche et rend le curseur au champ ; les fleches passent a l\'ecran', () => {
+  it('la croix vide la recherche et rend le curseur au champ ; les flèches passent a l\'écran', () => {
     const changer = vi.fn()
     const parcourir = vi.fn()
     render(<EnteteListe titre="A" filtre={{ valeur: 'opale', changer, indication: 'Aller a…', parcourir }} />)
@@ -1096,7 +1096,7 @@ describe('la barre : un critere s\'ecrit, se pose et se retire', () => {
 
   // Le tour de lumiere : au repos, rien ne se redessine (RIG se sert aussi en bureau a distance). Entree qui ferait echouer ce test : une
   // animation sans fin, ou posee hors du focus.
-  it('le tour de lumiere ne tourne que lorsque le curseur entre dans la barre, et s\'arrete', () => {
+  it('le tour de lumière ne tourne que lorsque le curseur entre dans la barre, et s\'arrete', () => {
     expect(declarations('.rig-lm-tete__tour i').animation).toBeUndefined()
     expect(declarations('.rig-lm-tete:focus-within .rig-lm-tete__tour i').animation).toMatch(/linear 3$/)
   })
@@ -1105,7 +1105,7 @@ describe('la barre : un critere s\'ecrit, se pose et se retire', () => {
 describe('texteTsv, copierSelection et actionsExportCopie', () => {
   afterEach(() => { vi.restoreAllMocks() })
 
-  it('texteTsv : cellules separees par \\t, lignes par \\r\\n, sauts de ligne et tabulations internes remplaces par un espace', () => {
+  it('texteTsv : cellules séparées par \\t, lignes par \\r\\n, sauts de ligne et tabulations internes remplaces par un espace', () => {
     expect(texteTsv(['N°\tDossier', 'Libellé\nComplet'], [
       ['004176', 'Ligne 1\r\nLigne 2\tSuite'],
       ['004177', 'Autre\rcas\nfin'],
@@ -1142,7 +1142,7 @@ describe('texteTsv, copierSelection et actionsExportCopie', () => {
     }
   })
 
-  it('actionsExportCopie : Copier (TSV) et Exporter (CSV BOM), icones du jeu, libelles personnalisables', async () => {
+  it('actionsExportCopie : Copier (TSV) et Exporter (CSV BOM), icônes du jeu, libellés personnalisables', async () => {
     const ecrire = vi.fn().mockResolvedValue(undefined)
     const avantClip = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     const urlAvant = URL.createObjectURL
@@ -1154,7 +1154,7 @@ describe('texteTsv, copierSelection et actionsExportCopie', () => {
     try {
       Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: ecrire } })
       const actions = actionsExportCopie({
-        fichier: 'selection.csv',
+        fichier: 'sélection.csv',
         entetes: ['Code', 'Nom'],
         lignes: () => [['D1', 'Alpha'], ['D2', 'Beta;Plus']],
         apresCopie,
@@ -1197,7 +1197,7 @@ describe('texteTsv, copierSelection et actionsExportCopie', () => {
   })
 })
 
-describe('selection par plage (Shift+clic), EnteteCase desactive et BarreChoixMultiples', () => {
+describe('sélection par plage (Shift+clic), EnteteCase desactive et BarreChoixMultiples', () => {
   function ListePlage({ cles }: { cles: string[] }) {
     const selection = useSelectionListe(cles)
     return (
@@ -1218,7 +1218,7 @@ describe('selection par plage (Shift+clic), EnteteCase desactive et BarreChoixMu
     )
   }
 
-  it('Shift+clic coche ou decoche tout l\'intervalle entre la derniere cle basculee et la cle cliquee', () => {
+  it('Shift+clic coche ou décoche tout l\'intervalle entre la dernière clé basculée et la clé cliquee', () => {
     render(<ListePlage cles={['D1', 'D2', 'D3', 'D4', 'D5']} />)
     const cochees = () => screen.getByTestId('cochees').textContent
     // Sans ancre prealable, Shift+clic bascule seulement la ligne cliquee.
@@ -1258,9 +1258,9 @@ describe('selection par plage (Shift+clic), EnteteCase desactive et BarreChoixMu
     const changerFiltre = vi.fn()
     // Moins de 4 choix : aucun champ de filtre, bouton « Tout » seul.
     const { rerender } = render(
-      <BarreChoixMultiples etiquette="Etats" total={3} actifs={1} basculerTout={basculerTout} filtre="" changerFiltre={changerFiltre} />)
+      <BarreChoixMultiples etiquette="États" total={3} actifs={1} basculerTout={basculerTout} filtre="" changerFiltre={changerFiltre} />)
     expect(screen.queryByRole('textbox')).toBeNull()
-    const bouton = screen.getByRole('button', { name: 'Tout cocher (Etats)' })
+    const bouton = screen.getByRole('button', { name: 'Tout cocher (États)' })
     expect(bouton.textContent).toBe('Tout')
     fireEvent.click(bouton)
     expect(basculerTout).toHaveBeenLastCalledWith(true)
@@ -1286,7 +1286,7 @@ describe('selection par plage (Shift+clic), EnteteCase desactive et BarreChoixMu
     expect((screen.getByRole('button', { name: 'Tout cocher (Inscriptions)' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('rig-listes.css : styles des nouveaux composants presents et sans couleur en dur', () => {
+  it('rig-listes.css : styles des nouveaux composants présents et sans couleur en dur', () => {
     for (const sel of ['.rig-filtre-tout', '.rig-filtre-colonne-cherche', '.rig-choix-multiples', '.rig-choix-multiples__filtre', '.rig-choix-multiples__tout']) {
       const style = declarations(sel)
       expect(Object.keys(style).length, sel).toBeGreaterThan(0)

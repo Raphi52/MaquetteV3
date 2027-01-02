@@ -83,7 +83,7 @@ public static class PageWeb
         }
         catch (Exception e) when (e is TimeoutException or InvalidOperationException or System.Runtime.InteropServices.COMException)
         {
-            System.Diagnostics.Trace.WriteLine($"RigV3 : la page n'a pas repondu a la fermeture ({e.GetType().Name}).");
+            System.Diagnostics.Trace.WriteLine($"RigV3 : la page n'a pas répondu à la fermeture ({e.GetType().Name}).");
         }
     }
 

@@ -289,7 +289,7 @@ public static class TracesCourriels
     /// </summary>
     public static async Task<int> PurgerAsync(SqlConnection cn, int jours, CancellationToken ct)
     {
-        if (jours <= 0) throw new ArgumentOutOfRangeException(nameof(jours), jours, "La duree de conservation est un nombre de jours positif.");
+        if (jours <= 0) throw new ArgumentOutOfRangeException(nameof(jours), jours, "La durée de conservation est un nombre de jours positif.");
         var total = 0;
         while (true)
         {

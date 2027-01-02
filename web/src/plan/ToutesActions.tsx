@@ -128,7 +128,7 @@ export function ToutesActions({ vue, verbes, numero, nom, plan, copier }: Propri
                aria-label="Chercher une action" onChange={(e) => { poserTexte(e.target.value); poserChoix(0) }} onKeyDown={touche} />
         <button type="button" className="rig-ta__outil" onClick={() => { fermer(); plan('paletteOuvrir') }}>Chercher un autre dossier<kbd>Ctrl K</kbd></button>
         <button type="button" className="rig-ta__outil" onClick={() => { fermer(); demanderSignalement() }}>Signaler un défaut</button>
-        <button type="button" className="rig-ta__croix" title="Fermer (Echap)" aria-label="Fermer" onClick={fermer}>
+        <button type="button" className="rig-ta__croix" title="Fermer (Échap)" aria-label="Fermer" onClick={fermer}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
       </div>

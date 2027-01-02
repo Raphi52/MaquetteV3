@@ -88,14 +88,14 @@ export interface ProprietesEcranActes {
  * non numerisables » n'est pas cochee (Pont/EcranActes.cs, regle v2).
  */
 export const VuesActes: ReadonlyArray<{ cle: string; libelle: string; nonNumerisables: boolean; anomalies: boolean }> = [
-  { cle: 'numerises', libelle: 'Numerises', nonNumerisables: false, anomalies: false },
+  { cle: 'numerises', libelle: 'Numérisés', nonNumerisables: false, anomalies: false },
   { cle: 'anomalies', libelle: 'Avec anomalie', nonNumerisables: false, anomalies: true },
-  { cle: 'non-numerisables', libelle: 'Avec non numerisables', nonNumerisables: true, anomalies: false },
+  { cle: 'non-numerisables', libelle: 'Avec non numérisables', nonNumerisables: true, anomalies: false },
 ]
 
 /** La teinte de la categorie de depot (dbo.CATEGORIE_DEPOT), par famille : actes, comptes, le reste. */
 export function teinteCategorie(libelle: string): Teinte {
-  const l = libelle.toLowerCase()
+  const l = libelle.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '') // la base écrit « Bénéficiaire », avec ou sans accents
   if (l.includes('comptes')) return 'vert'
   if (l.includes('actes')) return 'bleu'
   if (l.includes('beneficiaire')) return 'violet'
@@ -209,19 +209,19 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
         <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</Intitule>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">N Dossier / N Depot</span>
-          <input className="rig-saisie-champ__saisie" placeholder="0000, D-2026-1188, denomination"
+          <span className="rig-saisie-champ__libelle">N° Dossier / N° Dépôt</span>
+          <input className="rig-saisie-champ__saisie" placeholder="0000, D-2026-1188, dénomination"
                  value={critActeCritere} onChange={(e) => setCritActeCritere(e.target.value)} />
         </label>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Abrege piece</span>
+          <span className="rig-saisie-champ__libelle">Abrégé pièce</span>
           <input className="rig-saisie-champ__saisie" placeholder="STAT, BILAN, PVAG"
                  value={critAbrege} onChange={(e) => setCritAbrege(e.target.value)} />
         </label>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Type de depot</span>
+          <span className="rig-saisie-champ__libelle">Type de dépôt</span>
           <select className="rig-saisie-champ__saisie" value={critTypeDepot} onChange={(e) => setCritTypeDepot(e.target.value)}>
             <option value="">Tous</option>
             {(vue?.categories ?? []).map((c) => (
@@ -232,7 +232,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
         </label>
 
         <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Date de depot</Intitule>
+          <Intitule className="rig-kicker">Date de dépôt</Intitule>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Du</span>
@@ -249,7 +249,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
           <button className={`rig-bascule${critNonNumerisables ? ' rig-bascule--actif' : ''}`}
                   onClick={() => setCritNonNumerisables(!critNonNumerisables)}>
             <span className="rig-bascule__temoin"></span>
-            <span>Lister actes non numerisables</span>
+            <span>Lister actes non numérisables</span>
           </button>
           <button className={`rig-bascule${critAnomalies ? ' rig-bascule--actif' : ''}`}
                   onClick={() => setCritAnomalies(!critAnomalies)}>
@@ -259,7 +259,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
         </div>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Nombre maxi. d actes affiches</span>
+          <span className="rig-saisie-champ__libelle">Nombre maxi. d'actes affichés</span>
           <input className="rig-saisie-champ__saisie" type="number" min="1" max="500"
                  value={topMax.texte} onChange={(e) => topMax.saisir(e.target.value)} />
         </label>
@@ -269,13 +269,13 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
         </div>
       </aside>
 
-      <ListeModerne etiquette="Actes numerises">
+      <ListeModerne etiquette="Actes numérisés">
         {/* Un morceau de texte par nombre, puis son libelle, comme Razor : une seule chaine decalait le lissage
             des lettres (web/README.md). */}
-        <EnteteListe titre="Actes numerises"
+        <EnteteListe titre="Actes numérisés"
                      synthese={vue && <>{affiches.length}{affiches.length > 1 ? ' actes · ' : ' acte · '}<b>{sansImage}</b>
                        {' sans image · '}<b>{anomalies}</b>{anomalies > 1 ? ' anomalies' : ' anomalie'}</>}
-                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a un acte…',
+                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller à un acte…',
                                valider: () => { if (affiches.length === 1) ouvrir(affiches[0]!) } }} />
 
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Actes" />}
@@ -298,10 +298,10 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
             <thead>
               <tr>
                 <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affiches.length === 0} />
-                <th aria-label="Deplier"></th>
+                <th aria-label="Déplier"></th>
                 <th>Acte</th>
-                <th>Categorie de depot</th>
-                <th>Date de depot</th>
+                <th>Catégorie de dépôt</th>
+                <th>Date de dépôt</th>
                 <th>Demat.</th>
                 <th>Anomalies</th>
                 <th aria-label="Actions"></th>
@@ -324,7 +324,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
                 return (
                   <Fragment key={`${i}:${a.rang}`}>
                   <tr className={classe || undefined}
-                      title={a.numerisable ? `Ouvrir le dossier ${a.dossier}` : `Acte non numerisable : ${a.anomalie}`}
+                      title={a.numerisable ? `Ouvrir le dossier ${a.dossier}` : `Acte non numérisable : ${a.anomalie}`}
                       onClick={() => ouvrir(a)}>
                     <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(cle, plage)} libelle={`Cocher l'acte ${a.depot}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : cle)} />
@@ -340,7 +340,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
                     <td className="rig-lm-cellule-menu">
                       <MenuLigne libelle={`Actions de l'acte ${a.depot}`} actions={[
                         ...actions,
-                        { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
+                        { libelle: estOuverte ? 'Replier la ligne' : 'Déplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
                       ]} />
                     </td>
                   </tr>
@@ -348,12 +348,12 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
                     <LigneDetail nom={a.denomination} precisions={`${a.dossier} · ${a.depot}`} fermer={() => setOuverte(null)}
                                  colonnes={NbColonnes} actions={actions} champs={[
                       { libelle: 'N', valeur: String(a.rang) },
-                      { libelle: 'N Dossier', valeur: a.dossier },
-                      { libelle: 'N Depot', valeur: a.depot },
-                      { libelle: 'Abrege', valeur: a.abrege },
+                      { libelle: 'N° Dossier', valeur: a.dossier },
+                      { libelle: 'N° Dépôt', valeur: a.depot },
+                      { libelle: 'Abrégé', valeur: a.abrege },
                       { libelle: 'Description', valeur: a.description },
-                      { libelle: 'Date de l acte', valeur: a.acte },
-                      { libelle: 'Date de cloture', valeur: a.cloture },
+                      { libelle: 'Date de l\'acte', valeur: a.acte },
+                      { libelle: 'Date de clôture', valeur: a.cloture },
                       { libelle: 'Confid.', valeur: a.confidentiel ? 'oui' : '' },
                     ]} />
                   )}
@@ -363,7 +363,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
               {vue && trouves.length === 0 && (
                 <tr>
                   <td colSpan={NbColonnes} className="rig-table__vide">
-                    Aucun acte ne repond a ces filtres.
+                    Aucun acte ne répond à ces filtres.
                   </td>
                 </tr>
               )}
@@ -389,7 +389,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
           }] : []),
           ...actionsExportCopie({
             fichier: 'actes-selection.csv',
-            entetes: ['N', 'N Dossier', 'N Depot', 'Denomination', 'Categorie', 'Abrege', 'Description', 'Date de depot', 'Demat.', 'Anomalies'],
+            entetes: ['N', 'N° Dossier', 'N° Dépôt', 'Dénomination', 'Catégorie', 'Abrégé', 'Description', 'Date de dépôt', 'Demat.', 'Anomalies'],
             lignes: () => cochees.map((a) => [
               String(a.rang), a.dossier, a.depot, a.denomination, a.categorieLisible, a.abrege, a.description, a.depose,
               a.demat ? 'oui' : 'non', a.anomalie,
@@ -398,7 +398,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
         ]} />
 
         <PiedListe>
-          <span><b>{affiches.length}</b>{affiches.length > 1 ? ' actes affiches' : ' acte affiche'}</span>
+          <span><b>{affiches.length}</b>{affiches.length > 1 ? ' actes affichés' : ' acte affiché'}</span>
           <span>Sans image <b>{sansImage}</b></span>
           <span>Anomalies <b>{anomalies}</b></span>
         </PiedListe>

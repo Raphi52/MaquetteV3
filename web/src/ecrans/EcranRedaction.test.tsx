@@ -21,7 +21,7 @@ const decisions: Decision[] = [
              miseEnDelibere: '20/02/2026 14:00 - Chambre 2', debatsPublics: true, decisionPublique: true, mesureInstruction: true,
              documents: 4, mesures: ['Expertise n°26EXP00114'] }),
   decision({ id: 2, numero: '2026J00121', affaire: 'AMITEL SAS - ouverture', delibere: true, typeDecision: 'Ordonnance' }),
-  decision({ id: 3, numero: '2025J00088', affaire: 'MARTIN EURL - cloture', delibere: false, prononce: '20/09/2026', documents: 0 }),
+  decision({ id: 3, numero: '2025J00088', affaire: 'MARTIN EURL - clôture', delibere: false, prononce: '20/09/2026', documents: 0 }),
 ]
 const vue = (v: Partial<VueRedaction> = {}): VueRedaction => ({ decisions, mode: 'serveur', message: null, ...v })
 
@@ -43,35 +43,35 @@ describe('EcranRedaction', () => {
     expect(container.querySelector('.rig-panneau .rig-panneau')).toBeNull()
   })
 
-  it('ouvre sur la premiere decision deliberee, ses champs, ses listes, ses caracteres et ses mesures', async () => {
+  it('ouvre sur la première décision délibérée, ses champs, ses listes, ses caractères et ses mesures', async () => {
     installerFauxPont({ 'EcranRedaction.Decisions': () => vue() })
     const { container } = render(<EcranRedaction />)
     await screen.findByText('Expertise n°26EXP00114')
-    expect(compte(container)).toBe('Decision judiciaire liee a 4 documents')
+    expect(compte(container)).toBe('Décision judiciaire liée à 4 documents')
     expect(screen.getAllByRole('button', { name: '2026J00121 — AMITEL SAS - ouverture' })[0]!.className).toBe('rig-bascule rig-bascule--actif')
-    expect(valeur('Type de decision')).toBe('Jugement d\'ouverture')
-    expect(valeur('Mise en delibere le')).toBe('20/02/2026 14:00 - Chambre 2')
+    expect(valeur('Type de décision')).toBe('Jugement d\'ouverture')
+    expect(valeur('Mise en délibéré le')).toBe('20/02/2026 14:00 - Chambre 2')
     // Une date absente s'affiche « — » ; avant dire droit, contradictoire, execution provisoire : le libelle de leur liste.
     expect(valeur('Prononce le')).toBe('—')
-    expect([valeur('Avant dire droit'), valeur('Contradictoire'), valeur('Execution provisoire')]).toEqual(['Non', 'Oui', 'Oui'])
+    expect([valeur('Avant dire droit'), valeur('Contradictoire'), valeur('Exécution provisoire')]).toEqual(['Non', 'Oui', 'Oui'])
     expect([...container.querySelectorAll('.rig-etat')].map((e) => `${e.textContent}:${e.className}`)).toEqual([
-      'Debats publics:rig-etat rig-etat--ok', 'Decision publique:rig-etat rig-etat--ok', 'Mesure d\'instruction:rig-etat rig-etat--ok',
+      'Débats publics:rig-etat rig-etat--ok', 'Décision publique:rig-etat rig-etat--ok', 'Mesure d\'instruction:rig-etat rig-etat--ok',
     ])
     expect(screen.getByText('Expertise n°26EXP00114').className).toBe('rig-table__mono')
   })
 
-  it('deux decisions de la meme instance restent deux lignes ; la seconde se choisit seule', async () => {
+  it('deux décisions de la même instance restent deux lignes ; la seconde se choisit seule', async () => {
     installerFauxPont({ 'EcranRedaction.Decisions': () => vue() })
     const { container } = render(<EcranRedaction />)
     const lignes = await screen.findAllByRole('button', { name: '2026J00121 — AMITEL SAS - ouverture' })
     expect(lignes).toHaveLength(2)
     fireEvent.click(lignes[1]!)
     expect(lignes.map((b) => b.className)).toEqual(['rig-bascule', 'rig-bascule rig-bascule--actif'])
-    expect(valeur('Type de decision')).toBe('Ordonnance')
-    expect(compte(container)).toBe('Decision judiciaire liee a 0 documents')
+    expect(valeur('Type de décision')).toBe('Ordonnance')
+    expect(compte(container)).toBe('Décision judiciaire liée à 0 documents')
   })
 
-  it('la barre cherche dans la liste, par numero ou par affaire ; Entree choisit la premiere trouvee', async () => {
+  it('la barre cherche dans la liste, par numéro ou par affaire ; Entrée choisit la première trouvée', async () => {
     installerFauxPont({ 'EcranRedaction.Decisions': () => vue() })
     const { container } = render(<EcranRedaction />)
     await screen.findByText('Expertise n°26EXP00114')
@@ -85,7 +85,7 @@ describe('EcranRedaction', () => {
     expect(valeur('Prononce le')).toBe('20/09/2026')
   })
 
-  it('l\'onglet Prononce liste les decisions prononcees ; une decision sans mesure le dit', async () => {
+  it('l\'onglet Prononce liste les décisions prononcées ; une décision sans mesure le dit', async () => {
     installerFauxPont({ 'EcranRedaction.Decisions': () => vue() })
     const { container } = render(<EcranRedaction />)
     await screen.findByText('Expertise n°26EXP00114')
@@ -93,16 +93,16 @@ describe('EcranRedaction', () => {
     expect(screen.getByRole('button', { name: 'Prononce' }).className).toBe('rig-onglet rig-onglet--actif')
     expect(screen.queryByRole('button', { name: '2026J00121 — AMITEL SAS - ouverture' })).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: '2025J00088 — MARTIN EURL - cloture' }))
-    expect(compte(container)).toBe('Decision judiciaire liee a 0 documents')
+    fireEvent.click(screen.getByRole('button', { name: '2025J00088 — MARTIN EURL - clôture' }))
+    expect(compte(container)).toBe('Décision judiciaire liée à 0 documents')
     expect(valeur('Prononce le')).toBe('20/09/2026')
-    expect(screen.getByText('Aucune mesure liee a cette decision.')).toBeTruthy()
+    expect(screen.getByText('Aucune mesure liée à cette décision.')).toBeTruthy()
   })
 })
 
 // « À saisir / À lire » (conv-2576) : la decision se lit en tuiles ; « Modifier la décision » ouvre la tuile « À saisir » AVANT elles.
 describe('EcranRedaction : « À saisir / À lire »', () => {
-  it('« Modifier la décision » : les listes et les dates a saisir, l\'anneau des requis, puis « Valider » par le pont', async () => {
+  it('« Modifier la décision » : les listes et les dates à saisir, l\'anneau des requis, puis « Valider » par le pont', async () => {
     const listes = [
       { champ: 'Sens général', obligatoire: true, valeurs: [{ valeur: 'F', libelle: 'Favorable' }] },
       { champ: 'Ressort', obligatoire: false, valeurs: [{ valeur: 'P', libelle: 'Premier ressort' }] },
@@ -110,16 +110,16 @@ describe('EcranRedaction : « À saisir / À lire »', () => {
     const pont = installerFauxPont({ 'EcranRedaction.Decisions': () => vue(), 'EcranRedaction.Listes': () => ({ listes }),
       'EcranRedaction.Valider': () => ({ fait: false, message: 'Refus du banc.', sansEcrivain: false, ids: [] }) })
     render(<EcranRedaction />)
-    const lues = ['Type de decision', 'Sens general', 'Ressort', 'Execution provisoire', 'Avant dire droit', 'Contradictoire', 'Date', 'Date prevue',
-      'Mise en delibere le', 'Prononce le']
+    const lues = ['Type de décision', 'Sens général', 'Ressort', 'Exécution provisoire', 'Avant dire droit', 'Contradictoire', 'Date', 'Date prévue',
+      'Mise en délibéré le', 'Prononce le']
     fireEvent.click(await screen.findByRole('button', { name: 'Modifier la décision' }))
-    expect(libellesZone('Decision judiciaire', 'à lire')).toEqual(lues)
+    expect(libellesZone('Décision judiciaire', 'à lire')).toEqual(lues)
     expect(libellesZone('Décision judiciaire', 'à saisir')).toEqual(['Sens général', 'Ressort', 'Date', 'Date prévue', 'Débats publics', 'Décision publique'])
     const [saisir, lire] = ['.rig-eg-zone--saisir', '.rig-eg-zone--lire'].map((z) => document.querySelector(z)!)
     expect(saisir!.compareDocumentPosition(lire!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     const anneau = () => document.querySelector('.rig-eg-requis')!.textContent
     expect(anneau()).toBe('Champs requis 0 / 1')
-    fireEvent.change(screen.getByLabelText('Sens général'), { target: { value: 'F' } })
+    fireEvent.change(screen.getByLabelText('Sens général', { selector: 'select, input' }), { target: { value: 'F' } })
     expect(anneau()).toBe('Champs requis 1 / 1')
     fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Refus Refus du banc.')
@@ -129,15 +129,15 @@ describe('EcranRedaction : « À saisir / À lire »', () => {
 
 // D'ou viennent les decisions (plan « RIG v3 100 % fonctionnel », lot 10) : la demonstration est marquee « exemple », la base
 // ne l'est pas, une panne montre son motif et AUCUNE decision (Pont/EcranRedactionBase.cs).
-describe('EcranRedaction : provenance des decisions', () => {
-  it('sans serveur, les decisions de demonstration sont marquees « exemple »', async () => {
+describe('EcranRedaction : provenance des décisions', () => {
+  it('sans serveur, les décisions de démonstration sont marquées « exemple »', async () => {
     installerFauxPont({ 'EcranRedaction.Decisions': () => vue({ mode: 'demo' }) })
     const { container } = render(<EcranRedaction />)
     await screen.findByText('Expertise n°26EXP00114')
     expect(container.querySelector('[role="note"]')!.textContent).toContain('Décisions de démonstration')
   })
 
-  it('branche au serveur, les decisions de la base, sans mention', async () => {
+  it('branche au serveur, les décisions de la base, sans mention', async () => {
     installerFauxPont({ 'EcranRedaction.Decisions': () => vue() })
     const { container } = render(<EcranRedaction />)
     await screen.findByText('Expertise n°26EXP00114')
@@ -145,26 +145,26 @@ describe('EcranRedaction : provenance des decisions', () => {
   })
 
   // La lecture s'arrete au plafond (LectureRedaction.Plafond, 500 ; 689 decisions dans la copie de dev) : l'ecran le dit.
-  it('liste coupee au plafond : « n decisions affichees sur total »', async () => {
+  it('liste coupée au plafond : « n décisions affichées sur total »', async () => {
     installerFauxPont({ 'EcranRedaction.Decisions': () => vue({ total: 5 }) })
     const { container } = render(<EcranRedaction />)
     await screen.findByText('Expertise n°26EXP00114')
     expect(container.querySelector('[role="note"]')!.textContent).toBe('3 décisions affichées sur 5 : la liste s\'arrête au plafond de lecture.')
   })
 
-  it('liste complete (total = decisions lues) : rien a dire', async () => {
+  it('liste complete (total = décisions lues) : rien à dire', async () => {
     installerFauxPont({ 'EcranRedaction.Decisions': () => vue({ total: 3 }) })
     const { container } = render(<EcranRedaction />)
     await screen.findByText('Expertise n°26EXP00114')
     expect(container.querySelector('[role="note"]')).toBeNull()
   })
 
-  it('en panne, le motif et aucune decision (jamais la demonstration a la place)', async () => {
+  it('en panne, le motif et aucune décision (jamais la démonstration a la place)', async () => {
     installerFauxPont({ 'EcranRedaction.Decisions': () => ({ decisions: [], mode: 'erreur', message: 'La base du greffe 3801 ne répond pas.' }) })
     const { container } = render(<EcranRedaction />)
     expect((await screen.findByRole('alert')).textContent).toContain('La base du greffe 3801 ne répond pas.')
     expect(container.querySelectorAll('.rig-bascule')).toHaveLength(0)
-    expect(screen.getByText('Aucun appel d\'affaire delibere')).toBeTruthy()
+    expect(screen.getByText('Aucun appel d\'affaire délibéré')).toBeTruthy()
   })
 })
 
@@ -213,7 +213,7 @@ describe('EcranRedaction : imprimer la minute seule', () => {
     expect(screen.queryByText(/MINUTE/)).toBeNull()
   })
 
-  it('remet une expedition aux destinataires coches ; la grosse attend la signature', async () => {
+  it('remet une expédition aux destinataires coches ; la grosse attend la signature', async () => {
     const recus: unknown[][] = []
     const listes = [{ champ: 'Ressort', obligatoire: false, valeurs: [] }]
     installerFauxPont({

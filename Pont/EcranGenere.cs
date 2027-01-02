@@ -327,7 +327,7 @@ public static partial class EcranGenere
 
     private static DescripteurEcran Descripteur(string code)
         => CatalogueGenere.Descripteur(code)
-           ?? throw new ArgumentException($"{code} n'a pas de descripteur d'ecran genere (Pont/EcransGeneres/).", nameof(code));
+           ?? throw new ArgumentException($"{code} n'a pas de descripteur d'écran généré (Pont/EcransGeneres/).", nameof(code));
 
     /// <summary>Les lignes d'exemple du descripteur, tous ses groupes marques « exemple ».</summary>
     private static VueLignesEcran Exemples(DescripteurEcran d, string mode, string? greffe, string? message)

@@ -20,7 +20,7 @@ const onglet = (code: string, libelle: string, partiel: Partial<OngletBarreVue> 
 
 const champ = (libelle: string) => ({ libelle, type: 'Texte' as const, options: [] })
 const descripteur = (partiel: Partial<DescripteurEcranVue> = {}): DescripteurEcranVue => ({
-  code: 'ECRAN_TEST', titre: 'Creer une instance', forme: 'Saisie', sujet: 'instances', recherche: 'Chercher', criteres: [],
+  code: 'ECRAN_TEST', titre: 'Créer une instance', forme: 'Saisie', sujet: 'instances', recherche: 'Chercher', criteres: [],
   valider: 'Valider', rang: 1, etats: [], groupes: ['Instances'], marches: [], colonnes: [], parametres: [], gestes: [], parLot: false,
   sections: [{ titre: 'Demandeur', consigne: '', obligatoire: false, champs: [champ('Nom'), champ('Ville')] }],
   lignes: [], ...partiel,
@@ -51,11 +51,11 @@ const pret = () => waitFor(() => expect(champMontre('Nom')).toBeTruthy())
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
-describe('Une saisie commencee ne se perd pas', () => {
+describe('Une saisie commencée ne se perd pas', () => {
   const creer = ecran(descripteur())
   const ouvert = (p: ProcVue) => vueApplication({ barre: true, onglets: [onglet(p.code, p.libelle, { actif: true })], proc: p })
 
-  it('onglet ferme puis ecran rouvert : la saisie est la, et l\'agent peut repartir a vide', async () => {
+  it('onglet ferme puis écran rouvert : la saisie est la, et l\'agent peut repartir a vidé', async () => {
     const { montrer } = ouvrir(ouvert(creer))
     await pret()
     saisir('Nom', 'SCI DU PARC')
@@ -71,7 +71,7 @@ describe('Une saisie commencee ne se perd pas', () => {
     expect(screen.queryByRole('button', { name: 'Repartir à vide' })).toBeNull()
   })
 
-  it('rien de saisi : l\'ecran rouvert est neuf, comme avant', async () => {
+  it('rien de saisi : l\'écran rouvert est neuf, comme avant', async () => {
     const { montrer, pont } = ouvrir(ouvert(creer))
     await pret()
     montrer(accueil())
@@ -81,7 +81,7 @@ describe('Une saisie commencee ne se perd pas', () => {
     expect(pont.appels.mock.calls.filter(([n]) => n === 'EcranGenere.Lignes')).toHaveLength(2)
   })
 
-  it('saisie creee : elle est finie, l\'ecran rouvert repart a vide', async () => {
+  it('saisie créée : elle est finie, l\'écran rouvert repart a vidé', async () => {
     const { montrer } = ouvrir(ouvert(creer), { 'EcranGenere.Geste': () => resultat({ fait: true, message: 'Creee.' }) })
     await pret()
     saisir('Nom', 'SCI DU PARC')
@@ -93,7 +93,7 @@ describe('Une saisie commencee ne se perd pas', () => {
     expect(screen.queryByRole('button', { name: 'Repartir à vide' })).toBeNull()
   })
 
-  it('revenue puis enregistree : la saisie suivante n\'est pas annoncee comme revenue', async () => {
+  it('revenue puis enregistrée : la saisie suivante n\'est pas annoncée comme revenue', async () => {
     const { montrer } = ouvrir(ouvert(creer), { 'EcranGenere.Geste': () => resultat({ fait: true, message: 'Creee.' }) })
     await pret()
     saisir('Nom', 'SCI DU PARC')
@@ -107,7 +107,7 @@ describe('Une saisie commencee ne se perd pas', () => {
     expect(screen.queryByRole('button', { name: 'Repartir à vide' })).toBeNull()
   })
 
-  it('un ecran qui ne suit pas l\'affaire garde sa saisie, qu\'on le rouvre du menu ou d\'un dossier', async () => {
+  it('un écran qui ne suit pas l\'affaire garde sa saisie, qu\'on le rouvre du menu ou d\'un dossier', async () => {
     const { montrer } = ouvrir(ouvert(ecran(descripteur(), { dossier: contexteDossier({ vise: false }) })))
     await pret()
     saisir('Nom', 'SCI DU PARC')
@@ -115,7 +115,7 @@ describe('Une saisie commencee ne se perd pas', () => {
     expect(valeur('Nom')).toBe('SCI DU PARC')
   })
 
-  it('un ecran genere ouvert SUR un dossier garde une saisie par dossier : une autre ne la remplace pas, le meme la retrouve (conv-3132)', async () => {
+  it('un écran généré ouvert SUR un dossier garde une saisie par dossier : une autre ne la remplace pas, le même la retrouve (conv-3132)', async () => {
     const pour = (numero: string) => ouvert(ecran(descripteur(), { dossier: contexteDossier({ numero, champ: 'Demandeur › Ville' }) }))
     const { montrer } = ouvrir(pour('2022B00004'))
     await pret()
@@ -141,18 +141,18 @@ describe('Une saisie commencee ne se perd pas', () => {
 })
 
 // Un ecran fait main : ses zones « À saisir » sont dans le panneau des criteres, a cote de sa recherche.
-describe('Un ecran fait main (Encaissements)', () => {
+describe('Un écran fait main (Encaissements)', () => {
   const pour = (numero: string | null) => proc({ code: 'PROC_ENCAISS', libelle: 'Encaissements',
     ecran: { ...proc().ecran, dossier: numero === null ? null : { ...contexteDossier(), numero } } })
   const ouvert = (numero: string | null) =>
     vueApplication({ barre: true, onglets: [onglet('PROC_ENCAISS', 'Encaissements', { actif: true })], proc: pour(numero) })
-  const depart = { mode: 'serveur', montant: 10, payeur: 'SCI', adresseRecu: '1 rue', modes: [{ code: 'CH', libelle: 'Cheque' }],
+  const depart = { mode: 'serveur', montant: 10, payeur: 'SCI', adresseRecu: '1 rue', modes: [{ code: 'CH', libelle: 'Chèque' }],
     ventilations: [{ identifiant: 'V1', idAffaire: 1, idClient: 1, client: 'SCI', abrege: 'SCI', affaire: 'A', montant: 10, solde: 10 }] }
   const reponses = { 'EcranEncaissements.DateDuJour': () => '2026-12-22', 'EcranEncaissements.Depart': () => depart }
   const commentaire = () => screen.getAllByRole('textbox', { name: 'Commentaire' })[0] as HTMLTextAreaElement
   const noter = (value: string) => fireEvent.change(commentaire(), { target: { value } })
 
-  it('ouvert pour une autre affaire, puis retour a la premiere : chacune garde la sienne', async () => {
+  it('ouvert pour une autre affaire, puis retour a la première : chacune garde la sienne', async () => {
     const { montrer } = ouvrir(ouvert('004176'), reponses)
     noter('pour 004176')
     montrer(ouvert('004151'))
@@ -165,7 +165,7 @@ describe('Un ecran fait main (Encaissements)', () => {
     expect(commentaire().value).toBe('pour 004151')
   })
 
-  it('rien n\'est annonce avant que le champ ait recu la lettre : redessiner entre-temps l\'effacerait', async () => {
+  it('rien n\'est annonce avant que le champ ait reçu la lettre : redessiner entre-temps l\'effacerait', async () => {
     // Dans un navigateur, React redessine entre la descente d'un evenement (capture) et sa remontee : une saisie notee des la descente
     // rendait au champ sa valeur d'avant, et chaque lettre tapee disparaissait (vu sur le bureau cache, 22/12/2026). jsdom enchaine les
     // deux sans redessiner : on verifie donc le moment de l'annonce.
@@ -180,7 +180,7 @@ describe('Un ecran fait main (Encaissements)', () => {
     expect(commentaire().value).toBe('c')
   })
 
-  it('champ efface, ou encaissement enregistre : plus rien a garder', async () => {
+  it('champ efface, ou encaissement enregistre : plus rien à garder', async () => {
     const { montrer, saisies } = ouvrir(ouvert(null), { ...reponses, 'EcranEncaissements.Enregistrer': () => resultat({ fait: true, message: 'Encaisse.' }) })
     await waitFor(() => expect(screen.getAllByText('SCI').length).toBeGreaterThan(0))
     noter('cheque')
@@ -188,7 +188,7 @@ describe('Un ecran fait main (Encaissements)', () => {
     noter('')
     expect(saisies().at(-1)).toEqual([])
     noter('cheque')
-    fireEvent.click(screen.getByRole('button', { name: /Emettre un recu/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Émettre un reçu/ }))
     fireEvent.click(await screen.findByRole('button', { name: /^Valider/ }))
     await waitFor(() => expect(saisies().at(-1)).toEqual([]))
     montrer(accueil())
@@ -205,14 +205,14 @@ describe('Un ecran fait main (Encaissements)', () => {
     expect(saisies()).toEqual([['PROC_ENCAISS']])
   })
 
-  it('chercher n\'est pas saisir : un filtre de liste ne garde pas l\'ecran', () => {
+  it('chercher n\'est pas saisir : un filtre de liste ne garde pas l\'écran', () => {
     const { container, saisies } = ouvrir(ouvert(null), reponses)
     fireEvent.change(container.querySelector('.rig-lm-tete input')!, { target: { value: 'SCI' } })
     expect(saisies()).toEqual([])
   })
 })
 
-describe('Une fiche commencee puis quittee pour une autre', () => {
+describe('Une fiche commencée puis quittée pour une autre', () => {
   const d = descripteur({ forme: 'Fiche', titre: 'Corriger une affaire', criteres: [] })
   const lignes = ['A', 'B'].map((id) => ({ nom: 'Affaire ' + id, precisions: '', groupe: 'Instances', etat: 'AFaire', id }))
   const fiche = (id: string) => ({ mode: 'base', message: null, fiche: {
@@ -246,7 +246,7 @@ describe('Une fiche commencee puis quittee pour une autre', () => {
     expect(valeur('Nom')).toBe('corrige B')
   })
 
-  it('une fiche enregistree est finie, celle commencee a cote reste en cours', async () => {
+  it('une fiche enregistrée est finie, celle commencée a cote reste en cours', async () => {
     const { montrer, saisies } = ouvrir(vue, { ...reponses, 'EcranGenere.Geste': () => resultat({ fait: true, message: 'Enregistre.' }) })
     await entrer('Affaire A')
     saisir('Nom', 'corrige A')
@@ -264,7 +264,7 @@ describe('Une fiche commencee puis quittee pour une autre', () => {
   })
 })
 
-describe('Une affaire quittee', () => {
+describe('Une affaire quittée', () => {
   const affaire = (numero: string) => vueApplication({
     barre: true, dossier: dossier({ numero }), proc: null, onglets: [onglet('AFFAIRE:' + numero, numero, { actif: true })],
   })
@@ -286,10 +286,10 @@ describe('Une affaire quittee', () => {
 })
 
 // Changer d'objet SANS quitter l'ecran : chacun retrouve ce qu'on y a commence.
-describe('Le meme ecran, un autre objet, puis retour', () => {
+describe('Le même écran, un autre objet, puis retour', () => {
   afterEach(() => { cleanup(); retirerFauxPont() })
 
-  it('Redaction : la modification d\'une decision ne passe pas sous une autre, et l\'attend', async () => {
+  it('Rédaction : la modification d\'une décision ne passe pas sous une autre, et l\'attend', async () => {
     const decision = (id: number, affaire: string) => ({
       id, numero: '2026J0012' + id, affaire, delibere: true, typeDecision: '', sensGeneral: '', ressort: '', date: '', datePrevue: '',
       miseEnDelibere: '', prononce: '', avantDireDroit: '', contradictoire: '', executionProvisoire: '', debatsPublics: false,
@@ -343,7 +343,7 @@ describe('Le meme ecran, un autre objet, puis retour', () => {
     await waitFor(() => expect(libelleDe()).toBeTruthy())
   }
 
-  it('Table de reference : une ligne quittee pour une autre retrouve sa saisie ; « Annuler » l\'oublie', async () => {
+  it('Table de référence : une ligne quittée pour une autre retrouve sa saisie ; « Annuler » l\'oublie', async () => {
     installerFauxPont({ 'EcranGenere.Lignes': () => base(codes), 'EcranGenere.Fiche': (_c: unknown, _g: unknown, id: unknown) => fiche(id) })
     render(<EcranGenere descripteur={table} />)
     await screen.findByRole('checkbox', { name: 'Cocher A' })
@@ -358,7 +358,7 @@ describe('Le meme ecran, un autre objet, puis retour', () => {
     expect(libelleDe().value).toBe('Libellé A')
   })
 
-  it('Table de reference : une recherche qui renumerote les lignes laisse la saisie sur SA ligne', async () => {
+  it('Table de référence : une recherche qui renumérote les lignes laisse la saisie sur SA ligne', async () => {
     const pont = installerFauxPont({
       'EcranGenere.Lignes': () => ({ ...base(codes), recherche: true }),
       'EcranGenere.Chercher': () => ({ ...base([codes[1]]), recherche: true, cherchees: ['Codes'] }),
@@ -388,7 +388,7 @@ describe('Le meme ecran, un autre objet, puis retour', () => {
 })
 
 describe('« Repartir à vide » et l\'avis des onglets', () => {
-  it('Factures : la saisie revient avec son ecran, « Repartir à vide » remet le montant propose', async () => {
+  it('Factures : la saisie revient avec son écran, « Repartir à vide » remet le montant propose', async () => {
     const factures = proc({ code: 'PROC_FACTURE', libelle: 'Factures' })
     const ouvert = vueApplication({ barre: true, onglets: [onglet('PROC_FACTURE', 'Factures', { actif: true })], proc: factures })
     const { montrer } = ouvrir(ouvert, {
@@ -450,7 +450,7 @@ describe('Le programme rouvert', () => {
   const bandeau = () => screen.queryAllByRole('status').find((e) => e.classList.contains('rig-proc__reprise'))?.textContent ?? null
   const parti = () => waitFor(() => expect(base22.size).toBe(1))
 
-  it('un formulaire commence revient rempli, a son etape, date ; son onglet ferme avant n\'y change rien', async () => {
+  it('un formulaire commence revient rempli, a son étape, date ; son onglet ferme avant n\'y change rien', async () => {
     const { montrer, saisies } = demarrer(ouvert(deuxEtapes))
     await pret()
     saisir('Nom', 'SCI DU PARC')
@@ -471,7 +471,7 @@ describe('Le programme rouvert', () => {
     expect([valeur('Nom'), repartirAVide()]).toEqual(['', null])
   })
 
-  it('un geste refuse garde la saisie ; fait, elle est effacee tout de suite', async () => {
+  it('un geste refuse garde la saisie ; fait, elle est effacée tout de suite', async () => {
     let reponse: unknown = resultat({ message: 'Refuse.' })
     demarrer(ouvert(ecran(descripteur())), { 'EcranGenere.Geste': () => reponse })
     await pret()
@@ -501,7 +501,7 @@ describe('Le programme rouvert', () => {
     await waitFor(() => expect(valeur('Ville')).toBe('Amiens'))
   }
 
-  it('une fiche corrigee revient ouverte, a sa section ; un collegue l\'a changee : seuls les champs touches se reposent dessus', async () => {
+  it('une fiche corrigée revient ouverte, a sa section ; un collègue l\'a changée : seuls les champs touches se reposent dessus', async () => {
     demarrer(ouvert(ecran(d)), { 'EcranGenere.Lignes': () => base([ligneA]), 'EcranGenere.Fiche': ficheA(lue) })
     await ouvrirA()
     saisir('Nom', 'DUPOND')
@@ -526,7 +526,7 @@ describe('Le programme rouvert', () => {
     expect(JSON.stringify(geste.mock.calls)).not.toMatch(/Amiens|Beauvais/)
   })
 
-  it('un fichier joint n\'est jamais depose, et l\'ecran le dit a la reprise', async () => {
+  it('un fichier joint n\'est jamais déposé, et l\'écran le dit a la reprise', async () => {
     demarrer(ouvert(deuxEtapes))
     await pret()
     saisir('Nom', 'SCI')
@@ -538,7 +538,7 @@ describe('Le programme rouvert', () => {
     await waitFor(() => expect(bandeau()).toContain('Ce que vous aviez joint n’est pas gardé'))
   })
 
-  it('l\'ecran casse sur une saisie d\'une autre version : il s\'ouvre a vide et le dit, la page tient', async () => {
+  it('l\'écran casse sur une saisie d\'une autre version : il s\'ouvre a vidé et le dit, la page tient', async () => {
     const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
     // Un tableau, comme l'ecran l'attend : rien ne l'annonce, c'est le rendu de ses lignes qui casse.
     base22.set('ECRAN_TEST|ECRAN_TEST', { ecran: 'ECRAN_TEST', contexte: 'ECRAN_TEST', le: '2026-12-22T14:05:00',
@@ -552,7 +552,7 @@ describe('Le programme rouvert', () => {
     console_.mockRestore()
   })
 
-  it('l\'onglet sorti emporte sa saisie, et ce qui y est change revient avec lui', async () => {
+  it('l\'onglet sorti emporte sa saisie, et ce qui y est changé revient avec lui', async () => {
     const p = ecran(descripteur())
     const { montrer, pont } = demarrer(ouvert(p))
     await pret()
@@ -587,7 +587,7 @@ describe('Le programme rouvert', () => {
   const fil = () => screen.getByLabelText('Écrire au fil') as HTMLTextAreaElement
   const reprise = () => [...document.querySelectorAll('.rig-fil [role=status]')].map((e) => e.textContent).join()
 
-  it('le message commence dans le Fil revient quand l\'affaire est rouverte, elle seule, meme si son onglet ne l\'est pas', async () => {
+  it('le message commence dans le Fil revient quand l\'affaire est rouverte, elle seule, même si son onglet ne l\'est pas', async () => {
     const { saisies } = demarrer(affaire('004176'))
     await waitFor(() => fil())
     fireEvent.change(fil(), { target: { value: 'rappeler le greffe' } })
@@ -605,7 +605,7 @@ describe('Le programme rouvert', () => {
     await waitFor(() => expect(base22.size).toBe(0))
   })
 
-  it('le message envoye au Fil n\'est plus garde', async () => {
+  it('le message envoyé au Fil n\'est plus gardé', async () => {
     demarrer(affaire('004176'))
     await waitFor(() => fil())
     fireEvent.change(fil(), { target: { value: 'rappeler le greffe' } })
@@ -614,7 +614,7 @@ describe('Le programme rouvert', () => {
     await waitFor(() => expect(base22.size).toBe(0))
   })
 
-  it('l\'affaire sortie puis ramenee montre ce que sa fenetre a garde en dernier', async () => {
+  it('l\'affaire sortie puis ramenee montre ce que sa fenêtre a gardé en dernier', async () => {
     const { montrer, pont } = demarrer(affaire('004176'))
     await waitFor(() => fil())
     fireEvent.change(fil(), { target: { value: 'ici' } })
@@ -626,7 +626,7 @@ describe('Le programme rouvert', () => {
     expect(fil().value).toBe('là-bas')
   })
 
-  it('« Signaler un défaut » : la phrase commencee revient, avec l\'ecran d\'ou elle partait ; envoyee, elle n\'est plus gardee', async () => {
+  it('« Signaler un défaut » : la phrase commencée revient, avec l\'écran d\'ou elle partait ; envoyée, elle n\'est plus gardée', async () => {
     const contexteDe = (nom: unknown, code: unknown) => ({
       mode: 'serveur', ecran: nom, codeEcran: code, codeGreffe: '3801', greffe: 'Grenoble', agent: 'V. Fayolle', version: '1', heure: '14:05', derniereErreur: null,
     })
@@ -653,7 +653,7 @@ describe('Le programme rouvert', () => {
     await waitFor(() => expect(base22.size).toBe(0))
   })
 
-  it('« Signaler un défaut » : « Repartir à vide » rend l\'ecran d\'ici et une phrase vide', async () => {
+  it('« Signaler un défaut » : « Repartir à vide » rend l\'écran d\'ici et une phrase vide', async () => {
     const reponses = { 'EcranSignalement.Preparer': (nom: unknown, code: unknown) => ({ mode: 'serveur', ecran: nom, codeEcran: code, codeGreffe: null, greffe: null, agent: '', version: '', heure: '', derniereErreur: null }) }
     const signaler = () => fireEvent.keyDown(document, { key: 'D', ctrlKey: true, shiftKey: true })
     demarrer(affaire('004176'), reponses)
@@ -672,7 +672,7 @@ describe('Le programme rouvert', () => {
     await waitFor(() => expect(base22.size).toBe(0))
   })
 
-  it('le C# ne rend rien (pont en echec) : l\'ecran s\'ouvre et se remplit comme avant', async () => {
+  it('le C# ne rend rien (pont en échec) : l\'écran s\'ouvre et se remplit comme avant', async () => {
     const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
     const echec = () => { throw new Error('panne') }
     demarrer(ouvert(ecran(descripteur())), { 'Saisies.Lire': echec, 'Saisies.Deposer': echec })

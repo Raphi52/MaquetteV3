@@ -574,7 +574,7 @@ export function VuesListe({ etiquette = 'Vues', vues, active, choisir, enregistr
           <button type="button" className="rig-lm-vue rig-lm-vue--plus" onClick={() => setNommer(true)}>+ Nouvelle vue</button>
         )}
         {enregistrer && nommer && (
-          <input className="rig-lm-vue rig-lm-vue--nom" autoFocus aria-label="Nom de la nouvelle vue" placeholder="Nom de la vue, Entree"
+          <input className="rig-lm-vue rig-lm-vue--nom" autoFocus aria-label="Nom de la nouvelle vue" placeholder="Nom de la vue, Entrée"
                  value={nom} onChange={(e) => setNom(e.target.value)} onBlur={() => { setNommer(false); setNom('') }}
                  onKeyDown={(e) => {
                    if (e.key === 'Enter') { e.preventDefault(); valider() }
@@ -660,8 +660,8 @@ export function ChoixTri({ cles, cleActive, ascendant, choisir, inverser, origin
         </select>
       </label>
       <button type="button" className="rig-lm-outil__sens" disabled={cleActive === null} onClick={inverser}
-              aria-label={ascendant ? 'Ordre croissant, inverser' : 'Ordre decroissant, inverser'}
-              title={ascendant ? 'Croissant (cliquer pour inverser)' : 'Decroissant (cliquer pour inverser)'}>
+              aria-label={ascendant ? 'Ordre croissant, inverser' : 'Ordre décroissant, inverser'}
+              title={ascendant ? 'Croissant (cliquer pour inverser)' : 'Décroissant (cliquer pour inverser)'}>
         {ascendant ? '▲' : '▼'}
       </button>
     </span>
@@ -891,7 +891,7 @@ export function CelluleChevron({ ouverte, basculer, aDroite = false }: { ouverte
                         : (ouverte ? 'M2.5 4.5 6 8l3.5-3.5' : 'M4.5 2.5 8 6l-3.5 3.5')
   return (
     <td className={aDroite ? 'rig-lm-cellule-chevron rig-lm-cellule-chevron--droite' : 'rig-lm-cellule-chevron'}>
-      <button type="button" className="rig-lm-chevron" aria-expanded={ouverte} aria-label={ouverte ? 'Replier la ligne' : 'Deplier la ligne'}
+      <button type="button" className="rig-lm-chevron" aria-expanded={ouverte} aria-label={ouverte ? 'Replier la ligne' : 'Déplier la ligne'}
               onClick={(e) => { e.stopPropagation(); basculer() }} onDoubleClick={(e) => e.stopPropagation()}>
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d={trace} /></svg>
       </button>

@@ -98,7 +98,7 @@ internal static class SauvegardeInstanceV2
         }
         sets.Add("NumeroSource = ISNULL(NumeroSource, @sauve_guid)");
         var touchees = await geste.EcrireAsync($"UPDATE pcol.Instance SET {string.Join(", ", sets)} WHERE Id = @sauve_id", ct, [.. ps]);
-        if (touchees != 1) throw new InvalidOperationException($"Instance {idInstance} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
+        if (touchees != 1) throw new InvalidOperationException($"Instance {idInstance} : {touchees} ligne(s) mise(s) à jour au lieu d'une.");
 
         // Le reste du declencheur : les audiences des appels de l'instance repartent a la diffusion.
         if (majInfog && (await RelancesRsurv.ColonnesAsync(geste, "pcol.Audience", ct)).Contains("EstDiffusee")

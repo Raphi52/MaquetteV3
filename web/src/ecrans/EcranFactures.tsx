@@ -136,9 +136,9 @@ const Fiches: readonly FicheClient[] = [
 // des comptes. Aucune affaire de la demo n'est un depot des comptes : DEP03 ne facture
 // aucune nature, il ne sert qu'a la facture de demonstration.
 const Tarif: readonly ArticleTarif[] = [
-  { code: 'IMM01', libelle: 'Immatriculation societe',   prixUht: 37.45, tauxTva: 20, bodacc: 105.90, inpi: 0,     autre: 0,    ttc: 194.85, natures: ['Immatriculation'] },
+  { code: 'IMM01', libelle: 'Immatriculation société',   prixUht: 37.45, tauxTva: 20, bodacc: 105.90, inpi: 0,     autre: 0,    ttc: 194.85, natures: ['Immatriculation'] },
   { code: 'MOD02', libelle: 'Modification statutaire',   prixUht: 45.60, tauxTva: 20, bodacc: 108.00, inpi: 0,     autre: 0,    ttc: 162.72, natures: ['Modification'] },
-  { code: 'DEP03', libelle: 'Depot des comptes annuels', prixUht: 22.30, tauxTva: 20, bodacc: 0,      inpi: 0,     autre: 0,    ttc: 26.76,  natures: [] },
+  { code: 'DEP03', libelle: 'Dépôt des comptes annuels', prixUht: 22.30, tauxTva: 20, bodacc: 0,      inpi: 0,     autre: 0,    ttc: 26.76,  natures: [] },
   { code: 'INP04', libelle: 'Transmission INPI',         prixUht: 12.00, tauxTva: 20, bodacc: 0,      inpi: 18.50, autre: 0,    ttc: 32.90,  natures: [] },
   { code: 'DIV05', libelle: 'Frais divers',              prixUht: 8.00,  tauxTva: 20, bodacc: 0,      inpi: 0,     autre: 4.20, ttc: 14.64,  natures: [] },
 ]
@@ -151,13 +151,13 @@ const Tarif: readonly ArticleTarif[] = [
 // (« Declaration de cessation des paiements (depot de bilan) », verifiee le 01/01/2025)
 // decrit la declaration mais ne dit rien de son cout (lue le 20/11/2026).
 // Une nature seulement ABSENTE du tarif (Radiation, Depot d actes...) n'est pas dite gratuite.
-const NaturesGratuites: readonly string[] = ['Depot de bilan']
+const NaturesGratuites: readonly string[] = ['Dépôt de bilan']
 
 // La facture de demonstration, celle de l'ecran ouvert depuis l'accueil (capture
 // de l'ecran Blazor du 18/11/2026 : 458,63 EUR TTC).
 const FactureDemo: readonly LigneFacture[] = [
   { code: 'IMM01', quantite: 1, commentaire: '' },
-  { code: 'MOD02', quantite: 1, commentaire: 'Changement de gerant' },
+  { code: 'MOD02', quantite: 1, commentaire: 'Changement de gérant' },
   { code: 'DEP03', quantite: 2, commentaire: '' },
   { code: 'INP04', quantite: 1, commentaire: 'Refacturation INPI' },
   { code: 'DIV05', quantite: 1, commentaire: '' },
@@ -186,7 +186,7 @@ function article(ligne: LigneFacture): ArticleFacture {
   }
 }
 
-const Payeurs: readonly string[] = ['', 'Debiteur', 'Tiers payeur principal', 'Avocat mandataire']
+const Payeurs: readonly string[] = ['', 'Débiteur', 'Tiers payeur principal', 'Avocat mandataire']
 
 const FicheVide: FicheClient = { nom: '', abrege: '', typeClient: '', adresse: '', solde: null }
 
@@ -485,14 +485,14 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
   const nature = dossier ? natureDe(dossier) : ''
   const sansArticle = articles.length === 0
   const pourquoiRien = !demonstration && !enBase
-    ? 'Aucun article : la base du greffe n\'a pas ete lue (motif ci-dessus).'
+    ? 'Aucun article : la base du greffe n\'a pas été lue (motif ci-dessus).'
     : enBase
       ? (!dossier ? 'Aucun article enregistre : choisissez le client et les articles ci-dessus.'
-        : !demande?.numero ? 'Aucune demande pour ce dossier dans la base du greffe : rien a facturer.'
+        : !demande?.numero ? 'Aucune demande pour ce dossier dans la base du greffe : rien à facturer.'
         : demande.facture ? `Facture ${demande.facture} : aucun article dans la base du greffe.`
         : `Demande ${demande.numero} : ni facture ni article tarife dans la base du greffe.`)
       : NaturesGratuites.includes(nature)
-        ? `Rien a facturer : ${nature}, depot gratuit au greffe.`
+        ? `Rien à facturer : ${nature}, dépôt gratuit au greffe.`
         : `Aucun article du tarif pour cette affaire${nature ? ` (${nature})` : ''}.`
 
   // Les chiffres des cartes et du pied, en centimes. Les frais sont ceux des articles RETENUS, comme le total.
@@ -571,7 +571,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
               </label>
             </ZoneSaisir>
             <ZoneLire titre="Informations client">
-              <TuileLue libelle="Abrege" valeur={fiche.abrege} />
+              <TuileLue libelle="Abrégé" valeur={fiche.abrege} />
               <TuileLue libelle="Type de client" valeur={fiche.typeClient} />
               <TuileLue libelle="Adresse" valeur={fiche.adresse} pleine />
             </ZoneLire>
@@ -603,15 +603,15 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
             )}
             <p className="rig-nonmaq__texte rig-nonmaq__texte--sourd">
               {sansArticle
-                ? 'Aucune facture ne sera emise.'
+                ? 'Aucune facture ne sera émise.'
                 : tarifer
-                  ? 'Tarifer : le montant est calcule sans emettre de facture.'
-                  : 'Facturer : une facture numerotee sera emise.'}
+                  ? 'Tarifer : le montant est calculé sans émettre de facture.'
+                  : 'Facturer : une facture numérotée sera émise.'}
             </p>
           </Bloc>
 
-          <Bloc titre="Infos complementaires" teinte="orange">
-            <ZoneSaisir titre="Infos complementaires" nombre={3}>
+          <Bloc titre="Infos complémentaires" teinte="orange">
+            <ZoneSaisir titre="Infos complémentaires" nombre={3}>
               <label className="rig-saisie-champ rig-saisie-champ--pleine">
                 <span className="rig-saisie-champ__libelle">Tiers payeur</span>
                 <select className="rig-saisie-champ__saisie" value={payeur} onChange={(e) => saisir('payeur', e.target.value, '')}>
@@ -621,7 +621,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
                 </select>
               </label>
               <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                <span className="rig-saisie-champ__libelle">References client</span>
+                <span className="rig-saisie-champ__libelle">Références client</span>
                 <input className="rig-saisie-champ__saisie" maxLength={100} value={references} onChange={(e) => saisir('references', e.target.value, '')} />
               </label>
               <label className="rig-saisie-champ rig-saisie-champ--pleine">
@@ -638,8 +638,8 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
                      synthese={sansArticle ? 'Aucun article' : <>
                        {articles.length}{articles.length > 1 ? ' articles' : ' article'}
                        {retires.size > 0 && ` · ${retires.size} retire${retires.size > 1 ? 's' : ''}`}
-                       {' · total TTC '}<b>{montant(total / 100)}</b>{' · reste a encaisser '}<b>{montant(reste / 100)}</b></>}
-                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a un article…' }} />
+                       {' · total TTC '}<b>{montant(total / 100)}</b>{' · reste à encaisser '}<b>{montant(reste / 100)}</b></>}
+                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller à un article…' }} />
         <ProvenanceEcran mode={provenance} message={demande?.message} quoi="Lignes de facture" />
         {changement && <AvisDeChangement texte={changement} verifier={() => setVueAuDebut(etat)} />}
 
@@ -713,10 +713,10 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
             <thead>
               <tr>
                 <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affiches.length === 0} />
-                <th aria-label="Deplier"></th>
+                <th aria-label="Déplier"></th>
                 <th>Article</th>
-                <th className="rig-table__centre">Quantite</th>
-                <th>Etat</th>
+                <th className="rig-table__centre">Quantité</th>
+                <th>État</th>
                 <th className="rig-lm-droite">Montant TTC</th>
                 <th>Commentaire</th>
                 <th aria-label="Actions"></th>
@@ -749,7 +749,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
                     <td className="rig-lm-cellule-menu">
                       <MenuLigne libelle={`Actions de l'article ${art.code}`} actions={[
                         action,
-                        { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : art.cle) },
+                        { libelle: estOuverte ? 'Replier la ligne' : 'Déplier la ligne', agir: () => setOuverte(estOuverte ? null : art.cle) },
                       ]} />
                     </td>
                   </tr>
@@ -768,7 +768,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
               })}
               {!sansArticle && affiches.length === 0 && (
                 <tr><td colSpan={NbColonnes} className="rig-table__vide">
-                  {cherche !== '' ? `Aucun des ${articles.length} articles ne contient « ${cherche} ».` : 'Aucun article ne repond a ce filtre.'}
+                  {cherche !== '' ? `Aucun des ${articles.length} articles ne contient « ${cherche} ».` : 'Aucun article ne répond à ce filtre.'}
                 </td></tr>
               )}
             </tbody>
@@ -786,7 +786,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
           }] : []),
           ...actionsExportCopie({
             fichier: 'facture-articles-selection.csv',
-            entetes: ['Code', 'Article', 'Quantite', 'Etat', 'Prix UHT', 'TVA', 'BODACC', 'INPI', 'Autre', 'Montant TTC', 'Commentaire'],
+            entetes: ['Code', 'Article', 'Quantité', 'État', 'Prix UHT', 'TVA', 'BODACC', 'INPI', 'Autre', 'Montant TTC', 'Commentaire'],
             lignes: () => cochees.map((a) => [
               a.code, a.libelle, String(a.quantite), retires.has(a.cle) ? 'Retire' : 'Retenu',
               nombre(a.prixUht, 2), `${nombre(a.tauxTva, 1)} %`, nombre(a.bodacc, 2), nombre(a.inpi, 2), nombre(a.autre, 2),
@@ -813,10 +813,10 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
                   <span className="rig-saisie-champ__libelle">Mode de paiement</span>
                   <select className="rig-saisie-champ__saisie" value={mode} onChange={(e) => saisir('mode', e.target.value, 'Compte')}>
                     <option>Compte</option>
-                    <option>Cheque</option>
+                    <option>Chèque</option>
                     <option>{ParCarte}</option>
                     <option>Virement</option>
-                    <option>Especes</option>
+                    <option>Espèces</option>
                   </select>
                 </label>
                 <label className="rig-saisie-champ">
@@ -839,7 +839,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
               {/* alignSelf : le bloc est une colonne flex qui ETIRE ses enfants ; la pastille courait sur toute la largeur
                   de la carte (capture orange a 900x700, lot 8 des listes modernes ; meme correction qu'Experts au lot 2). */}
               <span className={`rig-etat rig-etat--${reste <= 0 ? 'ok' : 'attente'}`} style={{ alignSelf: 'flex-start', marginTop: 'var(--rig-esp-2)' }}>
-                {reste <= 0 ? 'Facture soldee' : `Solde restant ${euros(reste)} EUR`}
+                {reste <= 0 ? 'Facture soldée' : `Solde restant ${euros(reste)} EUR`}
               </span>
             </Bloc>
           </Mosaique>

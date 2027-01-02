@@ -25,7 +25,7 @@ const vue = (): VueArrivee => ({
 const rangees = (c: HTMLElement) => [...c.querySelectorAll('tbody tr:not(.rig-lm-detail)')]
 
 describe('EcranArrivee', () => {
-  it('une arrivee rattachee ouvre sa demande, une arrivee sans demande reste inerte', async () => {
+  it('une arrivée rattachée ouvre sa demande, une arrivée sans demande reste inerte', async () => {
     installerFauxPont({ 'EcranArrivee.Trouver': vue })
     const ouvrirDemande = vi.fn()
     const { container } = render(<EcranArrivee ouvrirDemande={ouvrirDemande} />)
@@ -35,8 +35,8 @@ describe('EcranArrivee', () => {
 
     const sans = rangees(container)[1]!
     expect(sans.className).toBe('rig-table__ligne--alerte rig-table__ligne--inerte')
-    expect(sans.getAttribute('title')).toBe('Aucune demande rattachee a cette arrivee')
-    expect(sans.querySelector('.rig-table__sans')!.textContent).toBe('non rattachee')
+    expect(sans.getAttribute('title')).toBe('Aucune demande rattachée à cette arrivée')
+    expect(sans.querySelector('.rig-table__sans')!.textContent).toBe('non rattachée')
     fireEvent.click(sans)
     expect(ouvrirDemande).toHaveBeenCalledTimes(1)
   })
@@ -45,7 +45,7 @@ describe('EcranArrivee', () => {
   // l'application : le plan de travail recoit « ouvrirDemande » et le n° de la demande, jamais « ouvrirNumero » (l'ouverture d'un DOSSIER,
   // qui cherchait D2635600005 parmi les dossiers de la base et affichait « Dossier introuvable »). Contre-epreuve : l'ancien ouvrir remis
   // (ouvrirDossier -> plan('ouvrirNumero')), ce test rougit.
-  it('TRA-005 CA06 : le clic sur une arrivee ouvre sa demande (« ouvrirDemande »), jamais un dossier', async () => {
+  it('TRA-005 CA06 : le clic sur une arrivée ouvre sa demande (« ouvrirDemande »), jamais un dossier', async () => {
     installerFauxPont({ 'EcranArrivee.Trouver': (): VueArrivee => ({
       ...vue(), mode: 'serveur', message: null,
       lignes: [ligne('A2635600005', 'D2635600005', false), ligne('A2635600006', '', false)],
@@ -57,7 +57,7 @@ describe('EcranArrivee', () => {
     expect(plan.mock.calls).toEqual([['ouvrirDemande', 'D2635600005']])
 
     // L'action « Ouvrir la demande » de la ligne depliee : la meme ouverture.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Deplier la ligne' })[0]!)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Déplier la ligne' })[0]!)
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir la demande' }))
     expect(plan.mock.calls).toEqual([['ouvrirDemande', 'D2635600005'], ['ouvrirDemande', 'D2635600005']])
 
@@ -67,7 +67,7 @@ describe('EcranArrivee', () => {
     expect(plan.mock.calls.some(([geste]) => geste === 'ouvrirNumero')).toBe(false)
   })
 
-  it('les modes viennent du pont, et le mode choisi lui est renvoye', async () => {
+  it('les modes viennent du pont, et le mode choisi lui est renvoyé', async () => {
     const pont = installerFauxPont({ 'EcranArrivee.Trouver': vue })
     render(<EcranArrivee ouvrirDemande={vi.fn()} />)
     await screen.findByText('A1')
@@ -77,11 +77,11 @@ describe('EcranArrivee', () => {
 })
 
 describe('EcranArrivee en liste moderne', () => {
-  it('une ligne par arrivee : expediteur, mode en pastille, numerisation en point ; la tete en fait la synthese', async () => {
+  it('une ligne par arrivée : expéditeur, mode en pastille, numérisation en point ; la tete en fait la synthèse', async () => {
     installerFauxPont({ 'EcranArrivee.Trouver': vue })
     const { container } = render(<EcranArrivee ouvrirDemande={vi.fn()} />)
     await screen.findByText('A1')
-    expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('2 affichee(s) sur 9 · 1 a numeriser · 2 avec paiement')
+    expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('2 affichée(s) sur 9 · 1 à numériser · 2 avec paiement')
     const [rattachee, sans] = rangees(container)
     expect(rattachee!.querySelector('.rig-lm-identite__nom')!.textContent).toBe('SCI DU PARC')
     expect(rattachee!.querySelector('.rig-lm-identite__objet')!.textContent).toBe('IMMAT · A1')
@@ -93,32 +93,32 @@ describe('EcranArrivee en liste moderne', () => {
     expect(sans!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
     expect(sans!.querySelector('.rig-lm-etat')!.textContent).toBe('a faire')
     expect(container.querySelector('.rig-lm-pied')!.textContent)
-      .toBe('2 arrivees afficheesA numeriser 1Paiement joint 2Clic sur une arrivee pour ouvrir sa demande.')
+      .toBe('2 arrivées affichéesÀ numériser 1Paiement joint 2Clic sur une arrivée pour ouvrir sa demande.')
   })
 
-  it('le chevron deplie la ligne sans l\'ouvrir ; « Ouvrir la demande » est grise pour une arrivee sans demande', async () => {
+  it('le chevron deplie la ligne sans l\'ouvrir ; « Ouvrir la demande » est grisé pour une arrivée sans demande', async () => {
     installerFauxPont({ 'EcranArrivee.Trouver': vue })
     const ouvrirDemande = vi.fn()
     const { container } = render(<EcranArrivee ouvrirDemande={ouvrirDemande} />)
     await screen.findByText('A1')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Deplier la ligne' })[1]!)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Déplier la ligne' })[1]!)
     expect(ouvrirDemande).not.toHaveBeenCalled()
     expect([...container.querySelectorAll('tr.rig-lm-detail .rig-lm-champ')].map((c) => c.textContent)).toEqual([
-      'N ArriveeA2', 'ReferencesREF', 'Case12', 'Paiement jointoui', 'Type de demandeIMMAT', 'Utilisateur designeR. VILAIN', 'Attestationnon'])
+      'N° ArrivéeA2', 'RéférencesREF', 'Case12', 'Paiement jointoui', 'Type de demandeIMMAT', 'Utilisateur désignéR. VILAIN', 'Attestationnon'])
     expect((screen.getByRole('button', { name: 'Ouvrir la demande' }) as HTMLButtonElement).disabled).toBe(true)
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Deplier la ligne' })[0]!)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Déplier la ligne' })[0]!)
     fireEvent.click(screen.getByRole('button', { name: 'Ouvrir la demande' }))
     expect(ouvrirDemande).toHaveBeenCalledWith('004176')
   })
 
-  it('« Aller a une arrivee… » filtre la liste affichee ; Entree ouvre la demande de la seule restante', async () => {
+  it('« Aller à une arrivée… » filtre la liste affichée ; Entrée ouvre la demande de la seule restante', async () => {
     const pont = installerFauxPont({ 'EcranArrivee.Trouver': vue })
     const ouvrirDemande = vi.fn()
     const { container } = render(<EcranArrivee ouvrirDemande={ouvrirDemande} />)
     await screen.findByText('A1')
     const appelsAvant = pont.appels.mock.calls.length
-    const champ = screen.getByRole('textbox', { name: 'Aller a une arrivee…' })
+    const champ = screen.getByRole('textbox', { name: 'Aller à une arrivée…' })
     fireEvent.change(champ, { target: { value: '004176' } })
     expect(rangees(container)).toHaveLength(1)
     expect(pont.appels.mock.calls.length).toBe(appelsAvant)
@@ -128,10 +128,10 @@ describe('EcranArrivee en liste moderne', () => {
     fireEvent.change(champ, { target: { value: 'réf' } })
     expect(rangees(container)).toHaveLength(2)
     fireEvent.change(champ, { target: { value: 'zzz' } })
-    expect(screen.getByText('Aucune des 2 arrivees ne contient « zzz ».')).toBeTruthy()
+    expect(screen.getByText('Aucune des 2 arrivées ne contient « zzz ».')).toBeTruthy()
   })
 
-  it('les vues et les cartes posent les criteres existants (mode, reste a numeriser, paiement)', async () => {
+  it('les vues et les cartes posent les critères existants (mode, reste à numériser, paiement)', async () => {
     const pont = installerFauxPont({ 'EcranArrivee.Trouver': vue })
     const { container } = render(<EcranArrivee ouvrirDemande={vi.fn()} />)
     await screen.findByText('A1')
@@ -144,18 +144,18 @@ describe('EcranArrivee en liste moderne', () => {
     const carte = (titre: string) => [...container.querySelectorAll('.rig-lm-carte')]
       .find((c) => c.querySelector('.rig-lm-carte__titre')!.textContent === titre) as HTMLElement
     // « Reste a numeriser » est deja une vue : pas une seconde puce. Ecrit dans la barre, il s'ajoute au mode pose.
-    expect(carte('Reste a numeriser')).toBeUndefined()
-    fireEvent.change(screen.getByLabelText('Aller a une arrivee…'), { target: { value: 'reste' } })
-    fireEvent.keyDown(screen.getByLabelText('Aller a une arrivee…'), { key: 'Tab' })
+    expect(carte('Reste à numériser')).toBeUndefined()
+    fireEvent.change(screen.getByLabelText('Aller à une arrivée…'), { target: { value: 'reste' } })
+    fireEvent.keyDown(screen.getByLabelText('Aller à une arrivée…'), { key: 'Tab' })
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critMode: 'EDI', critNonNumerise: true }))
-    expect(screen.getByRole('button', { name: 'Reste a numeriser' }).className).toBe('rig-bascule rig-bascule--actif')
+    expect(screen.getByRole('button', { name: 'Reste à numériser' }).className).toBe('rig-bascule rig-bascule--actif')
     // La carte des modes, filtree sur EDI, se vide d'un clic.
-    fireEvent.click(carte('Modes d arrivee'))
+    fireEvent.click(carte('Modes d\'arrivée'))
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critMode: '' }))
-    fireEvent.click(carte('Modes d arrivee').querySelector('.rig-lm-part')!)
+    fireEvent.click(carte('Modes d\'arrivée').querySelector('.rig-lm-part')!)
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critMode: 'POSTE' }))
-    fireEvent.change(screen.getByLabelText('Aller a une arrivee…'), { target: { value: 'paiement' } })
-    fireEvent.keyDown(screen.getByLabelText('Aller a une arrivee…'), { key: 'Tab' })
+    fireEvent.change(screen.getByLabelText('Aller à une arrivée…'), { target: { value: 'paiement' } })
+    fireEvent.keyDown(screen.getByLabelText('Aller à une arrivée…'), { key: 'Tab' })
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critPaiement: true }))
   })
 
@@ -191,7 +191,7 @@ describe('EcranArrivee et la base du greffe', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('la demonstration (sans serveur) porte la mention « exemple »', async () => {
+  it('la démonstration (sans serveur) porte la mention « exemple »', async () => {
     installerFauxPont({ 'EcranArrivee.Trouver': (): VueArrivee => ({ ...vue(), mode: 'demo', message: null }) })
     const { container } = render(<EcranArrivee ouvrirDemande={vi.fn()} />)
     await waitFor(() => expect(exemple(container)?.textContent).toBe('exemple'))
@@ -204,7 +204,7 @@ describe('EcranArrivee et la base du greffe', () => {
     types: [{ reference: 'IMMAT', nom: 'Immatriculation', numerisation: true }, { reference: 'CERTIREG', nom: 'Acte authentique', numerisation: false }],
     agents: [{ idV2: 101, nom: 'BANC Agent' }] })
 
-  it('TRA-004 CA08 : le pli saisi a l\'ecran (mode, date, deux demandes, numerisation et attestation) va au pont ; la liste est relue sur son numero', async () => {
+  it('TRA-004 CA08 : le pli saisi a l\'écran (mode, date, deux demandes, numérisation et attestation) va au pont ; la liste est relue sur son numéro', async () => {
     const pont = installerFauxPont({
       'EcranArrivee.Trouver': vue,
       'EcranArrivee.Choix': choix,
@@ -239,7 +239,7 @@ describe('EcranArrivee et la base du greffe', () => {
     expect(within(screen.getByRole('table', { name: 'Éditions mises dans la file' })).getByText('Attestation provisoire de dépôt')).toBeTruthy()
   })
 
-  it('TRA-004 CA08 jumeau : la numerisation est grisee pour un type qui ne l\'ouvre pas ; un pli refuse garde la saisie ouverte avec le motif', async () => {
+  it('TRA-004 CA08 jumeau : la numérisation est grisée pour un type qui ne l\'ouvre pas ; un pli refuse garde la saisie ouverte avec le motif', async () => {
     const pont = installerFauxPont({
       'EcranArrivee.Trouver': vue,
       'EcranArrivee.Choix': choix,
@@ -262,7 +262,7 @@ describe('EcranArrivee et la base du greffe', () => {
   })
 
   // « Editer le registre » (TRA-005) : les criteres AFFICHES vont au pont, le registre produit se visualise en PDF.
-  it('TRA-005 CA05 : Editer le registre envoie les filtres de la liste ; le registre produit s\'ouvre par Visualiser', async () => {
+  it('TRA-005 CA05 : Éditer le registre envoie les filtres de la liste ; le registre produit s\'ouvre par Visualiser', async () => {
     const pont = installerFauxPont({
       'EcranArrivee.Trouver': vue,
       'EcranArrivee.Registre': () => ({ fait: true, message: 'Registre des arrivées produit : 2 arrivées, 1 page.', sansEcrivain: false, ids: ['12'],
@@ -281,13 +281,13 @@ describe('EcranArrivee et la base du greffe', () => {
     await waitFor(() => expect(document.querySelector('iframe[title="Document — Registre des arrivées"]')).not.toBeNull())
   })
 
-  it('TRA-005 CA05 jumeau : sans arrivee trouvee, le bouton est grise ; un registre refuse dit son motif sans document', async () => {
+  it('TRA-005 CA05 jumeau : sans arrivée trouvée, le bouton est grisé ; un registre refuse dit son motif sans document', async () => {
     installerFauxPont({
       'EcranArrivee.Trouver': (): VueArrivee => ({ ...vue(), lignes: [] }),
       'EcranArrivee.Registre': () => ({ fait: false, message: 'Aucune arrivée ne répond à ces filtres : aucun registre n’est produit.', sansEcrivain: false, ids: [] }),
     })
     render(<EcranArrivee ouvrirDemande={vi.fn()} />)
-    await screen.findByText('Aucune arrivee ne repond a ces filtres.')
+    await screen.findByText('Aucune arrivée ne répond à ces filtres.')
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Éditer le registre' }).disabled).toBe(true)
     cleanup()
     installerFauxPont({
@@ -301,7 +301,7 @@ describe('EcranArrivee et la base du greffe', () => {
     expect(screen.queryByRole('table', { name: 'Éditions mises dans la file' })).toBeNull()
   })
 
-  it('une base qui ne repond pas : son motif, et aucune arrivee', async () => {
+  it('une base qui ne répond pas : son motif, et aucune arrivée', async () => {
     installerFauxPont({ 'EcranArrivee.Trouver': (): VueArrivee => ({
       modes: [], lignes: [], total: 0, aNumeriser: 0, mode: 'erreur',
       message: 'La base du greffe 3801 ne répond pas.' }) })
@@ -330,7 +330,7 @@ async function copierLaSelection(): Promise<string> {
 }
 
 describe('EcranArrivee — sélection multiple', () => {
-  it('« Tout cocher » coche les arrivees affichees ; Copier et Exporter reprennent les colonnes de l\'export ; le filtre resserre la selection', async () => {
+  it('« Tout cocher » coche les arrivées affichées ; Copier et Exporter reprennent les colonnes de l\'export ; le filtre resserre la sélection', async () => {
     installerFauxPont({ 'EcranArrivee.Trouver': vue })
     const ouvrirDemande = vi.fn()
     const { container } = render(<EcranArrivee ouvrirDemande={ouvrirDemande} />)
@@ -341,7 +341,7 @@ describe('EcranArrivee — sélection multiple', () => {
     expect(rangees(container).map((tr) => tr.classList.contains('rig-lm-cochee'))).toEqual([true, true])
     expect(barreSelection().textContent).toContain('2sélectionnées')
     expect(ouvrirDemande).not.toHaveBeenCalled()
-    const entetes = 'N Arrivee\tDate et heure\tMode\tNom\tReferences\tCase\tPaiement\tN Demande\tType de demande\tUtilisateur designe\tNumerisation\tAttestation'
+    const entetes = 'N° Arrivée\tDate et heure\tMode\tNom\tRéférences\tCase\tPaiement\tN° Demande\tType de demande\tUtilisateur désigné\tNumérisation\tAttestation'
     expect((await copierLaSelection()).split('\r\n')).toEqual([
       entetes,
       'A1\t09/09/2026 08:12\tPoste\tSCI DU PARC\tREF\t12\toui\t004176\tIMMAT\tR. VILAIN\tfaite\t',
@@ -370,9 +370,9 @@ describe('EcranArrivee — sélection multiple', () => {
       URL.revokeObjectURL = revoquerAvant
     }
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a une arrivee…' }), { target: { value: 'A2' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller à une arrivée…' }), { target: { value: 'A2' } })
     expect(barreSelection().textContent).toContain('1sélectionnée')
-    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a une arrivee…' }), { target: { value: '' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller à une arrivée…' }), { target: { value: '' } })
     // A1, sortie par le filtre, a quitte la selection.
     expect(screen.getByRole('checkbox', { name: 'Tout cocher' }).getAttribute('aria-checked')).toBe('mixed')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher l\'arrivée A1' }))

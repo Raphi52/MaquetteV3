@@ -193,9 +193,9 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
               }}>
                 {d.bandeau
                   ? (
-                    <summary className="rig-vged__defauts-pastille" title="Voir les sections a corriger">
+                    <summary className="rig-vged__defauts-pastille" title="Voir les sections à corriger">
                       <IconeMenu dessin="triangle-alerte" classe="" />
-                      <b>{d.bandeau.nombre}</b>{' '}{d.bandeau.nombre === 1 ? 'point a corriger' : 'points a corriger'}
+                      <b>{d.bandeau.nombre}</b>{' '}{d.bandeau.nombre === 1 ? 'point à corriger' : 'points à corriger'}
                       {puceTache}
                     </summary>
                   )
@@ -279,7 +279,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
           {/* RECHERCHE : filtre les elements visibles de l'arbre. */}
           <div className="rig-arbre__recherche">
             <Saisie type="search" className="rig-arbre__filtre" placeholder="Filtrer l'arbre..."
-                    aria-label="Filtrer les elements de l'arbre"
+                    aria-label="Filtrer les éléments de l'arbre"
                     valeur={d.filtre} changer={(v) => plan('filtre', v)} />
             {d.filtre.length > 0 && (
               <button type="button" className="rig-arbre__filtre-effacer" title="Effacer le filtre"
@@ -317,7 +317,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
 
         {/* Seconde poignee : entre le document et les donnees, a sa droite. */}
         {d.poignee2 && (
-          <div className="rig-vged__poignee" title="Glisser pour ajuster les donnees"
+          <div className="rig-vged__poignee" title="Glisser pour ajuster les données"
                onPointerDown={(e) => { e.preventDefault(); plan('redimDebut', { colonne: 2, x: e.clientX }) }}></div>
         )}
 

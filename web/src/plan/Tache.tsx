@@ -64,7 +64,7 @@ function BandeauTache({ tache, plan }: { tache: TacheVue, plan: GestePlan }) {
           {tache.lignes.lignes.map((l) => (
             <button key={l.rang}
                     className={'rig-tache__ligne ' + (l.courante ? 'rig-tache__ligne--courante' : '') + ' ' + (l.trous === 0 ? 'rig-tache__ligne--ok' : '')}
-                    title={l.trous === 0 ? 'Ligne complete' : `${l.trous} champ(s) a renseigner`}
+                    title={l.trous === 0 ? 'Ligne complete' : `${l.trous} champ(s) à renseigner`}
                     onClick={() => plan('ligneTache', l.rang)}>
               {tache.lignes!.libelle}{' '}{l.rang}
             </button>
@@ -74,7 +74,7 @@ function BandeauTache({ tache, plan }: { tache: TacheVue, plan: GestePlan }) {
                   onClick={() => plan('ajouterLigne')}>+</button>
           {tache.lignes.retrait && (
             <button className="rig-tache__ligne rig-tache__ligne--ajout"
-                    title="Retirer la derniere ligne (ce qui y a ete ecrit reste dans la trace)"
+                    title="Retirer la dernière ligne (ce qui y a été écrit reste dans la trace)"
                     onClick={() => plan('retirerLigne')}>{'−'}</button>
           )}
         </div>

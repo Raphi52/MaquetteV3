@@ -86,7 +86,7 @@ function recevoir(e: { data: unknown }): void {
 function messagerie(): MessagerieWebView {
   const webview = (globalThis as { chrome?: { webview?: MessagerieWebView } }).chrome?.webview
   if (!webview) {
-    throw new Error('Pont indisponible : chrome.webview est absent (la page n\'est pas servie par une fenetre RIG).')
+    throw new Error('Pont indisponible : chrome.webview est absent (la page n\'est pas servie par une fenêtre RIG).')
   }
   if (webview !== branchee) {
     branchee?.removeEventListener('message', recevoir)

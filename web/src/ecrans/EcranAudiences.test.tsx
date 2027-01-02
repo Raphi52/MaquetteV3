@@ -29,11 +29,11 @@ function espionnerCopieExport() {
 const exemple = {
   mode: 'demo', message: null, total: 3,
   lignes: [
-    { date: '2026-09-15', heure: '09:00', type: 'Audience de procedure collective', chambre: '1re', section: 'A', publique: true, web: true, nbAffaires: 14 },
+    { date: '2026-09-15', heure: '09:00', type: 'Audience de procédure collective', chambre: '1re', section: 'A', publique: true, web: true, nbAffaires: 14 },
     { date: '2026-09-22', heure: '10:15', type: 'Audience du juge-commissaire', chambre: '1re', section: 'A', publique: false, web: false, nbAffaires: 6 },
     { date: '2026-09-29', heure: '14:00', type: 'Audience de plaidoirie', chambre: '2e', section: 'B', publique: true, web: true, nbAffaires: 9 },
   ],
-  types: ['Audience de procedure collective', 'Audience de reference', 'Audience de plaidoirie', 'Audience de conciliation', 'Audience du juge-commissaire'],
+  types: ['Audience de procédure collective', 'Audience de référence', 'Audience de plaidoirie', 'Audience de conciliation', 'Audience du juge-commissaire'],
   chambres: ['1re', '2e', '3e'], sections: ['A', 'B', 'C'],
   classements: ['Insuffisance d\'actif', 'Extinction du passif', 'Conversion en liquidation', 'Report'],
 }
@@ -56,31 +56,31 @@ const rangees = (c: HTMLElement) => [...c.querySelectorAll<HTMLTableRowElement>(
 const lignes = (c: HTMLElement) => rangees(c).map((tr) => [...tr.querySelectorAll('td:not(.rig-lm-cellule-case)')].map((td) => td.textContent))
 /** Section et « Publiee sur le web » d'une rangee : dans sa ligne depliee. */
 function deplier(rangee: HTMLTableRowElement): string[][] {
-  fireEvent.click(within(rangee).getByRole('button', { name: 'Deplier la ligne' }))
+  fireEvent.click(within(rangee).getByRole('button', { name: 'Déplier la ligne' }))
   return [...rangee.nextElementSibling!.querySelectorAll('.rig-lm-champ')].map((c) => [
     c.querySelector('.rig-lm-champ__libelle')!.textContent!, c.querySelector('.rig-lm-champ__valeur')!.textContent!])
 }
 
 describe('EcranAudiences', () => {
-  it('affiche les audiences programmees et la date proposee par le pont', async () => {
+  it('affiche les audiences programmees et la date proposée par le pont', async () => {
     const { container, pont } = await ouvrir()
     expect(screen.getByDisplayValue('2026-09-16')).toBeTruthy()
     expect(pont.appels).toHaveBeenCalledWith('EcranAudiences.DateProposee')
     expect(container.querySelector('.rig-lm-titre')!.textContent).toBe('Audiences programmees')
     expect(synthese(container)).toBe('3 audiences · 2 publiques · 29 affaires')
-    expect(lignes(container)[0]).toEqual(['', '15/09/2026', '09:00', 'Audience de procedure collective', '1re', 'oui', '14'])
+    expect(lignes(container)[0]).toEqual(['', '15/09/2026', '09:00', 'Audience de procédure collective', '1re', 'oui', '14'])
     expect(lignes(container)[1]).toEqual(['', '22/09/2026', '10:15', 'Audience du juge-commissaire', '1re', 'non', '6'])
     const premiere = rangees(container)[0]!
     expect(premiere.querySelector('.rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-orange')
     expect(premiere.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
     expect(rangees(container)[1]!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-gris')
-    expect(deplier(premiere)).toEqual([['Section', 'A'], ['Publiee sur le web', 'oui']])
+    expect(deplier(premiere)).toEqual([['Section', 'A'], ['Publiée sur le web', 'oui']])
     expect(premiere.nextElementSibling!.querySelector('td')!.getAttribute('colspan')).toBe('8')
-    expect(deplier(rangees(container)[1]!)).toEqual([['Section', 'A'], ['Publiee sur le web', '—']])
+    expect(deplier(rangees(container)[1]!)).toEqual([['Section', 'A'], ['Publiée sur le web', '—']])
     // Une ligne depliee a la fois.
     expect(container.querySelectorAll('.rig-lm-detail')).toHaveLength(1)
     expect([...container.querySelectorAll('.rig-lm-pied > :not(.rig-lm-pied__source)')].map((e) => espaces(e.textContent)))
-      .toEqual(['3 audiences affichees', 'Publiques 2', 'Affaires 29'])
+      .toEqual(['3 audiences affichées', 'Publiques 2', 'Affaires 29'])
     // Le @bind d'un TimeOnly ecrivait « HH:mm:ss ».
     expect((container.querySelector('input[type="time"]') as HTMLInputElement).value).toBe('09:00:00')
     expect(screen.getByText('Envoi de mail actif').className).toBe('rig-etat rig-etat--ok')
@@ -100,11 +100,11 @@ describe('EcranAudiences', () => {
     expect(container.querySelector('.rig-lm-detail')).toBeNull()
   })
 
-  it('les bascules s\'allument et s\'eteignent : publique allumee, classement admis par defaut', async () => {
+  it('les bascules s\'allument et s\'eteignent : publique allumée, classement admis par défaut', async () => {
     await ouvrir()
     // « À saisir / À lire » (conv-2576).
-    const aSaisir = libellesZone('Creation d\'une audience', 'à saisir')!
-    expect(aSaisir.slice(0, 7)).toEqual(['Date d\'audience', 'Heure de debut', 'Type d\'audience', 'Chambre', 'Section', 'Audience publique',
+    const aSaisir = libellesZone('Création d\'une audience', 'à saisir')!
+    expect(aSaisir.slice(0, 7)).toEqual(['Date d\'audience', 'Heure de début', 'Type d\'audience', 'Chambre', 'Section', 'Audience publique',
       'Non disponible dans les choix d\'audience web'])
     expect(document.querySelector('.rig-eg-zone__detail')!.textContent).toBe(`${aSaisir.length} champs`)
     const publique = screen.getByRole('button', { name: 'Audience publique' })
@@ -120,11 +120,11 @@ describe('EcranAudiences', () => {
     expect(screen.getByRole('button', { name: 'Report' }).className).toBe('rig-bascule rig-bascule--actif')
   })
 
-  it('« Creer l\'audience » n\'ajoute rien et le dit : sans serveur, la demonstration', async () => {
+  it('« Créer l\'audience » n\'ajoute rien et le dit : sans serveur, la démonstration', async () => {
     const { container } = await ouvrir()
     fireEvent.change(container.querySelector('input[type="time"]')!, { target: { value: '14:30' } })
     fireEvent.change(screen.getByLabelText('Chambre'), { target: { value: '3e' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Creer l\'audience' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Créer l\'audience' }))
 
     expect(screen.getByRole('status').textContent).toBe('Démonstration : rien n\'est enregistré.')
     expect(synthese(container)).toBe('3 audiences · 2 publiques · 29 affaires')
@@ -160,7 +160,7 @@ describe('EcranAudiences', () => {
     expect(screen.getByRole('button', { name: 'Renvoi' }).className).toBe('rig-bascule rig-bascule--actif')
   })
 
-  it('« Creer l\'audience » : la saisie part au pont en codes ; faite, la liste relit la base et montre l\'audience', async () => {
+  it('« Créer l\'audience » : la saisie part au pont en codes ; faite, la liste relit la base et montre l\'audience', async () => {
     let creee = false
     const creer = vi.fn(() => { creee = true; return { fait: true, message: 'Audience créée : Audience contentieuse du 16/09/2026 à 10:30, Chambre 1.', sansEcrivain: false, ids: ['77'] } })
     const pont = installerFauxPont({
@@ -175,7 +175,7 @@ describe('EcranAudiences', () => {
     await vi.waitFor(() => expect(lignes(container)).toHaveLength(1))
     fireEvent.change(container.querySelector('input[type="time"]')!, { target: { value: '10:30' } })
     fireEvent.change(screen.getByLabelText('Section'), { target: { value: 'INT.VE' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Creer l\'audience' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Créer l\'audience' }))
     expect((await screen.findByRole('status')).textContent).toBe('Audience créée : Audience contentieuse du 16/09/2026 à 10:30, Chambre 1.')
     expect(creer).toHaveBeenCalledWith({ date: '2026-09-16', heure: '10:30', type: 'CX', chambre: 'INT', section: 'INT.VE', classements: ['RE'],
                                          publique: true, nonDisponibleWeb: false })
@@ -183,7 +183,7 @@ describe('EcranAudiences', () => {
     expect(pont.appels.mock.calls.filter((a) => a[0] === 'EcranAudiences.Vue')).toHaveLength(2)
   })
 
-  it('« Creer l\'audience » refusee par RIG v2 : le motif, rien d\'ajoute ni de relu', async () => {
+  it('« Créer l\'audience » refusée par RIG v2 : le motif, rien d\'ajoute ni de relu', async () => {
     const pont = installerFauxPont({
       'EcranAudiences.DateProposee': () => '2026-09-16',
       'EcranAudiences.Vue': () => enBase([existante]),
@@ -191,7 +191,7 @@ describe('EcranAudiences', () => {
     })
     const { container } = render(<EcranAudiences />)
     await vi.waitFor(() => expect(lignes(container)).toHaveLength(1))
-    fireEvent.click(screen.getByRole('button', { name: 'Creer l\'audience' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Créer l\'audience' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Refus L\'audience saisie existe déjà. Merci de vérifier votre saisie.')
     expect(synthese(container)).toBe('1 audience · 1 publique · 3 affaires')
     expect(pont.appels.mock.calls.filter((a) => a[0] === 'EcranAudiences.Vue')).toHaveLength(1)
@@ -209,10 +209,10 @@ describe('EcranAudiences', () => {
     expect((screen.getByLabelText('Chambre') as HTMLSelectElement).options).toHaveLength(0)
   })
 
-  it('sans date d\'audience, rien n\'est cree', async () => {
+  it('sans date d\'audience, rien n\'est créé', async () => {
     const { container } = await ouvrir()
     fireEvent.change(container.querySelector('input[type="date"]')!, { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Creer l\'audience' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Créer l\'audience' }))
     expect(synthese(container)).toBe('3 audiences · 2 publiques · 29 affaires')
   })
 
@@ -236,7 +236,7 @@ describe('EcranAudiences', () => {
     const { copier, telecharger } = espionnerCopieExport()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
     expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('3sélectionnées')
-    fireEvent.change(screen.getByLabelText('Aller a une audience…'), { target: { value: 'plaidoirie' } })
+    fireEvent.change(screen.getByLabelText('Aller à une audience…'), { target: { value: 'plaidoirie' } })
     await vi.waitFor(() => expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('1sélectionnée'))
     fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
     await vi.waitFor(() => expect(copier).toHaveBeenCalledTimes(1))
@@ -248,9 +248,9 @@ describe('EcranAudiences', () => {
     expect(container.querySelectorAll('tbody .rig-lm-case--cochee')).toHaveLength(0)
   })
 
-  it('« Aller a une audience… » (Ctrl K) filtre la liste affichee', async () => {
+  it('« Aller à une audience… » (Ctrl K) filtre la liste affichée', async () => {
     const { container } = await ouvrir()
-    const champ = screen.getByLabelText('Aller a une audience…')
+    const champ = screen.getByLabelText('Aller à une audience…')
     const touche = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })
     window.dispatchEvent(touche)
     expect(touche.defaultPrevented).toBe(true)

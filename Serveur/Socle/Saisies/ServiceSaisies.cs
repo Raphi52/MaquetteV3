@@ -124,7 +124,7 @@ public static class ServiceSaisies
             """, cn, tx);
         cmd.Parameters.Add(new SqlParameter("@ressource", SqlDbType.NVarChar, 255) { Value = $"soc.SaisieEnCours:{idCompte}" });
         if (Convert.ToInt32(await cmd.ExecuteScalarAsync(ct)) < 0)
-            throw new InvalidOperationException("Saisies commencees : un autre envoi du meme agent n'a pas fini en 15 secondes.");
+            throw new InvalidOperationException("Saisies commencées : un autre envoi du même agent n'a pas fini en 15 secondes.");
     }
 
     private static void Cle(SqlCommand cmd, int idCompte, string ecran, string? contexte)

@@ -49,11 +49,11 @@ public static partial class EcranAudiences
     /// <summary>Les listes et les trois audiences de demonstration (celles que l'ecran declarait), sans serveur.</summary>
     public static VueAudiences Exemple() => new(
     [
-        new("2026-09-15", "09:00", "Audience de procedure collective", "1re", "A", true, true, 14),
+        new("2026-09-15", "09:00", "Audience de procédure collective", "1re", "A", true, true, 14),
         new("2026-09-22", "10:15", "Audience du juge-commissaire", "1re", "A", false, false, 6),
         new("2026-09-29", "14:00", "Audience de plaidoirie", "2e", "B", true, true, 9),
     ],
-    ["Audience de procedure collective", "Audience de reference", "Audience de plaidoirie", "Audience de conciliation", "Audience du juge-commissaire"],
+    ["Audience de procédure collective", "Audience de référence", "Audience de plaidoirie", "Audience de conciliation", "Audience du juge-commissaire"],
     ["1re", "2e", "3e"], ["A", "B", "C"],
     ["Insuffisance d'actif", "Extinction du passif", "Conversion en liquidation", "Report"],
     LectureEcransMain.Demo, null, 3);

@@ -77,7 +77,7 @@ describe('Onglets : le dessin de l\'operation', () => {
     const { container } = rendre()
     const arrivee = container.querySelector('[data-rig-onglet="PROC_DEMANDE"]')!
     expect(arrivee.querySelector('.rig-vonglet__verbe')!.getAttribute('title')).toBe('Formalités')
-    expect(arrivee.getAttribute('title')).toContain('Glissez l onglet')
+    expect(arrivee.getAttribute('title')).toContain('Glissez l\'onglet')
   })
 
   it('une vue hors du menu a son dessin, sans nom d\'operation au survol', () => {

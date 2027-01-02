@@ -90,7 +90,7 @@ public static class DocumentsAgents
         cmd.Parameters.Add(new SqlParameter("@par", SqlDbType.NVarChar, 80) { Value = deposePar });
         return await cmd.ExecuteScalarAsync(ct) is int id
             ? id
-            : throw new InvalidOperationException($"Aucun compte « {compte} » dans la base de ce greffe : le document n'est pas depose.");
+            : throw new InvalidOperationException($"Aucun compte « {compte} » dans la base de ce greffe : le document n'est pas déposé.");
     }
 
     /// <summary>

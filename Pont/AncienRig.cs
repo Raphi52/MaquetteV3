@@ -126,7 +126,7 @@ public static class AncienRig
         }
         if (string.IsNullOrWhiteSpace(greffe))
             return Vide("sans-greffe", null,
-                "Aucun greffe n'est ouvert dans cette session : l'ancien RIG ne peut pas etre distingue de la V3.");
+                "Aucun greffe n'est ouvert dans cette session : l'ancien RIG ne peut pas être distingue de la V3.");
         if (affaires.Count == 0) return new("serveur", greffe, null, null, []);
         try
         {
@@ -137,12 +137,12 @@ public static class AncienRig
         }
         catch (ErreurServeur e) when (e.CodeHttp == 403)
         {
-            return Vide("refuse", greffe, $"Vous n'avez pas acces au catalogue du greffe {greffe}.");
+            return Vide("refuse", greffe, $"Vous n'avez pas accès au catalogue du greffe {greffe}.");
         }
         catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException)
         {
             var code = (e as ErreurServeur)?.CodeHttp.ToString(CultureInfo.InvariantCulture) ?? e.GetType().Name;
-            return Vide("erreur", greffe, $"L'aiguillage du greffe {greffe} n'a pas repondu ({code}) : l'ancien RIG n'est pas signale.");
+            return Vide("erreur", greffe, $"L'aiguillage du greffe {greffe} n'a pas répondu ({code}) : l'ancien RIG n'est pas signalé.");
         }
     }
 
@@ -160,11 +160,11 @@ public static class AncienRig
         // Le message de la V2 se decoupe sur « | », puis ses parametres sur « ; » et « = » (ListeParametre.cs:216-224) :
         // un numero qui en porte un ne lui arriverait pas entier.
         if (numero.Length == 0 || numero.IndexOfAny(['|', ';', '=', '\r', '\n']) >= 0)
-            return Refus(numero, $"Numero d'affaire illisible pour l'ancien RIG : « {numero} ».");
+            return Refus(numero, $"Numéro d'affaire illisible pour l'ancien RIG : « {numero} ».");
 
         var vue = await AiguillerAsync(serveur, greffe, [numero], creationDe);
         if (vue.Affaires.FirstOrDefault() is not { } ligne)
-            return Refus(numero, vue.Message ?? $"L'affaire {numero} est inconnue : son logiciel ne peut pas etre determine.");
+            return Refus(numero, vue.Message ?? $"L'affaire {numero} est inconnue : son logiciel ne peut pas être déterminé.");
         if (ligne.Logiciel != Logiciels.V2)
             return Refus(numero, $"L'affaire {numero} se traite dans la V3 ({ligne.Motif}) : l'ancien RIG ne l'ouvre pas.");
 
@@ -172,8 +172,8 @@ public static class AncienRig
         var processus = Path.GetFileNameWithoutExtension(cheminExe);
         // CA03 : le numero est deja copie quand la V2 s'affiche.
         var aRechercher = poste.Copier(numero)
-            ? $"Le numero {numero} est copie : collez-le dans « N° affaire » de la recherche d'affaires de l'ancien RIG."
-            : $"Recherchez le numero {numero} dans « N° affaire » de la recherche d'affaires de l'ancien RIG (le presse-papiers a refuse la copie).";
+            ? $"Le numéro {numero} est copié : collez-le dans « N° affaire » de la recherche d'affaires de l'ancien RIG."
+            : $"Recherchez le numéro {numero} dans « N° affaire » de la recherche d'affaires de l'ancien RIG (le presse-papiers a refusé la copie).";
 
         if (poste.FenetreV2(processus, greffe) is { } ouverte)
         {
@@ -183,23 +183,23 @@ public static class AncienRig
             var envoi = Task.Run(() => poste.Envoyer(ouverte, message));
             var recue = !attendreLaV2 || await envoi;
             return new(true, "ramene", numero,
-                $"L'ancien RIG{DuGreffe(greffe)} etait deja ouvert : il est ramene au premier plan"
-                + (recue ? " et ouvre sa recherche d'affaires. " : " (il n'a pas repondu a la demande de recherche). ") + aRechercher,
+                $"L'ancien RIG{DuGreffe(greffe)} était déjà ouvert : il est ramene au premier plan"
+                + (recue ? " et ouvre sa recherche d'affaires. " : " (il n'a pas répondu à la demande de recherche). ") + aRechercher,
                 null);
         }
         if (!poste.ExisteExe(cheminExe))
-            return Refus(numero, $"L'ancien RIG n'est pas installe sur ce poste ({cheminExe} introuvable).");
+            return Refus(numero, $"L'ancien RIG n'est pas installé sur ce poste ({cheminExe} introuvable).");
 
         var arguments = ArgumentsLancement(greffe);
         var lance = poste.Lancer(cheminExe, arguments);
         if (lance is null)
-            return Refus(numero, $"L'ancien RIG n'a pas pu etre lance ({cheminExe}).");
+            return Refus(numero, $"L'ancien RIG n'a pas pu être lancé ({cheminExe}).");
         var suite = EnvoyerQuandPreteAsync(poste, lance, processus, greffe, message, delai);
         if (attendreLaV2) await suite;
         else _ = suite.ContinueWith(t => Debug.WriteLine($"AncienRig : {t.Exception?.GetBaseException().Message}"),
                                     TaskContinuationOptions.OnlyOnFaulted);
         return new(true, "lance", numero,
-            $"L'ancien RIG{DuGreffe(greffe)} demarre ; sa recherche d'affaires s'ouvrira des qu'il sera pret. "
+            $"L'ancien RIG{DuGreffe(greffe)} demarre ; sa recherche d'affaires s'ouvrira des qu'il sera prêt. "
             + (greffe is null ? "Aucun greffe n'est ouvert dans la V3 : il demandera lequel ouvrir. " : "")
             + aRechercher,
             LigneDeCommande(cheminExe, arguments));

@@ -107,7 +107,7 @@ internal sealed partial class EcrivainArticles : IEcrivainEcran
     internal const string CodeVide = "Le code article ne doit pas être vide";
     internal const string DatePassee = "Interdit de saisir une valeur d'application passée";
     internal const string TitreSansPrix = "Un titre composé n'a pas de prix propre : son prix est la somme de ses composants.";
-    internal const string GroupeObligatoire = "La selection d'un groupe de produit est obligatoire.";
+    internal const string GroupeObligatoire = "La sélection d'un groupe de produit est obligatoire.";
     internal const string AvertissementSommeil = "La composition du Titre contient des article en sommeil. Cet article ne sera pas facturable.";
 
     public Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct) => geste.Demande.Type switch

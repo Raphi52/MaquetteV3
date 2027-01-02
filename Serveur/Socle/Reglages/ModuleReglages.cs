@@ -91,8 +91,8 @@ internal sealed class ModuleReglages : IModuleServeur
             if (await c.LireAsync(code, ct) is null) return GreffeInconnu(code);
             if (await droits.AppelantAsync(http, commune, ct) is not { } moi) return Inconnu();
             if (!ServiceDroits.PeutModifierLeGreffe(moi))
-                return Results.Json(new RefusGreffe($"Modification refusee : le compte {moi.CompteWindows} n'a pas le droit de modifier le greffe " +
-                                                    $"(il faut etre {ServiceDroits.QuiPeutModifierLeGreffe})."),
+                return Results.Json(new RefusGreffe($"Modification refusée : le compte {moi.CompteWindows} n'a pas le droit de modifier le greffe " +
+                                                    $"(il faut être {ServiceDroits.QuiPeutModifierLeGreffe})."),
                                     statusCode: StatusCodes.Status403Forbidden);
             var valeur = saisie.Valeur?.Trim();
             if (ReglagesTraitement.Refus(reglage, valeur) is { } refus)
@@ -111,7 +111,7 @@ internal sealed class ModuleReglages : IModuleServeur
                 }
                 await ReglagesTraitement.EcrireAsync(cn, tx, code, nouveau, ct);
                 var cle = avant.Ecriture(reglage.Trim());
-                await JournalGestes.EcrireAsync(cn, tx, moi, saisie.Ecran, ModuleGreffes.FamilleGreffe, $"le reglage de traitement {cle} du greffe {code}",
+                await JournalGestes.EcrireAsync(cn, tx, moi, saisie.Ecran, ModuleGreffes.FamilleGreffe, $"le réglage de traitement {cle} du greffe {code}",
                     code, valeur is null ? "a supprime" : "a modifie",
                     new { reglage = cle, valeur = avant.Contient(cle) ? avant.Valeur(cle) : null },
                     new { reglage = cle, valeur }, ct);

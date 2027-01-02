@@ -32,17 +32,17 @@ describe('EcranEncaissements', () => {
     expect([...container.querySelectorAll('tbody tr')[0]!.querySelectorAll('td:not(.rig-lm-cellule-case)')].map((td) => td.textContent))
       .toEqual(['V-2026-8801', 'SELARL LEROY & ASSOCIESLEROY', '2026B00811 — Immatriculation', '194,85 €', '194,85 / 812,40', 'oui'])
     expect(container.querySelectorAll('tbody tr')[2]!.querySelectorAll('td:not(.rig-lm-cellule-case)')[5]!.textContent).toBe('')
-    expect(container.querySelector('.rig-lm-pied')!.textContent).toContain('4 ventilations affichees')
-    expect(screen.getByText('Encaissement entierement ventile').className).toBe('rig-etat rig-etat--ok')
+    expect(container.querySelector('.rig-lm-pied')!.textContent).toContain('4 ventilations affichées')
+    expect(screen.getByText('Encaissement entièrement ventile').className).toBe('rig-etat rig-etat--ok')
     expect(screen.getByText(/Encaissement repris : E-2026-0447/)).toBeTruthy()
   })
 
-  it('decocher une affaire laisse un reste a ventiler ; le montant saisi le change', async () => {
+  it('décocher une affaire laisse un reste à ventiler ; le montant saisi le change', async () => {
     const { container } = ouvrir()
     await screen.findByDisplayValue('2026-09-09')
     fireEvent.click(container.querySelectorAll('tbody tr')[1]!)
-    expect(compte(container)).toBe('1 choisie(s) sur 4 · 194,85 € ventile(s) sur 357,57 € · 162,72 € a ventiler')
-    expect(screen.getByText('Ventilation incomplete').className).toBe('rig-etat rig-etat--attente')
+    expect(compte(container)).toBe('1 choisie(s) sur 4 · 194,85 € ventile(s) sur 357,57 € · 162,72 € à ventiler')
+    expect(screen.getByText('Ventilation incomplète').className).toBe('rig-etat rig-etat--attente')
 
     fireEvent.change(screen.getByLabelText('Montant encaisse'), { target: { value: '194.85' } })
     expect(compte(container)).toBe('1 choisie(s) sur 4 · 194,85 € ventile(s) sur 194,85 € · solde nul')
@@ -66,35 +66,35 @@ describe('EcranEncaissements', () => {
     expect(identifiants(container)).toEqual(['V-2026-8803'])
     // Cocher la ligne affichee reste le geste de la ligne : la ventilation change, le filtre reste.
     fireEvent.click(container.querySelectorAll('tbody tr')[0]!)
-    expect(compte(container)).toBe('3 choisie(s) sur 4 · 411,09 € ventile(s) sur 357,57 € · -53,52 € a ventiler')
+    expect(compte(container)).toBe('3 choisie(s) sur 4 · 411,09 € ventile(s) sur 357,57 € · -53,52 € à ventiler')
     fireEvent.click(screen.getByRole('button', { name: /^Montants par client/ }))
     expect(identifiants(container)).toHaveLength(4)
   })
 
-  it('« Aller a une ventilation… » filtre la liste affichee ; Entree coche ou decoche la ventilation restee seule', async () => {
+  it('« Aller à une ventilation… » filtre la liste affichée ; Entrée coche ou décoche la ventilation restée seule', async () => {
     const { container } = ouvrir()
     await screen.findByDisplayValue('2026-09-09')
-    const champ = screen.getByLabelText('Aller a une ventilation…')
+    const champ = screen.getByLabelText('Aller à une ventilation…')
     fireEvent.change(champ, { target: { value: 'dupont' } })
     expect(identifiants(container)).toEqual(['V-2026-8804'])
     fireEvent.keyDown(champ, { key: 'Enter' })
     expect(container.querySelector('tbody tr')!.className).toBe('rig-ligne--valide')
-    expect(compte(container)).toBe('3 choisie(s) sur 4 · 446,48 € ventile(s) sur 357,57 € · -88,91 € a ventiler')
+    expect(compte(container)).toBe('3 choisie(s) sur 4 · 446,48 € ventile(s) sur 357,57 € · -88,91 € à ventiler')
     fireEvent.change(champ, { target: { value: 'zzz' } })
-    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucune ventilation ne repond a ce filtre.')
+    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucune ventilation ne répond à ce filtre.')
   })
 
-  it('« Emettre un recu » eteint fait disparaitre l\'adresse du recu', () => {
+  it('« Émettre un reçu » éteint fait disparaître l\'adresse du reçu', () => {
     ouvrir()
-    expect(screen.getByLabelText('Adresse du recu')).toBeTruthy()
+    expect(screen.getByLabelText('Adresse du reçu')).toBeTruthy()
     // « À saisir / À lire » (conv-2576) : le compte de la tuile suit ses champs.
     const detail = () => document.querySelector('.rig-eg-zone__detail')!.textContent
     expect(libellesZone('Saisie d\'encaissement', 'à saisir')).toEqual(['Payeur', 'Mode', 'Date de virement', 'Banque', 'N de titre', 'Montant encaisse',
-      'Emettre un recu', 'Adresse du recu', 'Commentaire'])
+      'Émettre un reçu', 'Adresse du reçu', 'Commentaire'])
     expect(detail()).toBe('9 champs')
-    fireEvent.click(screen.getByRole('button', { name: 'Emettre un recu' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Émettre un reçu' }))
     expect(detail()).toBe('8 champs')
-    expect(screen.queryByLabelText('Adresse du recu')).toBeNull()
+    expect(screen.queryByLabelText('Adresse du reçu')).toBeNull()
   })
 })
 
@@ -118,7 +118,7 @@ describe('EcranEncaissements ouvert depuis une affaire', () => {
     const avec = rendre(contexteDossier())
     expect(screen.getByText('Pour le dossier')).toBeTruthy()
     expect(avec.container.querySelectorAll('tbody tr.rig-ligne--valide')).toHaveLength(0)
-    expect(screen.getByText('Choisissez les affaires a solder')).toBeTruthy()
+    expect(screen.getByText('Choisissez les affaires à solder')).toBeTruthy()
     avec.unmount()
     retirerFauxPont()
 
@@ -139,12 +139,12 @@ describe('EcranEncaissements : provenance de l encaissement', () => {
                      montant: 14250, soldeAffaire: 14250, soldeClient: 20000 }],
   }
 
-  it('sans serveur, les ventilations de demonstration sont marquees « exemple »', () => {
+  it('sans serveur, les ventilations de démonstration sont marquées « exemple »', () => {
     ouvrir()
     expect(document.querySelector('[role="note"]')!.textContent).toContain('Ventilations de démonstration')
   })
 
-  it('ouvert pour un dossier, branche : le payeur, le montant et la ventilation de la base, cochee, sans mention', async () => {
+  it('ouvert pour un dossier, branche : le payeur, le montant et la ventilation de la base, cochée, sans mention', async () => {
     const pont = installerFauxPont({ 'EcranEncaissements.DateDuJour': () => '2026-11-27', 'EcranEncaissements.Depart': () => base })
     render(<EcranEncaissements dossier={contexteDossier({ numero: 'L12DOS01', nom: 'CLIENT DU BANC' })} />)
     await screen.findByText('Affaire du banc', { exact: false })
@@ -165,7 +165,7 @@ describe('EcranEncaissements : provenance de l encaissement', () => {
     expect((screen.getByLabelText('Payeur') as HTMLInputElement).value).toBe('')
   })
 
-  it('en panne, le motif et aucune ventilation (jamais la demonstration a la place)', async () => {
+  it('en panne, le motif et aucune ventilation (jamais la démonstration a la place)', async () => {
     installerFauxPont({ 'EcranEncaissements.DateDuJour': () => '2026-11-27',
       'EcranEncaissements.Depart': () => ({ payeur: '', montant: 0, ventilations: [], mode: 'erreur', message: 'La base du greffe 3801 ne répond pas.' }) })
     render(<EcranEncaissements />)
@@ -192,7 +192,7 @@ describe('Saisie réelle et message adressé au pont', () => {
       'EcranEncaissements.Enregistrer': enregistrer, 'EcranGenere.OuvrirEdition': ouvrirEdition })
     const { container } = render(<EcranEncaissements dossier={contexteDossier({ numero: 'S12-ENC' })} />)
     await screen.findByText('Affaire A')
-    if (!avecRecu) fireEvent.click(screen.getByRole('button', { name: 'Emettre un recu' }))
+    if (!avecRecu) fireEvent.click(screen.getByRole('button', { name: 'Émettre un reçu' }))
     return { container, depart, enregistrer, ouvrirEdition }
   }
 
@@ -226,7 +226,7 @@ describe('Saisie réelle et message adressé au pont', () => {
     valider()
     expect(enregistrer).not.toHaveBeenCalled()
     expect(screen.getByRole('alert').textContent).toMatch(/adresse/i)
-    saisir('Adresse du recu', '7 rue du Banc\n38000 TEST')
+    saisir('Adresse du reçu', '7 rue du Banc\n38000 TEST')
     valider()
     expect(enregistrer).toHaveBeenCalledWith(expect.objectContaining({ montant: 24000, recuDemande: true, adresseRecu: '7 rue du Banc\n38000 TEST',
       ventilations: [{ idAffaire: 4200201, idClient: 12, montant: 24000 }] }))
@@ -237,7 +237,7 @@ describe('Saisie réelle et message adressé au pont', () => {
     expect(screen.getByDisplayValue('12 rue du Bilan')).toBeTruthy()
     saisir('Mode', 'S12CH')
     saisir('Montant pour Affaire A', '100')
-    saisir('Adresse du recu', '7 rue du Banc\n38000 TEST')
+    saisir('Adresse du reçu', '7 rue du Banc\n38000 TEST')
     enregistrer.mockResolvedValueOnce({ fait: true, message: 'Enregistré', editions: [
       { idEdition: 12, document: 'Reçu du banc', produite: true, destinataire: ligne.client, etat: 'Produit' },
     ] })
@@ -280,7 +280,7 @@ describe('Saisie réelle et message adressé au pont', () => {
     fireEvent.click(screen.getByLabelText('Montant pour Affaire A'))
     saisir('Montant pour Affaire A', '60,01')
     saisir('Montant pour Affaire B', '39.98')
-    expect(compte(container)).toContain('0,01 € a ventiler')
+    expect(compte(container)).toContain('0,01 € à ventiler')
     valider()
     saisir('Montant pour Affaire B', '')
     valider()
@@ -342,7 +342,7 @@ async function copierLaSelection(): Promise<string> {
 }
 
 describe('EcranEncaissements — sélection multiple', () => {
-  it('la case coche pour copier sans ventiler ; « Tout cocher » ; le filtre resserre la selection', async () => {
+  it('la case coche pour copier sans ventiler ; « Tout cocher » ; le filtre resserre la sélection', async () => {
     const { container } = ouvrir()
     await screen.findByDisplayValue('2026-09-09')
     fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher la ventilation V-2026-8803' }))
@@ -353,10 +353,10 @@ describe('EcranEncaissements — sélection multiple', () => {
     expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(4)
     expect(container.querySelectorAll('tbody tr.rig-ligne--valide.rig-lm-cochee')).toHaveLength(2)
     const texte = (await copierLaSelection()).split('\r\n')
-    expect(texte[0]).toBe('N identifiant\tClient\tAbrege\tAffaire\tMontant\tSolde affaire\tSolde client\tVentile')
+    expect(texte[0]).toBe('N° identifiant\tClient\tAbrégé\tAffaire\tMontant\tSolde affaire\tSolde client\tVentilé')
     expect(texte[1]).toBe('V-2026-8801\tSELARL LEROY & ASSOCIES\tLEROY\t2026B00811 — Immatriculation\t194,85\t194,85\t812,40\toui')
     expect(texte).toHaveLength(5)
-    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a une ventilation…' }), { target: { value: '8804' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller à une ventilation…' }), { target: { value: '8804' } })
     expect(barreSelection().textContent).toContain('1sélectionnée')
   })
 })

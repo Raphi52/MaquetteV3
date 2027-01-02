@@ -28,7 +28,7 @@ function lus(partiel: Partial<ControlesVidigedLus> = {}): ControlesVidigedLus {
 }
 
 describe('EcranControleVidiged', () => {
-  it('branche : les controles de la base, le greffe de la base et les quatre bases coches, la somme des tailles', async () => {
+  it('branche : les contrôles de la base, le greffe de la base et les quatre bases coches, la somme des tailles', async () => {
     const pont = installerFauxPont({ 'EcranControleVidiged.Controles': (): VueControleVidiged => ({ mode: 'serveur', message: null, controles: lus() }) })
     const { container } = render(<EcranControleVidiged />)
     await waitFor(() => expect(guids(container)).toEqual(['6f1c1e2a-0000-4000-8000-000000300004', '6f1c1e2a-0000-4000-8000-000000300001']))
@@ -55,7 +55,7 @@ describe('EcranControleVidiged', () => {
     expect(container.querySelector('.rig-lm-detail')).toBeNull()
   })
 
-  it('« Actualiser » envoie les criteres coches ; « Reprendre de zero » joue le geste puis relit', async () => {
+  it('« Actualiser » envoie les critères coches ; « Reprendre de zéro » joue le geste puis relit', async () => {
     let apres = false
     const pont = installerFauxPont({
       'EcranControleVidiged.Controles': (): VueControleVidiged =>
@@ -75,7 +75,7 @@ describe('EcranControleVidiged', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reprendre de zéro' }))
     await screen.findByText(/Reprise de zéro : 2 contrôle/)
     expect(pont.appels).toHaveBeenCalledWith('EcranControleVidiged.ReprendreDeZero', ['9201'], ['DEPOT'], false)
-    await waitFor(() => expect(container.querySelector('.rig-table__vide')?.textContent).toBe('Aucun controle ne repond a ces filtres.'))
+    await waitFor(() => expect(container.querySelector('.rig-table__vide')?.textContent).toBe('Aucun contrôle ne répond à ces filtres.'))
     expect(compte(container)).toBe('0 / 0 résultats · 0,000 Ko')
   })
 
@@ -93,7 +93,7 @@ describe('EcranControleVidiged', () => {
     expect(pont.appels.mock.calls.filter((c) => c[0] === 'EcranControleVidiged.Controles')).toHaveLength(1)
   })
 
-  it('sans serveur : les controles de demonstration, marques « exemple », filtres par la regle du serveur', async () => {
+  it('sans serveur : les contrôles de démonstration, marques « exemple », filtres par la règle du serveur', async () => {
     installerFauxPont({ 'EcranControleVidiged.Controles': (): VueControleVidiged => ({ mode: 'demo', message: null, controles: null }) })
     const { container } = render(<EcranControleVidiged />)
     await waitFor(() => expect(rangees(container)).toHaveLength(4))
@@ -111,15 +111,15 @@ describe('EcranControleVidiged', () => {
   })
 })
 
-describe('regles du controle (RIG v2, OPE_RESULTATS.cs)', () => {
+describe('règles du contrôle (RIG v2, OPE_RESULTATS.cs)', () => {
   const tous: CriteresVidiged = { greffes: [], bases: [], obsoleteUniquement: false, plafond: 10000, depuis: null, page: 1 }
 
-  it('non obsoletes = info renseignee, par cle decroissante ; obsoletes seuls = info vide', () => {
+  it('non obsoletes = info renseignée, par clé décroissante ; obsoletes seuls = info vide', () => {
     expect(actualiserDemo(tous).lignes.map((l) => [l.id, l.rang])).toEqual([[5, 1], [4, 2], [3, 3], [1, 4]])
     expect(actualiserDemo({ ...tous, obsoleteUniquement: true }).lignes.map((l) => l.id)).toEqual([2])
   })
 
-  it('une page = Top lignes, 1 + total / Top pages ; « Depuis » cache les lignes archivees avant, sans changer le total', () => {
+  it('une page = Top lignes, 1 + total / Top pages ; « Depuis » cache les lignes archivées avant, sans changer le total', () => {
     const page2 = actualiserDemo({ ...tous, plafond: 3, page: 2 })
     expect([page2.pages, page2.total, page2.lignes.map((l) => l.rang)]).toEqual([2, 4, [4]])
     const depuis = actualiserDemo({ ...tous, depuis: '2026-08-10' })
@@ -151,7 +151,7 @@ async function copierLaSelection(): Promise<string> {
 }
 
 describe('EcranControleVidiged — sélection multiple', () => {
-  it('« Tout cocher » sur les controles affiches ; Copier ; le filtre resserre la selection', async () => {
+  it('« Tout cocher » sur les contrôles affiches ; Copier ; le filtre resserre la sélection', async () => {
     installerFauxPont({ 'EcranControleVidiged.Controles': (): VueControleVidiged => ({ mode: 'serveur', message: null, controles: lus() }) })
     const { container } = render(<EcranControleVidiged />)
     await waitFor(() => expect(guids(container)).toHaveLength(2))
@@ -165,7 +165,7 @@ describe('EcranControleVidiged — sélection multiple', () => {
       ['6f1c1e2a-0000-4000-8000-000000300004', 'CD-2026-09', 'Archive', '75,20'],
       ['6f1c1e2a-0000-4000-8000-000000300001', 'Sans CD', 'PDF lisible', '177,78'],
     ])
-    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a un controle…' }), { target: { value: '300001' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller à un contrôle…' }), { target: { value: '300001' } })
     expect(barreSelection().textContent).toContain('1sélectionnée')
   })
 })

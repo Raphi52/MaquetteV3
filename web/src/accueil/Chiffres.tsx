@@ -81,9 +81,9 @@ export function Chiffres({ vue, geste }: { vue: ChiffresVue, geste: GesteAccueil
     <div className="rig-chiffres">
       <button type="button" className={bouton(1, d)}
               aria-expanded={d === 1 ? 'true' : 'false'}
-              title={(d === 1 ? 'Replier' : 'Deplier') + ' la liste des arrivees'}
+              title={(d === 1 ? 'Replier' : 'Déplier') + ' la liste des arrivées'}
               onClick={() => geste('chiffre', 1)}>
-        <span className="rig-chiffre__libelle">Arrivees</span>
+        <span className="rig-chiffre__libelle">Arrivées</span>
         {' '}
         <span className="rig-chiffre__rang">
           <span className="rig-chiffre__anneau" aria-hidden="true">
@@ -102,7 +102,7 @@ export function Chiffres({ vue, geste }: { vue: ChiffresVue, geste: GesteAccueil
       {' '}
       <button type="button" className={bouton(2, d)}
               aria-expanded={d === 2 ? 'true' : 'false'}
-              title={(d === 2 ? 'Replier' : 'Deplier') + ' les mesures de performance'}
+              title={(d === 2 ? 'Replier' : 'Déplier') + ' les mesures de performance'}
               onClick={() => geste('chiffre', 2)}>
         <span className="rig-chiffre__libelle">Dossiers traites</span>
         {' '}
@@ -125,9 +125,9 @@ export function Chiffres({ vue, geste }: { vue: ChiffresVue, geste: GesteAccueil
       {' '}
       <button type="button" className={bouton(3, d)}
               aria-expanded={d === 3 ? 'true' : 'false'}
-              title={(d === 3 ? 'Replier' : 'Deplier') + ' la liste des dossiers hors delai legal'}
+              title={(d === 3 ? 'Replier' : 'Déplier') + ' la liste des dossiers hors délai légal'}
               onClick={() => geste('chiffre', 3)}>
-        <span className="rig-chiffre__libelle">Hors delai legal</span>
+        <span className="rig-chiffre__libelle">Hors délai légal</span>
         {' '}
         <span className="rig-chiffre__rang">
           {/* L'anneau dit la PART des dossiers en cours qui ont passe le delai ;
@@ -160,7 +160,7 @@ function SpanResume({ span }: { span: ResumeSpanVue }) {
   )
 }
 
-const LIBELLES = { 1: 'Arrivees', 2: 'Performance', 3: 'Hors delai legal' } as Record<number, string>
+const LIBELLES = { 1: 'Arrivées', 2: 'Performance', 3: 'Hors délai légal' } as Record<number, string>
 
 /**
  * « Proue » : la liste du chiffre deplie, juste sous lui, puis les tuiles de
@@ -177,13 +177,13 @@ export function Proue({ proue, geste }: { proue: ProueVue, geste: GesteAccueil }
         {rang === 1 && (
           <>
             <header className="rig-proue-liste__tete">
-              <span className="rig-proue-liste__titre">{'Arrivees · '}<b>{proue.compte}</b></span>
+              <span className="rig-proue-liste__titre">{'Arrivées · '}<b>{proue.compte}</b></span>
               {proue.lien && (
                 <button type="button" className="rig-proue-liste__lien"
-                        onClick={() => geste('voirTuile', 'alertes')}>{'Tout voir dans A traiter →'}</button>
+                        onClick={() => geste('voirTuile', 'alertes')}>{'Tout voir dans À traiter →'}</button>
               )}
             </header>
-            {proue.arrivees.length === 0 && <div className="rig-vide">Aucune arrivee a traiter.</div>}
+            {proue.arrivees.length === 0 && <div className="rig-vide">Aucune arrivée à traiter.</div>}
             {proue.arrivees.map((a) => (
               <button key={a.id} className="rig-alerte rig-alerte--lien" type="button"
                       title={'Aller vers ' + a.libelleCible}
@@ -214,13 +214,13 @@ export function Proue({ proue, geste }: { proue: ProueVue, geste: GesteAccueil }
         {rang !== 1 && rang !== 2 && (
           <>
             <header className="rig-proue-liste__tete">
-              <span className="rig-proue-liste__titre">{'Hors delai legal · '}<b>{proue.compte}</b></span>
+              <span className="rig-proue-liste__titre">{'Hors délai légal · '}<b>{proue.compte}</b></span>
               {proue.lien && (
                 <button type="button" className="rig-proue-liste__lien"
                         onClick={() => geste('voirTuile', 'taches')}>{'Tout voir dans Mes taches du jour →'}</button>
               )}
             </header>
-            {proue.horsDelai.length === 0 && <div className="rig-vide">Aucun dossier hors delai legal.</div>}
+            {proue.horsDelai.length === 0 && <div className="rig-vide">Aucun dossier hors délai légal.</div>}
             {proue.horsDelai.map((d) => (
               <button key={d.numero} className="rig-alerte rig-alerte--lien" type="button"
                       title={"Ouvrir l'affaire " + d.dossier}
@@ -231,7 +231,7 @@ export function Proue({ proue, geste }: { proue: ProueVue, geste: GesteAccueil }
                   <span className="rig-alerte__titre">{d.nom}</span><br />
                   {' '}
                   {/* Jamais le code du traitement : l'accueil ne l'affiche pas. */}
-                  <span className="rig-alerte__detail">{'J+'}{d.jours}{' · demande '}{d.numero}{' · creee le '}{d.creation}</span>
+                  <span className="rig-alerte__detail">{'J+'}{d.jours}{' · demande '}{d.numero}{' · créée le '}{d.creation}</span>
                 </span>
                 {' '}
                 <span className="rig-alerte__vers">{'affaire '}{d.dossier}{' ›'}</span>
@@ -244,7 +244,7 @@ export function Proue({ proue, geste }: { proue: ProueVue, geste: GesteAccueil }
       <div className="rig-proue-resumes">
         {proue.resumes.map((def) => (
           <button key={def.id} type="button" className="rig-proue-resume rig-panneau"
-                  title={'Revenir a la grille sur la tuile ' + def.titre}
+                  title={'Revenir à la grille sur la tuile ' + def.titre}
                   onClick={() => geste('voirTuile', def.id)}>
             <span className="rig-proue-resume__tete">
               <span className="rig-widget__poignee" aria-hidden="true">{'⋮⋮'}</span>

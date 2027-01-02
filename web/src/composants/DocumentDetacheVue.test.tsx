@@ -17,12 +17,12 @@ const zoneDe = (width: number, height: number) =>
 // detachee, sans boutons de zoom dans l'entete.
 const piece: PieceDetacheeVue = {
   extension: 'PDF', pages: 2, date: '19/11/2026', libelle: 'Kbis a jour', aPdf: false, fichier: '',
-  valeurs: [{ libelle: 'SIREN', valeur: '402 118 447' }, { libelle: 'Civilite', valeur: 'M.' }],
+  valeurs: [{ libelle: 'SIREN', valeur: '402 118 447' }, { libelle: 'Civilité', valeur: 'M.' }],
   feuilles: [{ numero: 1, texte: 'Kbis a jour\n\n(page 1)' }, { numero: 2, texte: '(page 2 - suite du document)' }],
 }
 
 describe('DocumentDetacheVue', () => {
-  it('sans piece : le guide « Aucune piece ouverte » dans son panneau plein ecran', () => {
+  it('sans pièce : le guide « Aucune pièce ouverte » dans son panneau plein écran', () => {
     const { container } = render(<DocumentDetacheVue piece={null} />)
     const fond = container.firstElementChild as HTMLElement
     expect(fond.classList.contains('rig-document-detache')).toBe(true)
@@ -33,7 +33,7 @@ describe('DocumentDetacheVue', () => {
       .toBe("Cliquez une pièce dans l'arbre de la fenêtre principale.")
   })
 
-  it('une piece du greffe sans fichier : elle le dit, aucune feuille a sa place', () => {
+  it('une pièce du greffe sans fichier : elle le dit, aucune feuille a sa place', () => {
     const { container } = render(<DocumentDetacheVue piece={{ ...piece, pages: 0, feuilles: [], valeurs: [],
       document: { etat: 'absent', titre: 'Document conservé dans VidiGED', texte: 'Il s\'ouvre dans RIG v2.', bouton: null } }} />)
     expect(container.querySelector('.rig-apercu__entete .rig-kicker')!.textContent).toBe('PDF · 19/11/2026')
@@ -41,7 +41,7 @@ describe('DocumentDetacheVue', () => {
     expect(container.querySelector('.rig-apercu__feuille, iframe')).toBeNull()
   })
 
-  it('une piece : entete en morceaux Razor, feuilles, valeurs sur la 1re seulement, folios', () => {
+  it('une pièce : entête en morceaux Razor, feuilles, valeurs sur la 1re seulement, folios', () => {
     const { container } = render(<DocumentDetacheVue piece={piece} />)
     expect(morceaux(container.querySelector('.rig-apercu__entete .rig-kicker')))
       .toEqual(['<img>', 'PDF', ' · ', '2', ' page(s)', ' · ', '19/11/2026'])
@@ -72,12 +72,12 @@ describe('DocumentDetacheVue', () => {
     }
   })
 
-  it('aucun bouton de zoom dans l\'entete de la vue document (demande du 06/12/2026)', () => {
+  it('aucun bouton de zoom dans l\'entête de la vue document (demande du 06/12/2026)', () => {
     const { container, rerender } = render(<DocumentDetacheVue piece={piece} />)
     expect(container.querySelector('.rig-zoom')).toBeNull()
     expect(container.querySelector('.rig-zoom__taux')).toBeNull()
     expect(container.querySelector('.rig-apercu__actions')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Reduire le document' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Réduire le document' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Agrandir le document' })).toBeNull()
     expect(screen.queryByRole('button', { name: '100 %' })).toBeNull()
     expect((container.querySelector('.rig-apercu__pages') as HTMLElement).style.zoom).toBe('')
@@ -94,15 +94,15 @@ describe('DocumentDetacheVue', () => {
       { cle: 0, libelle: 'Kbis a jour', icone: 'kbis', date: '03/12/2026', pages: 1 },
       { cle: 1, libelle: 'Statuts signes', icone: 'pdf', date: '12/03/2024', pages: 14 },
     ] },
-    { domaine: 'Dossier RCS', titre: 'Pieces jointes', teinte: 1, pieces: [
+    { domaine: 'Dossier RCS', titre: 'Pièces jointes', teinte: 1, pieces: [
       { cle: 2, libelle: "Pièce d'identité du président", icone: 'image', date: '12/03/2024', pages: 1 },
-      { cle: 3, libelle: 'Certificat en matiere de difficultes', icone: 'certificat', date: '15/09/2026', pages: 1 },
+      { cle: 3, libelle: 'Certificat en matière de difficultes', icone: 'certificat', date: '15/09/2026', pages: 1 },
     ] },
-    { domaine: 'Dossier RCS', titre: "Depots d'actes", teinte: 2, pieces: [
+    { domaine: 'Dossier RCS', titre: "Dépôts d'actes", teinte: 2, pieces: [
       { cle: 4, libelle: 'Bail commercial', icone: 'bail', date: '12/03/2024', pages: 9 },
     ] },
     { domaine: 'Judiciaire', titre: 'Jugements', teinte: 6, pieces: [
-      { cle: 5, libelle: 'Jugement de cloture', icone: 'pdf', date: '', pages: 0 },
+      { cle: 5, libelle: 'Jugement de clôture', icone: 'pdf', date: '', pages: 0 },
     ] },
   ]
 
@@ -129,7 +129,7 @@ describe('DocumentDetacheVue', () => {
     expect(pdf.closest('.rig-panneau')).toBeNull()
   })
 
-  it('sans liste (document recu du serveur) : le document seul, sans colonne des pieces', () => {
+  it('sans liste (document reçu du serveur) : le document seul, sans colonne des pièces', () => {
     const { container } = render(<DocumentDetacheVue piece={piece} sommaire={[]} choisir={() => {}} />)
     expect(container.querySelector('.rig-detache')).toBeNull()
     expect(container.querySelector('.rig-apercu--detache')).not.toBeNull()
@@ -140,7 +140,7 @@ describe('DocumentDetacheVue', () => {
     [...racine.querySelectorAll<HTMLElement>('section.rig-int:not(.rig-int--hors)')]
   const barre = (racine: ParentNode) => racine.querySelector('.rig-int-barre > span')!.textContent
 
-  it('les intercalaires : un onglet par domaine, les pieces hors rubrique, un intercalaire par rubrique a sa couleur', () => {
+  it('les intercalaires : un onglet par domaine, les pièces hors rubrique, un intercalaire par rubrique a sa couleur', () => {
     const choix: number[] = []
     const { container } = render(
       <DocumentDetacheVue piece={piece} sommaire={sommaire} courante={0} choisir={(cle) => choix.push(cle)} />)
@@ -164,7 +164,7 @@ describe('DocumentDetacheVue', () => {
     expect(hors.querySelector('.rig-int__date')!.textContent).toBe('hors rubrique')
     // Puis les rubriques, fermees, a la couleur du classeur : nom et pastille dans l'onglet, date a droite.
     const cartes = intercalaires(liste)
-    expect(cartes.map((c) => c.getAttribute('aria-label'))).toEqual(['Pieces jointes', "Depots d'actes"])
+    expect(cartes.map((c) => c.getAttribute('aria-label'))).toEqual(['Pièces jointes', "Dépôts d'actes"])
     expect(cartes.map((c) => c.style.getPropertyValue('--g'))).toEqual(['var(--rig-groupe-1)', 'var(--rig-groupe-2)'])
     expect([...cartes[0]!.querySelector('.rig-int__onglet')!.children].map((e) => e.classList[0]))
       .toEqual(['rig-piece', 'rig-arbre__texte', 'rig-int__n', 'rig-arbre__chevron'])
@@ -183,15 +183,15 @@ describe('DocumentDetacheVue', () => {
 
     // Plusieurs rubriques ouvertes a la fois : un clic ouvre la sienne sans fermer les
     // autres, un second clic la ferme.
-    fireEvent.click(tete('Pieces jointes'))
-    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président", 'Certificat en matiere de difficultes'])
+    fireEvent.click(tete('Pièces jointes'))
+    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président", 'Certificat en matière de difficultes'])
     expect(cartes[0]!.querySelector('.rig-int__tete')!.getAttribute('aria-expanded')).toBe('true')
-    fireEvent.click(tete("Depots d'actes"))
+    fireEvent.click(tete("Dépôts d'actes"))
     expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président",
-      'Certificat en matiere de difficultes', 'Bail commercial'])
+      'Certificat en matière de difficultes', 'Bail commercial'])
     expect(barre(liste)).toBe('2 rubriques · 2 ouvertes')
-    fireEvent.click(tete("Depots d'actes"))
-    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président", 'Certificat en matiere de difficultes'])
+    fireEvent.click(tete("Dépôts d'actes"))
+    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président", 'Certificat en matière de difficultes'])
     expect(barre(liste)).toBe('2 rubriques · 1 ouverte')
     // « Tout fermer », puis « Tout ouvrir » ; chacun est grise quand il n'a rien a faire.
     fireEvent.click(screen.getByText('Tout fermer'))
@@ -199,7 +199,7 @@ describe('DocumentDetacheVue', () => {
     expect((screen.getByText('Tout fermer') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByText('Tout ouvrir'))
     expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président",
-      'Certificat en matiere de difficultes', 'Bail commercial'])
+      'Certificat en matière de difficultes', 'Bail commercial'])
     expect((screen.getByText('Tout ouvrir') as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByText('Tout fermer') as HTMLButtonElement).disabled).toBe(false)
 
@@ -218,29 +218,29 @@ describe('DocumentDetacheVue', () => {
     expect(barre(liste)).toBe('1 rubrique · 0 ouverte')
     fireEvent.click(tete('Jugements'))
     const jugement = liste.querySelector('button.rig-detache__piece')!
-    expect(jugement.querySelector('.rig-arbre__texte')!.textContent).toBe('Jugement de cloture')
+    expect(jugement.querySelector('.rig-arbre__texte')!.textContent).toBe('Jugement de clôture')
     expect(jugement.querySelector('.rig-classeur__pages')).toBeNull()
     expect(jugement.querySelector('.rig-classeur__date')).toBeNull()
   })
 
-  it('la piece affichee choisit l\'onglet et ouvre sa rubrique, sans refermer celles deja ouvertes', () => {
+  it('la pièce affichée choisit l\'onglet et ouvre sa rubrique, sans refermer celles déjà ouvertes', () => {
     const { container, rerender } = render(<DocumentDetacheVue piece={piece} sommaire={sommaire} courante={5} choisir={() => {}} />)
     expect(screen.getAllByRole('tab').map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'true'])
-    expect(pieces(container)).toEqual(['Jugement de cloture'])
+    expect(pieces(container)).toEqual(['Jugement de clôture'])
     fireEvent.click(screen.getAllByRole('tab')[0]!)
     expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signes'])
-    fireEvent.click(tete("Depots d'actes"))
+    fireEvent.click(tete("Dépôts d'actes"))
     // Une autre piece est ouverte (depuis la fenetre principale ou cette liste) : la liste la suit,
     // et la rubrique ouverte a la main le reste.
     rerender(<DocumentDetacheVue piece={piece} sommaire={sommaire} courante={3} choisir={() => {}} />)
     expect(screen.getAllByRole('tab').map((o) => o.getAttribute('aria-selected'))).toEqual(['true', 'false'])
     expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président",
-      'Certificat en matiere de difficultes', 'Bail commercial'])
-    expect(tete('Pieces jointes').getAttribute('aria-expanded')).toBe('true')
-    expect(screen.getByTitle('Certificat en matiere de difficultes').getAttribute('aria-current')).toBe('true')
+      'Certificat en matière de difficultes', 'Bail commercial'])
+    expect(tete('Pièces jointes').getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByTitle('Certificat en matière de difficultes').getAttribute('aria-current')).toBe('true')
   })
 
-  it('le filtre : sans casse ni accents, chaque rubrique qui garde une piece s\'ouvre, l\'onglet suit, la croix l\'efface', () => {
+  it('le filtre : sans casse ni accents, chaque rubrique qui garde une pièce s\'ouvre, l\'onglet suit, la croix l\'efface', () => {
     const { container } = render(<DocumentDetacheVue piece={piece} sommaire={sommaire} courante={0} choisir={() => {}} />)
     const filtre = screen.getByLabelText('Filtrer les pièces') as HTMLInputElement
     fireEvent.change(filtre, { target: { value: 'introuvable' } })
@@ -257,13 +257,13 @@ describe('DocumentDetacheVue', () => {
     // Rien dans l'onglet affiche : la liste passe a celui qui a des resultats.
     fireEvent.change(filtre, { target: { value: 'JUGEMENT' } })
     expect(screen.getAllByRole('tab').map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'true'])
-    expect(pieces(container)).toEqual(['Jugement de cloture'])
+    expect(pieces(container)).toEqual(['Jugement de clôture'])
     fireEvent.click(screen.getByLabelText('Effacer le filtre'))
     expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signes'])
     expect(filtrerSommaire(sommaire, '  ')).toBe(sommaire)
   })
 
-  it('derniereDate : la piece la plus recente du groupe, vide sans date', () => {
+  it('derniereDate : la pièce la plus recente du groupe, vide sans date', () => {
     expect(derniereDate(sommaire[1]!.pieces)).toBe('15/09/2026')
     expect(derniereDate([...sommaire[0]!.pieces].reverse())).toBe('03/12/2026')
     expect(derniereDate(sommaire[3]!.pieces)).toBe('')
@@ -272,14 +272,14 @@ describe('DocumentDetacheVue', () => {
 
   it('la liste se replie pour laisser toute la largeur au document, et revient', () => {
     const { container } = render(<DocumentDetacheVue piece={piece} sommaire={sommaire} courante={0} choisir={() => {}} />)
-    fireEvent.click(screen.getByLabelText('Masquer la liste des pieces'))
+    fireEvent.click(screen.getByLabelText('Masquer la liste des pièces'))
     expect(container.querySelector('.rig-detache__pieces')).toBeNull()
     expect(container.querySelector('.rig-detache__document .rig-apercu--detache')).not.toBeNull()
-    fireEvent.click(screen.getByLabelText('Afficher la liste des pieces'))
+    fireEvent.click(screen.getByLabelText('Afficher la liste des pièces'))
     expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signes'])
   })
 
-  it('un vrai PDF s\'ouvre en page entiere dans un cadre, sans feuilles ni objectif applique', () => {
+  it('un vrai PDF s\'ouvre en page entière dans un cadre, sans feuilles ni objectif applique', () => {
     zoneDe(1600, 910) // fenetre agrandie : plus large qu'une page A4, ajustee a la hauteur
     const { container } = render(<DocumentDetacheVue piece={{ ...piece, aPdf: true, fichier: 'documents/kbis.pdf' }} />)
     const cadre = container.querySelector('.rig-apercu__pages--pdf iframe.rig-apercu__pdf')!
@@ -288,7 +288,7 @@ describe('DocumentDetacheVue', () => {
     expect(container.querySelector('.rig-apercu__feuille')).toBeNull()
   })
 
-  it('dans une fenetre etroite, le PDF s\'ajuste a la largeur pour ne pas couper le bord droit', () => {
+  it('dans une fenêtre étroite, le PDF s\'ajuste a la largeur pour ne pas couper le bord droit', () => {
     zoneDe(470, 715)
     const { container } = render(<DocumentDetacheVue piece={{ ...piece, aPdf: true, fichier: 'documents/kbis.pdf' }} />)
     expect(container.querySelector('iframe.rig-apercu__pdf')!.getAttribute('src')).toBe('documents/kbis.pdf#view=FitH')

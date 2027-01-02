@@ -84,8 +84,8 @@ Exiger(Regex.IsMatch(modele, @"record NoeudGed\([^)]*NoeudGed\[\]\s+Enfants",
     "NoeudGed porte ses propres enfants (arbre, pas liste plate)");
 
 // --- 2. Les dossiers de l'arbre VGED v2 sont la, imbriques.
-foreach (var dossier in new[] { "Dossier RCS", "Depots d'actes", "Depots des comptes annuels",
-                                "Formalites", "Inscriptions privileges", "Judiciaire",
+foreach (var dossier in new[] { "Dossier RCS", "Dépôts d'actes", "Dépôts des comptes annuels",
+                                "Formalités", "Inscriptions privilèges", "Judiciaire",
                                 "Ordonnances", "Demandeur", "Defendeur" })
 {
     Exiger(modele.Contains(dossier), $"l'arbre porte le dossier v2 « {dossier} »");
@@ -330,9 +330,9 @@ Exiger(vuRien.Count == 0, "un login sans domaine ne voit aucune branche");
 
 // Les sous-dossiers de la branche RCS sont ceux de v2, et rien de plus.
 var rcs = vuTout.First(d => d.Libelle == "Dossier RCS");
-foreach (var attendu in new[] { "Pieces jointes", "Depots d'actes",
-                                "Depots des comptes annuels", "Formalites",
-                                "Inscriptions privileges" })
+foreach (var attendu in new[] { "Pièces jointes", "Dépôts d'actes",
+                                "Dépôts des comptes annuels", "Formalités",
+                                "Inscriptions privilèges" })
 {
     Exiger(rcs.Enfants.Any(e => e.Libelle == attendu),
         $"la branche RCS porte le sous-dossier v2 « {attendu} »");
@@ -340,10 +340,10 @@ foreach (var attendu in new[] { "Pieces jointes", "Depots d'actes",
 // « Informations des Formalites » (demande du 15/09/2026) : premiere entree de
 // la categorie Formalites, formulaire des champs du processus v2 XACTION, et
 // deplier Formalites place le bloc du milieu dessus.
-var formalites = rcs.Enfants.First(e => e.Libelle == "Formalites");
+var formalites = rcs.Enfants.First(e => e.Libelle == "Formalités");
 var ficheFormalites = formalites.Enfants.FirstOrDefault();
 Exiger(ficheFormalites is { EstFiche: true, Libelle: RigV3Desktop.InformationsFormalite.LibelleNoeud },
-    "la categorie Formalites commence par la fiche « Informations des Formalites »");
+    "la categorie Formalites commence par la fiche « Informations des Formalités »");
 Exiger(RigV3Desktop.InformationsFormalite.ProcessusSources.SequenceEqual(new[] { "XACTION" })
        && RigV3Desktop.InformationsFormalite.NombreChamps == 63
        && RigV3Desktop.InformationsFormalite.Sections.Select(s => s.Table).SequenceEqual(
@@ -359,17 +359,17 @@ Exiger(ReferenceEquals(RigV3Desktop.ArbreDemo.FicheADeplier(formalites), ficheFo
 var editionsFormalite = formalites.Enfants[1].Enfants
     .FirstOrDefault(e => e.Libelle == RigV3Desktop.ArbreDemo.LibelleDocumentsGeneres);
 Exiger(editionsFormalite is { EstPiece: false, EstFiche: false } && editionsFormalite.NbPieces > 0
-       && editionsFormalite.Enfants.All(e => e.Origine == "Edition greffe"),
-    "chaque formalite porte la categorie « Documents generes lors de la formalite » (EDITIONS v2)");
+       && editionsFormalite.Enfants.All(e => e.Origine == "Édition greffe"),
+    "chaque formalite porte la categorie « Documents generes lors de la formalité » (EDITIONS v2)");
 Exiger(Regex.IsMatch(vue, @"ArbreDemo.FicheADeplier\(") && vue.Contains("InformationsFormalite.Sections"),
     "la vue utilise la regle de depliage et affiche la fiche des formalites");
 // « Informations des depots » (demande du 15/09/2026) : premiere entree de
-// la categorie Depots d'actes, formulaire des champs du processus v2 XDAS, et
-// deplier Depots d'actes place le bloc du milieu dessus.
-var depots = rcs.Enfants.First(e => e.Libelle == "Depots d'actes");
+// la categorie Dépôts d'actes, formulaire des champs du processus v2 XDAS, et
+// deplier Dépôts d'actes place le bloc du milieu dessus.
+var depots = rcs.Enfants.First(e => e.Libelle == "Dépôts d'actes");
 var ficheDepots = depots.Enfants.FirstOrDefault();
 Exiger(ficheDepots is { EstFiche: true, Libelle: RigV3Desktop.InformationsDepots.LibelleNoeud },
-    "la categorie Depots d'actes commence par la fiche « Informations des depots »");
+    "la categorie Dépôts d'actes commence par la fiche « Informations des dépôts »");
 Exiger(RigV3Desktop.InformationsDepots.ProcessusSources.SequenceEqual(new[] { "XDAS" })
        && RigV3Desktop.InformationsDepots.NombreChamps == 77
        && RigV3Desktop.InformationsDepots.Sections.Select(s => s.Table).SequenceEqual(
@@ -378,7 +378,7 @@ Exiger(RigV3Desktop.InformationsDepots.ProcessusSources.SequenceEqual(new[] { "X
     "la fiche des depots porte les 77 champs XDAS lus en base");
 Exiger(ReferenceEquals(RigV3Desktop.ArbreDemo.FicheADeplier(depots), ficheDepots)
        && RigV3Desktop.ArbreDemo.FicheADeplier(depots.Enfants[1]) is null,
-    "deplier Depots d'actes designe sa fiche d'informations, pas un depot");
+    "deplier Dépôts d'actes designe sa fiche d'informations, pas un depot");
 Exiger(vue.Contains("InformationsDepots.Sections"),
     "la vue affiche la fiche des depots");
 
@@ -393,16 +393,16 @@ Exiger(vue.Contains("InformationsDepots.Sections"),
 //     Injonctions de payer, OPE -> Ordonnances. Sans ce test, la branche
 //     Judiciaire retombe a la seule categorie « Ordonnances ».
 var jud = vuTout.First(d => d.Libelle == "Judiciaire");
-foreach (var attendu in new[] { "Instances", "Procedures collectives",
+foreach (var attendu in new[] { "Instances", "Procédures collectives",
                                 "Injonctions de payer", "Ordonnances" })
 {
     Exiger(jud.Enfants.Any(e => e.Libelle == attendu),
         $"la branche Judiciaire porte la categorie « {attendu} »");
 }
 var sousJud = jud.Descendants().Select(n => n.Libelle).ToArray();
-foreach (var attendu in new[] { "Jonctions et disjonctions", "Mesures d instruction",
-                                "Decisions judiciaires", "Depots sur la procedure",
-                                "Instances juge-commissaire", "Cloture" })
+foreach (var attendu in new[] { "Jonctions et disjonctions", "Mesures d'instruction",
+                                "Décisions judiciaires", "Dépôts sur la procédure",
+                                "Instances juge-commissaire", "Clôture" })
 {
     Exiger(sousJud.Contains(attendu),
         $"la branche Judiciaire porte le sous-dossier « {attendu} »");
@@ -501,7 +501,7 @@ ajouts[cible] = [RigV3Desktop.AccesGed.NouveauDossier("Depot n 2026/0042")];
 var apres = RigV3Desktop.AccesGed.EnfantsVisibles(cible, tous, ajouts);
 Exiger(apres.Count == avant + 1 && apres.Any(n => n.Libelle == "Depot n 2026/0042"),
     "un element cree apparait dans la liste du dossier cible");
-var voisin = cible.Enfants.First(d => d.Libelle == "Formalites");
+var voisin = cible.Enfants.First(d => d.Libelle == "Formalités");
 Exiger(RigV3Desktop.AccesGed.EnfantsVisibles(voisin, tous, ajouts).Count
        == voisin.Enfants.Length,
     "l'ajout ne touche que le dossier cible");
@@ -573,11 +573,11 @@ Exiger(Regex.IsMatch(css, @"\.rig-classeur \.rig-arbre__ligne--actif \{[^}]*box-
     "la piece ouverte des deux listes de pieces : un fond neutre discret, sans couleur autour");
 // La nature LUE dans le nom de la piece : sans elle, presque tout sortait en feuille.
 foreach (var (libelle, attendu) in new[] {
-             ("Kbis a jour", "kbis"), ("Certificat de depot d'actes", "certificat"),
+             ("Kbis a jour", "kbis"), ("Certificat de dépôt d'actes", "certificat"),
              ("Pièce d'identité du président", "identite"),
-             ("Extrait de proces-verbal du conseil de surveillance", "pv"),
+             ("Extrait de procès-verbal du conseil de surveillance", "pv"),
              ("Avis BODACC - immatriculation", "bodacc"), ("Liasse greffe - modification B1", "formulaire"),
-             ("Etat des creances declarees", "creances"), ("2022J00114-JUG-GONON-11/07/2023 17:50:58", "jugement"),
+             ("État des créances déclarées", "creances"), ("2022J00114-JUG-GONON-11/07/2023 17:50:58", "jugement"),
              ("Document numerise", "tif"), ("Bilan 2023", "") })
     Exiger(RigV3Desktop.AccesGed.NatureDuLibelle(libelle) == attendu,
         $"« {libelle} » est lu comme « {(attendu.Length > 0 ? attendu : "aucune nature")} »");
@@ -649,9 +649,9 @@ var dossierRcs = cible;
     Exiger(focalise.Count < complet.Count, "la tache DENO replie une partie du dossier RCS");
     Exiger(focalise.Any(n => n.EstFiche),
         "la tache DENO garde la fiche « Informations du dossier »");
-    Exiger(focalise.Any(n => n.Libelle == "Pieces jointes") && focalise.Any(n => n.Libelle == "Formalites"),
+    Exiger(focalise.Any(n => n.Libelle == "Pièces jointes") && focalise.Any(n => n.Libelle == "Formalités"),
         "la tache DENO garde les branches ou deposer la preuve");
-    Exiger(!focalise.Any(n => n.Libelle == "Depots des comptes annuels"),
+    Exiger(!focalise.Any(n => n.Libelle == "Dépôts des comptes annuels"),
         "la tache DENO replie les branches qu'elle ne nomme pas");
     // Le REPLI n'est pas une suppression : sans recette, tout revient.
     Exiger(RigV3Desktop.AccesGed.EnfantsVisibles(dossierRcs, tous, null, null, null).Count == complet.Count,
@@ -722,7 +722,7 @@ Exiger(etatTest.DerniereValeur("2026B01067", "INSCRIT_PM.DENOMINATION_USAGE") is
 etatTest.Modifications["2026B01067"] =
 [
     new(DateTime.Now, "R. VILAIN", "Informations du dossier > Identite de la personne morale",
-        "Denomination d'usage", "INSCRIT_PM.DENOMINATION_USAGE", "AMIENS BILLARDS", "AMIENS BILLARDS 2"),
+        "Dénomination d'usage", "INSCRIT_PM.DENOMINATION_USAGE", "AMIENS BILLARDS", "AMIENS BILLARDS 2"),
 ];
 Exiger(etatTest.DerniereValeur("2026B01067", "INSCRIT_PM.DENOMINATION_USAGE") == "AMIENS BILLARDS 2",
     "la trace du dossier dit la derniere valeur ecrite (preuve de completude)");
@@ -819,7 +819,7 @@ Exiger(dir.Effets.Single(x => x.Canal == "infogreffe").Code == "4206"
 Exiger(dir.EffetsObligatoires.Length == 3
        && dir.Effets.Single(x => x.Canal == "notif").Obligatoire == false,
     "le dirigeant ne notifie personne : 3 effets exiges, pas 4");
-Exiger(dir.Branches.Contains("Depots d'actes") && !deno.Branches.Contains("Depots d'actes"),
+Exiger(dir.Branches.Contains("Dépôts d'actes") && !deno.Branches.Contains("Dépôts d'actes"),
     "la tache dirigeant ouvre en plus les depots d'actes (l'acte de nomination)");
 
 // --- PLUSIEURS LIGNES : trois dirigeants changes le meme jour font UNE
@@ -1293,13 +1293,13 @@ Exiger(Regex.IsMatch(pontAccueil, @"Alertes = AlertesOuvertes\(\);\s*Taches = Ta
     ouverts.Add(dossierVide);
     var vueVide = VueArbre(racineVue: dossierVide);
     Exiger(vueVide.Vide && !vueVide.Depliable && vueVide.Compte is null && vueVide.Enfants.Length == 0,
-        "pont de l'arbre : un dossier ouvert sans piece annonce « aucune piece »");
+        "pont de l'arbre : un dossier ouvert sans piece annonce « aucune pièce »");
     Exiger(arbreVu.Compte == racineGed.NbPieces && arbreVu.Icone == RigV3Desktop.AccesGed.CodeIcone(racineGed),
         "pont de l'arbre : le compte de pieces et l'icone viennent du metier");
     // Lot 4 du plan « Vue du dossier » (20/11/2026) : le compte d'une carte suit ce que l'agent
     // y a JOINT et ce qu'il a SUPPRIME. Il lisait NoeudGed.NbPieces, le compte fige du jeu de
     // demonstration : « Pieces jointes » annoncait 4 pieces en en montrant 5.
-    var pjCompte = racineGed.Descendants().First(n => n.Libelle == "Pieces jointes");
+    var pjCompte = racineGed.Descendants().First(n => n.Libelle == "Pièces jointes");
     var ajoutsCompte = RigV3Desktop.AccesGed.NouveauxAjouts();
     ajoutsCompte[pjCompte] = [RigV3Desktop.AccesGed.NouvellePiece("Attestation URSSAF", "PDF", "20/11/2026")];
     var masquesCompte = RigV3Desktop.AccesGed.NouveauxMasques();
@@ -1334,10 +1334,10 @@ Exiger(Regex.IsMatch(pontAccueil, @"Alertes = AlertesOuvertes\(\);\s*Taches = Ta
         "liste de la fenetre detachee : vide tant qu'aucune n'est posee (document recu du serveur)");
     partageDoc.PoserSommaire(2,
         [new RigV3Desktop.GroupeSommaire("Dossier RCS", "", [new(piecesNav[0], "Renommee"), new(piecesNav[1], piecesNav[1].Libelle)]),
-         new RigV3Desktop.GroupeSommaire("Dossier RCS", "Pieces jointes", [new(piecesNav[2], piecesNav[2].Libelle)], 3)],
+         new RigV3Desktop.GroupeSommaire("Dossier RCS", "Pièces jointes", [new(piecesNav[2], piecesNav[2].Libelle)], 3)],
         n => [("Piece", n.Libelle)]);
     var sommaireNav = RigV3Desktop.Pont.DocumentDetacheVue.Sommaire(partageDoc.Emplacement(2));
-    Exiger(sommaireNav.Select(g => g.Titre).SequenceEqual(["", "Pieces jointes"])
+    Exiger(sommaireNav.Select(g => g.Titre).SequenceEqual(["", "Pièces jointes"])
            && sommaireNav.SelectMany(g => g.Pieces).Select(p => p.Cle).SequenceEqual([0, 1, 2])
            && sommaireNav[0].Pieces[0].Libelle == "Renommee"
            && sommaireNav[1].Pieces[0].Icone == RigV3Desktop.AccesGed.CodeIcone(piecesNav[2]),

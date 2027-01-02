@@ -22,10 +22,10 @@ async function ouvrir(ouvrirDossier = vi.fn()) {
 }
 
 describe('EcranArchivage', () => {
-  it('retient les radiations de 2012 a 2016, bordereau non prepare ; les exemples sont marques', async () => {
+  it('retient les radiations de 2012 a 2016, bordereau non prépare ; les exemples sont marques', async () => {
     const { container, pont } = await ouvrir()
     expect(pont.appels).toHaveBeenCalledWith('EcranArchivage.Dossiers', '2012-01-01', '2016-12-31', '', '')
-    expect(synthese(container)).toBe('4 retenues sur 5 · 58 pieces · bordereau non prepare')
+    expect(synthese(container)).toBe('4 retenues sur 5 · 58 pièces · bordereau non prépare')
     expect(container.querySelector('.rig-tcw__exemple')!.textContent).toBe('exemple')
     const premiere = container.querySelectorAll('tbody tr')[0]!
     const cellules = premiere.querySelectorAll('td:not(.rig-lm-cellule-case)')
@@ -35,37 +35,37 @@ describe('EcranArchivage', () => {
     expect(cellules[0]!.querySelector('.rig-lm-identite__nom')!.textContent).toBe('SARL MENUISERIE COLLIN')
     expect(cellules[0]!.querySelector('.rig-lm-identite__objet')!.textContent).toBe('1998B00214')
     expect(cellules[1]!.querySelector('.rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-bleu')
-    expect([...cellules].slice(1).map((td) => td.textContent)).toEqual(['PM', '12/03/2014', '04/11/2013', '18', 'A archiver'])
+    expect([...cellules].slice(1).map((td) => td.textContent)).toEqual(['PM', '12/03/2014', '04/11/2013', '18', 'À archiver'])
     expect(premiere.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
-    expect([...container.querySelectorAll('.rig-lm-pied > span')].map((s) => s.textContent)).toEqual(['4 formalites affichees', 'Pieces 58'])
+    expect([...container.querySelectorAll('.rig-lm-pied > span')].map((s) => s.textContent)).toEqual(['4 formalités affichées', 'Pièces 58'])
   })
 
-  it('« Preparer le bordereau » n ecrit rien et le dit : « Demonstration » sans serveur, jamais « Sur bordereau »', async () => {
+  it('« Préparer le bordereau » n écrit rien et le dit : « Démonstration » sans serveur, jamais « Sur bordereau »', async () => {
     const { container } = await ouvrir()
-    fireEvent.click(screen.getByRole('button', { name: 'Preparer le bordereau' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Préparer le bordereau' }))
     expect(screen.getByRole('status').textContent).toBe(Demonstration)
-    expect(synthese(container)).toBe('4 retenues sur 5 · 58 pieces · bordereau non prepare')
-    expect([...container.querySelectorAll('.rig-lm-etat')].every((e) => e.textContent === 'A archiver')).toBe(true)
+    expect(synthese(container)).toBe('4 retenues sur 5 · 58 pièces · bordereau non prépare')
+    expect([...container.querySelectorAll('.rig-lm-etat')].every((e) => e.textContent === 'À archiver')).toBe(true)
   })
 
   it('filtre par type RCS, par dates, et borne au nombre de dossiers', async () => {
     const { container } = await ouvrir()
     fireEvent.change(screen.getByLabelText('Type RCS'), { target: { value: 'PP' } })
-    expect(synthese(container)).toBe('2 retenues sur 5 · 16 pieces · bordereau non prepare')
+    expect(synthese(container)).toBe('2 retenues sur 5 · 16 pièces · bordereau non prépare')
     fireEvent.change(screen.getByLabelText('Type RCS'), { target: { value: '' } })
 
     fireEvent.change(screen.getByLabelText('Date maxi.'), { target: { value: '' } })
-    expect(synthese(container)).toBe('5 retenues sur 5 · 69 pieces · bordereau non prepare')
+    expect(synthese(container)).toBe('5 retenues sur 5 · 69 pièces · bordereau non prépare')
 
-    expect(libellesZone('Bordereau', 'à saisir')).toEqual(['Libelle de la liste', 'Nombre de dossiers', 'Imprimante'])
+    expect(libellesZone('Bordereau', 'à saisir')).toEqual(['Libellé de la liste', 'Nombre de dossiers', 'Imprimante'])
     fireEvent.change(screen.getByLabelText('Nombre de dossiers'), { target: { value: '2' } })
-    expect(synthese(container)).toBe('2 retenues sur 5 · 42 pieces · bordereau non prepare')
+    expect(synthese(container)).toBe('2 retenues sur 5 · 42 pièces · bordereau non prépare')
 
     fireEvent.change(screen.getByLabelText('Date mini.'), { target: { value: '2030-01-01' } })
-    expect(screen.getByText('Aucune formalite dans cette plage de radiation.')).toBeTruthy()
+    expect(screen.getByText('Aucune formalité dans cette plage de radiation.')).toBeTruthy()
   })
 
-  it('les vues sont le critere Type RCS, avec le compte de chacune', async () => {
+  it('les vues sont le critère Type RCS, avec le compte de chacune', async () => {
     const { container } = await ouvrir()
     expect([...container.querySelectorAll('.rig-lm-vue')].map((v) => v.textContent))
       .toEqual(['Toutes 4', 'Personnes morales 2', 'Personnes physiques 2'])
@@ -73,16 +73,16 @@ describe('EcranArchivage', () => {
     fireEvent.click(vue('Personnes morales'))
     expect((screen.getByLabelText('Type RCS') as HTMLSelectElement).value).toBe('PM')
     expect(vue('Personnes morales').getAttribute('aria-pressed')).toBe('true')
-    expect(synthese(container)).toBe('2 retenues sur 5 · 42 pieces · bordereau non prepare')
+    expect(synthese(container)).toBe('2 retenues sur 5 · 42 pièces · bordereau non prépare')
     // Le critere pose a la main allume la vue qui lui correspond.
     fireEvent.change(screen.getByLabelText('Type RCS'), { target: { value: 'PP' } })
     expect(vue('Personnes physiques').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('« Aller a une formalite… » filtre la liste affichee ; Entree ouvre le dossier reste seul', async () => {
+  it('« Aller à une formalité… » filtre la liste affichée ; Entrée ouvre le dossier reste seul', async () => {
     const ouvrirDossier = vi.fn()
     const { container } = await ouvrir(ouvrirDossier)
-    const champ = screen.getByLabelText('Aller a une formalite…')
+    const champ = screen.getByLabelText('Aller à une formalité…')
     const touche = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })
     window.dispatchEvent(touche)
     expect(touche.defaultPrevented).toBe(true)
@@ -90,17 +90,17 @@ describe('EcranArchivage', () => {
 
     fireEvent.change(champ, { target: { value: 'martin' } })
     expect([...container.querySelectorAll('tbody tr b')].map((b) => b.textContent)).toEqual(['MARTIN Claire'])
-    expect(synthese(container)).toBe('1 retenue sur 5 · 9 pieces · bordereau non prepare')
+    expect(synthese(container)).toBe('1 retenue sur 5 · 9 pièces · bordereau non prépare')
     // Les criteres ne bougent pas.
     expect((screen.getByLabelText('Type RCS') as HTMLSelectElement).value).toBe('')
     fireEvent.keyDown(champ, { key: 'Enter' })
     expect(ouvrirDossier).toHaveBeenCalledWith('1999A00456')
 
     fireEvent.change(champ, { target: { value: 'zzz' } })
-    expect(screen.getByText('Aucune des 4 formalites ne contient « zzz ».')).toBeTruthy()
+    expect(screen.getByText('Aucune des 4 formalités ne contient « zzz ».')).toBeTruthy()
   })
 
-  it('une formalite cliquee remonte son dossier', async () => {
+  it('une formalité cliquee remonte son dossier', async () => {
     const ouvrirDossier = vi.fn()
     await ouvrir(ouvrirDossier)
     fireEvent.click(screen.getByText('DUPONT Jean'))
@@ -117,7 +117,7 @@ describe('EcranArchivage branche sur la base', () => {
   const Base = (v: Partial<VueArchivage>): VueArchivage =>
     ({ mode: 'serveur', message: null, lignes: [], total: 0, motif: null, types: ['A', 'B', 'C', 'D', 'AC', 'I'], maxBordereau: 150, ...v })
 
-  it('sans type, le motif de RIG v2 ; un type choisi lit ses dossiers, sans colonne inventee', async () => {
+  it('sans type, le motif de RIG v2 ; un type choisi lit ses dossiers, sans colonne inventée', async () => {
     const pont = installerFauxPont({
       'EcranArchivage.Dossiers': (_du: unknown, _au: unknown, type: unknown) => type === 'B'
         ? Base({ lignes: [lue], total: 1 })
@@ -130,18 +130,18 @@ describe('EcranArchivage branche sur la base', () => {
     fireEvent.change(screen.getByLabelText('Type RCS'), { target: { value: 'B' } })
     await screen.findByText('ALPHA BASE SARL')
     expect(pont.appels).toHaveBeenCalledWith('EcranArchivage.Dossiers', '2012-01-01', '2016-12-31', 'B', '')
-    expect(synthese(container)).toBe('1 retenue sur 1 · bordereau non prepare')
+    expect(synthese(container)).toBe('1 retenue sur 1 · bordereau non prépare')
     const cellules = [...container.querySelectorAll('tbody tr')[0]!.querySelectorAll('td:not(.rig-lm-cellule-case)')].slice(1).map((td) => td.textContent)
-    expect(cellules).toEqual(['B1', '03/06/2015', '', '', 'A archiver'])
+    expect(cellules).toEqual(['B1', '03/06/2015', '', '', 'À archiver'])
     // « Nombre de dossiers » est le compte de RIG v2, en lecture ; aucune colonne de pieces inventee au pied.
     expect(valeurAffichee('Nombre de dossiers')).toBe('1')
     expect(libellesZone('Bordereau', 'à lire')).toEqual(['Nombre de dossiers'])
-    expect(libellesZone('Bordereau', 'à saisir')).toEqual(['Libelle de la liste', 'Imprimante'])
-    expect(container.querySelector('.rig-lm-pied')!.textContent).toBe('1 formalite affichee')
+    expect(libellesZone('Bordereau', 'à saisir')).toEqual(['Libellé de la liste', 'Imprimante'])
+    expect(container.querySelector('.rig-lm-pied')!.textContent).toBe('1 formalité affichée')
     expect(container.querySelector('.rig-tcw__exemple')).toBeNull()
   })
 
-  it('« Preparer le bordereau » en base : le geste part au pont avec les criteres, son compte rendu, puis la liste relue', async () => {
+  it('« Préparer le bordereau » en base : le geste part au pont avec les critères, son compte rendu, puis la liste relue', async () => {
     let prepare = false
     const pont = installerFauxPont({
       'EcranArchivage.Dossiers': () => Base(prepare ? { lignes: [], total: 0 } : { lignes: [lue], total: 1 }),
@@ -153,13 +153,13 @@ describe('EcranArchivage branche sur la base', () => {
     })
     render(<EcranArchivage ouvrirDossier={vi.fn()} />)
     await screen.findByText('ALPHA BASE SARL')
-    fireEvent.click(screen.getByRole('button', { name: 'Preparer le bordereau' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Préparer le bordereau' }))
     expect((await screen.findByRole('status')).textContent).toContain('Bordereau préparé pour 1 dossier(s) (2019B27001)')
     expect(pont.appels).toHaveBeenCalledWith('EcranArchivage.Bordereau', '2012-01-01', '2016-12-31', '', '')
     await vi.waitFor(() => expect(screen.queryByText('ALPHA BASE SARL')).toBeNull())
   })
 
-  it('« Preparer le bordereau » refuse par le serveur : le refus en alerte, la liste inchangee', async () => {
+  it('« Préparer le bordereau » refuse par le serveur : le refus en alerte, la liste inchangée', async () => {
     installerFauxPont({
       'EcranArchivage.Dossiers': () => Base({ lignes: [lue], total: 1 }),
       'EcranArchivage.Bordereau': () => ({ fait: false, sansEcrivain: false, ids: [],
@@ -167,14 +167,14 @@ describe('EcranArchivage branche sur la base', () => {
     })
     render(<EcranArchivage ouvrirDossier={vi.fn()} />)
     await screen.findByText('ALPHA BASE SARL')
-    fireEvent.click(screen.getByRole('button', { name: 'Preparer le bordereau' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Préparer le bordereau' }))
     expect((await screen.findByRole('alert')).textContent).toContain('ne prépare le bordereau que pour 1 à 149 dossiers')
     expect(screen.getByText('ALPHA BASE SARL')).not.toBeNull()
   })
 
   // Capture 14 du lot 11 (28/11/2026) : le refus du bordereau sur 1960A00017 restait affiché sous la liste relue d'autres dates,
   // où ce dossier n'était plus. Un compte rendu vaut pour les critères qui l'ont produit : en changer l'efface.
-  it('un refus disparait quand les criteres changent : il ne parle plus de la liste affichee', async () => {
+  it('un refus disparaît quand les critères changent : il ne parle plus de la liste affichée', async () => {
     installerFauxPont({
       'EcranArchivage.Dossiers': () => Base({ lignes: [lue], total: 1 }),
       'EcranArchivage.Bordereau': () => ({ fait: false, sansEcrivain: false, ids: [],
@@ -182,13 +182,13 @@ describe('EcranArchivage branche sur la base', () => {
     })
     render(<EcranArchivage ouvrirDossier={vi.fn()} />)
     await screen.findByText('ALPHA BASE SARL')
-    fireEvent.click(screen.getByRole('button', { name: 'Preparer le bordereau' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Préparer le bordereau' }))
     expect((await screen.findByRole('alert')).textContent).toContain('1960A00017')
     fireEvent.change(screen.getByLabelText('Date mini.'), { target: { value: '2011-01-01' } })
     await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 
-  it('150 dossiers ou plus : RIG v2 refuse le bordereau, l ecran le dit', async () => {
+  it('150 dossiers ou plus : RIG v2 refuse le bordereau, l écran le dit', async () => {
     installerFauxPont({ 'EcranArchivage.Dossiers': () => Base({ lignes: [lue], total: 150 }) })
     render(<EcranArchivage ouvrirDossier={vi.fn()} />)
     await screen.findByText("150 dossiers : RIG v2 n'admet le bordereau que pour moins de 150 dossiers.")
@@ -220,7 +220,7 @@ async function copierLaSelection(): Promise<string> {
 }
 
 describe('EcranArchivage — sélection multiple', () => {
-  it('« Tout cocher » coche les formalites affichees, la case n\'ouvre pas le dossier ; Copier ; le filtre resserre la selection', async () => {
+  it('« Tout cocher » coche les formalités affichées, la case n\'ouvre pas le dossier ; Copier ; le filtre resserre la sélection', async () => {
     const ouvrirDossier = vi.fn()
     const { container } = await ouvrir(ouvrirDossier)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher le dossier 1998B00214' }))
@@ -232,10 +232,10 @@ describe('EcranArchivage — sélection multiple', () => {
     expect(barreSelection().textContent).toContain('4sélectionnées')
     const texte = (await copierLaSelection()).split('\r\n')
     expect(texte[0]).toBe('Dossier\tDénomination\tType RCS\tDate de radiation\tDernier dépôt\tPièces\tÉtat')
-    expect(texte).toContain('1998B00214\tSARL MENUISERIE COLLIN\tPM\t12/03/2014\t04/11/2013\t18\tA archiver')
+    expect(texte).toContain('1998B00214\tSARL MENUISERIE COLLIN\tPM\t12/03/2014\t04/11/2013\t18\tÀ archiver')
     expect(texte).toHaveLength(5)
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a une formalite…' }), { target: { value: 'collin' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller à une formalité…' }), { target: { value: 'collin' } })
     expect(barreSelection().textContent).toContain('1sélectionnée')
     fireEvent.click(within(barreSelection()).getByRole('button', { name: 'Vider la sélection' }))
     expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()

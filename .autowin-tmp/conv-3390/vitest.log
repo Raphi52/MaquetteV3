@@ -1,0 +1,33 @@
+
+ RUN  v5.1.1 D:/AutoWinOS/.autowin-data/autowin-os/copies-de-taches/conv-3390/web
+
+ ❯ src/textesAccents.test.ts (2 tests | 1 failed) 6640ms
+   ❯ les textes lus à l’écran (2)
+     × gardent tous leurs accents 6613ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/textesAccents.test.ts > les textes lus à l’écran > gardent tous leurs accents
+TestTimeoutError: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ src/textesAccents.test.ts:20:3
+     18|   })
+     19|
+     20|   it('gardent tous leurs accents', () => {
+       |   ^
+     21|     expect(textesSansAccent(depot).map((t) => `${t.fichier}:${t.ligne}…
+     22|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 179 passed (180)
+   Affected  180 of 228 test files (related to 124 files)
+      Tests  1 failed | 2237 passed (2238)
+   Start at  04:49:25
+   Duration  241.26s (tests 53%, environment 34%, import 13%)
+
+Environment  jsdom was created 180 times · 301.77s total, 34% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+

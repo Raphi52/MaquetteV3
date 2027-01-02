@@ -36,7 +36,7 @@ describe('Arrivée', () => {
     })
     return { ...monterAvecSaisie(<EcranArrivee ouvrirDemande={() => {}} />), pont, repondre: (r: unknown) => { reponse = r } }
   }
-  const expediteur = () => screen.getByPlaceholderText<HTMLInputElement>('expediteur')
+  const expediteur = () => screen.getByPlaceholderText<HTMLInputElement>('expéditeur')
 
   it('le pli commencé revient, ses demandes et les filtres aussi ; un refus le garde, enregistré il est effacé', async () => {
     const { pont, garde, enCours, rouvrir, tenue, repondre } = ouvrir()
@@ -122,14 +122,14 @@ describe('Encaissements', () => {
     saisir('Montant encaisse', '100')
     saisir('Montant pour Affaire 1', '100')
     fireEvent.click(screen.getByText('Affaire 2'))
-    saisir('Adresse du recu', '9 rue Neuve')
+    saisir('Adresse du reçu', '9 rue Neuve')
     saisir('Commentaire', 'premier versement')
 
     rouvrir()
     expect(tenue()).toBe(true)
     await screen.findByText('Affaire 1')
     await attendreReponses()
-    expect(['Payeur', 'Mode', 'Date de virement', 'Banque', 'N de titre', 'Montant encaisse', 'Montant pour Affaire 1', 'Adresse du recu', 'Commentaire'].map(valeur))
+    expect(['Payeur', 'Mode', 'Date de virement', 'Banque', 'N de titre', 'Montant encaisse', 'Montant pour Affaire 1', 'Adresse du reçu', 'Commentaire'].map(valeur))
       .toEqual(['MARTIN', 'VI', '2026-12-19', 'BNP', 'VIR-77', '100', '100', '9 rue Neuve', 'premier versement'])
     expect(screen.queryByLabelText('Montant pour Affaire 2')).toBeNull()   // decochee, elle le reste
     expect([valider().disabled, depliee()]).toEqual([false, true])   // le panneau ou elle a ete saisie est deplie
@@ -138,10 +138,10 @@ describe('Encaissements', () => {
   it('sans reçu : le choix revient', async () => {
     const { rouvrir } = ouvrir(ligne(1, 24000))
     await screen.findByText('Affaire 1')
-    cliquer('Emettre un recu')
+    cliquer('Émettre un reçu')
     rouvrir()
     await screen.findByText('Affaire 1')
-    expect(screen.getByRole('button', { name: 'Emettre un recu' }).getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByRole('button', { name: 'Émettre un reçu' }).getAttribute('aria-pressed')).toBe('false')
   })
 
   it('déjà réglé entre-temps : l\'agent le lit, rien ne part en double', async () => {
@@ -176,7 +176,7 @@ describe('Encaissements', () => {
     const { garde, repondre, relire } = ouvrir(ligne(1, 24000))
     await screen.findByText('Affaire 1')
     saisir('Montant encaisse', '100')
-    cliquer('Emettre un recu')
+    cliquer('Émettre un reçu')
     fireEvent.click(valider())
     await screen.findByText(/Refus du greffe/)
     expect(garde()).toContain('100')
@@ -218,8 +218,8 @@ describe('Factures', () => {
     await screen.findByText('Immatriculation lue')
     await screen.findByDisplayValue('2026-12-22')
     expect([enCours(), garde()]).toEqual([false, null])
-    const saisies = { 'N de demande': 'D9', 'Tiers payeur': 'Debiteur', 'References client': 'R-12', "A l'attention de": 'Mme PETIT', 'Montant encaisse': '50.25',
-      "Date d'encaissement": '2026-12-19', 'Mode de paiement': 'Cheque', Banque: 'BNP', 'N de titre': 'CH-9', Commentaire: 'acompte' }
+    const saisies = { 'N de demande': 'D9', 'Tiers payeur': 'Débiteur', 'Références client': 'R-12', "A l'attention de": 'Mme PETIT', 'Montant encaisse': '50.25',
+      "Date d'encaissement": '2026-12-19', 'Mode de paiement': 'Chèque', Banque: 'BNP', 'N de titre': 'CH-9', Commentaire: 'acompte' }
     for (const [libelle, v] of Object.entries(saisies)) saisir(libelle, v)
     fireEvent.click(screen.getByText('Copie').closest('tr')!)
     cliquer('Tarifer')
@@ -335,21 +335,21 @@ describe('Coffre-fort', () => {
   it('le coffre par défaut saisi, les filtres et la liste choisie reviennent ; l\'arrivée des dépôts n\'y change rien', async () => {
     installerFauxPont({ 'EcranCoffreFort.Depots': () => ({ mode: 'serveur', message: null, depots: [], total: 0 }) })
     const { enCours, rouvrir, tenue, depliee } = monterAvecSaisie(<EcranCoffreFort />)
-    await screen.findByRole('button', { name: /^Deja transmis/, pressed: true })
+    await screen.findByRole('button', { name: /^Déjà transmis/, pressed: true })
     cliquer(/^A transmettre/)
     saisir('Du', '2026-12-01')
     cliquer('Audience')
     saisir("Nombre de lignes d'historique", '35')
     expect(enCours()).toBe(false)   // des criteres ne sont pas une saisie
-    saisir('Coffre par defaut', 'COFFRE_BLANC')
+    saisir('Coffre par défaut', 'COFFRE_BLANC')
     rouvrir()
     expect(tenue()).toBe(true)
     await attendreReponses()
-    expect(['Coffre par defaut', 'Du', "Nombre de lignes d'historique"].map(valeur)).toEqual(['COFFRE_BLANC', '2026-12-01', '35'])
+    expect(['Coffre par défaut', 'Du', "Nombre de lignes d'historique"].map(valeur)).toEqual(['COFFRE_BLANC', '2026-12-01', '35'])
     expect(screen.getByRole('button', { name: /^A transmettre/ }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: 'Audience' }).className).toContain('actif')
     expect(depliee()).toBe(true)
-    saisir('Coffre par defaut', 'COFFRE_LEROY')
+    saisir('Coffre par défaut', 'COFFRE_LEROY')
     expect(enCours()).toBe(false)
   })
 })

@@ -696,7 +696,7 @@ public static class AnnoncesBodacc
                 nom = r.GetString(1);
                 contenu = (byte[])r[2];
                 if (Path.GetFileName(nom) != nom || !SHA256.HashData(contenu).SequenceEqual((byte[])r[3]))
-                    throw new InvalidDataException($"Archive BODACC {id} alteree.");
+                    throw new InvalidDataException($"Archive BODACC {id} altérée.");
             }
             await SourcesVerifieesAsync(cn, tx, f, id, nombre, actifs.Contains, ct);
             Directory.CreateDirectory(dossier);
@@ -777,7 +777,7 @@ public static class AnnoncesBodacc
             confirme = r.IsDBNull(4) ? null : r.GetDateTime(4);
             nombre = r.GetInt32(5);
             if (r.IsDBNull(8) || !empreinte.SequenceEqual((byte[])r[8]))
-                throw new InvalidDataException($"Archive BODACC {id} modifiee apres le depot.");
+                throw new InvalidDataException($"Archive BODACC {id} modifiée après le dépôt.");
             if (confirme is null)
             {
                 if (retour is null) return;
@@ -865,7 +865,7 @@ public static class AnnoncesBodacc
             if (await r.ReadAsync(ct))
             {
                 if (r.GetString(0) != sources.Key || !empreinte.SequenceEqual((byte[])r[1]))
-                    throw new InvalidDataException($"Autre fichier BODACC deja applique sous le numero {fichier}.");
+                    throw new InvalidDataException($"Autre fichier BODACC déjà appliqué sous le numéro {fichier}.");
                 return;
             }
 

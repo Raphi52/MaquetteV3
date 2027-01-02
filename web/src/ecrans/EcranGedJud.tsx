@@ -145,10 +145,10 @@ export interface VueGedJud {
 }
 
 const Docs: DocGed[] = [
-  { decision: 'Jugement d\'ouverture', minute: '2026/0412', instance: '2026J00121', nature: 'Jugement', dateDecision: '2026-03-06', datePrevue: '2026-03-05', nbLies: 4, etat: 'Notifié', statut: 'ok', dossier: '2024B00318', historiques: ['06/03/2026 — signe par le president', '07/03/2026 — notifie au mandataire'] },
-  { decision: 'Ordonnance de désignation', minute: '2026/0518', instance: '2026J00134', nature: 'Ordonnance', dateDecision: '2026-06-02', datePrevue: '2026-06-01', nbLies: 2, etat: 'Signé', statut: 'action', dossier: '2024B00407', historiques: ['02/06/2026 — signe par le juge-commissaire'] },
-  { decision: 'Jugement de clôture', minute: '', instance: '2025J00088', nature: 'Jugement', dateDecision: null, datePrevue: '2026-09-20', nbLies: 0, etat: 'Brouillon', statut: 'attente', dossier: '2023B01120', historiques: ['01/09/2026 — projet cree'] },
-  { decision: 'Copie conforme', minute: '2024/1188', instance: '2024J00507', nature: 'Copie', dateDecision: '2024-11-08', datePrevue: '2024-11-08', nbLies: 1, etat: 'Notifié', statut: 'ok', dossier: '2025B00044', historiques: ['08/11/2024 — copie delivree'] },
+  { decision: 'Jugement d\'ouverture', minute: '2026/0412', instance: '2026J00121', nature: 'Jugement', dateDecision: '2026-03-06', datePrevue: '2026-03-05', nbLies: 4, etat: 'Notifié', statut: 'ok', dossier: '2024B00318', historiques: ['06/03/2026 — signé par le président', '07/03/2026 — notifié au mandataire'] },
+  { decision: 'Ordonnance de désignation', minute: '2026/0518', instance: '2026J00134', nature: 'Ordonnance', dateDecision: '2026-06-02', datePrevue: '2026-06-01', nbLies: 2, etat: 'Signé', statut: 'action', dossier: '2024B00407', historiques: ['02/06/2026 — signé par le juge-commissaire'] },
+  { decision: 'Jugement de clôture', minute: '', instance: '2025J00088', nature: 'Jugement', dateDecision: null, datePrevue: '2026-09-20', nbLies: 0, etat: 'Brouillon', statut: 'attente', dossier: '2023B01120', historiques: ['01/09/2026 — projet créé'] },
+  { decision: 'Copie conforme', minute: '2024/1188', instance: '2024J00507', nature: 'Copie', dateDecision: '2024-11-08', datePrevue: '2024-11-08', nbLies: 1, etat: 'Notifié', statut: 'ok', dossier: '2025B00044', historiques: ['08/11/2024 — copie délivrée'] },
 ]
 
 /** La modification d'un document, a ses valeurs de la base. */
@@ -590,12 +590,12 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
         </div>
       </aside>
 
-      <ListeModerne etiquette="Decisions judiciaires et documents lies">
-        <EnteteListe titre="Decisions judiciaires et documents lies"
+      <ListeModerne etiquette="Décisions judiciaires et documents lies">
+        <EnteteListe titre="Décisions judiciaires et documents lies"
                      synthese={<>{trouves.length}{trouves.length > 1 ? ' documents · ' : ' document · '}
                        {!vue && <><b>{brouillons}</b>{brouillons > 1 ? ' brouillons · ' : ' brouillon · '}</>}<b>{lies}</b>{' docs liés'}
                        {action === null ? '' : ' — ' + action}</>}
-                     filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller à une decision…',
+                     filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller à une décision…',
                                valider: () => { if (trouves.length === 1) choisir(trouves[0]!) } }} />
         {vue ? <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Documents" /> : <ProvenanceEcran mode="demo" quoi="Documents" />}
 
@@ -635,7 +635,7 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
             <thead>
               <tr>
                 <EnteteCase etat={selectionLot.etat} basculer={selectionLot.basculerToutes} desactive={trouves.length === 0} />
-                <th aria-label="Deplier"></th>
+                <th aria-label="Déplier"></th>
                 <th>Décision judiciaire</th>
                 <th>Instance</th>
                 <th>Nature du document</th>

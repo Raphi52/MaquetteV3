@@ -21,7 +21,7 @@ public sealed record SaisieDeSession(
 
     /// <summary>Ce que la page rend a la reprise, relu. Une forme inconnue leve : la page ouvre alors l'ecran a vide et le dit.</summary>
     public static (TRempli Rempli, TOu? Ou, string? Envoi) Lire<TRempli, TOu>(JsonElement reprise) where TRempli : class where TOu : class
-        => (reprise.GetProperty("rempli").Deserialize<TRempli>(Json) ?? throw new JsonException("Saisie gardee vide."),
+        => (reprise.GetProperty("rempli").Deserialize<TRempli>(Json) ?? throw new JsonException("Saisie gardée vide."),
             reprise.TryGetProperty("ou", out var ou) ? ou.Deserialize<TOu>(Json) : null,
             reprise.TryGetProperty("envoi", out var envoi) ? envoi.GetString() : null);
 
@@ -75,7 +75,7 @@ public sealed class SessionsEcran<T> where T : class
         {
             return ouvertes.TryGetValue(id, out var s)
                 ? s
-                : throw new InvalidOperationException($"Session d'ecran inconnue ou deja fermee : {id}.");
+                : throw new InvalidOperationException($"Session d'écran inconnue ou déjà fermée : {id}.");
         }
     }
 

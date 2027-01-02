@@ -64,7 +64,7 @@ internal sealed class ModuleVersions : IModuleServeur
         routes.MapPost(RoutesVersions.ErreursDemarrage, (ErreurDemarrage erreur, ILogger<ModuleVersions> journal) =>
         {
             // Le journal du serveur est ce que l'exploitation surveille (SOC-011, lot 2) : niveau Erreur.
-            journal.LogError("Ecran non demarre sur {Poste} pour {Compte} (greffe {Greffe}, ecran {VersionEcran}, serveur {VersionServeur}) : {Cause}",
+            journal.LogError("Écran non demarre sur {Poste} pour {Compte} (greffe {Greffe}, écran {VersionEcran}, serveur {VersionServeur}) : {Cause}",
                 erreur.Poste, erreur.Compte, erreur.Greffe ?? "?", erreur.VersionEcran ?? "?", Version, erreur.Cause);
             return Results.Accepted(value: erreur);   // le corps renvoye dit au lanceur que la remontee est recue
         });
@@ -95,21 +95,21 @@ internal sealed class ControleVersionAuDemarrage(BaseRig commune, ILogger<Contro
         }
         catch (SqlException e)
         {
-            journal.LogError(e, "Version de la base commune non controlee au demarrage : base injoignable ({Cause}).", e.Message);
+            journal.LogError(e, "Version de la base commune non contrôlée au démarrage : base injoignable ({Cause}).", e.Message);
             return;
         }
         if (versionBase is null)
         {
-            journal.LogWarning("Base commune {Base} sans livraison inscrite : version non controlee (developpement).", nomBase);
+            journal.LogWarning("Base commune {Base} sans livraison inscrite : version non contrôlée (développement).", nomBase);
             return;
         }
         if (!ModuleVersions.Sert(versionBase))
             throw new InvalidOperationException(
-                "Demarrage refuse (SOC-009 CA05) : " + VersionV3.MessageBase("La partie serveur", ModuleVersions.Version, nomBase, versionBase));
+                "Démarrage refuse (SOC-009 CA05) : " + VersionV3.MessageBase("La partie serveur", ModuleVersions.Version, nomBase, versionBase));
         if (VersionV3.Egales(versionBase, ModuleVersions.Version))
-            journal.LogInformation("Partie serveur {Version}, base commune {Base} a la meme version.", ModuleVersions.Version, nomBase);
+            journal.LogInformation("Partie serveur {Version}, base commune {Base} a la même version.", ModuleVersions.Version, nomBase);
         else
-            journal.LogWarning("Partie serveur {Version}, base commune {Base} encore en {VersionBase} : servie, a livrer (RigV3.Livraison commune).",
+            journal.LogWarning("Partie serveur {Version}, base commune {Base} encore en {VersionBase} : servie, à livrer (RigV3.Livraison commune).",
                 ModuleVersions.Version, nomBase, versionBase);
     }
 

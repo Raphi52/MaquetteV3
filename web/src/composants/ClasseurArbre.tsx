@@ -144,7 +144,7 @@ export function refusFichier(nom: string, contenu: string | null = null): string
   const point = nom.lastIndexOf('.')
   const extension = point < 0 ? '' : nom.slice(point + 1).toLowerCase()
   const signature = SIGNATURES[extension]
-  if (signature === undefined) return `« ${nom} » n'est pas joint : seuls les PDF et les images JPG ou PNG sont acceptes.`
+  if (signature === undefined) return `« ${nom} » n'est pas joint : seuls les PDF et les images JPG ou PNG sont acceptés.`
   if (contenu === null) return null
   if (contenu.length === 0) return `« ${nom} » est vide : il n'est pas joint.`
   if (!contenu.startsWith(signature)) {
@@ -176,7 +176,7 @@ export async function joindreFichiers(id: string, fichiers: readonly File[], joi
     const avant = refusFichier(f.name)
     if (avant !== null) { refus.push(avant); continue }
     let contenu: string
-    try { contenu = await lireEnBase64(f) } catch { refus.push(`« ${f.name} » n'a pas pu etre lu : il n'est pas joint.`); continue }
+    try { contenu = await lireEnBase64(f) } catch { refus.push(`« ${f.name} » n'a pas pu être lu : il n'est pas joint.`); continue }
     const apres = refusFichier(f.name, contenu)
     if (apres !== null) { refus.push(apres); continue }
     joindre({ id, nom: f.name, contenu })
@@ -389,7 +389,7 @@ function Rubrique({ r, p, depot }: { r: LigneArbreVue, p: ProprietesClasseurArbr
         <div className="rig-int__corps rig-classeur__corps">
           <div className="rig-classeur__outils">
             <span className="rig-classeur__periode">{periode(r)}</span>
-            <span className="rig-classeur__tri" role="group" aria-label="Classer les pieces">
+            <span className="rig-classeur__tri" role="group" aria-label="Classer les pièces">
               <button type="button" className={tri === 'dossier' ? 'rig-classeur__tri--on' : undefined}
                       aria-pressed={tri === 'dossier'} onClick={() => { if (tri !== 'dossier') trier('dossier') }}>Par dossier</button>
               <button type="button" className={tri === 'date' ? 'rig-classeur__tri--on' : undefined}
@@ -471,7 +471,7 @@ export function ClasseurArbre(p: ProprietesClasseurArbre) {
   return (
     <div className="rig-classeur">
       <input ref={selecteur} type="file" accept={TYPES_JOINTS} multiple hidden onChange={choisi}
-             aria-label="Fichier a joindre" />
+             aria-label="Fichier à joindre" />
       {refus.length > 0 && (
         <div className="rig-classeur__refus" role="alert">
           <span>{refus.map((r) => <span key={r}>{r}</span>)}</span>

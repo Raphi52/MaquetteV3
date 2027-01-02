@@ -529,8 +529,8 @@ public sealed partial class SessionPlanTravail
             ("Forme juridique", fs.FormeJuridique, false),
             ("Sigle", fs.Sigle, false),
             ("Nom commercial", fs.NomCommercial, false),
-            ("Civilite", fs.Civilite, false),
-            ("Designation", fs.Designation, false),
+            ("Civilité", fs.Civilite, false),
+            ("Désignation", fs.Designation, false),
             ("Adresse", fs.Adresse.Replace("\n", " - "), false),
             ("Immat.", fs.Immatriculation, true),
             ("Cessation", fs.Cessation, true),
@@ -575,11 +575,11 @@ public sealed partial class SessionPlanTravail
         if (donnees && NoeudSelectionne is { EstFiche: true })
         {
             fiche = NoeudSelectionne.Libelle == InformationsFormalite.LibelleNoeud
-                ? VueSessionFiche("formalites", new ParametresFiche(d.Numero, "Formalites",
+                ? VueSessionFiche("formalites", new ParametresFiche(d.Numero, "Formalités",
                       InformationsFormalite.LibelleNoeud, InformationsFormalite.Sections,
                       InformationsFormalite.ProcessusSources, null, 1, Etat, false))
                 : NoeudSelectionne.Libelle == InformationsDepots.LibelleNoeud
-                ? VueSessionFiche("depots", new ParametresFiche(d.Numero, "Depots d'actes",
+                ? VueSessionFiche("depots", new ParametresFiche(d.Numero, "Dépôts d'actes",
                       InformationsDepots.LibelleNoeud, InformationsDepots.Sections,
                       InformationsDepots.ProcessusSources, null, 1, Etat, false))
                 : VueSessionFiche("dossier", new ParametresFiche(d.Numero, "Dossier RCS",
@@ -706,8 +706,8 @@ public sealed partial class SessionPlanTravail
         var cases = CasesDeSaisie().Select(c => new CaseTacheVue(c.Libelle, c.Exige, c.Rempli, c.Valeur,
             $"{c.Champ.Table}.{c.Champ.Colonne}"
             + (c.Rempli
-               ? $" -- coche par la valeur ecrite : {c.Valeur}"
-               : " -- se cochera des que la valeur sera saisie dans la fiche"))).ToArray();
+               ? $" -- coche par la valeur écrite : {c.Valeur}"
+               : " -- se cochera dès que la valeur sera saisie dans la fiche"))).ToArray();
 
         var effets = RecetteActive.Effets.Select(e =>
         {
@@ -715,24 +715,24 @@ public sealed partial class SessionPlanTravail
             var coche = EffetCoche(e.Canal);
             var cible = EffetCible == e.Canal;
             return new EffetTacheVue(e.Code, e.Libelle, e.Obligatoire, atteste, coche, cible,
-                $"Declare en base : {e.Source}"
+                $"Déclare en base : {e.Source}"
                 + (e.Piece.Length > 0
                    ? atteste
-                       ? $" -- coche par la piece deposee : {e.Piece}"
-                       : $" -- se cochera des que la piece « {e.Piece} » sera deposee"
-                   : " -- aucun document ne l'atteste : a cocher a la main"),
+                       ? $" -- coche par la pièce déposée : {e.Piece}"
+                       : $" -- se cochera dès que la pièce « {e.Piece} » sera déposée"
+                   : " -- aucun document ne l'atteste : à cocher à la main"),
                 e.Piece.Length == 0,
                 e.Piece.Length == 0
-                    ? "Aucune piece a montrer pour cet effet"
-                    : cible ? "Revenir a la tache entiere"
+                    ? "Aucune pièce à montrer pour cet effet"
+                    : cible ? "Revenir à la tache entière"
                             : $"Montrer dans l'arbre : {e.Piece}",
                 e.Piece);
         }).ToArray();
 
         return new TacheVue(RecetteActive.Code, RecetteActive.Titre, ToutLeDossier,
             ToutLeDossier
-                ? "Revenir a la tache"
-                : $"Afficher tout le dossier ({BranchesMasquees} branches, {PiecesMasquees} pieces masquees)",
+                ? "Revenir à la tache"
+                : $"Afficher tout le dossier ({BranchesMasquees} branches, {PiecesMasquees} pièces masquées)",
             faits, exiges, facultatifs, trous.Length > 0 ? NommerTrous(trous) : null, trous.Length == 0,
             TachePeutSeClore(), RaisonBlocage(), lignes,
             cases, CasesExigees() - TrousDeLaTache().Length, CasesExigees(),
@@ -935,7 +935,7 @@ public sealed partial class SessionPlanTravail
 
     private Etape EtapeDe(string code)
         => Etapes.FirstOrDefault(x => x.Code == code)
-           ?? throw new InvalidOperationException($"Etape inconnue : {code}.");
+           ?? throw new InvalidOperationException($"Étape inconnue : {code}.");
 
     private Champ ChampDe(Etape e, string colonne)
         => e.Champs.FirstOrDefault(x => x.Colonne == colonne)

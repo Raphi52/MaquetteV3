@@ -111,7 +111,7 @@ public sealed class PassageEnvoiDocuments(OptionsEnvoiDocuments options, EnvoiDe
                     {
                         var bilan = await envoi.PasserAsync(fiche.Code, HorlogeGreffe.Maintenant(fiche, horloge), stoppingToken);
                         if (bilan.Groupes > 0 || bilan.Relances > 0)
-                            journal.LogInformation("Envoi des documents du greffe {Greffe} : {Envoyes} parti(s), {Erreurs} en echec, {Relances} relance(s).",
+                            journal.LogInformation("Envoi des documents du greffe {Greffe} : {Envoyes} parti(s), {Erreurs} en échec, {Relances} relance(s).",
                                                    fiche.Code, bilan.Envoyes, bilan.Erreurs, bilan.Relances);
                     }
                     catch (Exception e) when (e is BaseGreffeInjoignable or GreffeInconnu or SansFuseau or SqlException)

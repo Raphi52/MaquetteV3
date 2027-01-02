@@ -96,12 +96,12 @@ internal sealed class ModuleRechercheNationale : IModuleServeur
     {
         if (await droits.AppelantAsync(http, b, ct) is not { } moi)
             return Refus(StatusCodes.Status401Unauthorized,
-                "Modification refusee : la requete n'a pas d'agent reconnu dans la base commune, son auteur ne serait pas garde.");
+                "Modification refusée : la requête n'a pas d'agent reconnu dans la base commune, son auteur ne serait pas gardé.");
         if (!VisibiliteGreffes.PeutModifier(moi))
             return Refus(StatusCodes.Status403Forbidden,
-                $"Modification refusee : le compte {moi.CompteWindows} ne regle pas qui voit quoi (il faut etre {VisibiliteGreffes.QuiPeutModifier}).");
+                $"Modification refusée : le compte {moi.CompteWindows} ne règle pas qui voit quoi (il faut être {VisibiliteGreffes.QuiPeutModifier}).");
         if (saisie.Regles is not { Count: > 0 })
-            return Refus(StatusCodes.Status400BadRequest, "Aucune regle a modifier.");
+            return Refus(StatusCodes.Status400BadRequest, "Aucune règle à modifier.");
 
         IReadOnlyList<string> greffes;
         try { greffes = await index.GreffesAsync(ct); }
@@ -117,15 +117,15 @@ internal sealed class ModuleRechercheNationale : IModuleServeur
             var paire = $"{quiCherche} -> {vu}";
             if (!connus.Contains(quiCherche) || !connus.Contains(vu))
                 return Refus(StatusCodes.Status400BadRequest,
-                    $"Regle {paire} : greffe inconnu de l'index ; greffes connus : {string.Join(", ", connus.Order(StringComparer.Ordinal))}.");
+                    $"Règle {paire} : greffe inconnu de l'index ; greffes connus : {string.Join(", ", connus.Order(StringComparer.Ordinal))}.");
             if (quiCherche == vu)
                 return Refus(StatusCodes.Status400BadRequest,
-                    $"Regle {paire} : un greffe voit toujours le sien en entier, cette case ne se regle pas.");
+                    $"Règle {paire} : un greffe voit toujours le sien en entier, cette case ne se règle pas.");
             if (types.FirstOrDefault(t => !AnalyseurIndex.Types.Contains(t)) is { } inconnu)
                 return Refus(StatusCodes.Status400BadRequest,
-                    $"Regle {paire} : type de fiche « {inconnu} » inconnu ; types : {string.Join(", ", AnalyseurIndex.Types)}.");
+                    $"Règle {paire} : type de fiche « {inconnu} » inconnu ; types : {string.Join(", ", AnalyseurIndex.Types)}.");
             if (lues.Any(l => l.QuiCherche == quiCherche && l.Vu == vu))
-                return Refus(StatusCodes.Status400BadRequest, $"Regle {paire} : donnee deux fois dans la meme saisie.");
+                return Refus(StatusCodes.Status400BadRequest, $"Règle {paire} : donnée deux fois dans la même saisie.");
             lues.Add(new ReglageVisibilite(quiCherche, vu, types));
         }
 

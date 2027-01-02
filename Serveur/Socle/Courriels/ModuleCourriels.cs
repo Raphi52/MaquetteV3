@@ -41,7 +41,7 @@ internal sealed class ModuleCourriels : IModuleServeur
         {
             if (await SansLaFonction(http, droits, commune, greffe, ct) is { } refus) return refus;
             if (!string.IsNullOrWhiteSpace(etat) && !EtatsCourriel.Tous.Contains(etat.Trim()))
-                return Refus(StatusCodes.Status400BadRequest, $"Etat « {etat} » inconnu : {string.Join(", ", EtatsCourriel.Tous)}.");
+                return Refus(StatusCodes.Status400BadRequest, $"État « {etat} » inconnu : {string.Join(", ", EtatsCourriel.Tous)}.");
             return await SurBaseDuGreffe(c, greffe, ct, async cn =>
                 Results.Ok(await TracesCourriels.ListerAsync(cn, du, au, destinataire, modele, etat, max, ct, demande)));
         });
@@ -53,7 +53,7 @@ internal sealed class ModuleCourriels : IModuleServeur
             return await SurBaseDuGreffe(c, greffe, ct, async cn =>
                 await TracesCourriels.DetailAsync(cn, suivi, ct) is { } detail
                     ? Results.Ok(detail)
-                    : Refus(StatusCodes.Status404NotFound, $"Aucun courriel de numero de suivi {suivi} dans le greffe {greffe}."));
+                    : Refus(StatusCodes.Status404NotFound, $"Aucun courriel de numéro de suivi {suivi} dans le greffe {greffe}."));
         });
 
         // CA05 : un agent du greffe ne voit pas un modele reserve a Amitel ; un agent d'Amitel les voit tous.

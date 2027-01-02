@@ -22,7 +22,7 @@ function rendre(d: DossierVue = dossier()) {
 }
 
 const note: MessageFilVue = {
-  initiales: 'CB', auteur: 'C. BENIER', quand: 'hier 16:20', texte: 'Le PV d\'assemblee est arrive.',
+  initiales: 'CB', auteur: 'C. BENIER', quand: 'hier 16:20', texte: 'Le PV d\'assemblée est arrivé.',
   modification: false, champ: '', avant: '', apres: '',
 }
 const modif: MessageFilVue = {
@@ -31,14 +31,14 @@ const modif: MessageFilVue = {
 }
 
 describe('Vue du dossier : l\'arbre se replie en rail', () => {
-  it('le bouton de l\'entete de l\'arbre remonte « arbreReplier »', () => {
+  it('le bouton de l\'entête de l\'arbre remonte « arbreReplier »', () => {
     const { container, gestes } = rendre()
     expect(container.querySelector('.rig-vged__rail-arbre')).toBeNull()
     fireEvent.click(container.querySelector('.rig-arbre__replier')!)
     expect(gestes()).toEqual([['arbreReplier', null]])
   })
 
-  it('replie : plus de colonne d\'arbre ni de premiere poignee ; un rail a gauche, avec le nombre de pieces, le rouvre', () => {
+  it('replie : plus de colonne d\'arbre ni de première poignée ; un rail a gauche, avec le nombre de pièces, le rouvre', () => {
     const { container, gestes } = rendre(dossier({ arbreReplie: true, poignee: false }))
     expect(container.querySelector('.rig-vged__arbre')).toBeNull()
     expect([...container.querySelector('.rig-vged__corps')!.children].map((e) => e.className)).toEqual([
@@ -73,7 +73,7 @@ describe('Vue du dossier : ce que la page dit d\'elle-même', () => {
 })
 
 describe('Vue du dossier : la colonne de droite, le fil puis l\'historique', () => {
-  it('sans onglets : le fil, puis l\'historique ; ni en cours ni reste a faire', () => {
+  it('sans onglets : le fil, puis l\'historique ; ni en cours ni reste à faire', () => {
     const { container } = rendre(dossier({ fil: [note, modif] }))
     const suivi = container.querySelector('.rig-vged__corps > .rig-vged__suivi')!
     expect(suivi.getAttribute('aria-label')).toBe('Fil et historique du dossier')
@@ -86,19 +86,19 @@ describe('Vue du dossier : la colonne de droite, le fil puis l\'historique', () 
     expect(titre.getAttribute('title')).toBe('2 messages')
   })
 
-  it('le fil : une note en bulle, une modification avec avant et apres', () => {
+  it('le fil : une note en bulle, une modification avec avant et après', () => {
     const { container } = rendre(dossier({ fil: [note, modif] }))
     const messages = container.querySelectorAll('.rig-fil__message')
     expect(messages).toHaveLength(2)
     expect(messages[0]!.querySelector('.rig-fil__avatar')!.textContent).toBe('CB')
     expect(messages[0]!.querySelector('.rig-fil__tete')!.textContent).toBe('C. BENIERhier 16:20')
-    expect(messages[0]!.querySelector('.rig-fil__bulle')!.textContent).toBe('Le PV d\'assemblee est arrive.')
+    expect(messages[0]!.querySelector('.rig-fil__bulle')!.textContent).toBe('Le PV d\'assemblée est arrivé.')
     expect(messages[1]!.className).toBe('rig-fil__message rig-fil__message--modif')
     expect(messages[1]!.querySelector('.rig-fil__tete')!.textContent).toBe('R. VILAIN a modifié Montant du capital10:42')
     expect(messages[1]!.querySelector('.rig-fil__diff')!.textContent).toBe('15000 → 40000')
   })
 
-  it('fil vide : son titre a zero, sans infobulle, il le dit ; Entree envoie la note, Maj+Entree passe a la ligne, rien de vide ne part', () => {
+  it('fil vide : son titre a zéro, sans infobulle, il le dit ; Entrée envoie la note, Maj+Entrée passe a la ligne, rien de vide ne part', () => {
     const { container, gestes } = rendre()
     const titre = container.querySelector('.rig-fil__entete > .rig-suivi__titre')!
     expect([titre.textContent, titre.getAttribute('title')]).toEqual(['Fil 0', null])
@@ -107,12 +107,12 @@ describe('Vue du dossier : la colonne de droite, le fil puis l\'historique', () 
     const envoyer = container.querySelector('.rig-fil__envoyer') as HTMLButtonElement
     expect(envoyer.disabled).toBe(true)
     fireEvent.keyDown(champ, { key: 'Enter' })
-    fireEvent.change(champ, { target: { value: 'Date de naissance a demander' } })
+    fireEvent.change(champ, { target: { value: 'Date de naissance à demander' } })
     expect(envoyer.disabled).toBe(false)
     fireEvent.keyDown(champ, { key: 'Enter', shiftKey: true })
     expect(gestes()).toEqual([])
     fireEvent.keyDown(champ, { key: 'Enter' })
-    expect(gestes()).toEqual([['filEcrire', 'Date de naissance a demander']])
+    expect(gestes()).toEqual([['filEcrire', 'Date de naissance à demander']])
     expect(champ.value).toBe('')
     fireEvent.change(champ, { target: { value: 'Relance faite' } })
     fireEvent.click(envoyer)
@@ -133,7 +133,7 @@ describe('Vue du dossier : la colonne de droite se replie', () => {
     expect(gestes()).toEqual([['suiviReplier', null]])
   })
 
-  it('repliee : un rail « Fil » sans poignee, qui garde le nombre de messages et rouvre la colonne', () => {
+  it('repliée : un rail « Fil » sans poignée, qui garde le nombre de messages et rouvre la colonne', () => {
     const { container, gestes } = rendre(dossier({ suiviReplie: true, fil: [note, modif] }))
     const suivi = container.querySelector('.rig-vged__corps > .rig-vged__suivi')!
     expect(suivi.className).toBe('rig-vged__suivi rig-vged__suivi--replie')
@@ -147,10 +147,10 @@ describe('Vue du dossier : la colonne de droite se replie', () => {
     expect(gestes()).toEqual([['suiviDeplier', null]])
   })
 
-  it('repliee sans message : le rail n\'affiche pas de nombre ; les points a corriger restent dans l\'entete', () => {
+  it('repliée sans message : le rail n\'affiche pas de nombre ; les points à corriger restent dans l\'entête', () => {
     const { container } = rendre(dossier({ suiviReplie: true }))
     expect(container.querySelector('.rig-suivi__rouvrir')!.textContent).toBe('Fil')
-    expect(container.querySelector('.rig-vged__entete .rig-vged__defauts-pastille')!.textContent).toBe('1 point a corriger')
+    expect(container.querySelector('.rig-vged__entete .rig-vged__defauts-pastille')!.textContent).toBe('1 point à corriger')
   })
 })
 
@@ -162,29 +162,29 @@ function enCours004151(): EnCoursDossierVue {
   const benier = { signature: 'C. BENIER', initiales: 'CB', nom: 'C. BENIER' }
   return {
     travail: [
-      { nature: 'dem', numero: '004151', titre: 'Depot de bilan - TRANSNORD SA', detail: 'Demande du 29/08/2026 · TRANSNORD',
+      { nature: 'dem', numero: '004151', titre: 'Dépôt de bilan - TRANSNORD SA', detail: 'Demande du 29/08/2026 · TRANSNORD',
         etat: 'J+11', ton: 'al', filet: 'alerte', qui: benier, aMoi: false, attribuable: true,
-        delai: 'Delai legal de 7 jours depasse de 4 jours', ecranLibelle: 'Demandes' },
+        delai: 'Délai légal de 7 jours dépassé de 4 jours', ecranLibelle: 'Demandes' },
       { nature: 'cmd', numero: 'CW-2026-000413', titre: 'Faillite - TRANSNORD SA', detail: 'Commande web · Infogreffe',
-        etat: 'A traiter', ton: '', filet: 'action', qui: null, aMoi: false, attribuable: false, delai: null, ecranLibelle: 'Commandes web' },
-      { nature: 'cou', numero: 'A-2026-0909', titre: 'Depot de bilan - TRANSNORD SA', detail: 'Courrier · Recommande',
-        etat: 'A numeriser', ton: '', filet: 'attente', qui: benier, aMoi: false, attribuable: false, delai: null, ecranLibelle: '' },
+        etat: 'À traiter', ton: '', filet: 'action', qui: null, aMoi: false, attribuable: false, delai: null, ecranLibelle: 'Commandes web' },
+      { nature: 'cou', numero: 'A-2026-0909', titre: 'Dépôt de bilan - TRANSNORD SA', detail: 'Courrier · Recommande',
+        etat: 'À numériser', ton: '', filet: 'attente', qui: benier, aMoi: false, attribuable: false, delai: null, ecranLibelle: '' },
     ],
     horsDelai: 1,
     activite: [
-      { agent: 'Raphael', verbe: 'a valide', objet: 'depot du dossier 004151', depuis: 'il y a 7 min' },
-      { agent: 'Claire', verbe: 'a depose', objet: 'acte au dossier 004151', depuis: 'il y a 22 min' },
+      { agent: 'Raphael', verbe: 'a valide', objet: 'dépôt du dossier 004151', depuis: 'il y a 7 min' },
+      { agent: 'Claire', verbe: 'a déposé', objet: 'acte au dossier 004151', depuis: 'il y a 22 min' },
     ],
   }
 }
 
-describe('Vue du dossier : le suivi sous la pastille de l\'entete', () => {
-  it('le reste a faire, une ligne par etape ; un clic ouvre l\'etape et referme la liste', () => {
+describe('Vue du dossier : le suivi sous la pastille de l\'entête', () => {
+  it('le reste à faire, une ligne par étape ; un clic ouvre l\'étape et referme la liste', () => {
     const { container, gestes } = rendre()
     const details = container.querySelector('.rig-vged__entete .rig-vged__defauts details') as HTMLDetailsElement
     details.open = true
     const reste = details.querySelector('.rig-vged__defauts-liste > .rig-reste')!
-    expect(reste.querySelector('.rig-suivi__titre')!.textContent).toBe('Reste a faire · 1')
+    expect(reste.querySelector('.rig-suivi__titre')!.textContent).toBe('Reste à faire · 1')
     const ligne = reste.querySelector('.rig-reste__ligne')!
     expect(ligne.className).toBe('rig-reste__ligne rig-reste__ligne--refuse')
     expect(ligne.textContent).toBe('Identite1 point')
@@ -194,23 +194,23 @@ describe('Vue du dossier : le suivi sous la pastille de l\'entete', () => {
     expect(details.open).toBe(false)
   })
 
-  it('du travail en cours : il passe en tete de la liste, le plus urgent d\'abord ; le hors delai en alerte, avec son agent', () => {
+  it('du travail en cours : il passe en tete de la liste, le plus urgent d\'abord ; le hors délai en alerte, avec son agent', () => {
     const { container } = rendre(dossier({ numero: '004151', enCours: enCours004151() }))
     const liste = container.querySelector('.rig-vged__defauts-liste')!
     expect([...liste.children].map((e) => e.className)).toEqual(['rig-encours', 'rig-reste', 'rig-vged__defauts-bilan'])
     const titre = liste.querySelector('.rig-encours > .rig-suivi__titre')!
     expect(titre.textContent).toBe('En cours · 3')
-    expect(titre.getAttribute('title')).toBe('3 en cours, dont 1 hors delai')
+    expect(titre.getAttribute('title')).toBe('3 en cours, dont 1 hors délai')
     const lignes = [...liste.querySelectorAll('.rig-encours__ligne')]
     expect(lignes.map((l) => l.querySelector('.rig-encours__tete')!.textContent))
-      .toEqual(['Demande004151J+11', 'Commande webCW-2026-000413A traiter', 'CourrierA-2026-0909A numeriser'])
+      .toEqual(['Demande004151J+11', 'Commande webCW-2026-000413À traiter', 'CourrierA-2026-0909À numériser'])
     // Hors delai : la ligne, sa pastille et son filet en alerte, le delai ecrit.
     expect(lignes[0]!.className).toBe('rig-encours__ligne rig-encours__ligne--alerte')
     expect(lignes[0]!.querySelector('.rig-encours__etat')!.className).toBe('rig-encours__etat rig-encours__etat--al')
     expect(lignes[0]!.querySelector('.rig-filet-v')!.className).toBe('rig-filet-v rig-filet-v--alerte')
-    expect(lignes[0]!.querySelector('.rig-encours__titre')!.textContent).toBe('Depot de bilan - TRANSNORD SA')
+    expect(lignes[0]!.querySelector('.rig-encours__titre')!.textContent).toBe('Dépôt de bilan - TRANSNORD SA')
     expect(lignes[0]!.querySelector('.rig-encours__titre')!.getAttribute('title')).toBe('Demande du 29/08/2026 · TRANSNORD')
-    expect(lignes[0]!.querySelector('.rig-encours__delai')!.textContent).toBe('Delai legal de 7 jours depasse de 4 jours')
+    expect(lignes[0]!.querySelector('.rig-encours__delai')!.textContent).toBe('Délai légal de 7 jours dépassé de 4 jours')
     expect(lignes[0]!.querySelector('.rig-encours__qui')!.textContent).toBe('CBC. BENIER')
     // Jumeau : une ligne a traiter n'est pas en alerte, et personne ne s'en occupe.
     expect(lignes[1]!.className).toBe('rig-encours__ligne')
@@ -219,11 +219,11 @@ describe('Vue du dossier : le suivi sous la pastille de l\'entete', () => {
     expect(lignes[1]!.querySelector('.rig-encours__qui')!.textContent).toBe('Personne')
   })
 
-  it('un clic sur la ligne ouvre son ecran POUR ce dossier ; une ligne sans ecran ouvrable se lit seulement', () => {
+  it('un clic sur la ligne ouvre son écran POUR ce dossier ; une ligne sans écran ouvrable se lit seulement', () => {
     const { container, gestes } = rendre(dossier({ numero: '004151', enCours: enCours004151() }))
     const lignes = container.querySelectorAll('.rig-encours__ligne')
     const ouvrir = lignes[0]!.querySelector('button.rig-encours__ouvrir')!
-    expect(ouvrir.getAttribute('title')).toBe('Ouvrir l\'ecran Demandes pour ce dossier')
+    expect(ouvrir.getAttribute('title')).toBe('Ouvrir l\'écran Demandes pour ce dossier')
     fireEvent.click(ouvrir)
     fireEvent.click(lignes[1]!.querySelector('button.rig-encours__ouvrir')!)
     expect(gestes()).toEqual([
@@ -244,7 +244,7 @@ describe('Vue du dossier : le suivi sous la pastille de l\'entete', () => {
     expect(gestes()).toEqual([['paletteAttribuer', { numero: '004151', signature: null }]])
   })
 
-  it('attribuee a moi : plus de « M\'attribuer », mon avatar marque', () => {
+  it('attribuée a moi : plus de « M\'attribuer », mon avatar marque', () => {
     const e = enCours004151()
     const moi = { signature: 'R. VILAIN', initiales: 'RV', nom: 'Raphael' }
     e.travail[0] = { ...e.travail[0]!, qui: moi, aMoi: true, attribuable: false }
@@ -257,9 +257,9 @@ describe('Vue du dossier : le suivi sous la pastille de l\'entete', () => {
 
   it('les derniers gestes sur l\'affaire, du plus recent au plus ancien', () => {
     const { container } = rendre(dossier({ numero: '004151', enCours: enCours004151() }))
-    expect(container.querySelector('.rig-encours__sous-titre')!.textContent).toBe('Dernieres actions')
+    expect(container.querySelector('.rig-encours__sous-titre')!.textContent).toBe('Dernières actions')
     expect([...container.querySelectorAll('.rig-encours__geste')].map((g) => g.textContent)).toEqual([
-      'Raphael a valide depot du dossier 004151il y a 7 min', 'Claire a depose acte au dossier 004151il y a 22 min',
+      'Raphael a valide dépôt du dossier 004151il y a 7 min', 'Claire a déposé acte au dossier 004151il y a 22 min',
     ])
   })
 
@@ -268,7 +268,7 @@ describe('Vue du dossier : le suivi sous la pastille de l\'entete', () => {
     expect(container.querySelector('.rig-encours')).toBeNull()
   })
 
-  it('sans defaut mais du travail en cours : la pastille dit le travail, sans alerte ; la liste dit « Rien a corriger. »', () => {
+  it('sans défaut mais du travail en cours : la pastille dit le travail, sans alerte ; la liste dit « Rien à corriger. »', () => {
     const { container } = rendre(dossier({ bandeau: null, enCours: enCours004151() }))
     const defauts = container.querySelector('.rig-ruban__tete > .rig-vged__defauts')!
     expect(defauts.className).toBe('rig-vged__defauts')
@@ -276,11 +276,11 @@ describe('Vue du dossier : le suivi sous la pastille de l\'entete', () => {
     const pastille = defauts.querySelector('summary')!
     expect(pastille.className).toBe('rig-vged__defauts-pastille rig-vged__defauts-pastille--encours')
     expect(pastille.textContent).toBe('3 en cours')
-    expect(pastille.getAttribute('title')).toBe('3 en cours, dont 1 hors delai')
-    expect(defauts.querySelector('.rig-reste')!.textContent).toBe('Reste a faire · 0Rien a corriger.')
+    expect(pastille.getAttribute('title')).toBe('3 en cours, dont 1 hors délai')
+    expect(defauts.querySelector('.rig-reste')!.textContent).toBe('Reste à faire · 0Rien à corriger.')
   })
 
-  it('sans defaut ni travail en cours : pas de pastille', () => {
+  it('sans défaut ni travail en cours : pas de pastille', () => {
     const { container } = rendre(dossier({ bandeau: null }))
     expect(container.querySelector('.rig-vged__defauts')).toBeNull()
   })
@@ -290,14 +290,14 @@ describe('Vue du dossier : le suivi sous la pastille de l\'entete', () => {
 // sous la pastille de l'entete (en cours, reste a faire) sont posees dans des panneaux (lot 2). Les panneaux suivent le reglage
 // Panneaux ; en Clair et en Sombre, la portee re-declare les jetons de la charte DANS le panneau : l'or du theme, la couleur du
 // profil ou une couleur ecrite en dur ne suivraient pas. Les regles de rig-accueil.css sont lues et jouees sur le vrai DOM.
-describe('Colonne de suivi et liste de l\'entete : l\'habit des references, dans les jetons du panneau', () => {
+describe('Colonne de suivi et liste de l\'entête : l\'habit des références, dans les jetons du panneau', () => {
   const regles = lireRegles(lireDepot('wwwroot/rig-accueil.css'))
   // La teinte du point d'une piece rangee : celle du lisere de sa rubrique dans l'arbre (--rig-groupe-N, posee en ligne par
   // Historique.tsx), une couleur d'identite partagee avec l'arbre, la meme dans chaque matiere ; le point n'est pas un texte.
   const permis = new Set([...jetonsDuPanneauCss(), '--rig-chrono-teinte'])
   const plein = () => rendre(dossier({ numero: '004151', fil: [note, modif], enCours: enCours004151() }))
 
-  it('le fil, son champ et l\'historique (piece ouverte, rubriques, piece judiciaire, annees) : chaque couleur est un jeton du panneau', () => {
+  it('le fil, son champ et l\'historique (pièce ouverte, rubriques, pièce judiciaire, années) : chaque couleur est un jeton du panneau', () => {
     const suivi = plein().container.querySelector('.rig-vged__suivi')!
     // Le test ne passe pas a vide : les deux panneaux, les deux sortes de message, les annees, la piece ouverte et les trois points.
     expect([...suivi.querySelectorAll('.rig-panneau')].map((e) => e.className)).toEqual(['rig-fil rig-panneau', 'rig-chrono rig-panneau'])
@@ -307,13 +307,13 @@ describe('Colonne de suivi et liste de l\'entete : l\'habit des references, dans
     expect(horsDuPanneau(suivi, regles, permis)).toEqual([])
   })
 
-  it('la liste deroulee sous la pastille (en cours, reste a faire) : chaque couleur est un jeton du panneau', () => {
+  it('la liste deroulee sous la pastille (en cours, reste à faire) : chaque couleur est un jeton du panneau', () => {
     const liste = plein().container.querySelector('.rig-vged__entete.rig-panneau .rig-vged__defauts-liste')!
     expect(liste.querySelectorAll('.rig-encours__ligne, .rig-reste__ligne').length).toBe(4)
     expect(horsDuPanneau(liste, regles, permis)).toEqual([])
   })
 
-  it('jumeau : l\'or du theme et la couleur du profil d\'avant seraient vus ; les jetons du panneau passent', () => {
+  it('jumeau : l\'or du thème et la couleur du profil d\'avant seraient vus ; les jetons du panneau passent', () => {
     const suivi = plein().container.querySelector('.rig-vged__suivi')!
     const essai = (selecteur: string, declarations: string) => horsDuPanneau(suivi, [{ selecteur, declarations }], permis)
     expect(essai('.rig-chrono__piece--actif', 'background: color-mix(in srgb, var(--rig-or) 16%, transparent); box-shadow: inset 3px 0 0 var(--rig-or)')).toHaveLength(2)
@@ -322,7 +322,7 @@ describe('Colonne de suivi et liste de l\'entete : l\'habit des references, dans
     expect(essai('.rig-fil__avatar', 'background: var(--rig-accent); color: var(--rig-surface)')).toEqual([])
   })
 
-  it('« Ecrire au fil » est une pilule, la recherche de Commandes web : la surface du panneau, cerclee d\'accent au focus ; « Envoyer » aussi', () => {
+  it('« Écrire au fil » est une pilule, la recherche de Commandes web : la surface du panneau, cerclee d\'accent au focus ; « Envoyer » aussi', () => {
     const suivi = plein().container.querySelector('.rig-vged__suivi')!
     const de = (selecteur: string) => auRepos(suivi.querySelector(selecteur)!, regles).map((r) => r.declarations).join(';')
     expect(de('.rig-fil__saisie')).toContain('border-radius: 999px')
@@ -333,7 +333,7 @@ describe('Colonne de suivi et liste de l\'entete : l\'habit des references, dans
     expect(de('.rig-fil__saisie')).not.toContain('var(--rig-radius)')
   })
 
-  it('les pieces sont des lignes douces : ni filet ni fond au repos, la piece ouverte en carte teintee d\'accent, son trait a gauche', () => {
+  it('les pièces sont des lignes douces : ni filet ni fond au repos, la pièce ouverte en carte teintee d\'accent, son trait a gauche', () => {
     const suivi = plein().container.querySelector('.rig-vged__suivi')!
     const [ouverte, autre] = [suivi.querySelector('.rig-chrono__piece--actif')!, suivi.querySelector('.rig-chrono__piece:not(.rig-chrono__piece--actif)')!]
     const de = (e: Element) => auRepos(e, regles).map((r) => r.declarations).join(';')
@@ -346,7 +346,7 @@ describe('Colonne de suivi et liste de l\'entete : l\'habit des references, dans
 
 // Les textes poses SUR une couleur du panneau dans la colonne, les editions et la liste de l'entete : 4,5:1 dans chaque theme, en
 // Verre (les jetons du theme, rig-charte.css) et en panneaux pleins (ceux que la portee re-declare).
-describe('Suivi, editions, fenetres : les textes poses sur l\'accent et ses teintes se lisent (4,5:1)', () => {
+describe('Suivi, éditions, fenêtres : les textes poses sur l\'accent et ses teintes se lisent (4,5:1)', () => {
   const charte = lireDepot('wwwroot/rig-charte.css')
   const jeton = (theme: string, nom: string) =>
     [...charte.matchAll(new RegExp(`\\[data-rig-theme="${theme}"\\] \\{([^}]*)\\}`, 'g'))]
@@ -363,13 +363,13 @@ describe('Suivi, editions, fenetres : les textes poses sur l\'accent et ses tein
     ['texte sur la ligne choisie', j.texte!, meler(j.surface!, j.accent!, .12)],
     // L'annee de l'historique : l'accent mele a 20 % du texte, sur l'accent a 12 % (l'accent seul : 4,45:1 en laque clair) ;
     // la pastille « nouvelle » : le texte sur l'accent a 16 %.
-    ['accent sur l\'annee', meler(j.accent!, j.texte!, .2), meler(j.surface!, j.accent!, .12)],
+    ['accent sur l\'année', meler(j.accent!, j.texte!, .2), meler(j.surface!, j.accent!, .12)],
     ['texte sur « nouvelle »', j.texte!, meler(j.surface!, j.accent!, .16)],
     // Un canal qui part : le texte sur l'accent a 14 % dans la surface.
     ['texte sur un canal allume', j.texte!, meler(j.surface!, j.accent!, .14)],
   ]
 
-  it('chaque theme x 4 matieres', () => {
+  it('chaque thème x 4 matières', () => {
     expect(panneaux).toHaveLength(Object.keys(PALETTES).length * 4)
     const illisibles = panneaux.flatMap(([ou, j]) => paires(j)
       .map(([quoi, encre, fond]) => [ou, quoi, contraste(encre, fond)] as const)

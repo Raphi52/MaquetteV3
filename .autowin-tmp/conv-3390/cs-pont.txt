@@ -1,0 +1,394 @@
+=== Pont/AbonnementJarvitel.cs
+93: ($"[jarvitel] résultat de l'
+=== Pont/Accueil.cs
+537: ,     "À traiter", 
+550: alertes-bis", "À traiter BIS"
+558: ",    "Activité des utilisateurs"
+562: "actualites",  "Actualités", new(
+615:  » sur la moitié droite",
+618:  petit widget par catégorie métier",
+930: T("Aucune alerte à afficher"))
+956: S(T("Aucune actualité en cours"
+979: ), T(" à traiter"))
+1252: geste", "154 procédures",
+1254:  » et la procédure remonte directement,
+1255: arborescence. Les 154 procédures du greffe 
+1256: ,   "Votre métier seul", 
+1257: "Votre profil métier (greffier,  … comptable) masque les écrans qui ne 
+1258:  Rien n'est supprimé : le 
+1260:   "Publiez une actualité", "vu
+1261: "Le widget Actualités permet d'écrire une annonce 
+1262:  jour ou une indisponibilité : elle 
+1264: , "Vingt-neuf thèmes",  "
+1266:  vivants : le thème se "
+1267:  la liste des réglages de l'entête. Le choix
+1268:  reapplique au prochain démarrage.")
+1474: null ? "rien à traiter" :
+1609: (idTuile) ? "Réduire le widget"
+=== Pont/AncienRig.cs
+129:  ne peut pas être distingue de 
+140:  n'avez pas accès au catalogue 
+145:  n'a pas répondu ({code} …  n'est pas signalé.");
+163: Refus(numero, $"Numéro d'affaire 
+167:  ne peut pas être déterminé.");
+175: ? $"Le numéro {numero} est copié : collez-
+176:  $"Recherchez le numéro {numero}  …  presse-papiers a refusé la copie)
+186: {DuGreffe(greffe)} était déjà ouvert : 
+187:  n'a pas répondu à la demande 
+191:  n'est pas installé sur ce 
+196: 'a pas pu être lancé ({cheminExe}
+202:  qu'il sera prêt. "
+=== Pont/ApercuKbis.cs
+82: Immatriculation au RCS, numéro", siren 
+84: ("Nom, prénoms", denomination)
+88: Immatriculation au RCS, numéro", siren 
+90: ("Dénomination ou raison 
+93: ("Adresse du siège", Val(
+94: ("Date de début", Date(
+98: ("Qualité", Val(
+99: ("Date d'entrée en fonction"
+102: Section("RENSEIGNEMENTS RELATIFS À L'ACTIVITE 
+104: ("Activité(s) exercée(s)",
+105:  de commencement d'activité", Date(
+107:  ou de l'activité", Val(
+=== Pont/CatalogueEcrans.cs
+30: ,     "Réquisitions - commande 
+32: PROC_ARRIVEE",   "Arrivée du courrier"
+33: PROC_ACTES_NUM", "Actes numérisés"),
+34:       "Clôture"),
+40: PROC_DEPOTJUD",   "Dépôts judiciaires"),
+46:       "Rédaction d'une décision")
+51: ("PROC_CONTROLE_VIDIGED", "Contrôle VidiGED"),
+53:       "Télétransmissions (EDI)"
+76: ("PROC_ACTUALITES", "Actualités"),
+=== Pont/ClientServeur.cs
+210:  {route} : réponse vide", 
+214:  {route} : réponse illisible ({
+=== Pont/ClientsEnvoi.cs
+129: "RetenirInteresse" ? "Intéressé" : "
+=== Pont/DocumentsRecus.cs
+121:  {d.Id} à reprendre ({
+133:  : copie locale à reprendre ({
+=== Pont/DossierDuGreffePieces.cs
+136: repris (RigV3.Transfert pièces)."),
+=== Pont/EcranActualites.cs
+239:  inconnu de l'écran des actualités : {geste
+265:  nominative — reste affichée jusqu'a 
+296: if (!Ecrire("Actualité publiée : elle 
+309: Ecrire("Actualité retirée de l'
+324:  : la source partagée n'a  … 'a pas pu être écrite. "
+=== Pont/EcranAudiences.cs
+52: , "Audience de procédure collective", 
+56: ["Audience de procédure collective",  … , "Audience de référence", "Audience
+=== Pont/EcranClientsBase.cs
+38: "Prévention" ? "Prévention" : type
+=== Pont/EcranCommandesWeb.cs
+315: new("Complément", "Complément
+852: "), V("Complément"), V
+853: )} {V("Localité")}".
+929:  new ArgumentException($"Entité inconnue : 
+931:  new ArgumentException($"Entité inconnue : 
+971:  inconnu de l'écran des commandes 
+=== Pont/EcranCommandesWebSaisie.cs
+127:  "PublicationTup", "Établissement",
+=== Pont/EcranConsultationJud.cs
+34: null, 5, "Pièce 3 illisible"
+35:  "Refusé", "Pièce manquante",  …  saisine absent du dépôt", "Dossier
+36: , "Aucun flux reçu", ""
+=== Pont/EcranDemandes.cs
+54: : valide ? "Validée" : dem
+92: .Dossier) ? "Validée" : d
+=== Pont/EcranDepotsJud.cs
+39: 05-19", "Désignation d'expert"
+41: 06-12", "Clôture", "Close
+46: ("EXP", "Désignation d'expert" … ("CLO", "Clôture")], 
+=== Pont/EcranGenere.cs
+330:  de descripteur d'écran généré (Pont/EcransGeneres
+=== Pont/EcranGestionAudiences.cs
+25: , "Audience de procédure", "CAB … , "Cabinet du président", "Mme
+26: , "Cabinet du président", "Mme … , "Mise en délibéré", true,
+28: 09/2026", "Envoyé"),
+29: , "Audience de procédure", "CAB … , "Cabinet du président", "Mme
+=== Pont/EcranOuvertureDossier.cs
+59: return Refus("La dénomination est obligatoire 
+63: "Ce SIREN a déjà un dossier 
+73: "L'ouverture a été refusée : vérifiez le SIREN  …  SIREN et la dénomination.");
+77:  : il est désormais retrouvable dans 
+=== Pont/EcranRechAffaires.cs
+66: ("collective", "Procédure collective"),
+67: ("prevention", "Prévention"),
+71: En cours", "Radiée", "Clôturée"];
+78: , "Affaire de démonstration - AMIENS 
+81:       "Radiée",   
+82:       "Clôturée",  new
+83: J-00931", "Dépôt de bilan 
+86:       "Clôturée",  new
+101:   "Expertise avant procès - GARAGE 
+=== Pont/EcranRedaction.cs
+61:  DU PARC - désignation", true, … , "Ordonnance de désignation", "Favorable
+63: -0128 — evaluation immobilière"]),
+64: "MARTIN EURL - clôture", false, … , "Jugement de clôture", "Défavorable", "Dernier
+=== Pont/EcranRequisitions.cs
+647:  inconnu de l'écran des réquisitions : « 
+668:  new ArgumentException($"Critère inconnu : 
+=== Pont/EcranTachesLot.cs
+231:  inconnu de l'écran de traitement 
+329: lot) : publications marquées traitées par {Utilisateur
+347:  {RecetteChoisie.Code} terminée en lot 
+=== Pont/EcranTeletransmission.cs
+27: string SansFlux = "vérifier le connecteur 
+=== Pont/EcransGeneres/CatalogueGenere.cs
+33: ecran.Code} est décrit deux fois 
+=== Pont/EcransGeneres/Configurer.cs
+72: = "Ajouter la requête '{lignes}
+=== Pont/EcransGeneres/Expresso.cs
+322: new LigneEcran("Émoluments 20 %"
+323:  Valeurs = ["Émoluments 20 %" …  "706000", "Émoluments", "1250
+326: new LigneEcran("Émoluments 19,6 
+327:  Valeurs = ["Émoluments 19,6 
+442: , Champ.Case("État des comptes 
+443: , Champ.Case("État des comptes 
+444: , Champ.Case("Édition de la  … , Champ.Case("Édition d'étiquettes 
+445: , Champ.Case("Éditer les tarifs"
+447: , Champ.Case("Évolution du CA" … , Champ.Case("Édition de la 
+449: , Champ.Case("État de rapprochement" … , Champ.Case("Éditions des expertises"
+452: , Champ.Case("État de rapprochement" … , Champ.Case("Éditions"), Champ
+=== Pont/EcransGeneres/ExpressoComptabilite.cs
+419: "pose l'« Édition mensuelle » 
+626: un classeur (« Écritures comptables »)
+=== Pont/EcransGeneres/ExpressoEncaissements.cs
+676: Imprimer", "« État de l'
+=== Pont/EcransGeneres/ExpressoPc.cs
+306: "l'état « État des comptes 
+349:  de la provision à demander pour 
+497: , Champ.Liste("État créance", 
+=== Pont/EcransGeneres/InscriptionsMasse.cs
+11: , Emis = "Émis";
+=== Pont/EcransGeneres/ModifierAffaire.cs
+441: Acte déposé", "Visualisé l'acte 
+=== Pont/EcransGeneres/SurveillancesRecues.cs
+8: , Emis = "Émis";
+=== Pont/EcransGeneres/Surveiller.cs
+351: Gestes = ["Éditer le résultat"
+355: Valider = "Éditer le résultat"
+364: "Éditer le résultat"
+=== Pont/InventaireTouchesV2.cs
+17: ("PROC_ACCUEIL_PARAM", "Paramètres de l'
+18: PROC_ACTES_NUM", "Actes numérisés", "Entree
+19: PROC_ACTES_NUM", "Actes numérisés", "F5
+20: PROC_ACTES_NUM", "Actes numérisés", "F7
+25: , "Commandes web rejetées", "Entree
+26: , "Commandes web rejetées", "Entree
+27: , "Commandes web rejetées", "F5
+28: , "Commandes web rejetées", "F7
+29: ("PROC_ACTRET", "Rétention d'actes"
+30: ("PROC_ACTRET", "Rétention d'actes"
+31: ("PROC_ACTRET", "Rétention d'actes"
+32: ("PROC_ACTRET", "Rétention d'actes"
+39: ("PROC_BEN", "Bénéficiaires effectifs", 
+40: ("PROC_BEN", "Bénéficiaires effectifs", 
+41: ("PROC_BEN", "Bénéficiaires effectifs", 
+42: ("PROC_BORDLRAR", "Édition bordereau LR"
+72: "Relance des factures impayées", "Entree
+73: "Relance des factures impayées", "F5
+74: "Relance des factures impayées", "F7
+104: , "Suivi des préventions", "Entree
+105: , "Suivi des préventions", "F2
+106: , "Suivi des préventions", "F3
+107: , "Suivi des préventions", "F4
+111: ("PROC_OPE2", "Écran d'essai 
+112: ("PROC_OPE2", "Écran d'essai 
+113: ("PROC_OPE3", "Écran d'essai 
+114: ("PROC_OPE3", "Écran d'essai 
+115:  des ordonnances au trésor", "Entree
+116:  des ordonnances au trésor", "Entree
+117: , "Liste des paramètres", "Entree
+118: ("PROC_PARAM_VIDIGED", "Paramètres VidiGED", 
+120: , "File des éditions", "Entree
+121: , "File des éditions", "F5
+122: , "File des éditions", "F7
+123: ("PROC_PREAUD", "Préparation d'audience"
+149: , "Recherche de prévention", "Entree
+150: , "Recherche de prévention", "Entree
+151: , "Recherche de prévention", "F12
+152: , "Recherche de prévention", "F7
+153: , "Recherche de procédure collective", 
+154: , "Recherche de procédure collective", 
+155: , "Recherche de procédure collective", 
+156: , "Recherche de procédure collective", 
+171: ("PROC_RELCLI", "Relevé de compte"
+172: ("PROC_RELCLI", "Relevé de compte"
+173: ("PROC_REQUI", "Réquisitions", "Echap
+174: ("PROC_REQUI", "Réquisitions", "Entree
+175: ("PROC_REQUI", "Réquisitions", "F1
+176: ("PROC_REQUI", "Réquisitions", "F10
+177: ("PROC_REQUI", "Réquisitions", "F11
+178: ("PROC_REQUI", "Réquisitions", "F12
+179: ("PROC_REQUI", "Réquisitions", "F2
+180: ("PROC_REQUI", "Réquisitions", "F3
+181: ("PROC_REQUI", "Réquisitions", "F4
+182: ("PROC_REQUI", "Réquisitions", "F5
+183: ("PROC_REQUI", "Réquisitions", "F7
+184: ("PROC_REQUI", "Réquisitions", "F7
+185: ("PROC_REQUI", "Réquisitions", "F8
+188: ("PROC_RIGCLIENTNEWSRIG", "Actualités de l'
+189: ("PROC_RIGCLIENTNEWSRIG", "Actualités de l'
+190: ("PROC_RIGCLIENTNEWSRIG", "Actualités de l'
+191: ("PROC_RIGCLIENTNEWSRIG", "Actualités de l'
+192: ("PROC_RIGPARAMACCUEIL", "Réglages de l'
+208: "Suivi d'un dépôt RSM dematerialise"
+209: "Suivi d'un dépôt RSM dematerialise"
+=== Pont/NouvelAccueil.cs
+114: ["Pièces numérisées"]   
+115: ["Délai moyen"] 
+=== Pont/OutilJarvitel.cs
+93:  objet JSON de paramètres, pas null
+102: Nom} » n'écrit pas.")
+153:  au plus UN paramètre, un record
+156: InvalidOperationException(Faute("le paramètre doit être un record, décrit au catalogue"
+162: "un outil d'écriture PREPARE : 
+163: Faute("outil d'écriture sans Exécuter"));
+165: (Faute($"aucune méthode statique {type
+169: new InvalidOperationException(Faute("Exécuter n'a  …  un outil d'écriture"));
+=== Pont/OutilsJarvitelEcransMain.cs
+171: [Description("les bornés de la 
+188: [Description("les bornés de la 
+458:  faillite bloque : procédure collective en 
+602: enrôlées (onglet « Enrôlement / requête »), 
+=== Pont/PageWeb.cs
+86:  n'a pas répondu à la fermeture 
+=== Pont/PlanTravail.cs
+438: return "Reste à traiter : 
+458: "Tache {code} terminée par {Utilisateur
+480: Code} : vue entière rouverte ({
+691: ), $"nouvel élément : {element
+719: (cible), $"pièce jointe : 
+735:  1 ? " pièce" : " pièces");
+1045:  {quoi} » envoyé à {ou}" … }" : $"Envoyé à {ou}"
+1064: ("Transmission de pièce", "Madame …  ci-joint la pièce relative au 
+1065: ("Convocation à l'audience" …  Merci de vous présenter à la date indiquée. Le greffe
+1066: ("Demande de pièces complémentaires", "Madame … Monsieur, Afin de compléter le dossier, …  nous retourner les pièces mentionnées dans le 
+1084: ].Titre} » envoyé à {MailDestinataire.Trim …  : aucun envoi réel).";
+1274: ] = new("Société à responsabilité limitée", "AMB
+1277: ] = new("Société civile immobilière", ""
+1280: ] = new("Société à responsabilité limitée", "AMB
+1283: new("Entreprise unipersonnelle à responsabilité limitée", ""
+1286: ] = new("Société par actions simplifiée", "BTP
+1289: ] = new("Société anonyme", 
+1347:   "Affaire de démonstration - AMIENS 
+1352: J-00931", "Dépôt de bilan 
+1358:   "Expertise avant procès - GARAGE 
+1363:  type B - société commerciale", 
+1365:  type D - société civile", 
+1768: "Ce que cette entrée doit servir 
+1769: Code}). L'écran n'est 
+1770:  v2 ; aucun écran voisin n'est affiché a sa 
+1777: "Elle n'est rangée dans aucune opération du menu"
+2347: = "Commerce de détail",
+2445: "Saisie de l'étape {e.Titre
+2535: "la date de début");
+2600:  c.Colonne, "à renseigner", 
+2653: "Dossier VALIDE au contrôle final");
+2660: , "Saisie ROUVERTE après validation");
+2714: new("Numéro de demande"
+2715: new("Numéro indicatif", 
+2716: new("Libellé à l'écran", "DMND_LIBELLE_ECRAN
+2717: new("État de la 
+2719: new("Nom du déposant", "DMND_NOM
+2722: ("IDENTITE", "Identité", "tables
+2731: new("Dénomination statutaire", 
+2734: new("Numéro de gestion"
+2736: Personne physique", "Établissement principal"],
+2745: , "Transfert de siège", "Reprise …  "Reprise", "Réactivation"],
+2746: Defaut: "Création"),
+2749: N° de gestion antérieur", "DSSRC_NUM_ANTERIEUR
+2752: new("Provisoirement sans activité", "DSSRC_PROVISOIREMENT_SANS
+2759: new("Civilité", "INSPP_CIVILITE
+2778: new("Taux de libération", "CPTL_TAUX_LIBERATION
+2785: ("SIEGE", "Siège et établissements", "tables
+2788: ChoixPossibles: ["Siège social", "Établissement principal", "Établissement secondaire"],
+2789: Defaut: "Siège social"),
+2799: new("Date de début", "ETBLS_DATE_DEBUT
+2805: Location-gerance", "Gérance mandat"],
+2808: ], Defaut: "Création"),
+2816: 'acte de location-gérance", "LOI56_DATE_ACTE
+2819:  de la location-gérance", "LOI56_DATE_EXPIRATION
+2823: true, Unite: "Établissement"),
+2825: ("ACTIVITE", "Activité", "table
+2827: new("Activité déclarée", "ACTVT_ACTIVITE_DECLAREE
+2828: informatiques, conseil en systèmes"),
+2831: new("Nature des activités", "ACTVT_NATURE_ACTIVITES
+2832:  "Artisanale", "Libérale", "Agricole
+2834: new("Date de début", "ACTVT_DATE_DEBUT
+2836: new("Activité réglementée", "ACTVT_ACTIVITE_REGLEMENTEE
+2837: new("Activité ambulante", 
+2838: new("Activité permanente", 
+2843: new("Activité saisonnière", "ACTVT_SAISONNIERE
+2850: President", "Directeur général", "Gérant", "Commissaire
+2851: Defaut: "Gérant"),
+2854: new("Numéro d'ordre"
+2855: new("Date d'entrée", "DRGNT_DATE_ENTREE
+2864: new("Dénomination du dirigeant"
+2867: new("Organe collégial", "DRGNT_ORGANE_COLLEGIAL
+2868: new("Associe indéfiniment responsable", 
+2871: ("CONTROLE", "Contrôle", "table
+2874: Exemple: "Observation portée au registre"
+2884: new("État du dossier"
+2885: ChoixPossibles: ["À contrôler", "Conforme … ], Defaut: "À contrôler",
+=== Pont/PlanTravailActions.cs
+202:  InvalidOperationException($"L'écran {action.Ecran
+=== Pont/PlanTravailPalette.cs
+444:  ouvert : aucun dépôt ou joindre cette pièce.";
+452: AvisPageRecherche = "Cette pièce ou ce dépôt n est 
+457: Libelle} » est déjà dans {depot
+469: depot.Libelle, $"pièce jointe : 
+471: AvisPageRecherche = $"Envoyé en validation 
+475: Libelle} » jointe à {depot.Libelle
+=== Pont/PlanTravailSuivi.cs
+362:  n'ouvre aucun écran pour l'
+=== Pont/PlanTravailToutesActions.cs
+81:  InvalidOperationException($"L'écran {g.Code
+=== Pont/PlanTravailVue.cs
+532: ("Civilité", fs.
+533: ("Désignation", fs.
+578: (d.Numero, "Formalités",
+582: (d.Numero, "Dépôts d'actes"
+709:  par la valeur écrite : {c
+710: -- se cochera dès que la 
+718: $"Déclare en base 
+721:  coche par la pièce déposée : {e
+722: -- se cochera dès que la pièce « {e … Piece} » sera déposée"
+723:  l'atteste : à cocher à la main"
+726: ? "Aucune pièce à montrer pour 
+727: cible ? "Revenir à la tache entière"
+734: ? "Revenir à la tache"
+735: branches, {PiecesMasquees} pièces masquées)",
+938:  new InvalidOperationException($"Étape inconnue : 
+=== Pont/PorteJarvitel.cs
+141:  de Jarvitel est déjà ouverte dans 
+240:  {fil} non notée : {e
+=== Pont/PreferencesServeur.cs
+129:  $"Session non déclarée au serveur  …  en attente partiront à la prochaine 
+160:  SOC-013 : relevé des documents en échec ({e.
+263:  SOC-013 : préférences non envoyées au serveur 
+=== Pont/RechercheNationale.cs
+161:  l index ne répond pas"
+162:  le serveur a refusé ({e.
+167:  le serveur ne répond pas", 
+=== Pont/Repartiteur.cs
+162:  InvalidOperationException($"Aucune méthode [JSInvokable(\
+191:  {args.Length} reçu(s)."
+243: $"Deux méthodes portent l'
+=== Pont/SaisieTenue.cs
+26: -030 : saisie gardée illisible ({
+=== Pont/SaisiesServeur.cs
+159:  des saisies en échec ({e.
+217:  : saisies non envoyées ({e.
+316:  pas pu partir à la fermeture.
+=== Pont/SessionsEcran.cs
+24: new JsonException("Saisie gardée vide.")
+78: ($"Session d'écran inconnue ou déjà fermée : {id
+=== Pont/SignalementErreurs.cs
+36:  erreur de l'écran non transmise 
+=== Pont/SondeGels.cs
+508: ($"[gels] écriture impossible : 

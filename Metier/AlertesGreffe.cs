@@ -71,8 +71,8 @@ public sealed record TypeAlerte(int? Code, string Titre, string Categorie,
 /// </summary>
 public static class CatalogueAlertes
 {
-    public const string Arrivees = "Arrivees";
-    public const string Formalites = "Formalites";
+    public const string Arrivees = "Arrivées";
+    public const string Formalites = "Formalités";
     public const string Notifications = "Notifications";
     public const string Das = "DAS";
     public const string Dca = "DCA";
@@ -99,44 +99,44 @@ public static class CatalogueAlertes
     /// ecran en V3 » : ce processus n'y est pas repris, le clic ouvre un ecran voisin qui ne montre pas ces lignes.</summary>
     public static readonly TypeAlerte[] Types =
     [
-        new(243, "DAS : Formalites IMR a numeriser",                 Arrivees,      "PROC_DEMANDE",         "les demandes"),
-        new(236, "DAS qualifies a traiter",                          Arrivees,      "PROC_DAS", "les actes deposes"),
-        new(245, "Formalites IMR numerisees et reclamees a traiter",  Arrivees,      "PROC_DEMANDE",         "les demandes"),
-        new(235, "Formalites IMR qualifiees a traiter",              Arrivees,      "PROC_DEMANDE",         "les demandes"),
+        new(243, "DAS : Formalités IMR à numériser",                 Arrivees,      "PROC_DEMANDE",         "les demandes"),
+        new(236, "DAS qualifies à traiter",                          Arrivees,      "PROC_DAS", "les actes déposés"),
+        new(245, "Formalités IMR numérisées et réclamées à traiter",  Arrivees,      "PROC_DEMANDE",         "les demandes"),
+        new(235, "Formalités IMR qualifiées à traiter",              Arrivees,      "PROC_DEMANDE",         "les demandes"),
 
-        new(270, "Formalites",                                       Formalites,    "PROC_DEMANDE",         "les demandes"),
-        new(216, "Formalites (sans evenements)",                     Formalites,    "PROC_DEMANDE",         "les demandes"),
-        new(282, "Formalites d'occultation d'adresse",               Formalites,    "PROC_DEMANDE",         "les demandes"),
-        new(217, "Regularisations",                                  Formalites,    "PROC_DEMANDE",         "les demandes"),
-        new(null, "Regularisations d'occultation d'adresse",         Formalites,    "PROC_DEMANDE",         "les demandes"),
-        new(251, "Reclamations payees sur site local",               Formalites,    "PROC_ENCAISS",         "les encaissements"),
-        new(33,  "En reclamations > 15 jours",                       Formalites,    "PROC_DEMANDE",         "les demandes"),
+        new(270, "Formalités",                                       Formalites,    "PROC_DEMANDE",         "les demandes"),
+        new(216, "Formalités (sans évènements)",                     Formalites,    "PROC_DEMANDE",         "les demandes"),
+        new(282, "Formalités d'occultation d'adresse",               Formalites,    "PROC_DEMANDE",         "les demandes"),
+        new(217, "Régularisations",                                  Formalites,    "PROC_DEMANDE",         "les demandes"),
+        new(null, "Régularisations d'occultation d'adresse",         Formalites,    "PROC_DEMANDE",         "les demandes"),
+        new(251, "Réclamations payées sur site local",               Formalites,    "PROC_ENCAISS",         "les encaissements"),
+        new(33,  "En réclamations > 15 jours",                       Formalites,    "PROC_DEMANDE",         "les demandes"),
         new(231, "Radiations d'office 90P issus des AVISIR",         Formalites,    "PROC_ARCHIRAD",        "les radiations"),
         new(165, "Attentes d'agrement > 25 jours",                   Formalites,    "PROC_DEMANDE",         "les demandes"),
 
         new(37,  "Notifications inter Greffes",                      Notifications, "PROC_VNOTIF", "les notifications"),
-        new(63,  "Notifications rejetees ou en erreur",              Notifications, "PROC_VNOTIF", "les notifications"),
+        new(63,  "Notifications rejetées ou en erreur",              Notifications, "PROC_VNOTIF", "les notifications"),
         new(191, "BRIS en attente",                                  Notifications, "PROC_VNOTIF", "les notifications"),
-        new(null, "Notifications en reclamations > 15 jours",        Notifications, "PROC_DEMANDE",         "les demandes"),
+        new(null, "Notifications en réclamations > 15 jours",        Notifications, "PROC_DEMANDE",         "les demandes"),
 
-        new(261, "Depot d'actes de societes",                        Das,           "PROC_DAS", "les actes deposes"),
-        new(181, "Regularisations DAS",                              Das,           "PROC_DAS", "les actes deposes"),
-        new(null, "DAS en reclamations > 15 jours",                  Das,           "PROC_DEMANDE",         "les demandes"),
-        new(190, "Commandes WEB en attente de numerisation",         Das,           "PROC_ACTREJ_CMD_WEB",  "les actes web non transmis"),
-        new(213, "Actes non numerises",                              Das,           "PROC_ACTES_NUM",       "les actes a numeriser"),
+        new(261, "Dépôt d'actes de sociétés",                        Das,           "PROC_DAS", "les actes déposés"),
+        new(181, "Régularisations DAS",                              Das,           "PROC_DAS", "les actes déposés"),
+        new(null, "DAS en réclamations > 15 jours",                  Das,           "PROC_DEMANDE",         "les demandes"),
+        new(190, "Commandes WEB en attente de numérisation",         Das,           "PROC_ACTREJ_CMD_WEB",  "les actes web non transmis"),
+        new(213, "Actes non numérisés",                              Das,           "PROC_ACTES_NUM",       "les actes à numériser"),
 
-        new(36,  "Depot des comptes annuels",                        Dca,           "PROC_DCA", "les comptes annuels"),
-        new(59,  "Regularisations DCA",                              Dca,           "PROC_DCA_RELANCE", "les relances des comptes annuels"),
-        new(null, "DCA en reclamations > 15 jours",                  Dca,           "PROC_DCA_RELANCE", "les relances des comptes annuels"),
+        new(36,  "Dépôt des comptes annuels",                        Dca,           "PROC_DCA", "les comptes annuels"),
+        new(59,  "Régularisations DCA",                              Dca,           "PROC_DCA_RELANCE", "les relances des comptes annuels"),
+        new(null, "DCA en réclamations > 15 jours",                  Dca,           "PROC_DCA_RELANCE", "les relances des comptes annuels"),
         new(55,  "Rejets saisie des chiffres du bilan",              Dca,           "PROC_VCHIFFRES", "les chiffres des bilans"),
-        new(212, "Bilans non numerises",                             Dca,           "PROC_REJETS_BILANS", "les bilans en rejet"),
+        new(212, "Bilans non numérisés",                             Dca,           "PROC_REJETS_BILANS", "les bilans en rejet"),
 
-        new(185, "Rejets actes deposes Infogreffe",                  Corrections,   "PROC_ACTREJ", "les actes rejetes"),
+        new(185, "Rejets actes déposés Infogreffe",                  Corrections,   "PROC_ACTREJ", "les actes rejetes"),
         new(31,  "Rejets BODACC RCS",                                Corrections,   "PROC_DEMANDE", "les demandes"),  // sans ecran en V3 : RIG v2 ouvre BODREJ
         new(30,  "Rejets casier judiciaire",                         Corrections,   "PROC_CJRECT", "la correction du casier judiciaire"),
         new(32,  "Rejets Kbis Infogreffe",                           Corrections,   "PROC_DEMANDE", "les demandes"),  // sans ecran en V3 : RIG v2 ouvre VKREJ
-        new(127, "Controle qualite rejets Bodacc RCS",               Corrections,   "PROC_CONTROLE_VIDIGED", "le controle des saisies"),  // sans ecran en V3 : RIG v2 ouvre SURVBOD
-        new(223, "RBE reprise d'historique - REPRIPM a valider",     Corrections,   "PROC_REPRIPM", "les reprises de personnes morales"),
+        new(127, "Contrôle qualité rejets Bodacc RCS",               Corrections,   "PROC_CONTROLE_VIDIGED", "le contrôle des saisies"),  // sans ecran en V3 : RIG v2 ouvre SURVBOD
+        new(223, "RBE reprise d'historique - REPRIPM à valider",     Corrections,   "PROC_REPRIPM", "les reprises de personnes morales"),
 
         new(35,  "Condition suspensive d'immatriculation au RM > 25 jours", Surveillances, "PROC_DEMANDE", "les demandes"),  // sans ecran en V3 : RIG v2 ouvre ATT_IMMAT
         new(279, "Condition suspensive d'immatriculation au RM > 30 jours", Surveillances, "PROC_DEMANDE", "les demandes"),  // sans ecran en V3 : RIG v2 ouvre ATT_IMMAT
@@ -156,6 +156,10 @@ public static class CatalogueAlertes
             : "alerte-" + new string(t.Titre.ToLowerInvariant()
                 .Select(ch => char.IsLetterOrDigit(ch) ? ch : '-').ToArray()).Trim('-');
 
+    internal static bool Contient(string texte, string mot) =>
+        System.Globalization.CultureInfo.InvariantCulture.CompareInfo.IndexOf(texte, mot,
+            System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0;
+
     /// <summary>
     /// La GRAVITE d'un type d'alerte, lue dans son libelle metier. Toutes les
     /// alertes etaient creees « attente » en dur : les pastilles rondes
@@ -173,9 +177,9 @@ public static class CatalogueAlertes
         if ((nombre ?? NombreDemo(t)) == 0) return "ok";
         var titre = t.Titre;
         if (titre.Contains('>')) return "alerte";
-        if (titre.Contains("Rejet", StringComparison.OrdinalIgnoreCase)
+        if (Contient(titre, "Rejet")
          || titre.Contains("erreur", StringComparison.OrdinalIgnoreCase)
-         || titre.Contains("Regularisation", StringComparison.OrdinalIgnoreCase)
+         || Contient(titre, "Régularisation")
          || titre.Contains("interrompue", StringComparison.OrdinalIgnoreCase)) return "action";
         return "attente";
     }
@@ -226,7 +230,7 @@ public sealed class AlertesGreffe
             {
                 var nombre = comptes is not null && t.Code is int code ? comptes[code] : CatalogueAlertes.NombreDemo(t);
                 return new AlerteGreffe(CatalogueAlertes.IdentifiantDe(t), t.Titre,
-                    t.Code is int c ? $"code alerte {c}" : "alerte a creer - pas encore de code RIG",
+                    t.Code is int c ? $"code alerte {c}" : "alerte à créer - pas encore de code RIG",
                     CatalogueAlertes.StatutDe(t, nombre), t.Cible, t.LibelleCible, t.Categorie, nombre);
             })
             .ToArray();
@@ -337,7 +341,7 @@ public sealed class AlertesGreffe
                 "les dossiers verrouilles",
                 CatalogueAlertes.Divers));
 
-        var rejets = demandes.Where(d => d.Etat == "Rejetee").ToArray();
+        var rejets = demandes.Where(d => d.Etat == "Rejetée").ToArray();
         if (rejets.Length > 0)
             liste.Add(new("rejet",
                 rejets.Length > 1 ? $"{rejets.Length} demandes rejetées" : "1 demande rejetée",
@@ -354,7 +358,7 @@ public sealed class AlertesGreffe
                 anomalies[0].Anomalie,
                 "action",
                 "PROC_CONTROLE_VIDIGED",
-                "le controle des scans",
+                "le contrôle des scans",
                 CatalogueAlertes.Corrections));
 
         var aNumeriser = JeuDemo.Arrivees.Where(a => !a.Numerise).ToArray();
@@ -371,10 +375,10 @@ public sealed class AlertesGreffe
         liste.Add(edi.Length > 0
             ? new("teletr", "Télétransmission au vert",
                   $"dernier envoi reçu le {edi[0].Horodatage}", "ok",
-                  "PROC_TELETRANS", "le suivi des teletransmissions", CatalogueAlertes.Notifications)
+                  "PROC_TELETRANS", "le suivi des télétransmissions", CatalogueAlertes.Notifications)
             : new("teletr", "Aucune télétransmission reçue",
                   "aucun flux EDI dans le courrier du jour", "action",
-                  "PROC_TELETRANS", "le suivi des teletransmissions", CatalogueAlertes.Notifications));
+                  "PROC_TELETRANS", "le suivi des télétransmissions", CatalogueAlertes.Notifications));
 
         return liste.ToArray();
     }
@@ -437,10 +441,10 @@ public static class PanneauMetier
     public static readonly Dictionary<string, string[]> Actions = new()
     {
         [CatalogueAlertes.Arrivees]      = ["Numeriser", "Qualifier", "Affecter"],
-        [CatalogueAlertes.Formalites]    = ["Ajouter un depot", "Reclamer", "Refuser", "Radier"],
-        [CatalogueAlertes.Notifications] = ["Renvoyer", "Acquitter", "Reclamer"],
-        [CatalogueAlertes.Das]           = ["Ajouter un depot", "Reclamer", "Refuser", "Radier"],
-        [CatalogueAlertes.Dca]           = ["Ajouter un bilan", "Numeriser", "Reclamer", "Refuser"],
+        [CatalogueAlertes.Formalites]    = ["Ajouter un dépôt", "Réclamer", "Refuser", "Radier"],
+        [CatalogueAlertes.Notifications] = ["Renvoyer", "Acquitter", "Réclamer"],
+        [CatalogueAlertes.Das]           = ["Ajouter un dépôt", "Réclamer", "Refuser", "Radier"],
+        [CatalogueAlertes.Dca]           = ["Ajouter un bilan", "Numériser", "Réclamer", "Refuser"],
         [CatalogueAlertes.Corrections]   = ["Corriger", "Renvoyer", "Valider"],
         [CatalogueAlertes.Surveillances] = ["Relancer", "Radier", "Clore"],
         [CatalogueAlertes.Divers]        = ["Reprendre", "Renvoyer"]
@@ -454,10 +458,10 @@ public static class PanneauMetier
     /// </summary>
     public static readonly Dictionary<string, string> Intitules = new()
     {
-        [CatalogueAlertes.Arrivees]      = "Arrivees",
-        [CatalogueAlertes.Formalites]    = "Formalites",
+        [CatalogueAlertes.Arrivees]      = "Arrivées",
+        [CatalogueAlertes.Formalites]    = "Formalités",
         [CatalogueAlertes.Notifications] = "Notifications",
-        [CatalogueAlertes.Das]           = "Depots d'actes",
+        [CatalogueAlertes.Das]           = "Dépôts d'actes",
         [CatalogueAlertes.Dca]           = "Comptes annuels",
         [CatalogueAlertes.Corrections]   = "Corrections diverses",
         [CatalogueAlertes.Surveillances] = "Surveillances",
@@ -541,8 +545,8 @@ public static class PanneauMetier
     /// 17/09/2026 : 50 sur 50) et ne distinguait plus rien.
     /// </summary>
     public static int Demat(IEnumerable<AlerteGreffe> lignes)
-        => lignes.Where(a => a.Titre.Contains("numeris", StringComparison.OrdinalIgnoreCase)
-                          || a.Titre.Contains("demat", StringComparison.OrdinalIgnoreCase)
+        => lignes.Where(a => CatalogueAlertes.Contient(a.Titre, "numeris")
+                          || CatalogueAlertes.Contient(a.Titre, "demat")
                           || a.Titre.Contains("WEB", StringComparison.Ordinal))
                   .Sum(a => a.Nombre);
 

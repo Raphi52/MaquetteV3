@@ -278,7 +278,7 @@ public static partial class ReglesDca
         }.Where(x => !string.IsNullOrWhiteSpace(x.Nom)).ToList();
         var actuels = new[] { dossier.Denomination, dossier.DenominationUsage }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList();
         var preuve = new Preuve(trouve.Trim(), src, actuels.Count > 0 ? string.Join(" / ", actuels) : "(vide)",
-                                Source.DeChamp(d.ChampDossier("rcs.InscritMoral.DenominationStatuts / Denomination")));
+                                Source.DeChamp(d.ChampDossier("rcs.InscritMoral.DenominationStatuts / Dénomination")));
         if (noms.Count == 0) return NeSaitPas("le dossier RCS n'a pas de dénomination", preuve);
         if (noms.FirstOrDefault(x => MemeNom(trouve, x.Nom, tronquee)) is { Nom.Length: > 0 } meme)
             return Ok(new Preuve(trouve.Trim(), src, meme.Nom.Trim(), Source.DeChamp(d.ChampDossier(meme.Champ))),

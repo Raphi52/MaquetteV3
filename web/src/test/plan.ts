@@ -92,7 +92,7 @@ export function tache(partiel: Partial<TacheVue> = {}): TacheVue {
       { code: 'B0111', libelle: 'Publication BODACC', obligatoire: true, atteste: true, coche: true, cible: false,
         titre: 'Declare en base', sansPiece: false, titreLibelle: "Montrer dans l'arbre : Avis BODACC", piece: 'Avis BODACC' },
       { code: '0F', libelle: 'Transmission INPI (registre national)', obligatoire: true, atteste: false, coche: false, cible: false,
-        titre: 'Declare en base', sansPiece: false, titreLibelle: "Montrer dans l'arbre : Accuse INPI", piece: 'Accuse INPI' },
+        titre: 'Declare en base', sansPiece: false, titreLibelle: "Montrer dans l'arbre : Accusé INPI", piece: 'Accusé INPI' },
     ],
     effetsTraites: 1, effetsObligatoires: 4,
     ...partiel,

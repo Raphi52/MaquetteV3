@@ -21,7 +21,7 @@ import { appeler } from '../../pont'
 import { BarreSelection, EnteteListe, ListeModerne, PiedListe, PointEtat, type Teinte } from '../../composants/ListeModerne'
 import type { ChampEcranVue, DescripteurEcranVue, LigneEcranVue, MarcheEcranVue } from '../../plan/types'
 import { EcranVisible } from '../../plan/visibilite'
-import {
+import { auSingulier,
   SAISIES_QUI_RESTENT,
   Annonce, ChampSaisie, BlocDeChamps, Provenance, SectionsEnBlocs, TableLignes, actionsCopieLignes, cleChamp, clesDesLignes, controleChamp, controlerSections, estNumeroGestion,
   estSiren, manquantes, objetDeCle, obligatoire, partiesDe, refus, resultatInconnu, saisissable, sansFichiers, useAnnonce, useCocheesVisibles, useEnvois, useErreurs, versLaBase,
@@ -513,7 +513,7 @@ export function SaisieParLot({ d, lues, mode }: { d: DescripteurEcranVue; lues: 
 
       <ListeModerne etiquette={`Saisies du greffe — ${d.titre}`}>
         <EnteteListe titre="Saisies du greffe"
-                     synthese={<><b>{filtre ? `${visibles.length} sur ${lignes.length}` : lignes.length}</b> {d.sujet}
+                     synthese={<><b>{filtre ? `${visibles.length} sur ${lignes.length}` : lignes.length}</b> {auSingulier(d.sujet, lignes.length)}
                        {choisies.length > 0 && <> · {choisies.length} cochée{choisies.length > 1 ? 's' : ''}</>}</>}
                      filtre={{ valeur: texte, changer: poserTexte, indication: d.recherche }} facettes={facettes} />
         {vue && <Provenance vue={vue} />}

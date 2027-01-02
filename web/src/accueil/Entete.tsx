@@ -31,17 +31,17 @@ function Phrase({ phrase }: { phrase: PhraseVue }) {
             ? (
               <>
                 <b className="rig-proue__alerte">{n}{' '}{n > 1 ? 'dossiers' : 'dossier'}</b>
-                {n > 1 ? ' depassent le delai legal' : ' depasse le delai legal'}
+                {n > 1 ? ' dépassent le délai légal' : ' dépasse le délai légal'}
               </>
             )
-            : <span>Aucun dossier hors delai legal</span>}
+            : <span>Aucun dossier hors délai légal</span>}
           <span className="rig-proue__point">{'·'}</span>
         </>
       )}
       {phrase.arrivees !== null && (
         <>
-          <b>{phrase.arrivees}{' '}{phrase.arrivees > 1 ? 'arrivees' : 'arrivee'}</b>
-          {' a traiter\n'}
+          <b>{phrase.arrivees}{' '}{phrase.arrivees > 1 ? 'arrivées' : 'arrivée'}</b>
+          {' à traiter\n'}
         </>
       )}
       {phrase.traites !== null && (
@@ -76,7 +76,7 @@ export function Entete({ entete, geste }: { entete: EnteteVue, geste: GesteAccue
       {/* « Commandes rondes » (18/11/2026) : le reglage de l'accueil, le signalement d'un defaut (lot 17), puis le profil, en ronds. */}
       <div className="rig-entete__outils">
         <button className={'rig-entete__action ' + (entete.panneauOuvert ? 'rig-entete__action--ouvert' : '')}
-                title="Reglages de l'accueil : theme, tuiles, disposition" aria-label="Reglages de l'accueil"
+                title="Réglages de l'accueil : thème, tuiles, disposition" aria-label="Réglages de l'accueil"
                 aria-expanded={entete.panneauOuvert} onClick={() => geste('panneauTuiles')} onMouseDown={arreter}>
           <IconeMenu dessin="palette" classe="" />
         </button>
@@ -93,11 +93,11 @@ export function Entete({ entete, geste }: { entete: EnteteVue, geste: GesteAccue
               {/* Le nouvel accueil, a un clic : eteindre la bascule (16/12/2026). */}
               <BasculeAccueil ancien geste={geste} />
               <div className="rig-tuiles-panneau__tete">
-                <Intitule balise="span" className="rig-kicker">Tuiles affichees sur l'accueil</Intitule>
+                <Intitule balise="span" className="rig-kicker">Tuiles affichées sur l'accueil</Intitule>
                 {' '}
                 <button className="rig-tuiles-panneau__reset"
-                        title="Reinitialiser la disposition : replace et redimensionne les tuiles selon la disposition d'origine"
-                        aria-label="Reinitialiser la disposition"
+                        title="Réinitialiser la disposition : replace et redimensionne les tuiles selon la disposition d'origine"
+                        aria-label="Réinitialiser la disposition"
                         onClick={() => geste('reinitialiser')}>{'↻'}</button>
               </div>
               {' '}

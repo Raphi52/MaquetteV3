@@ -1,0 +1,5 @@
+web/src/ecrans/EcranArrivee.tsx	"'Aucune demande rattachée a cette arrivée'"	"'Aucune demande rattachée à cette arrivée'"
+web/src/ecrans/EcranRedaction.tsx	"Aucune mesure liée a cette décision."	"Aucune mesure liée à cette décision."
+web/src/ecrans/EcranRedaction.tsx	"`Décision judiciaire liée a ${"	"`Décision judiciaire liée à ${"
+Serveur/Socle/Chaines/ServiceChaines.cs	"\"L'évènement {e.Id} a été signe par un autre pendant cette signature.\""	"\"L'évènement {e.Id} a été signé par un autre pendant cette signature.\""
+Serveur/Socle/Comptes/RepriseDroits.cs	"\"Base V3 déjà reprise ou déjà peuplee : la reprise des comptes et des droits ne se joue qu'une fois, sur une base neuve.\""	"\"Base V3 déjà reprise ou déjà peuplée : la reprise des comptes et des droits ne se joue qu'une fois, sur une base neuve.\""

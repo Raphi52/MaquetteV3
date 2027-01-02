@@ -461,7 +461,7 @@ internal static class EditionsV2
             var piece = await PiecesNumerisees.LireAsync(baseGreffe, null, guid, ct);
             if (piece.Fichier is { } octets) return await TamponneAsync(octets);
             return new DocumentEdition(nomFichier, null, null, piece.Motif
-                ?? $"La pièce numérisée {guid:D} du document {numero} n'est pas dans la GED de RIG V3 : elle n'a pas été reprise (RigV3.Transfert pieces).");
+                ?? $"La pièce numérisée {guid:D} du document {numero} n'est pas dans la GED de RIG V3 : elle n'a pas été reprise (RigV3.Transfert pièces).");
         }
         if (!aLaGed || (archive is null && versionPdf is null))
             return new DocumentEdition(nomFichier, null, null, $"Le document {numero} n'est pas dans la GED du greffe (GED_RIG).");

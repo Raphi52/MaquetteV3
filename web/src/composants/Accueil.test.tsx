@@ -39,7 +39,7 @@ describe('Accueil : la coquille et le menu', () => {
     expect(p.gestes()).toEqual(['theme', 'clair', 'sombre', 'verre'].map(code => ['panneaux', code]))
   })
 
-  it('pose rig-accueil et sa reduction, le menu puis le plan de travail', () => {
+  it('pose rig-accueil et sa réduction, le menu puis le plan de travail', () => {
     const { container, rerender, geste } = rendre()
     const racine = container.firstElementChild!
     expect(racine.className).toBe('rig-accueil ')
@@ -70,7 +70,7 @@ describe('Accueil : la coquille et le menu', () => {
     expect(plan).toHaveBeenCalledWith('accueil')
   })
 
-  it('une operation se deplie en accordeon : chevron, pastille (rail reduit), icone, titre, compte ; un clic la deplie ou la replie', () => {
+  it('une opération se deplie en accordéon : chevron, pastille (rail réduit), icône, titre, compte ; un clic la deplie ou la replie', () => {
     const { container, gestes } = rendre()
     const groupes = container.querySelectorAll('.rig-menu__groupe')
     expect([...groupes].map((g) => g.className)).toEqual(
@@ -90,7 +90,7 @@ describe('Accueil : la coquille et le menu', () => {
     expect(gestes()).toEqual([['moment', 'Audiences'], ['moment', 'DCA']])
   })
 
-  it('une operation depliee montre ses ecrans : un clic ouvre l\'ecran dans son onglet, l\'etoile le met en favori', () => {
+  it('une opération dépliée montre ses écrans : un clic ouvre l\'écran dans son onglet, l\'étoile le met en favori', () => {
     const { container, gestes } = rendre()
     const lignes = [...container.querySelectorAll('.rig-menu__groupe--rcs .rig-menu__ligne')]
     expect(lignes.map((l) => l.querySelector('.rig-menu__quoi')!.textContent)).toEqual(['Comptes annuels', 'Relances comptes annuels'])
@@ -106,7 +106,7 @@ describe('Accueil : la coquille et le menu', () => {
     expect(gestes()).toEqual([['ouvrir', 'CODE_RELANCES'], ['favori', 'CODE_COMPTES']])
   })
 
-  it('repliee, l\'operation dont un ecran est montre garde la marque sur sa tete', () => {
+  it('repliée, l\'opération dont un écran est montré garde la marque sur sa tete', () => {
     const vue = vuePlan()
     vue.menu.moments[0] = { ...vue.menu.moments[0]!, ouvert: false, ecrans: [] }
     const { container } = rendre(vue)
@@ -114,13 +114,13 @@ describe('Accueil : la coquille et le menu', () => {
     expect(container.querySelector('.rig-menu__liste')).toBeNull()
   })
 
-  it('les operations suivent l\'en-tete, les onglets et la recherche, sans titre « Mes opérations » ni groupe Favoris', () => {
+  it('les opérations suivent l\'en-tete, les onglets et la recherche, sans titre « Mes opérations » ni groupe Favoris', () => {
     const { container, geste, rerender } = rendre()
     const nav = container.querySelector('.rig-menu')!
     const suite = () => [...nav.children].map((e) => e.querySelector('.rig-menu__titre')?.textContent ?? e.className)
     expect(suite()).toEqual(['rig-menu__entete', 'rig-menu__onglets', 'rig-menu__cherche', 'DCA', 'Audiences'])
     const vue = vuePlan()
-    vue.menu.favoris = [{ code: 'CODE_B', libelle: 'Ouvrir un dossier', detail: 'une societe arrive', actif: false }]
+    vue.menu.favoris = [{ code: 'CODE_B', libelle: 'Ouvrir un dossier', detail: 'une société arrive', actif: false }]
     rerender(<Accueil vue={vue} geste={geste} />)
     // Les favoris ont quitte la liste pour leur onglet (« Pilule + compteur », /draft conv-2352).
     expect(suite()).toEqual(['rig-menu__entete', 'rig-menu__onglets', 'rig-menu__cherche', 'DCA', 'Audiences'])
@@ -131,11 +131,11 @@ describe('Accueil : la coquille et le menu', () => {
 describe('Accueil : les onglets Tout · Favoris du menu (« Pilule + compteur », /draft conv-2352)', () => {
   const favoris = [
     { code: 'CODE_RELANCES', libelle: 'Relances comptes annuels', detail: 'DCA en retard', actif: true },
-    { code: 'CODE_B', libelle: 'Ouvrir un dossier', detail: 'une societe arrive', actif: false },
+    { code: 'CODE_B', libelle: 'Ouvrir un dossier', detail: 'une société arrive', actif: false },
   ]
   const onglets = (c: HTMLElement) => [...c.querySelectorAll('.rig-menu__onglet')]
 
-  it('le menu s\'ouvre sur « Tout » ; « Favoris » porte le nombre d\'etoiles, et seul l\'autre onglet envoie un geste', () => {
+  it('le menu s\'ouvre sur « Tout » ; « Favoris » porte le nombre d\'étoiles, et seul l\'autre onglet envoie un geste', () => {
     const { container, gestes, rerender, geste } = rendre()
     expect(onglets(container).map((o) => o.textContent)).toEqual(['Tout', 'Favoris'])
     expect(onglets(container).map((o) => [o.className, o.getAttribute('aria-selected')])).toEqual([
@@ -150,7 +150,7 @@ describe('Accueil : les onglets Tout · Favoris du menu (« Pilule + compteur »
     expect(gestes()).toEqual([['favorisOuverts', null]])
   })
 
-  it('« Favoris » montre les ecrans etoiles a plat, la lettre de leur operation devant, a sa teinte', () => {
+  it('« Favoris » montre les écrans étoiles a plat, la lettre de leur opération devant, a sa teinte', () => {
     const vue = vuePlan()
     vue.menu.favoris = favoris
     vue.menu.favorisOuverts = true
@@ -170,7 +170,7 @@ describe('Accueil : les onglets Tout · Favoris du menu (« Pilule + compteur »
     expect(gestes()).toEqual([['ouvrir', 'CODE_B'], ['favori', 'CODE_B'], ['favorisOuverts', null]])
   })
 
-  it('« Favoris » sans etoile dit comment en ajouter', () => {
+  it('« Favoris » sans étoile dit comment en ajouter', () => {
     const vue = vuePlan()
     vue.menu.favorisOuverts = true
     const { container } = rendre(vue)
@@ -184,7 +184,7 @@ describe('Accueil : la recherche du menu', () => {
   const trouves = (c: HTMLElement) => [...c.querySelectorAll('.rig-menu__groupe')].map((g) =>
     [g.querySelector('.rig-menu__titre')!.textContent, ...[...g.querySelectorAll('.rig-menu__quoi')].map((q) => q.textContent)])
 
-  it('cherche dans TOUS les ecrans, operations repliees comprises, sans casse ni accents', () => {
+  it('cherche dans TOUS les écrans, opérations repliées comprises, sans casse ni accents', () => {
     const { container } = rendre()
     expect(champ(container).placeholder).toBe('Rechercher un écran')
     taper(container, 'ROLE')
@@ -201,7 +201,7 @@ describe('Accueil : la recherche du menu', () => {
     expect(container.querySelector('.rig-menu__vide')!.textContent).toBe('Aucun écran ne correspond.')
   })
 
-  it('Entree ouvre le premier ecran trouve, Echap efface la recherche', () => {
+  it('Entrée ouvre le premier écran trouve, Échap efface la recherche', () => {
     const { container, gestes } = rendre()
     fireEvent.keyDown(champ(container), { key: 'Enter' })
     taper(container, 'renv')
@@ -217,7 +217,7 @@ describe('Accueil : la recherche du menu', () => {
     vue.menu.favorisOuverts = true
     vue.menu.favoris = [
       { code: 'CODE_RELANCES', libelle: 'Relances comptes annuels', detail: 'DCA en retard', actif: false },
-      { code: 'CODE_B', libelle: 'Ouvrir un dossier', detail: 'une societe arrive', actif: false },
+      { code: 'CODE_B', libelle: 'Ouvrir un dossier', detail: 'une société arrive', actif: false },
     ]
     const { container } = rendre(vue)
     taper(container, 'dossier')
@@ -227,17 +227,17 @@ describe('Accueil : la recherche du menu', () => {
   })
 })
 
-describe('Accueil : l\'entete', () => {
+describe('Accueil : l\'entête', () => {
   it('la phrase du jour garde les morceaux de Razor', () => {
     const { container } = rendre()
     const phrase = container.querySelector('.rig-proue__phrase')!
-    expect(morceaux(phrase)).toEqual(['<b>', ' depassent le delai legal', '<span>', '<b>', ' a traiter\n', '<span>', ' ', '<b>', ' ', '<span>'])
+    expect(morceaux(phrase)).toEqual(['<b>', ' dépassent le délai légal', '<span>', '<b>', ' à traiter\n', '<span>', ' ', '<b>', ' ', '<span>'])
     expect(morceaux(phrase.querySelector('.rig-proue__alerte'))).toEqual(['2', ' ', 'dossiers'])
-    expect(morceaux(phrase.querySelectorAll('b')[1]!)).toEqual(['66', ' ', 'arrivees'])
+    expect(morceaux(phrase.querySelectorAll('b')[1]!)).toEqual(['66', ' ', 'arrivées'])
     expect(morceaux(container.querySelector('.rig-titre'))).toEqual(['\n                    Bonjour ', '<b>'])
   })
 
-  it('les arrivees pas encore comptees : ni dans la phrase, ni un zero dans leur tuile', () => {
+  it('les arrivées pas encore comptees : ni dans la phrase, ni un zéro dans leur tuile', () => {
     const vue = vuePlan()
     vue.entete.phrase.arrivees = null
     vue.chiffres = { ...vue.chiffres, arrivees: null, detail1: '' }
@@ -246,16 +246,16 @@ describe('Accueil : l\'entete', () => {
     expect(container.querySelector('.rig-chiffre--1 .rig-chiffre__valeur')!.textContent).toBe('-')
   })
 
-  it('au singulier, puis sans hors-delai ni traites releves', () => {
+  it('au singulier, puis sans hors-délai ni traites relevés', () => {
     const vue = vuePlan()
     vue.entete.phrase = { horsDelaiConnu: true, horsDelai: 0, arrivees: 1, traites: null }
     const { container } = rendre(vue)
     const phrase = container.querySelector('.rig-proue__phrase')!
-    expect(morceaux(phrase)).toEqual(['<span>', '<span>', '<b>', ' a traiter\n'])
-    expect(phrase.textContent).toBe('Aucun dossier hors delai legal·1 arrivee a traiter\n')
+    expect(morceaux(phrase)).toEqual(['<span>', '<span>', '<b>', ' à traiter\n'])
+    expect(phrase.textContent).toBe('Aucun dossier hors délai légal·1 arrivée à traiter\n')
   })
 
-  it('le panneau des tuiles : theme, dispositions, bascules, reinitialisation ; le voile le ferme', () => {
+  it('le panneau des tuiles : thème, dispositions, bascules, reinitialisation ; le voile le ferme', () => {
     const vue = vuePlan()
     vue.entete.panneauOuvert = true
     vue.entete.panneau = panneauTuiles()
@@ -273,7 +273,7 @@ describe('Accueil : l\'entete', () => {
     expect(gestes()).toEqual([['reinitialiser', null], ['disposition', 'metiers'], ['tuile', 'activite'], ['fermerPanneauTuiles', null]])
   })
 
-  it('un fond uni choisi a sa ligne dans la liste des themes ; en reprendre un rend son image', () => {
+  it('un fond uni choisi a sa ligne dans la liste des thèmes ; en reprendre un rend son image', () => {
     const vue = vuePlan()
     vue.entete.panneauOuvert = true
     vue.entete.panneau = panneauTuiles({ fondUni: '#1d4e89' })
@@ -285,15 +285,15 @@ describe('Accueil : l\'entete', () => {
 
   // L'ecran « Parametres » (scanners) s'ouvre par la boite a outils du nouvel accueil ou la recherche (conv-3082) : l'entete garde le
   // reglage de l'accueil (glyphe des tuiles), le signalement et le profil.
-  it('l\'entete : le reglage de l\'accueil, le signalement, le profil', () => {
+  it('l\'entête : le réglage de l\'accueil, le signalement, le profil', () => {
     const { container } = rendre(vuePlan())
     const outils = [...container.querySelector('.rig-entete__outils')!.children].map((e) => e.getAttribute('aria-label') ?? e.className)
-    expect(outils).toEqual(["Reglages de l'accueil", 'Signaler un défaut', 'rig-profil-ancre'])
+    expect(outils).toEqual(["Réglages de l'accueil", 'Signaler un défaut', 'rig-profil-ancre'])
   })
 
   // Le theme etait dans un panneau de la barre du haut : depuis le 19/11/2026
   // (la barre ne porte plus que les onglets), il est en tete de ces reglages.
-  it('reglages de l\'accueil : la liste des themes ; le choix part a la session', () => {
+  it('réglages de l\'accueil : la liste des thèmes ; le choix part a la session', () => {
     const vue = vuePlan()
     vue.entete.panneauOuvert = true
     vue.entete.panneau = panneauTuiles({ theme: 'clair' })
@@ -310,7 +310,7 @@ describe('Accueil : l\'entete', () => {
     expect(gestes()).toEqual([['theme', 'sombre']])
   })
 
-  it('la liste des themes garde le choix de l\'utilisateur jusqu\'a la reponse, puis suit la session', () => {
+  it('la liste des thèmes garde le choix de l\'utilisateur jusqu\'a la réponse, puis suit la session', () => {
     const avec = (theme: string) => {
       const vue = vuePlan()
       vue.entete.panneauOuvert = true
@@ -352,7 +352,7 @@ describe('Accueil : l\'entete', () => {
     expect(gestes()).toEqual([['login', 'pjudic'], ['fermerProfil', null], ['profil', null]])
   })
 
-  it('un ecran recouvre l\'accueil : plus de rond dans l\'entete', () => {
+  it('un écran recouvre l\'accueil : plus de rond dans l\'entête', () => {
     const vue = vuePlan()
     vue.entete.profil = null
     const { container } = rendre(vue)
@@ -368,7 +368,7 @@ describe('Accueil : la recherche', () => {
     expect(barre.textContent).not.toContain('Ctrl')
   })
 
-  it('la barre est la porte de la palette : un clic l\'ouvre, une frappe l\'ouvre avec la lettre tapee', () => {
+  it('la barre est la porte de la palette : un clic l\'ouvre, une frappe l\'ouvre avec la lettre tapée', () => {
     const { container, gestes } = rendre()
     const saisie = container.querySelector<HTMLInputElement>('.rig-recherche__saisie')!
     expect(saisie.placeholder).toBe('Rechercher un SIREN, une société, un dirigeant, un n° de demande…')
@@ -383,12 +383,12 @@ describe('Accueil : la recherche', () => {
 })
 
 describe('Accueil : chiffres du jour et « Proue »', () => {
-  it('trois boutons chiffres ; les anneaux portent leur cible ; le troisieme bat en alerte', () => {
+  it('trois boutons chiffres ; les anneaux portent leur cible ; le troisième bat en alerte', () => {
     const { container, gestes } = rendre()
     const chiffres = container.querySelectorAll('.rig-chiffre')
     expect([...chiffres].map((c) => c.className)).toEqual(['rig-chiffre rig-panneau rig-chiffre--1 ', 'rig-chiffre rig-panneau rig-chiffre--2 ', 'rig-chiffre rig-panneau rig-chiffre--3 '])
     expect(container.querySelectorAll('.rig-chiffre__rond')).toHaveLength(3)
-    expect(chiffres[0]!.getAttribute('title')).toBe('Deplier la liste des arrivees')
+    expect(chiffres[0]!.getAttribute('title')).toBe('Déplier la liste des arrivées')
     expect(chiffres[0]!.getAttribute('aria-expanded')).toBe('false')
     expect((chiffres[1]!.querySelector('.rig-chiffre__cercle') as HTMLElement).style.getPropertyValue('--rig-anneau-cible')).toBe('44')
     expect(chiffres[2]!.querySelector('.rig-chiffre__anneau')!.className).toBe('rig-chiffre__anneau rig-chiffre__anneau--alerte')
@@ -405,7 +405,7 @@ describe('Accueil : chiffres du jour et « Proue »', () => {
       rang: 3, compte: '2', lien: true, arrivees: [], mesures: [],
       horsDelai: [{ dossier: 'J-00931', nom: 'TRANSNORD SA', jours: 11, numero: '004151', creation: '08/11/2026' }],
       resumes: [
-        { id: 'alertes', titre: 'A traiter', ligne: [{ morceaux: [{ texte: '66', gras: true }, { texte: ' ', gras: false }, { texte: 'Arrivees', gras: false }], blancAvant: false }] },
+        { id: 'alertes', titre: 'À traiter', ligne: [{ morceaux: [{ texte: '66', gras: true }, { texte: ' ', gras: false }, { texte: 'Arrivées', gras: false }], blancAvant: false }] },
         { id: 'performance', titre: 'Performance', ligne: [
           { morceaux: [{ texte: 'Rejets', gras: false }, { texte: ' ', gras: false }, { texte: '1', gras: true }], blancAvant: false },
           { morceaux: [{ texte: 'obj. <= 1', gras: false }], blancAvant: true },
@@ -416,14 +416,14 @@ describe('Accueil : chiffres du jour et « Proue »', () => {
     expect(container.querySelector('.rig-chiffre--3')!.className).toBe('rig-chiffre rig-panneau rig-chiffre--3 rig-chiffre--deplie')
     expect(container.querySelector('.rig-proue-pointe')!.className).toBe('rig-proue-pointe rig-proue-pointe--3')
     const liste = container.querySelector('.rig-proue-liste')!
-    expect(liste.getAttribute('aria-label')).toBe('Hors delai legal')
-    expect(morceaux(liste.querySelector('.rig-proue-liste__titre'))).toEqual(['Hors delai legal · ', '<b>'])
+    expect(liste.getAttribute('aria-label')).toBe('Hors délai légal')
+    expect(morceaux(liste.querySelector('.rig-proue-liste__titre'))).toEqual(['Hors délai légal · ', '<b>'])
     const detail = liste.querySelector('.rig-alerte__detail')!
-    expect(morceaux(detail)).toEqual(['J+', '11', ' · demande ', '004151', ' · creee le ', '08/11/2026'])
+    expect(morceaux(detail)).toEqual(['J+', '11', ' · demande ', '004151', ' · créée le ', '08/11/2026'])
     expect(morceaux(liste.querySelector('.rig-alerte__vers'))).toEqual(['affaire ', 'J-00931', ' ›'])
     const lignes = container.querySelectorAll('.rig-proue-resume__ligne')
     expect(morceaux(lignes[0]!)).toEqual(['<span>'])
-    expect(morceaux(lignes[0]!.firstElementChild)).toEqual(['<b>', ' ', 'Arrivees'])
+    expect(morceaux(lignes[0]!.firstElementChild)).toEqual(['<b>', ' ', 'Arrivées'])
     expect(morceaux(lignes[1]!)).toEqual(['<span>', ' ', '<span>'])
     expect(container.querySelector('.rig-grille')!.className).toBe('rig-grille rig-grille--repliee')
     fireEvent.click(liste.querySelector('.rig-proue-liste__lien')!)
@@ -432,10 +432,10 @@ describe('Accueil : chiffres du jour et « Proue »', () => {
     expect(gestes()).toEqual([['voirTuile', 'taches'], ['numero', 'J-00931'], ['voirTuile', 'performance']])
   })
 
-  it('les arrivees depliees remontent l\'alerte cliquee ; sans tuile visible, pas de lien', () => {
+  it('les arrivées dépliées remontent l\'alerte cliquee ; sans tuile visible, pas de lien', () => {
     const vue = vuePlan()
     vue.chiffres.deplie = 1
-    vue.proue = { rang: 1, compte: '22', lien: false, arrivees: [ligne('a1', 22, 'DAS a numeriser')], mesures: [], horsDelai: [], resumes: [] }
+    vue.proue = { rang: 1, compte: '22', lien: false, arrivees: [ligne('a1', 22, 'DAS à numériser')], mesures: [], horsDelai: [], resumes: [] }
     const { container, gestes } = rendre(vue)
     expect(container.querySelector('.rig-proue-liste__lien')).toBeNull()
     expect(morceaux(container.querySelector('.rig-proue-liste .rig-alerte__vers'))).toEqual(['Ecran a1', ' ›'])
@@ -445,7 +445,7 @@ describe('Accueil : chiffres du jour et « Proue »', () => {
 })
 
 describe('Accueil : la grille de tuiles', () => {
-  it('chaque tuile porte sa pose (data-* et style) et son rang ; un widget metier n\'a pas de titre d\'en-tete', () => {
+  it('chaque tuile porte sa pose (data-* et style) et son rang ; un widget métier n\'a pas de titre d\'en-tete', () => {
     const vue = vuePlan()
     vue.tuiles.push(tuile('metier-das', { colonne: 10, ligne: 6, largeur: 3, hauteur: 3, rang: 96, devant: true, maitresse: false }))
     vue.tuiles[0]!.maitresse = true
@@ -464,7 +464,7 @@ describe('Accueil : la grille de tuiles', () => {
     expect(alertes!.querySelector('.rig-widget__poignee')!.textContent).toBe('⋮⋮')
   })
 
-  it('l\'engrenage d\'une tuile remonte « reglagesTuile » et n\'amorce pas de deplacement', () => {
+  it('l\'engrenage d\'une tuile remonte « reglagesTuile » et n\'amorce pas de déplacement', () => {
     const { container, gestes } = rendre()
     const bouton = container.querySelector('.rig-widget__reglages')!
     fireEvent.pointerDown(bouton, { button: 0, clientX: 10, clientY: 10 })
@@ -504,7 +504,7 @@ describe('Accueil : la grille de tuiles', () => {
     expect(perf.style.zIndex).toBe('9')
   })
 
-  it('REDIMENSIONNER par la poignee : 3 colonnes au moins, jamais au-dela du bord', () => {
+  it('REDIMENSIONNER par la poignée : 3 colonnes au moins, jamais au-dela du bord', () => {
     const { container, gestes } = rendre()
     const grille = container.querySelector<HTMLElement>('.rig-grille')!
     grille.getBoundingClientRect = () => ({ width: 1188, height: 600, top: 0, left: 0, right: 1188, bottom: 600, x: 0, y: 0, toJSON: () => '' })
@@ -528,7 +528,7 @@ describe('Accueil : la grille de tuiles', () => {
     expect(gestes()).toEqual([])
   })
 
-  it('« Proue » : la tuile signalee defile dans la vue et s\'entoure d\'or un instant', () => {
+  it('« Proue » : la tuile signalée defile dans la vue et s\'entoure d\'or un instant', () => {
     vi.useFakeTimers()
     try {
       const { container, geste, rerender } = rendre()

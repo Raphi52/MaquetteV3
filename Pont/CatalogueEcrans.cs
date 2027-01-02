@@ -27,30 +27,30 @@ public static class CatalogueEcrans
         [
             new("OUVERTURE_DOSSIER", "Ouverture d'un dossier RCS"),
             new("PROC_DEMANDE",   "Demandes"),
-            new("PROC_REQUI",     "Requisitions - commande de documents"),
+            new("PROC_REQUI",     "Réquisitions - commande de documents"),
             new("PROC_COMMANDES_WEB", "Commandes web"),
-            new("PROC_ARRIVEE",   "Arrivee du courrier"),
-            new("PROC_ACTES_NUM", "Actes numerises"),
-            new("PROC_CLOT",      "Cloture"),
+            new("PROC_ARRIVEE",   "Arrivée du courrier"),
+            new("PROC_ACTES_NUM", "Actes numérisés"),
+            new("PROC_CLOT",      "Clôture"),
             new("PROC_ARCHIRAD",  "Archivage / radiation"),
             new("BODACC",         "BODACC")
         ]),
         new("JUD", "Judiciaire", "attente",
         [
-            new("PROC_DEPOTJUD",   "Depots judiciaires"),
+            new("PROC_DEPOTJUD",   "Dépôts judiciaires"),
             new("PROC_ACTEUR_JUD", "Acteurs"),
             new("PROC_CJUD",       "Consultation judiciaire"),
             new("PROC_AUDIENCE",   "Audiences"),
             new("PROC_GESTAUDS",   "Gestion des audiences"),
             new("PROC_GEDJUD",     "GED judiciaire"),
-            new("PROC_REDA",       "Redaction d'une decision")
+            new("PROC_REDA",       "Rédaction d'une décision")
         ]),
         new("GED", "Documents", "ok",
         [
             new("PROC_DOC_DEMAT",        "Documents demateralises"),
-            new("PROC_CONTROLE_VIDIGED", "Controle VidiGED"),
+            new("PROC_CONTROLE_VIDIGED", "Contrôle VidiGED"),
             new("PROC_COFFRE_FORT",      "Coffre-fort"),
-            new("PROC_TELETRANS",        "Teletransmissions (EDI)"),
+            new("PROC_TELETRANS",        "Télétransmissions (EDI)"),
             // Ecran NEUF de la V3 (lot 8 du plan-78e3a1ea, TRA-009 a TRA-012) : saisir une lettre recommandee, le bordereau, les retours, les NPAI.
             new("PROC_RECOMMANDES",      "Lettres recommandées"),
             // Ecran NEUF de la V3 (lot 12 du plan-78e3a1ea, SED-003 et SED-013) : suivre, rééditer, supprimer, restaurer, voir et pivoter un document produit.
@@ -73,7 +73,7 @@ public static class CatalogueEcrans
         [
             new("PROC_TOUCHES",       "Ancienne touche, nouvelle touche"),
             new("PROC_PREMIERS_PAS",  "Premiers pas"),
-            new("PROC_ACTUALITES", "Actualites"),
+            new("PROC_ACTUALITES", "Actualités"),
             new("PROC_FICHES_CONFLIT", "Fiches en conflit"),
             new("PROC_TACHES_LOT",    "Taches en lot"),
             new("PROC_VERROUS",       "Dossiers verrouilles"),

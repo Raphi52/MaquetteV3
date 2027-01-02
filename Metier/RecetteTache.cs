@@ -274,9 +274,9 @@ public static class RecettesTaches
     public static readonly RecetteTache Deno = new(
         CodeDeno,
         "Renommer la société et son nom de domaine",
-        "Evenement DENO - modification de la denomination",
+        "Évènement DENO - modification de la dénomination",
         [
-            new("INSCRIT_PM", "DENOMINATION_USAGE", "Denomination d'usage"),
+            new("INSCRIT_PM", "DENOMINATION_USAGE", "Dénomination d'usage"),
             // DECIDE le 16/09/2026, apres mesure : exige UNIQUEMENT si le
             // dossier porte deja un nom de domaine (0,45 % des
             // etablissements). Le demander partout aurait bloque la cloture
@@ -290,7 +290,7 @@ public static class RecettesTaches
         // Les branches que la tache garde ouvertes : le chemin vers la
         // fiche, la formalite qui porte l'evenement, et l'endroit ou
         // deposer la preuve. Le reste se replie.
-        ["Dossier RCS", "Formalites", "Pieces jointes"],
+        ["Dossier RCS", "Formalités", "Pièces jointes"],
         // CE QUI SE PROPAGE. Valeurs LUES en base pour DENO le 16/09/2026
         // (RIG_AMIENS, CODE_EVENEMENT_RCS, R_CODEEVENEM_VALEUR = 'DENO') :
         // BODACC B1 = B0111, C1 = B0112, D1 = B0113 ; INPI 0F ;
@@ -302,21 +302,21 @@ public static class RecettesTaches
             new("bodacc", "Publication BODACC (annonce de modification)", "B0111 / B0112 / B0113",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_BODACC_SI_B1/C1/D1", "Avis BODACC"),
             new("inpi", "Transmission INPI (registre national)", "0F",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accuse INPI"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accusé INPI"),
             new("infogreffe", "Diffusion Infogreffe", "4028",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Recepisse Infogreffe"),
-            new("notif-secondaire", "Notification aux etablissements secondaires", "oui",
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Récépissé Infogreffe"),
+            new("notif-secondaire", "Notification aux établissements secondaires", "oui",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_SECONDAIR"),
             // La base dit NON pour le principal : l'effet est montre, mais il
             // n'est PAS exige -- montrer ce qui ne s'applique pas evite qu'on
             // se demande s'il a ete oublie.
-            new("notif-principal", "Notification a l'etablissement principal", "non requis",
+            new("notif-principal", "Notification à l'établissement principal", "non requis",
                 false, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_PRINCIPAL"),
         ],
         // Les PIECES que la tache garde ouvertes : la piece de reference du
         // dossier, puis les trois preuves de publication. Tout le reste du
         // dossier se replie -- et se rouvre par « Afficher tout le dossier ».
-        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accuse INPI", "Recepisse Infogreffe"]);
+        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accusé INPI", "Récépissé Infogreffe"]);
 
     /// <summary>Code de la 2e recette : changement de dirigeant.</summary>
     public const string CodeDirigeant = "DSTE";
@@ -345,32 +345,32 @@ public static class RecettesTaches
     public static readonly RecetteTache Dirigeant = new(
         CodeDirigeant,
         "Changer un dirigeant",
-        "Evenements DSTE / DPER - modification des dirigeants",
+        "Évènements DSTE / DPER - modification des dirigeants",
         [
             new("DIRIGEANT_PP", "PATRONYME", "Patronyme du dirigeant",
                 Declare: false, Repetable: true),
-            new("DIRIGEANT_PP", "PRENOMS_ETAT_CIVIL", "Prenoms du dirigeant",
+            new("DIRIGEANT_PP", "PRENOMS_ETAT_CIVIL", "Prénoms du dirigeant",
                 Declare: false, Repetable: true),
             new("DIRIGEANT", "FONCTION_DIRIGEANT", "Fonction du dirigeant",
                 Declare: false, Repetable: true),
-            new("DIRIGEANT", "DATE_ENTREE", "Date d'entree en fonction",
+            new("DIRIGEANT", "DATE_ENTREE", "Date d'entrée en fonction",
                 Declare: false, Repetable: true),
             // Le sortant n'existe pas toujours : une nomination sans depart
             // est un changement de dirigeant valide. Champ propose, PAS exige.
             new("DIRIGEANT", "SUPPRIM_DATE_FIN", "Date de fin de fonction du sortant",
                 Declare: false, Obligatoire: false, Repetable: true),
         ],
-        ["Dossier RCS", "Formalites", "Pieces jointes", "Depots d'actes"],
+        ["Dossier RCS", "Formalités", "Pièces jointes", "Dépôts d'actes"],
         [
             new("bodacc", "Publication BODACC (annonce de modification)", "B0111 / B0112 / B0113",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_BODACC_SI_B1/C1/D1", "Avis BODACC"),
             new("inpi", "Transmission INPI (registre national)", "0F",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accuse INPI"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accusé INPI"),
             new("infogreffe", "Diffusion Infogreffe", "4206",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Recepisse Infogreffe"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Récépissé Infogreffe"),
             // La base dit NON aux deux notifications pour DSTE comme pour
             // DPER : montre, jamais exige.
-            new("notif", "Notification aux etablissements", "non requis",
+            new("notif", "Notification aux établissements", "non requis",
                 false, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_PRINCIPAL/SECONDAIR"),
         ],
         // UNE tache, DEUX codes RCS selon la forme de la societe.
@@ -378,8 +378,8 @@ public static class RecettesTaches
         // AJOUTE le 17/09/2026 : cette recette etait la seule a ne nommer
         // AUCUNE piece, donc le dossier entier restait a l'ecran. Memes
         // preuves que les autres, plus l'acte qui porte la nomination.
-        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accuse INPI",
-                        "Recepisse Infogreffe", "Depot d'acte"]);
+        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accusé INPI",
+                        "Récépissé Infogreffe", "Dépôt d'acte"]);
 
     /// <summary>
     /// Les AUTRES evenements recurrents du RCS. Ils ne sont pas devines : le
@@ -416,32 +416,32 @@ public static class RecettesTaches
     public static readonly RecetteTache Sigle = new(
         "SIGL",
         "Modification du sigle",
-        "Evenement SIGL - modification du sigle",
+        "Évènement SIGL - modification du sigle",
         // RELU EN BASE le 16/09/2026 : SIGL ne declare QUE ce champ, et il
         // est obligatoire en modification ulterieure. Exact et complet.
         [new("INSCRIT_PM", "SIGLE", "Sigle")],
-        ["Dossier RCS", "Formalites", "Pieces jointes"],
+        ["Dossier RCS", "Formalités", "Pièces jointes"],
         [
             new("bodacc", "Publication BODACC (annonce de modification)", "B0111 / B0112 / B0113",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_BODACC_SI_B1/C1/D1", "Avis BODACC"),
             new("inpi", "Transmission INPI (registre national)", "0F",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accuse INPI"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accusé INPI"),
             new("infogreffe", "Diffusion Infogreffe", "4011",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Recepisse Infogreffe"),
-            new("notif-secondaire", "Notification aux etablissements secondaires", "oui",
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Récépissé Infogreffe"),
+            new("notif-secondaire", "Notification aux établissements secondaires", "oui",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_SECONDAIR"),
-            new("notif-principal", "Notification a l'etablissement principal", "non requis",
+            new("notif-principal", "Notification à l'établissement principal", "non requis",
                 false, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_PRINCIPAL"),
         ],
         // Les PIECES que la tache garde ouvertes : la piece de reference du
         // dossier, puis les trois preuves de publication. Tout le reste du
         // dossier se replie -- et se rouvre par « Afficher tout le dossier ».
-        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accuse INPI", "Recepisse Infogreffe"]);
+        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accusé INPI", "Récépissé Infogreffe"]);
 
     public static readonly RecetteTache FormeJuridique = new(
         "FORM",
         "Modification de la forme juridique",
-        "Evenement FORM - modification de la forme juridique",
+        "Évènement FORM - modification de la forme juridique",
         // RELU EN BASE le 16/09/2026 (ULT_OP_ET_EVENEMENT_RCS, colonne
         // R_ULTOPETEVE_VALEUR = 'FORM') : la base rattache QUATRE champs a
         // cet evenement, pas un seul. Les trois autres manquaient -- la vue
@@ -461,50 +461,50 @@ public static class RecettesTaches
             new("INSCRIT_PM", "ASSOCIE_UNIQUE", "Associe unique", Obligatoire: false),
             new("INSCRIT_PM", "BODACC_OUI", "Publier au BODACC", Obligatoire: false),
         ],
-        ["Dossier RCS", "Formalites", "Pieces jointes"],
+        ["Dossier RCS", "Formalités", "Pièces jointes"],
         [
             new("bodacc", "Publication BODACC (annonce de modification)", "B0111 / B0112 / B0113",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_BODACC_SI_B1/C1/D1", "Avis BODACC"),
             new("inpi", "Transmission INPI (registre national)", "0F",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accuse INPI"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accusé INPI"),
             new("infogreffe", "Diffusion Infogreffe", "4012",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Recepisse Infogreffe"),
-            new("notif-secondaire", "Notification aux etablissements secondaires", "oui",
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Récépissé Infogreffe"),
+            new("notif-secondaire", "Notification aux établissements secondaires", "oui",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_SECONDAIR"),
-            new("notif-principal", "Notification a l'etablissement principal", "non requis",
+            new("notif-principal", "Notification à l'établissement principal", "non requis",
                 false, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_PRINCIPAL"),
         ],
         // Les PIECES que la tache garde ouvertes : la piece de reference du
         // dossier, puis les trois preuves de publication. Tout le reste du
         // dossier se replie -- et se rouvre par « Afficher tout le dossier ».
-        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accuse INPI", "Recepisse Infogreffe"]);
+        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accusé INPI", "Récépissé Infogreffe"]);
 
     public static readonly RecetteTache NomUsage = new(
         "NUSA",
         "Modification du nom d'usage",
-        "Evenement NUSA - modification du nom d'usage",
+        "Évènement NUSA - modification du nom d'usage",
         // RELU EN BASE le 16/09/2026 : NUSA declare DEUX champs, pas un.
         // NOM_USAGE est obligatoire en modification ulterieure, CIVILITE ne
         // l'est pas (R_ULTOPETEVE_MOD_ULT_OBLIG) -- il est donc propose.
         [
             new("INSCRIT_PP", "NOM_USAGE", "Nom d'usage"),
-            new("INSCRIT_PP", "CIVILITE", "Civilite", Obligatoire: false),
+            new("INSCRIT_PP", "CIVILITE", "Civilité", Obligatoire: false),
         ],
-        ["Dossier RCS", "Formalites", "Pieces jointes"],
+        ["Dossier RCS", "Formalités", "Pièces jointes"],
         [
             new("inpi", "Transmission INPI (registre national)", "0F",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accuse INPI"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accusé INPI"),
             new("infogreffe", "Diffusion Infogreffe", "4035",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Recepisse Infogreffe"),
-            new("notif-secondaire", "Notification aux etablissements secondaires", "oui",
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Récépissé Infogreffe"),
+            new("notif-secondaire", "Notification aux établissements secondaires", "oui",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_SECONDAIR"),
-            new("notif-principal", "Notification a l'etablissement principal", "non requis",
+            new("notif-principal", "Notification à l'établissement principal", "non requis",
                 false, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_PRINCIPAL"),
         ],
         // Les PIECES que la tache garde ouvertes : la piece de reference du
         // dossier, puis les trois preuves de publication. Tout le reste du
         // dossier se replie -- et se rouvre par « Afficher tout le dossier ».
-        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accuse INPI", "Recepisse Infogreffe"]);
+        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accusé INPI", "Récépissé Infogreffe"]);
 
     /// <summary>
     /// L'ETAT CIVIL de la personne physique : quatre evenements de plus, dont
@@ -525,55 +525,55 @@ public static class RecettesTaches
     public static readonly RecetteTache Patronyme = new(
         "NOPA",
         "Modification du nom patronymique",
-        "Evenement NOPA - modification du patronyme",
+        "Évènement NOPA - modification du patronyme",
         [new("INSCRIT_PP", "PATRONYME", "Nom patronymique")],
-        ["Dossier RCS", "Formalites", "Pieces jointes"],
+        ["Dossier RCS", "Formalités", "Pièces jointes"],
         [
             new("inpi", "Transmission INPI (registre national)", "10P",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accuse INPI"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accusé INPI"),
             new("infogreffe", "Diffusion Infogreffe", "4035",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Recepisse Infogreffe"),
-            new("notif-secondaire", "Notification aux etablissements secondaires", "oui",
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Récépissé Infogreffe"),
+            new("notif-secondaire", "Notification aux établissements secondaires", "oui",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_SECONDAIR"),
-            new("notif-principal", "Notification a l'etablissement principal", "non requis",
+            new("notif-principal", "Notification à l'établissement principal", "non requis",
                 false, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_PRINCIPAL"),
         ],
         // Les PIECES que la tache garde ouvertes : la piece de reference du
         // dossier, puis les trois preuves de publication. Tout le reste du
         // dossier se replie -- et se rouvre par « Afficher tout le dossier ».
-        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accuse INPI", "Recepisse Infogreffe"]);
+        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accusé INPI", "Récépissé Infogreffe"]);
 
     public static readonly RecetteTache Prenoms = new(
         "PRENO",
         "Modification du prénom d'une personne physique",
-        "Evenement PRENO - modification des prenoms",
+        "Évènement PRENO - modification des prénoms",
         // RELU EN BASE le 16/09/2026 : PRENO declare DEUX champs. Les
         // prenoms d'etat civil ET le prenom d'usage sont obligatoires en
         // modification ulterieure (R_ULTOPETEVE_MOD_ULT_OBLIG).
         [
-            new("INSCRIT_PP", "PRENOMS_ETAT_CIVIL", "Prenoms d'etat civil"),
-            new("INSCRIT_PP", "PRENOM_USAGE", "Prenom d'usage"),
+            new("INSCRIT_PP", "PRENOMS_ETAT_CIVIL", "Prénoms d'état civil"),
+            new("INSCRIT_PP", "PRENOM_USAGE", "Prénom d'usage"),
         ],
-        ["Dossier RCS", "Formalites", "Pieces jointes"],
+        ["Dossier RCS", "Formalités", "Pièces jointes"],
         [
             new("inpi", "Transmission INPI (registre national)", "0F",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accuse INPI"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accusé INPI"),
             new("infogreffe", "Diffusion Infogreffe", "4035",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Recepisse Infogreffe"),
-            new("notif-secondaire", "Notification aux etablissements secondaires", "oui",
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Récépissé Infogreffe"),
+            new("notif-secondaire", "Notification aux établissements secondaires", "oui",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_SECONDAIR"),
-            new("notif-principal", "Notification a l'etablissement principal", "non requis",
+            new("notif-principal", "Notification à l'établissement principal", "non requis",
                 false, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_PRINCIPAL"),
         ],
         // Les PIECES que la tache garde ouvertes : la piece de reference du
         // dossier, puis les trois preuves de publication. Tout le reste du
         // dossier se replie -- et se rouvre par « Afficher tout le dossier ».
-        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accuse INPI", "Recepisse Infogreffe"]);
+        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accusé INPI", "Récépissé Infogreffe"]);
 
     public static readonly RecetteTache Pseudonyme = new(
         "PSEU",
         "Modification du pseudonyme",
-        "Evenement PSEU - modification du pseudonyme",
+        "Évènement PSEU - modification du pseudonyme",
         // RELU EN BASE le 16/09/2026 : PSEU declare QUATRE champs. Le
         // pseudonyme est obligatoire ; le prenom pseudonymique et le surnom
         // ne le sont pas -- ils sont proposes. La 4e ligne porte la
@@ -584,29 +584,29 @@ public static class RecettesTaches
         // droit -- ce n'est pas un oubli.
         [
             new("INSCRIT_PP", "PSEUDONYME", "Pseudonyme"),
-            new("INSCRIT_PP", "PRENOM_PSEUDO", "Prenom pseudonymique", Obligatoire: false),
+            new("INSCRIT_PP", "PRENOM_PSEUDO", "Prénom pseudonymique", Obligatoire: false),
             new("INSCRIT_PP", "SURNOM", "Surnom", Obligatoire: false),
         ],
-        ["Dossier RCS", "Formalites", "Pieces jointes"],
+        ["Dossier RCS", "Formalités", "Pièces jointes"],
         [
             new("inpi", "Transmission INPI (registre national)", "15P",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accuse INPI"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accusé INPI"),
             new("infogreffe", "Diffusion Infogreffe", "4035",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Recepisse Infogreffe"),
-            new("notif-secondaire", "Notification aux etablissements secondaires", "oui",
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Récépissé Infogreffe"),
+            new("notif-secondaire", "Notification aux établissements secondaires", "oui",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_SECONDAIR"),
-            new("notif-principal", "Notification a l'etablissement principal", "non requis",
+            new("notif-principal", "Notification à l'établissement principal", "non requis",
                 false, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_PRINCIPAL"),
         ],
         // Les PIECES que la tache garde ouvertes : la piece de reference du
         // dossier, puis les trois preuves de publication. Tout le reste du
         // dossier se replie -- et se rouvre par « Afficher tout le dossier ».
-        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accuse INPI", "Recepisse Infogreffe"]);
+        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accusé INPI", "Récépissé Infogreffe"]);
 
     public static readonly RecetteTache ConjointCollaborateur = new(
         "COLL",
         "Modification conjoint collaborateur",
-        "Evenement COLL - statut du conjoint collaborateur",
+        "Évènement COLL - statut du conjoint collaborateur",
         // RELU EN BASE le 16/09/2026 : COLL declare TROIS champs, et la
         // base n'en exige AUCUN en modification ulterieure. Meme arbitrage
         // que FORM : le statut de conjoint collaborateur reste exige (sans
@@ -614,17 +614,17 @@ public static class RecettesTaches
         // C'est un choix produit, pas une lecture -- et il est ecrit ici.
         [
             new("INSCRIT_PP", "CONJOINT_COLLABO", "Conjoint collaborateur"),
-            new("INSCRIT_PP", "CONJOINT_SALARIE", "Conjoint salarie", Obligatoire: false),
+            new("INSCRIT_PP", "CONJOINT_SALARIE", "Conjoint salarié", Obligatoire: false),
             new("INSCRIT_PP", "CODE_SITUATION", "Situation matrimoniale", Obligatoire: false),
         ],
-        ["Dossier RCS", "Formalites", "Pieces jointes"],
+        ["Dossier RCS", "Formalités", "Pièces jointes"],
         [
             new("inpi", "Transmission INPI (registre national)", "30P",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accuse INPI"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accusé INPI"),
             new("infogreffe", "Diffusion Infogreffe", "4500",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Recepisse Infogreffe"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Récépissé Infogreffe"),
             // Seul code des quatre dont la base dit NON aux DEUX notifications.
-            new("notif", "Notification aux etablissements", "non requis",
+            new("notif", "Notification aux établissements", "non requis",
                 false, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_PRINCIPAL/SECONDAIR"),
         ]);
 
@@ -649,7 +649,7 @@ public static class RecettesTaches
     public static readonly RecetteTache Dissolution = new(
         "DISS",
         "Dissolution de la personne morale",
-        "Evenement DISS - dissolution",
+        "Évènement DISS - dissolution",
         [
             // RELU EN BASE le 16/09/2026 : DISS declare ces quatre champs
             // PLUS l'adresse de liquidation (ADRESSE_BASE.ID_ADRBS), et n'en
@@ -658,44 +658,44 @@ public static class RecettesTaches
             // pas encore connue : seule la DATE reste exigee, le reste est
             // propose. Choix produit, ecrit ici.
             new("INSCRIT_PM", "DATE_DISSOLUTION", "Date de dissolution"),
-            new("INSCRIT_PM", "JOURNAL_ANNONCES", "Journal d'annonces legales", Obligatoire: false),
+            new("INSCRIT_PM", "JOURNAL_ANNONCES", "Journal d'annonces légales", Obligatoire: false),
             new("INSCRIT_PM", "DISSO_JAL_DATE", "Date de parution au JAL", Obligatoire: false),
             new("INSCRIT_PM", "LIEU_LIQUIDATION_CFE", "Lieu de liquidation", Obligatoire: false),
             new("ADRESSE_BASE", "ID_ADRBS", "Adresse de liquidation", Obligatoire: false),
         ],
-        ["Dossier RCS", "Formalites", "Pieces jointes", "Depots d'actes"],
+        ["Dossier RCS", "Formalités", "Pièces jointes", "Dépôts d'actes"],
         [
             new("bodacc", "Publication BODACC (annonce de modification)", "B0111 / B0112 / B0113",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_BODACC_SI_B1/C1/D1", "Avis BODACC"),
             new("inpi", "Transmission INPI (registre national)", "0F",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accuse INPI"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accusé INPI"),
             new("infogreffe", "Diffusion Infogreffe", "4024",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Recepisse Infogreffe"),
-            new("notif-secondaire", "Notification aux etablissements secondaires", "oui",
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Récépissé Infogreffe"),
+            new("notif-secondaire", "Notification aux établissements secondaires", "oui",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_SECONDAIR"),
-            new("notif-principal", "Notification a l'etablissement principal", "non requis",
+            new("notif-principal", "Notification à l'établissement principal", "non requis",
                 false, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_PRINCIPAL"),
         ],
         // Les PIECES que la tache garde ouvertes : la piece de reference du
         // dossier, puis les trois preuves de publication. Tout le reste du
         // dossier se replie -- et se rouvre par « Afficher tout le dossier ».
-        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accuse INPI", "Recepisse Infogreffe"]);
+        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accusé INPI", "Récépissé Infogreffe"]);
 
     public static readonly RecetteTache CessationActivite = new(
         "CESM",
         "Cessation totale d'activité d'une personne morale",
-        "Evenement CESM - cessation totale d'activite",
+        "Évènement CESM - cessation totale d'activité",
         [new("DOSSIER_RCS", "DATE_CESSATION", "Date de cessation")],
-        ["Dossier RCS", "Formalites", "Pieces jointes"],
+        ["Dossier RCS", "Formalités", "Pièces jointes"],
         [
             new("bodacc", "Publication BODACC (annonce de modification)", "B0111 / B0112 / B0113",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_BODACC_SI_B1/C1/D1", "Avis BODACC"),
             new("inpi", "Transmission INPI (registre national)", "0F",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accuse INPI"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accusé INPI"),
             new("infogreffe", "Diffusion Infogreffe", "4026",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Recepisse Infogreffe"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Récépissé Infogreffe"),
             // La base dit NON aux DEUX notifications pour ce code.
-            new("notif", "Notification aux etablissements", "non requis",
+            new("notif", "Notification aux établissements", "non requis",
                 false, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_PRINCIPAL/SECONDAIR"),
         ]);
 
@@ -709,28 +709,28 @@ public static class RecettesTaches
     public static readonly RecetteTache RadiationExploitant = new(
         "RADI",
         "Radiation de l'exploitant",
-        "Evenement RADI - radiation de l'exploitant",
+        "Évènement RADI - radiation de l'exploitant",
         [
             new("DOSSIER_RCS", "DATE_CESSATION", "Date de cessation"),
-            new("INSCRIT_PP", "CESS_DECES", "Cessation pour deces", Obligatoire: false),
-            new("INSCRIT_PP", "DATE_CES_EMPLOI_SALARIE", "Fin d'emploi salarie",
+            new("INSCRIT_PP", "CESS_DECES", "Cessation pour décès", Obligatoire: false),
+            new("INSCRIT_PP", "DATE_CES_EMPLOI_SALARIE", "Fin d'emploi salarié",
                 Obligatoire: false),
         ],
-        ["Dossier RCS", "Formalites", "Pieces jointes"],
+        ["Dossier RCS", "Formalités", "Pièces jointes"],
         [
             new("inpi", "Transmission INPI (registre national)", "41P",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accuse INPI"),
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_CODE_INPI", "Accusé INPI"),
             new("infogreffe", "Diffusion Infogreffe", "4004",
-                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Recepisse Infogreffe"),
-            new("notif-secondaire", "Notification aux etablissements secondaires", "oui",
+                true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_INFOGREFFE", "Récépissé Infogreffe"),
+            new("notif-secondaire", "Notification aux établissements secondaires", "oui",
                 true, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_SECONDAIR"),
-            new("notif-principal", "Notification a l'etablissement principal", "non requis",
+            new("notif-principal", "Notification à l'établissement principal", "non requis",
                 false, "CODE_EVENEMENT_RCS.R_CODEEVENEM_NOTIF_A_PRINCIPAL"),
         ],
         // Les PIECES que la tache garde ouvertes : la piece de reference du
         // dossier, puis les trois preuves de publication. Tout le reste du
         // dossier se replie -- et se rouvre par « Afficher tout le dossier ».
-        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accuse INPI", "Recepisse Infogreffe"]);
+        PiecesGardees: ["Extrait Kbis", "Avis BODACC", "Accusé INPI", "Récépissé Infogreffe"]);
 
     public static readonly RecetteTache[] Liste =
         [Deno, Dirigeant, Sigle, FormeJuridique, NomUsage,

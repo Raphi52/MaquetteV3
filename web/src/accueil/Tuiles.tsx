@@ -60,7 +60,7 @@ export function Performance({ mesures }: { mesures: MesureVue[] }) {
 function TeteGroupe({ g, geste, arret }: { g: GroupeAlertesVue, geste: GesteAccueil, arret: boolean }) {
   return (
     <button className="rig-kicker rig-groupe-tete" type="button"
-            title={(g.repliee ? 'Deplier' : 'Replier') + ' la categorie ' + g.categorie}
+            title={(g.repliee ? 'Déplier' : 'Replier') + ' la catégorie ' + g.categorie}
             aria-expanded={g.repliee ? 'false' : 'true'}
             onClick={() => geste('repli', g.categorie)}
             onMouseDown={arret ? arreter : undefined}>
@@ -80,7 +80,7 @@ function TeteGroupe({ g, geste, arret }: { g: GroupeAlertesVue, geste: GesteAccu
 export function Alertes({ vue, geste }: { vue: AlertesTuileVue, geste: GesteAccueil }) {
   return (
     <div>
-      {vue.vide && <div className="rig-vide">Aucune alerte a afficher. Ouvrir les reglages de la tuile pour elargir.</div>}
+      {vue.vide && <div className="rig-vide">Aucune alerte à afficher. Ouvrir les réglages de la tuile pour élargir.</div>}
       {vue.groupes.map((g) => (
         <div key={g.categorie} className="rig-alerte-groupe">
           <TeteGroupe g={g} geste={geste} arret={false} />
@@ -142,7 +142,7 @@ export function Taches({ lignes, geste }: { lignes: AlerteLigneVue[], geste: Ges
 export function Actualites({ vue, geste }: { vue: ActualitesTuileVue, geste: GesteAccueil }) {
   return (
     <div>
-      {vue.actifs.length === 0 && <div className="rig-vide">Aucune actualite en cours.</div>}
+      {vue.actifs.length === 0 && <div className="rig-vide">Aucune actualité en cours.</div>}
       {vue.actifs.map((b, rang) => (
         <div key={rang} className="rig-alerte">
           <span className={'rig-filet-v rig-filet-v--' + b.filet}></span>
@@ -157,13 +157,13 @@ export function Actualites({ vue, geste }: { vue: ActualitesTuileVue, geste: Ges
         </div>
       ))}
       <button className="rig-alerte rig-alerte--lien" type="button"
-              title="Ouvrir la redaction des actualites"
+              title="Ouvrir la rédaction des actualités"
               onClick={() => geste('rediger')}>
         <span className="rig-alerte__corps">
           <span className="rig-alerte__detail">{vue.etat}</span>
         </span>
         {' '}
-        <span className="rig-alerte__vers">{'Rediger ›'}</span>
+        <span className="rig-alerte__vers">{'Rédiger ›'}</span>
       </button>
     </div>
   )
@@ -218,7 +218,7 @@ export function Nouveautes({ nouveautes, geste }: { nouveautes: NouveauteVue[], 
           <button type="button"
                   className={'rig-nouv__ligne ' + (n.ouverte ? 'rig-nouv__ligne--ouverte' : '')}
                   aria-expanded={n.ouverte ? 'true' : 'false'}
-                  title={n.ouverte ? 'Replier' : 'Voir le detail'}
+                  title={n.ouverte ? 'Replier' : 'Voir le détail'}
                   onClick={() => geste('nouveaute', n.module)}
                   onMouseDown={arreter}>
             <span className={'rig-nouv__module rig-nouv__module--' + n.teinte}>
@@ -314,7 +314,7 @@ export function Metier({ id, vue, geste }: { id: string, vue: MetierVue, geste: 
           {' '}
           <span className="rig-metier__titre">{vue.titre}</span>
           <span className={'rig-metier__charge rig-metier__charge--' + vue.palierCharge}
-                title={vue.charge + ' element(s) a traiter dans cette categorie'}>{vue.charge}</span>
+                title={vue.charge + ' élément(s) à traiter dans cette catégorie'}>{vue.charge}</span>
           {' '}
           <button className="rig-metier__deployer" type="button"
                   title={vue.deploye ? 'Replier le widget' : 'Deployer pour voir la liste en grand'}
@@ -356,13 +356,13 @@ export function Metier({ id, vue, geste }: { id: string, vue: MetierVue, geste: 
             <button className="rig-metier__menu-ligne" type="button"
                     title="Relire les alertes et les compteurs"
                     onClick={() => geste('metierRafraichir', id)}>
-              <span className="rig-metier__menu-glyphe"><IconeMenu dessin="rafraichir" classe="" /></span>{'Rafraichir les compteurs\n                    '}
+              <span className="rig-metier__menu-glyphe"><IconeMenu dessin="rafraichir" classe="" /></span>{'Rafraîchir les compteurs\n                    '}
             </button>
             {' '}
             <button className="rig-metier__menu-ligne" type="button"
-                    title="Ouvrir les reglages de cette tuile"
+                    title="Ouvrir les réglages de cette tuile"
                     onClick={() => geste('metierParametrer', id)}>
-              <span className="rig-metier__menu-glyphe"><IconeMenu dessin="curseurs" classe="" /></span>{'Parametrer le widget\n                    '}
+              <span className="rig-metier__menu-glyphe"><IconeMenu dessin="curseurs" classe="" /></span>{'Paramétrer le widget\n                    '}
             </button>
           </div>
         )}
@@ -430,7 +430,7 @@ export function AlertesBis({ vue, geste }: { vue: AlertesBisVue, geste: GesteAcc
   return (
     <div className="rig-metier rig-metier--bis">
       <div className="rig-metier__gauche">
-        {vue.vide && <div className="rig-vide">Aucune alerte a afficher. Ouvrir les reglages de « A traiter » pour elargir.</div>}
+        {vue.vide && <div className="rig-vide">Aucune alerte à afficher. Ouvrir les réglages de « À traiter » pour élargir.</div>}
         {vue.groupes.map((g) => (
           <div key={g.categorie} className="rig-alerte-groupe">
             <TeteGroupe g={g} geste={geste} arret={true} />
@@ -490,21 +490,21 @@ export function Reglages({ vue, geste }: { vue: ReglagesVue, geste: GesteAccueil
     <div className="rig-reglages">
       {vue.genre === 'alertes' && (
         <>
-          <Intitule className="rig-kicker" style={MARGE_HAUT}>Categories surveillees</Intitule>
+          <Intitule className="rig-kicker" style={MARGE_HAUT}>Catégories surveillées</Intitule>
           <Bascules etiquette="catégories surveillées" choix={vue.categories} nom="categorie" geste={geste} />
-          <Intitule className="rig-kicker" style={MARGE_SECTION}>Alertes surveillees</Intitule>
+          <Intitule className="rig-kicker" style={MARGE_SECTION}>Alertes surveillées</Intitule>
           <Bascules etiquette="alertes surveillées" choix={vue.alertes} nom="surveiller" geste={geste} />
           <Intitule className="rig-kicker" style={MARGE_SECTION}>Ce que la tuile affiche</Intitule>
           {' '}
           <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">A partir de</span>
+            <span className="rig-saisie-champ__libelle">À partir de</span>
             {' '}
             <Liste className="rig-saisie-champ__saisie" valeur={String(vue.niveauMini)}
                    changer={(v) => geste('niveau', v)}>
-              <option value="0">Tout, meme ce qui va bien</option>
-              <option value="1">A surveiller et au-dela</option>
-              <option value="2">A traiter et au-dela</option>
-              <option value="3">Hors delai seulement</option>
+              <option value="0">Tout, même ce qui va bien</option>
+              <option value="1">À surveiller et au-dela</option>
+              <option value="2">À traiter et au-dela</option>
+              <option value="3">Hors délai seulement</option>
             </Liste>
           </label>
           {' '}
@@ -513,7 +513,7 @@ export function Reglages({ vue, geste }: { vue: ReglagesVue, geste: GesteAccueil
             {' '}
             <Liste className="rig-saisie-champ__saisie" valeur={vue.tri} changer={(v) => geste('tri', v)}>
               <option value="gravite">Le plus grave en tete</option>
-              <option value="titre">Par libelle</option>
+              <option value="titre">Par libellé</option>
             </Liste>
           </label>
           {' '}
@@ -528,18 +528,18 @@ export function Reglages({ vue, geste }: { vue: ReglagesVue, geste: GesteAccueil
                   onClick={() => geste('detail')}>
             <span className="rig-bascule__temoin"></span>
             {' '}
-            <span>Afficher le detail sous chaque alerte</span>
+            <span>Afficher le détail sous chaque alerte</span>
           </button>
         </>
       )}
       {vue.genre === 'performance' && (
         <>
-          <Intitule className="rig-kicker" style={MARGE_HAUT}>Mesures affichees</Intitule>
+          <Intitule className="rig-kicker" style={MARGE_HAUT}>Mesures affichées</Intitule>
           <Bascules etiquette="mesures affichées" choix={vue.mesures} nom="mesure" geste={geste} />
         </>
       )}
       {vue.genre === 'aucun' && (
-        <div className="rig-vide">{"\n                    Cette tuile n'a pas de reglage propre.\n                    Pour la retirer de l'accueil, ouvrir les reglages en haut a droite.\n                "}</div>
+        <div className="rig-vide">{"\n                    Cette tuile n'a pas de réglage propre.\n                    Pour la retirer de l'accueil, ouvrir les réglages en haut a droite.\n                "}</div>
       )}
     </div>
   )

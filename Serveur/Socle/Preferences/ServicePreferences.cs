@@ -41,14 +41,14 @@ public static class ServicePreferences
     /// </summary>
     public static string? Refus(IReadOnlyDictionary<string, string>? valeurs)
     {
-        if (valeurs is null) return "Aucune preference envoyee.";
+        if (valeurs is null) return "Aucune préférence envoyée.";
         foreach (var (nom, valeur) in valeurs)
         {
             if (string.IsNullOrWhiteSpace(nom) || nom.Length > LongueurNom)
-                return $"Nom de preference refuse : « {nom} » (1 a {LongueurNom} caracteres).";
-            if (valeur is null) return $"La preference « {nom} » n'a pas de valeur.";
+                return $"Nom de préférence refuse : « {nom} » (1 a {LongueurNom} caractères).";
+            if (valeur is null) return $"La préférence « {nom} » n'a pas de valeur.";
             if (valeur.Length > TailleMaxValeur)
-                return $"La preference « {nom} » pese {valeur.Length} caracteres : au-dela de {TailleMaxValeur}, elle est refusee.";
+                return $"La préférence « {nom} » pèse {valeur.Length} caractères : au-dela de {TailleMaxValeur}, elle est refusée.";
         }
         return null;
     }

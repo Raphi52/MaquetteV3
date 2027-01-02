@@ -1112,7 +1112,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
                     ModifieeLe = @maintenant
                 WHERE Id = @id
                 """, ct, [.. parametres]);
-            if (touchees != 1) throw new InvalidOperationException($"PC {p.Id} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
+            if (touchees != 1) throw new InvalidOperationException($"PC {p.Id} : {touchees} ligne(s) mise(s) à jour au lieu d'une.");
             // ProcedureCollective.Sauve (:2971) : l'etape « Etablissements de la procédure » de PROC_MPC (PROC_MPC.cs:326-327) charge leur liste,
             // que la sauvegarde recompte (ListeEtablissementsPC, :945-951 : ceux qui ont un type d'adresse). Lot 8 du plan-0b5d53ce.
             // fix-ok: cause lue le 03/12/2026 -- un type d'adresse '' est « vide » pour la V2 (DBString : chaine vide = isNull, DBObject.cs:158-166) ;
@@ -1202,7 +1202,7 @@ internal sealed class EcrivainProceduresCollectives : IEcrivainEcran
             var touchees = await geste.EcrireAsync("""
                 UPDATE pcol.Prevention SET DateOuverture = @date, ModifieeLe = @maintenant WHERE Id = @id
                 """, ct, [.. parametres]);
-            if (touchees != 1) throw new InvalidOperationException($"Prévention {p.Id} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
+            if (touchees != 1) throw new InvalidOperationException($"Prévention {p.Id} : {touchees} ligne(s) mise(s) à jour au lieu d'une.");
             // Prevention.Sauve (Prevention.cs:2394-2397) : la premiere instance de la prevention, par date de saisine.
             await geste.EcrireAsync("""
                 UPDATE pcol.Prevention SET

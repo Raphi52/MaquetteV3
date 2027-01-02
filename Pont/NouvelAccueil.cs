@@ -111,8 +111,8 @@ public static class NouvelAccueil
     {
         [MesuresPerf.LibelleTraites]   = "Dossiers traités",
         [MesuresPerf.LibelleHorsDelai] = "Hors délai légal",
-        ["Pieces numerisees"]          = "Pièces numérisées",
-        ["Delai moyen"]                = "Délai moyen"
+        ["Pièces numérisées"]          = "Pièces numérisées",
+        ["Délai moyen"]                = "Délai moyen"
     };
 
     /// <summary>Le nom court d'un type d'alerte du catalogue, ou null s'il n'en a pas.</summary>

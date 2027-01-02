@@ -1,0 +1,13 @@
+src/accueil/Recherche.test.tsx
+src/composants/Palette.test.tsx
+src/ecrans/EcranActes.test.tsx
+src/ecrans/EcranArrivee.test.tsx
+src/ecrans/EcranDemandes.test.tsx
+src/ecrans/EcranDepotsJud.test.tsx
+src/ecrans/EcranDocDemat.test.tsx
+src/ecrans/EcranGedJud.test.tsx
+src/ecrans/EcranRequisitions.test.tsx
+src/ecrans/EcranVerrous.test.tsx
+src/plan/AideClavier.test.tsx
+src/plan/PanneauxVues.test.tsx
+src/textesAccents.test.ts

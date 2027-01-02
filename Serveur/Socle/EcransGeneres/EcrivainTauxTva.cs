@@ -77,7 +77,7 @@ internal sealed class EcrivainTauxTva : IEcrivainEcran
         else if (code.Length > 10) erreurs.Add(new(ColCode, $"Le code de TVA a 10 caractères au plus (Code) : « {code} » en a {code.Length}."));
         else if (await CodeExisteAsync(geste, code, ct)) erreurs.Add(new(ColCode, CodeExiste));
         var libelle = Cellule(geste, ColLibelle)?.Trim() ?? "";
-        if (libelle.Length > 60) erreurs.Add(new(ColLibelle, $"Le libellé d'un taux a 60 caractères au plus (Libelle) : il en a {libelle.Length}."));
+        if (libelle.Length > 60) erreurs.Add(new(ColLibelle, $"Le libellé d'un taux a 60 caractères au plus (Libellé) : il en a {libelle.Length}."));
         double? taux = null;
         if (Cellule(geste, ColTaux)?.Trim() is not { Length: > 0 } saisie) erreurs.Add(new(ColTaux, TauxVide));
         else if (CriteresConsultation.Montant(saisie) is not { } lu || lu < 0)
@@ -121,7 +121,7 @@ internal sealed class EcrivainTauxTva : IEcrivainEcran
         if (Cellule(geste, ColDate) is { } date && CriteresConsultation.Date(date)?.Date != t.Application?.Date)
             erreurs.Add(new(ColDate, $"La date d'application d'un taux existant ne se modifie pas (RIG v2) : elle reste le {FormeLigne.Date(t.Application)}."));
         var libelle = Cellule(geste, ColLibelle)?.Trim() ?? t.Libelle;
-        if (libelle.Length > 60) erreurs.Add(new(ColLibelle, $"Le libellé d'un taux a 60 caractères au plus (Libelle) : il en a {libelle.Length}."));
+        if (libelle.Length > 60) erreurs.Add(new(ColLibelle, $"Le libellé d'un taux a 60 caractères au plus (Libellé) : il en a {libelle.Length}."));
         var compte = Cellule(geste, ColCompte) is { } c ? await CompteAsync(geste, c, ColCompte, erreurs, ct) : new CompteSaisi(t.Compte, false);
         var emol = Cellule(geste, ColCompteEmol) is { } e ? await CompteAsync(geste, e, ColCompteEmol, erreurs, ct) : new CompteSaisi(t.CompteEmol, false);
         if (erreurs.Count > 0) return IssueGeste.Refuser(erreurs.ToArray());

@@ -204,9 +204,9 @@ public sealed class ServiceDroits(ServiceIdentite identites, CatalogueGreffes ca
         {
             var instant = DateTime.UtcNow;
             journal.LogError(EvenementPanne, e,
-                "Verification de droit en panne, fonction refusee : compte {Compte}, fonction {Fonction}, a {Instant:O} (UTC) : {Cause}",
+                "Vérification de droit en panne, fonction refusée : compte {Compte}, fonction {Fonction}, a {Instant:O} (UTC) : {Cause}",
                 compte, fonction, instant, e.Message);
-            return new VerificationDroit(fonction, false, OriginesDroit.Panne, $"verification en panne a {instant:O}");
+            return new VerificationDroit(fonction, false, OriginesDroit.Panne, $"vérification en panne a {instant:O}");
         }
     }
 
