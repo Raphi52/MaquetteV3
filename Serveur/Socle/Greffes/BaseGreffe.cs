@@ -99,7 +99,7 @@ public static partial class BaseGreffe
             await using var r = await cmd.ExecuteReaderAsync(ct);
             if (!await r.ReadAsync(ct))
                 throw new InvalidOperationException(
-                    $"La base V2 {baseV2} n'est pas sur cette instance : la base V3 se créé A COTE d'elle, et nulle part ailleurs (SOC-008 CA01).");
+                    $"La base V2 {baseV2} n'est pas sur cette instance : la base V3 se crée À CÔTÉ d'elle, et nulle part ailleurs (SOC-008 CA01).");
             collation = r.GetString(0);
             recuperation = r.GetString(1);
         }

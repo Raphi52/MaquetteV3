@@ -168,7 +168,7 @@ public sealed record InstanceClotureJarvitel(int Id, string Role, string NumPc, 
 public sealed record ParametresPcsCloture(
     [Description("les identifiants des PC (« id » de cloture-lire)")] int[] Pcs,
     [Description("vrai = le bouton FACTURATION de l'écran")] bool Facturer = false,
-    [Description("les bornés de la grille où les PC ont été lues (celles passées à cloture-lire)")] DateOnly? Du = null,
+    [Description("les bornes de la grille où les PC ont été lues (celles passées à cloture-lire)")] DateOnly? Du = null,
     [Description("voir « du »")] DateOnly? Au = null);
 
 /// <summary>Une ligne de la grille d'enrôlement : l'audience d'un liquidateur.</summary>
@@ -185,7 +185,7 @@ public sealed record ParametresEnrolerCloture(
     [Description("une audience par liquidateur des PC choisies : [{\"liquidateur\":\"…\", \"dateAudience\":\"AAAA-MM-JJ\", \"heureAudience\":\"HH:MM\", …}]")]
     AudienceLiquidateurJarvitel[] Audiences,
     [Description("vrai = le bouton FACTURATION de l'écran")] bool Facturer = false,
-    [Description("les bornés de la grille où les PC ont été lues")] DateOnly? Du = null,
+    [Description("les bornes de la grille où les PC ont été lues")] DateOnly? Du = null,
     [Description("voir « du »")] DateOnly? Au = null);
 
 public sealed record ParametresConvoquerCloture(

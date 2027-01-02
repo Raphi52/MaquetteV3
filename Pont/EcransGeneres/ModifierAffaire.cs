@@ -438,7 +438,7 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "Département de naissance", Champ.Requis("Pays de naissance"), Champ.Requis("Lieu de naissance"), "Nationalité", Champ.Zone("Adresse")),
                 Marche("Modalités de contrôle", "Les champs changent selon le type de déclaration du dossier : le placement collectif en ajoute sept.", true,
                     Champ.Tableau("Modalités selon la déclaration")),
-                Marche("Acte déposé", "Visualisé l'acte déposé, et les données brutes renvoyées par le service de déclaration.", false,
+                Marche("Acte déposé", "Visualise l'acte déposé, et les données brutes renvoyées par le service de déclaration.", false,
                     "Acte déposé", Champ.Tableau("Données de déclaration")),
             ],
             Lignes =
