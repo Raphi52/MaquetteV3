@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="VerrousRefaire.cs" />
   </ItemGroup>
 
   <ItemGroup>
