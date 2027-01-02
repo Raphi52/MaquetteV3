@@ -45,10 +45,10 @@ public static class ServicePreferences
         foreach (var (nom, valeur) in valeurs)
         {
             if (string.IsNullOrWhiteSpace(nom) || nom.Length > LongueurNom)
-                return $"Nom de préférence refuse : « {nom} » (1 a {LongueurNom} caractères).";
+                return $"Nom de préférence refusé : « {nom} » (1 à {LongueurNom} caractères).";
             if (valeur is null) return $"La préférence « {nom} » n'a pas de valeur.";
             if (valeur.Length > TailleMaxValeur)
-                return $"La préférence « {nom} » pèse {valeur.Length} caractères : au-dela de {TailleMaxValeur}, elle est refusée.";
+                return $"La préférence « {nom} » pèse {valeur.Length} caractères : au-delà de {TailleMaxValeur}, elle est refusée.";
         }
         return null;
     }

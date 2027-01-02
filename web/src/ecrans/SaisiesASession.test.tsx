@@ -178,10 +178,10 @@ describe('Traitement en lot', () => {
           else base.set(cle, { ecran: String(ecran), contexte: String(contexte), contenu: String(contenu), le: '2026-12-22T14:05:00' })
         },
       })
-      const onglets = (actif: boolean) => [{ code: 'PROC_TACHES_LOT', libelle: 'Taches en lot', actif, detache: false, glisse: false, verbe: null }]
+      const onglets = (actif: boolean) => [{ code: 'PROC_TACHES_LOT', libelle: 'Tâches en lot', actif, detache: false, glisse: false, verbe: null }]
       const page = (session: string | null) => <Application geste={() => undefined} plan={() => Promise.resolve(null)} saisies
         vue={vueApplication({ barre: true, onglets: onglets(session !== null), proc: session === null ? null
-          : proc({ code: 'PROC_TACHES_LOT', libelle: 'Taches en lot', ecran: { ...proc().ecran, lot: { session, version: 0 } } }) })} />
+          : proc({ code: 'PROC_TACHES_LOT', libelle: 'Tâches en lot', ecran: { ...proc().ecran, lot: { session, version: 0 } } }) })} />
       const r = render(page(null))
       return { pont, ...r, montrer: (session: string | null) => r.rerender(page(session)) }
     }

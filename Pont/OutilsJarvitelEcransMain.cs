@@ -455,8 +455,8 @@ public static class OutilsJarvitelEcransMain
                 if (c.Kbis > 0 && !articles.KBisPossible)
                     throw new ArgumentException($"{ligne.Designation} ({ligne.Gestion}) : KBIS interdit : cette ligne n'est pas inscrite au registre.");
                 if (c.CertifNonFaillite > 0 && !articles.CnfPossible)
-                    throw new ArgumentException($"{ligne.Designation} ({ligne.Gestion}) : Certificat de non faillite bloque : procédure collective en "
-                                                + "cours ou dossier radie.");
+                    throw new ArgumentException($"{ligne.Designation} ({ligne.Gestion}) : Certificat de non faillite bloqué : procédure collective en "
+                                                + "cours ou dossier radié.");
                 var dateCnf = c.DateCertifNonFaillite ?? aujourdhui;
                 var dateRsac = c.DateCertifNonRsac ?? aujourdhui;
                 foreach (var (champ, valeur) in new (string, string)[]

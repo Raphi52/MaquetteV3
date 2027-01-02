@@ -292,7 +292,7 @@ describe('EcranActualites', () => {
       expect([...container.querySelectorAll('tbody tr')].every((tr) => tr.className.includes('rig-lm-cochee'))).toBe(true)
       fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
       await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
-      expect(ecrire.mock.calls[0]![0]).toContain('Type\tTitre\tMessage\tSignature\tPublie\tRetire\r\nFraude\tActu 0')
+      expect(ecrire.mock.calls[0]![0]).toContain('Type\tTitre\tMessage\tSignature\tPublié\tRetiré\r\nFraude\tActu 0')
       expect(screen.getByRole('button', { name: 'Exporter' })).toBeTruthy()
 
       fireEvent.click(screen.getByRole('button', { name: 'Retirer la sélection' }))

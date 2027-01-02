@@ -24,7 +24,7 @@ export function PourLeDossier({ dossier }: ProprietesPourLeDossier) {
     <Bloc titre="Pour le dossier" teinte="bleu">
       <div className="rig-bloc__champs">
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">N de dossier</span>
+          <span className="rig-saisie-champ__libelle">N° de dossier</span>
           <input className="rig-saisie-champ__saisie" value={dossier.numero} readOnly />
         </label>
         {/* Une affaire purement judiciaire n'a pas de SIREN : pas de champ vide. */}

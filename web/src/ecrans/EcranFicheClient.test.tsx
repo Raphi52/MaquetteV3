@@ -54,13 +54,13 @@ describe('EcranFicheClient', () => {
     expect([...container.querySelectorAll('.rig-lm-carte__valeur')].map((v) => v.textContent))
       .toEqual(['812,40 €', '1\u00a0007,25 € 2 mouvement(s)', '194,85 € 1 mouvement(s)'])
     expect(container.querySelector('.rig-lm-pied')!.textContent)
-      .toBe('3 mouvements affichesDébit 1\u00a0007,25 €Credit 194,85 €Solde 812,40 €')
+      .toBe('3 mouvements affichésDébit 1\u00a0007,25 €Crédit 194,85 €Solde 812,40 €')
   })
 
   it('changer de client change la fiche ; la puce Contacts liste ses contacts', async () => {
     const { container } = await ouvrir()
     fireEvent.change(screen.getByLabelText('Choisir un client'), { target: { value: 'DUPONT' } })
-    expect(valeur('État du compte')).toBe('Bloque')
+    expect(valeur('État du compte')).toBe('Bloqué')
     expect(valeur('Montant de provision')).toBe('0,00')
     expect(screen.getByText('Pas de relevé de facture').className).toBe('rig-etat rig-etat--attente')
     expect(synthese(container)).toBe('1 mouvement · solde actuel 145,00 €')
@@ -105,10 +105,10 @@ describe('EcranFicheClient', () => {
   it('en base, le premier client est choisi, sa fiche lue par son numéro ; changer de client relit la fiche', async () => {
     const liste: VueClients = { mode: 'serveur', message: null, total: 2, clients: [
       { id: 7, compte: 'C7', abrege: 'CLA', nom: 'CLA SARL', groupe: 'Avocats', statut: 'Actif', type: 'En compte' },
-      { id: 8, compte: 'C8', abrege: 'CLB', nom: 'CLB SAS', groupe: 'Avocats', statut: 'Bloque', type: 'En compte' }] }
+      { id: 8, compte: 'C8', abrege: 'CLB', nom: 'CLB SAS', groupe: 'Avocats', statut: 'Bloqué', type: 'En compte' }] }
     const fiche = (id: unknown): VueFicheClient => {
       const vue = ficheServeur(id === 7 ? 'CLA SARL' : 'CLB SAS')
-      if (id === 8 && vue.fiche) Object.assign(vue.fiche, { abrege: 'CLB', compte: 'C8', etatCompte: 'Bloque' })
+      if (id === 8 && vue.fiche) Object.assign(vue.fiche, { abrege: 'CLB', compte: 'C8', etatCompte: 'Bloqué' })
       return vue
     }
     const { pont } = await ouvrir(liste, fiche)
@@ -116,7 +116,7 @@ describe('EcranFicheClient', () => {
     expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Fiche', 7)
     expect(screen.queryByText(/LEROY/)).toBeNull()
     fireEvent.change(screen.getByLabelText('Choisir un client'), { target: { value: '8' } })
-    await vi.waitFor(() => expect(valeur('État du compte')).toBe('Bloque'))
+    await vi.waitFor(() => expect(valeur('État du compte')).toBe('Bloqué'))
     expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Fiche', 8)
   })
 
@@ -148,7 +148,7 @@ describe('EcranFicheClient', () => {
     expect(valider().disabled).toBe(true)
     // « À saisir / À lire » (conv-2576) : les champs que RIG v2 laisse modifier d'un cote, les valeurs lues de l'autre, section par section.
     expect(libellesZone('Entreprise', 'à saisir')).toEqual(['Raison sociale', 'Prénom', 'E-mail du client'])
-    expect(libellesZone('Entreprise', 'à lire')).toEqual(['N de compte', 'Siren', 'Adresse', 'Abrégé', 'Type de compte', 'État du compte',
+    expect(libellesZone('Entreprise', 'à lire')).toEqual(['N° de compte', 'Siren', 'Adresse', 'Abrégé', 'Type de compte', 'État du compte',
       'Groupe client', 'Date de naissance', 'N PC ou prévention'])
     expect([libellesZone('Telephones', 'à saisir'), libellesZone('Telephones', 'à lire')]).toEqual([['Principal', 'Portable'], null])
     expect([libellesZone('Paramétrage', 'à saisir'), libellesZone('Paramétrage', 'à lire')]).toEqual([null, ['Mode de paiement', 'Montant de provision']])
@@ -271,7 +271,7 @@ describe('EcranFicheClient', () => {
     // « À saisir / À lire » (conv-2576) : rien a remplir, chaque valeur dans une tuile, aucun champ bloque.
     expect(document.querySelector('.rig-eg-zone--saisir')).toBeNull()
     expect(libellesZone('Telephones', 'à lire')).toEqual(['Principal', 'Portable'])
-    expect(libellesZone('Entreprise', 'à lire')).toEqual(['Raison sociale', 'N de compte', 'Siren', 'Adresse', 'Abrégé', 'Type de compte',
+    expect(libellesZone('Entreprise', 'à lire')).toEqual(['Raison sociale', 'N° de compte', 'Siren', 'Adresse', 'Abrégé', 'Type de compte',
       'État du compte', 'Groupe client', 'Date de naissance', 'N PC ou prévention', 'E-mail du client'])
     expect(screen.queryByRole('button', { name: 'Valider la fiche' })).toBeNull()
   })
@@ -295,12 +295,12 @@ async function copierLaSelection(): Promise<string> {
 }
 
 describe('EcranFicheClient — sélection multiple et filtre des contacts', () => {
-  it('Compte : « Tout cocher » sur les mouvements affiches, Copier ; la carte Débits resserre la sélection', async () => {
+  it('Compte : « Tout cocher » sur les mouvements affichés, Copier ; la carte Débits resserre la sélection', async () => {
     const { container } = await ouvrir()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
     expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(3)
     expect((await copierLaSelection()).split('\r\n')).toEqual([
-      'Date\tMouvement\tDébit\tCredit\tSolde',
+      'Date\tMouvement\tDébit\tCrédit\tSolde',
       '04/07/2026\tFacture FA-44120\t194,85\t\t194,85',
       '28/07/2026\tEncaissement CH-4471\t\t194,85\t0,00',
       '19/08/2026\tFacture FA-45120\t812,40\t\t812,40',
@@ -327,7 +327,7 @@ describe('EcranFicheClient — sélection multiple et filtre des contacts', () =
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
     expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(2)
     expect((await copierLaSelection()).split('\r\n')).toEqual([
-      'Contact\tRole\tTéléphone\tE-mail\tPrincipal',
+      'Contact\tRôle\tTéléphone\tE-mail\tPrincipal',
       'Antoine LEROY\tMandataire\t03 26 40 11 22\ta.leroy@exemple.fr\toui',
       'Sarah HUET\tAssistante\t03 26 40 11 25\ts.huet@exemple.fr\t',
     ])

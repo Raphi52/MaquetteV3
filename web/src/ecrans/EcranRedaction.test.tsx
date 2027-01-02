@@ -52,7 +52,7 @@ describe('EcranRedaction', () => {
     expect(valeur('Type de décision')).toBe('Jugement d\'ouverture')
     expect(valeur('Mise en délibéré le')).toBe('20/02/2026 14:00 - Chambre 2')
     // Une date absente s'affiche « — » ; avant dire droit, contradictoire, execution provisoire : le libelle de leur liste.
-    expect(valeur('Prononce le')).toBe('—')
+    expect(valeur('Prononcé le')).toBe('—')
     expect([valeur('Avant dire droit'), valeur('Contradictoire'), valeur('Exécution provisoire')]).toEqual(['Non', 'Oui', 'Oui'])
     expect([...container.querySelectorAll('.rig-etat')].map((e) => `${e.textContent}:${e.className}`)).toEqual([
       'Débats publics:rig-etat rig-etat--ok', 'Décision publique:rig-etat rig-etat--ok', 'Mesure d\'instruction:rig-etat rig-etat--ok',
@@ -79,23 +79,23 @@ describe('EcranRedaction', () => {
     const appels = () => container.querySelectorAll('.rig-criteres .rig-bascule').length
     fireEvent.change(champ, { target: { value: 'martin' } })
     expect([appels(), screen.queryByText('Aucune décision ne contient « martin ».') !== null]).toEqual([0, true])
-    fireEvent.click(screen.getByRole('button', { name: 'Prononce' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Prononcé' }))
     expect(appels()).toBe(1)
     fireEvent.keyDown(champ, { key: 'Enter' })
-    expect(valeur('Prononce le')).toBe('20/09/2026')
+    expect(valeur('Prononcé le')).toBe('20/09/2026')
   })
 
   it('l\'onglet Prononce liste les décisions prononcées ; une décision sans mesure le dit', async () => {
     installerFauxPont({ 'EcranRedaction.Decisions': () => vue() })
     const { container } = render(<EcranRedaction />)
     await screen.findByText('Expertise n°26EXP00114')
-    fireEvent.click(screen.getByRole('button', { name: 'Prononce' }))
-    expect(screen.getByRole('button', { name: 'Prononce' }).className).toBe('rig-onglet rig-onglet--actif')
+    fireEvent.click(screen.getByRole('button', { name: 'Prononcé' }))
+    expect(screen.getByRole('button', { name: 'Prononcé' }).className).toBe('rig-onglet rig-onglet--actif')
     expect(screen.queryByRole('button', { name: '2026J00121 — AMITEL SAS - ouverture' })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: '2025J00088 — MARTIN EURL - clôture' }))
     expect(compte(container)).toBe('Décision judiciaire liée à 0 documents')
-    expect(valeur('Prononce le')).toBe('20/09/2026')
+    expect(valeur('Prononcé le')).toBe('20/09/2026')
     expect(screen.getByText('Aucune mesure liée à cette décision.')).toBeTruthy()
   })
 })
@@ -111,7 +111,7 @@ describe('EcranRedaction : « À saisir / À lire »', () => {
       'EcranRedaction.Valider': () => ({ fait: false, message: 'Refus du banc.', sansEcrivain: false, ids: [] }) })
     render(<EcranRedaction />)
     const lues = ['Type de décision', 'Sens général', 'Ressort', 'Exécution provisoire', 'Avant dire droit', 'Contradictoire', 'Date', 'Date prévue',
-      'Mise en délibéré le', 'Prononce le']
+      'Mise en délibéré le', 'Prononcé le']
     fireEvent.click(await screen.findByRole('button', { name: 'Modifier la décision' }))
     expect(libellesZone('Décision judiciaire', 'à lire')).toEqual(lues)
     expect(libellesZone('Décision judiciaire', 'à saisir')).toEqual(['Sens général', 'Ressort', 'Date', 'Date prévue', 'Débats publics', 'Décision publique'])

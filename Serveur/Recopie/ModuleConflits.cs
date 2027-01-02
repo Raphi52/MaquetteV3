@@ -208,7 +208,7 @@ internal sealed class ModuleConflits : IModuleServeur
         var moi = await droits.AppelantAsync(http, commune, ct);
         var droit = moi is null ? null : await droits.VerifierAsync(http, commune, moi, RoutesConflits.FonctionSuivi, ct);
         if (droit is { Autorise: true }) return null;
-        return Results.Json(new { motif = $"Refuse : le compte {moi?.CompteWindows ?? http.User.Identity?.Name} n'a pas la fonction {RoutesConflits.FonctionSuivi} " +
+        return Results.Json(new { motif = $"Refusé : le compte {moi?.CompteWindows ?? http.User.Identity?.Name} n'a pas la fonction {RoutesConflits.FonctionSuivi} " +
                                           $"(suivre les fiches modifiees des deux cotes) dans le greffe {greffe}." },
                             statusCode: StatusCodes.Status403Forbidden);
     }

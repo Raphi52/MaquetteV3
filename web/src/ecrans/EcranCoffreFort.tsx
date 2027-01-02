@@ -315,7 +315,7 @@ export function EcranCoffreFort() {
         {enBase && aTransmettre && dues?.mode === 'serveur' && (
           <p className="rig-eg-note" role="note">
             {dues.du === null ? 'Aucune transmission encore : choisissez la date « Du » pour voir les documents à transmettre.'
-              : `Documents du ${jour(dues.du)} au ${jour(dues.au)}${dues.total > dues.depots.length ? ` : ${dues.depots.length} affiches sur ${dues.total}, resserrez la période` : ''}.`}
+              : `Documents du ${jour(dues.du)} au ${jour(dues.au)}${dues.total > dues.depots.length ? ` : ${dues.depots.length} affichés sur ${dues.total}, resserrez la période` : ''}.`}
           </p>
         )}
         {annonce !== null && <p className="rig-eg-note" role="status">{annonce}</p>}
@@ -418,7 +418,7 @@ export function EcranCoffreFort() {
         )}
 
         <PiedListe aide="Clic sur un dépôt pour voir son historique.">
-          <span><b>{trouves.length}</b>{trouves.length > 1 ? ' dépôts affiches' : ' dépôt affiche'}</span>
+          <span><b>{trouves.length}</b>{trouves.length > 1 ? ' dépôts affichés' : ' dépôt affiché'}</span>
           <span>En erreur <b>{enErreur}</b></span>
         </PiedListe>
       </ListeModerne>

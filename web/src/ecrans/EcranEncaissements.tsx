@@ -360,11 +360,11 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
                 <input className="rig-saisie-champ__saisie" value={banque} onChange={(e) => saisir('banque', e.target.value, depart.banque)} />
               </label>
               <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">N de titre</span>
+                <span className="rig-saisie-champ__libelle">N° de titre</span>
                 <input className="rig-saisie-champ__saisie" value={numTitre} onChange={(e) => saisir('numTitre', e.target.value, depart.numTitre)} />
               </label>
               <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                <span className="rig-saisie-champ__libelle">Montant encaisse</span>
+                <span className="rig-saisie-champ__libelle">Montant encaissé</span>
                 <input className="rig-saisie-champ__saisie" inputMode="decimal" aria-invalid={montant === null} disabled={envoi}
                        value={montantTexte} onChange={(e) => saisir('montant', e.target.value, depart.montant)} />
               </label>
@@ -410,7 +410,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
 
       <ListeModerne etiquette="Ventilations">
         <EnteteListe titre="Ventilations"
-                     synthese={<>{choisies.size}{` choisie(s) sur ${lignes.length} · `}<b>{euro(ventile)}</b>{' ventile(s) sur '}<b>{euro(montant)}</b>
+                     synthese={<>{choisies.size}{` choisie(s) sur ${lignes.length} · `}<b>{euro(ventile)}</b>{' ventilé(s) sur '}<b>{euro(montant)}</b>
                        {' · '}{nonVentile === null ? 'Montant à corriger' : nonVentile === 0 ? 'solde nul' : <><b>{euro(nonVentile)}</b>{' à ventiler'}</>}</>}
                      filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller à une ventilation…',
                                valider: () => { if (affichees.length === 1) basculer(affichees[0]!.identifiant) } }} />
@@ -498,7 +498,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
             {choisies.size === 0
               ? 'Choisissez les affaires à solder'
               : nonVentile === 0
-                ? 'Encaissement entièrement ventile'
+                ? 'Encaissement entièrement ventilé'
                 : 'Ventilation incomplète'}
           </span>
         </div>
@@ -506,7 +506,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
         <PiedListe aide="Clic sur une ligne pour la ventiler ou la retirer.">
           <span><b>{affichees.length}</b>{affichees.length > 1 ? ' ventilations affichées' : ' ventilation affichée'}</span>
           <span>Ventilé <b>{euro(ventile)}</b></span>
-          <span>Encaisse <b>{euro(montant)}</b></span>
+          <span>Encaissé <b>{euro(montant)}</b></span>
           <span>À ventiler <b>{euro(nonVentile)}</b></span>
         </PiedListe>
       </ListeModerne>

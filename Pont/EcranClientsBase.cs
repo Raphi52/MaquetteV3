@@ -32,7 +32,7 @@ public static class EcranClients
         => EcranFicheClient.EnregistrerAsync(serveur, greffe, null, saisie);
 
     /// <summary>Le statut de RIG v2 (CLIEN_STATUT A, B, S : OPE_CRITERES.cs:53-63) au libelle des criteres de l'ecran.</summary>
-    internal static string Statut(string code) => code switch { "A" => "Actif", "B" => "Bloque", "S" => "En sommeil", _ => code };
+    internal static string Statut(string code) => code switch { "A" => "Actif", "B" => "Bloqué", "S" => "En sommeil", _ => code };
 
     /// <summary>Le type de RIG v2 (DgvRow.GetTypeClient) au libelle des vues de l'ecran (« Prevention » sans accent, comme ses criteres).</summary>
     internal static string Type(string type) => type == "Prévention" ? "Prevention" : type;

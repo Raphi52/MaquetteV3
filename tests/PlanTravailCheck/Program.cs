@@ -918,7 +918,7 @@ internal static partial class Programme
             "chaque message dit qui (« C. BENIER », « CB »), quand (« 11:00 », « hier 12:00 ») et, pour une valeur, avant et apres");
 
         // --- 3. Une piece de l'arbre : la saisie guidee va sur SON etape.
-        var statuts = Ligne(d!.Arbre, "Statuts signes");
+        var statuts = Ligne(d!.Arbre, "Statuts signés");
         Exiger(statuts is not null, "la piece « Statuts signes » est dans l'arbre rendu");
         Agir("arbreActiver", statuts!.Id);
         vue = plan.Vue();
@@ -939,7 +939,7 @@ internal static partial class Programme
                && d.Etapes.Controle[1] is { Obligatoire: true, Valeur: "À contrôler", Manque: false,
                                             Refus: "a passer a « Conforme » pour valider le dossier" },
             "le pied porte les champs du controle : la mention et l'etat du dossier, refuse tant qu'il n'est pas « Conforme »");
-        Exiger(d.Apercu?.Apercu is { Libelle: "Statuts signes" } && d.Apercu.Apercu.Feuilles.Length > 0,
+        Exiger(d.Apercu?.Apercu is { Libelle: "Statuts signés" } && d.Apercu.Apercu.Feuilles.Length > 0,
             "la piece s'affiche, page par page");
         // Proposition 3 « Colonne de numeros » (/draft du 03/12/2026) : le DOCUMENT au centre,
         // souple ; les donnees a sa DROITE, a leur largeur (420 px au depart).
@@ -1091,7 +1091,7 @@ internal static partial class Programme
 
         // --- 7. Fiches multiples : ajouter un etablissement.
         Agir("ouvrirNumero", "004176");
-        Agir("arbreActiver", Ligne(plan.Vue().Dossier!.Arbre, "Statuts signes")!.Id);
+        Agir("arbreActiver", Ligne(plan.Vue().Dossier!.Arbre, "Statuts signés")!.Id);
         Agir("allerEtape", 3);
         Agir("ajouterFiche", "SIEGE");
         var fiches = plan.Vue().Dossier!.Etapes!.Pages[3].Fiches;
@@ -1923,15 +1923,15 @@ internal static partial class Programme
             DossierVue D() => s.Vue().Dossier!;
 
             Faire("ouvrirNumero", "004176");
-            Faire("historiqueOuvrir", D().Historique.Single(p => p.Libelle == "Statuts signes").Id);
-            Exiger(D() is { Etapes.Oeil: false, BoutonDocument: false, Apercu.Apercu.Libelle: "Statuts signes" },
+            Faire("historiqueOuvrir", D().Historique.Single(p => p.Libelle == "Statuts signés").Id);
+            Exiger(D() is { Etapes.Oeil: false, BoutonDocument: false, Apercu.Apercu.Libelle: "Statuts signés" },
                 "precondition : les statuts a droite, les etapes au milieu ; rien a reafficher, ni oeil ni « Document »");
 
             Faire("fermerApercu");
             Exiger(D() is { Apercu: null, Etapes.Oeil: true, BoutonDocument: true },
                 "la croix ferme la colonne du document : l'oeil des etapes et « Document » proposent de la rouvrir");
             Faire("afficherDocument");
-            Exiger(D() is { Apercu.Apercu.Libelle: "Statuts signes", Etapes.Oeil: false, BoutonDocument: false },
+            Exiger(D() is { Apercu.Apercu.Libelle: "Statuts signés", Etapes.Oeil: false, BoutonDocument: false },
                 "l'oeil rouvre la colonne SUR la piece fermee (Statuts signes), pas vide");
 
             // Jumeau : la piece fermee reste a SON affaire. Sans Kbis, 2026J00087 n'a rien a montrer :

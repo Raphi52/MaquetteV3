@@ -463,7 +463,7 @@ export function EcranControleVidiged() {
         )}
 
         <PiedListe>
-          <span><b>{visibles.length}</b>{visibles.length > 1 ? ' contrôles affiches' : ' contrôle affiche'}</span>
+          <span><b>{visibles.length}</b>{visibles.length > 1 ? ' contrôles affichés' : ' contrôle affiché'}</span>
           <span>Sans CD <b>{visibles.filter((l) => l.cd === '').length}</b></span>
           <span>En cours <b>{lus?.enCours.length ?? 0}</b></span>
         </PiedListe>

@@ -91,7 +91,7 @@ public sealed class ServiceDroits(ServiceIdentite identites, CatalogueGreffes ca
     /// de comptes, elle ne peut pas dire autre chose que la regle appliquee.
     /// </summary>
     public static string QuiPeutModifierLeGreffe
-        => "administrateur d'Amitel ou l'un des comptes nommes par la V2 : "
+        => "administrateur d'Amitel ou l'un des comptes nommés par la V2 : "
            + string.Join(", ", ComptesModifiantLeGreffeV2.Order(StringComparer.OrdinalIgnoreCase));
 
     /// <summary>

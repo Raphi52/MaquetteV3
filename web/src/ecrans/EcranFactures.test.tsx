@@ -49,7 +49,7 @@ describe('EcranFactures', () => {
     const { container, rerender } = render(vue('porcelaine', 'theme'))
     await screen.findByDisplayValue('2026-09-09')
     fireEvent.click(screen.getAllByRole('button', { name: 'Déplier la ligne' })[0]!)
-    const montant = screen.getByLabelText('Montant encaisse')
+    const montant = screen.getByLabelText('Montant encaissé')
     fireEvent.change(montant, { target: { value: '150.25' } })
     const lectures = pont.appels.mock.calls.length
     const liste = container.querySelector('.rig-proc__corps > .rig-lm.rig-panneau--groupe')!
@@ -84,7 +84,7 @@ describe('EcranFactures', () => {
     await screen.findByDisplayValue('2026-09-09')
     fireEvent.click(screen.getByRole('checkbox', { name: "Cocher l'article IMM01" }))
     fireEvent.click(screen.getAllByRole('button', { name: 'Déplier la ligne' })[0]!)
-    const montant = screen.getByLabelText('Montant encaisse')
+    const montant = screen.getByLabelText('Montant encaissé')
     // WebView en arrière-plan : la saisie arrive sans événement focusin.
     fireEvent.change(montant, { target: { value: '150.25' } })
     act(() => montrer(false))
@@ -94,7 +94,7 @@ describe('EcranFactures', () => {
     for (const etape of ['détachement', 'rattachement', 'réouverture']) {
       vue.rouvrir()
       await screen.findByDisplayValue('2026-09-09')
-      const champ = screen.getByLabelText<HTMLInputElement>('Montant encaisse')
+      const champ = screen.getByLabelText<HTMLInputElement>('Montant encaissé')
       expect(champ.value, etape).toBe('150.25')
       expect(document.activeElement, etape).toBe(champ)
       await waitFor(() => expect(vue.conteneur().querySelector('.rig-lm-cochee .rig-lm-identite__objet')?.textContent).toBe('IMM01'))
@@ -118,10 +118,10 @@ describe('EcranFactures', () => {
     const cases = () => screen.getAllByRole('checkbox', { name: "Cocher l'article A" })
     await screen.findByText('Articles de la facture F1')
     fireEvent.click(cases()[1]!)
-    fireEvent.change(screen.getByLabelText('Montant encaisse'), { target: { value: '150.25' } })
+    fireEvent.change(screen.getByLabelText('Montant encaissé'), { target: { value: '150.25' } })
     rouvrir()
     await screen.findByText('Articles de la facture F1')
-    expect(screen.getByLabelText<HTMLInputElement>('Montant encaisse').value).toBe('150.25')
+    expect(screen.getByLabelText<HTMLInputElement>('Montant encaissé').value).toBe('150.25')
     expect(cases().map(c => c.getAttribute('aria-checked'))).toEqual(['false', 'true'])
   })
 
@@ -160,8 +160,8 @@ describe('EcranFactures', () => {
     const ligne = screen.getByText('IMM01').closest('tr')!
     fireEvent.click(ligne)
     expect(ligne.className).toBe('rig-table__ligne--inerte')
-    expect(ligne.textContent).toContain('Retire')
-    expect(compte(container)).toBe('5 articles · 1 retire · total TTC 263,78 € · reste à encaisser 63,78 €')
+    expect(ligne.textContent).toContain('Retiré')
+    expect(compte(container)).toBe('5 articles · 1 retiré · total TTC 263,78 € · reste à encaisser 63,78 €')
     fireEvent.click(ligne)
     expect(ligne.hasAttribute('class')).toBe(false)
     expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste à encaisser 258,63 €')
@@ -176,7 +176,7 @@ describe('EcranFactures', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Actions de l\'article IMM01' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Retirer du total' }))
     expect(ligne.className).toBe('rig-table__ligne--inerte rig-lm-ouverte')
-    expect(compte(container)).toBe('5 articles · 1 retire · total TTC 263,78 € · reste à encaisser 63,78 €')
+    expect(compte(container)).toBe('5 articles · 1 retiré · total TTC 263,78 € · reste à encaisser 63,78 €')
     // Le bouton de la ligne depliee fait le meme geste, dans l'autre sens.
     fireEvent.click(screen.getByRole('button', { name: 'Remettre dans le total' }))
     expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste à encaisser 258,63 €')
@@ -189,7 +189,7 @@ describe('EcranFactures', () => {
     // BODACC : IMM01 et MOD02 seulement (105,90 + 108,00).
     fireEvent.click(screen.getByRole('button', { name: 'BODACC 213,90 €', pressed: false }))
     expect(codes(container)).toEqual(['IMM01', 'MOD02'])
-    expect(container.querySelector('.rig-lm-pied')!.textContent).toContain('2 articles affiches')
+    expect(container.querySelector('.rig-lm-pied')!.textContent).toContain('2 articles affichés')
     // Le total ne bouge pas : le filtre montre, il ne retire rien.
     expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste à encaisser 258,63 €')
     fireEvent.click(screen.getByRole('button', { name: 'BODACC 213,90 €', pressed: true }))
@@ -197,7 +197,7 @@ describe('EcranFactures', () => {
 
     // Retires : l'article retire, seul ; la carte « Total TTC » enleve le filtre.
     fireEvent.click(screen.getByText('DIV05').closest('tr')!)
-    fireEvent.click(screen.getByRole('button', { name: 'Retires 14,64 €', pressed: false }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retirés 14,64 €', pressed: false }))
     expect(codes(container)).toEqual(['DIV05'])
     fireEvent.click(screen.getByRole('button', { name: /^Total TTC/ }))
     expect(lignes(container)).toHaveLength(5)
@@ -205,14 +205,14 @@ describe('EcranFactures', () => {
 
   it('une facture couverte est soldée (calcul exact, pas en virgule flottante)', () => {
     const { container } = ouvrir()
-    fireEvent.change(screen.getByLabelText('Montant encaisse'), { target: { value: '458.63' } })
+    fireEvent.change(screen.getByLabelText('Montant encaissé'), { target: { value: '458.63' } })
     expect(solde(container).textContent).toBe('Facture soldée')
     expect(solde(container).className).toBe('rig-etat rig-etat--ok')
   })
 
   it('une saisie illisible garde le dernier montant lisible, comme le @bind d\'un décimal', () => {
     const { container } = ouvrir()
-    fireEvent.change(screen.getByLabelText('Montant encaisse'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Montant encaissé'), { target: { value: '' } })
     expect(compte(container)).toBe('5 articles · total TTC 458,63 € · reste à encaisser 258,63 €')
   })
 
@@ -236,10 +236,10 @@ describe('EcranFactures', () => {
 
   it('« À saisir / À lire » (conv-2576) : le client choisi se saisit, sa fiche se lit ; l\'identifiant de ventilation aussi', () => {
     ouvrir()
-    expect(libellesZone('Informations client', 'à saisir')).toEqual(['Nom du client', 'N de demande'])
+    expect(libellesZone('Informations client', 'à saisir')).toEqual(['Nom du client', 'N° de demande'])
     expect(libellesZone('Informations client', 'à lire')).toEqual(['Abrégé', 'Type de client', 'Adresse'])
     expect(libellesZone('Infos complémentaires', 'à saisir')).toEqual(['Tiers payeur', 'Références client', 'A l\'attention de'])
-    expect(libellesZone('Encaissement', 'à saisir')).toEqual(['Montant encaisse', 'Date d\'encaissement', 'Mode de paiement', 'Banque', 'N de titre', 'Commentaire'])
+    expect(libellesZone('Encaissement', 'à saisir')).toEqual(['Montant encaissé', 'Date d\'encaissement', 'Mode de paiement', 'Banque', 'N° de titre', 'Commentaire'])
     expect(libellesZone('Encaissement', 'à lire')).toEqual(['Identifiant de ventilation'])
   })
 
@@ -324,7 +324,7 @@ function sansFactureNiEncaissement(c: HTMLElement) {
   expect(screen.queryByRole('button', { name: 'Facturer' })).toBeNull()
   expect(screen.queryByRole('button', { name: 'Tarifer' })).toBeNull()
   expect(screen.getByText('Aucune facture ne sera émise.')).toBeTruthy()
-  expect(screen.queryByLabelText('Montant encaisse')).toBeNull()
+  expect(screen.queryByLabelText('Montant encaissé')).toBeNull()
 }
 
 const AmiensBillards = contexteDossier({ numero: '004182', siren: '109 678 235', objet: 'Immatriculation - AMIENS BILLARDS', nom: 'AMIENS BILLARDS' })
@@ -335,15 +335,15 @@ describe('EcranFactures ouvert depuis une affaire', () => {
   it('montre l\'affaire choisie en tete ; sans affaire, l\'écran d\'avant', async () => {
     const avec = ouvrirPour(contexteDossier())
     expect(screen.getByText('Pour le dossier')).toBeTruthy()
-    expect(valeur('N de dossier')).toBe('004176')
+    expect(valeur('N° de dossier')).toBe('004176')
     expect(valeur('Siren')).toBe('812 445 901')
     expect(valeur('Dénomination')).toBe('SCI DU PARC')
-    await waitFor(() => expect(valeur('N de demande')).toBe('004176'))
+    await waitFor(() => expect(valeur('N° de demande')).toBe('004176'))
     avec.unmount()
 
     const sans = ouvrirPour(null)
     expect(screen.queryByText('Pour le dossier')).toBeNull()
-    expect(screen.queryByLabelText('N de dossier')).toBeNull()
+    expect(screen.queryByLabelText('N° de dossier')).toBeNull()
     expect(sans.container.querySelector('.rig-criteres .rig-bloc__titre')!.textContent).toBe('Informations client')
   })
 
@@ -352,7 +352,7 @@ describe('EcranFactures ouvert depuis une affaire', () => {
     expect(lignes(container)).toEqual([
       ['', 'Immatriculation société · IMM01', '1', 'Retenu', '194,85 €', '', ''],
     ])
-    await waitFor(() => expect(valeur('N de demande')).toBe('004182'))
+    await waitFor(() => expect(valeur('N° de demande')).toBe('004182'))
     expect(pont.appels).toHaveBeenCalledWith('EcranFactures.DemandeDe', '004182')
     // Le client de la demande (son abrege, JeuDemo.Demandes) : la societe de l'affaire.
     expect(valeur('Abrégé')).toBe('AMIENS BILL.')
@@ -363,7 +363,7 @@ describe('EcranFactures ouvert depuis une affaire', () => {
     expect(screen.queryByText(/Solde client/)).toBeNull()
     // Rien n'est encaisse sur cette facture : tout reste a encaisser.
     expect(compte(container)).toBe('1 article · total TTC 194,85 € · reste à encaisser 194,85 €')
-    expect(valeur('Montant encaisse')).toBe('')
+    expect(valeur('Montant encaissé')).toBe('')
     expect(solde(container).textContent).toBe('Solde restant 194,85 EUR')
     // Le jumeau de 004151 : une facture qui a un article s'emet, comme depuis l'accueil.
     expect(screen.getByRole('button', { name: 'Facturer' }).className).toBe('rig-onglet rig-onglet--actif')
@@ -384,7 +384,7 @@ describe('EcranFactures ouvert depuis une affaire', () => {
     ]])
     expect(container.textContent).not.toMatch(/DEP03|Dépôt des comptes annuels|Aucun article du tarif/)
     sansFactureNiEncaissement(container)
-    await waitFor(() => expect(valeur('N de demande')).toBe('004151'))
+    await waitFor(() => expect(valeur('N° de demande')).toBe('004151'))
     expect(pont.appels).toHaveBeenCalledWith('EcranFactures.DemandeDe', '004151')
     expect(valeur('Abrégé')).toBe('TRANSNORD')
     expect(valeur('Nom du client')).toBe('TRANSNORD SA')
@@ -399,7 +399,7 @@ describe('EcranFactures ouvert depuis une affaire', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Déplier la ligne' }))
     expect([...container.querySelectorAll('.rig-lm-champ')].map((c) => c.textContent))
       .toEqual(['Prix UHT45,60', 'Taux TVA20,0 %', 'BODACC108,00', 'INPI0,00', 'Autre0,00'])
-    await waitFor(() => expect(valeur('N de demande')).toBe('004176'))
+    await waitFor(() => expect(valeur('N° de demande')).toBe('004176'))
     sansRienDeLaDemo(container)
   })
 
@@ -414,7 +414,7 @@ describe('EcranFactures ouvert depuis une affaire', () => {
       'Rien à facturer : Dépôt de bilan, dépôt gratuit au greffe.',
     ]])
     sansFactureNiEncaissement(container)
-    expect(valeur('N de demande')).toBe('')
+    expect(valeur('N° de demande')).toBe('')
     expect(valeur('Abrégé')).toBe('—')
     expect(valeur('Nom du client')).toBe('')
     sansRienDeLaDemo(container)
@@ -429,7 +429,7 @@ describe('EcranFactures ouvert depuis une affaire', () => {
     ]])
     expect(container.textContent).not.toMatch(/gratuit/)
     sansFactureNiEncaissement(container)
-    await waitFor(() => expect(valeur('N de demande')).toBe('004179'))
+    await waitFor(() => expect(valeur('N° de demande')).toBe('004179'))
     sansRienDeLaDemo(container)
   })
 
@@ -505,7 +505,7 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
     expect(container.textContent).not.toMatch(/194,85|Immatriculation société|exemple|démonstration/)
     expect(screen.queryByRole('note')).toBeNull()
     fireEvent.click(screen.getByText('Second').closest('tr')!)
-    expect(compte(container)).toBe('3 articles · 1 retire · total TTC 175,94 € · reste à encaisser 175,94 €')
+    expect(compte(container)).toBe('3 articles · 1 retiré · total TTC 175,94 € · reste à encaisser 175,94 €')
     fireEvent.click(screen.getAllByRole('button', { name: 'Déplier la ligne' })[1]!)
     expect([...container.querySelectorAll('.rig-lm-champ')].map((c) => c.textContent))
       .toEqual(['Prix UHT10,00', 'Taux TVA20,0 %', 'BODACC0,00', 'INPI0,00', 'Autre1,10'])
@@ -536,7 +536,7 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
     await waitFor(() => expect(compte(container)).toBe('5 articles · total TTC 13,39 € · reste à encaisser 13,39 €'))
     // Retiré, la lettre (1,05 HT) sort du total comme dans la grille de RIG v2 : 10,11 HT + TVA 2,02 = 12,13 (les lignes : 12,14).
     fireEvent.click(screen.getByText('Lettre').closest('tr')!)
-    expect(compte(container)).toBe('5 articles · 1 retire · total TTC 12,13 € · reste à encaisser 12,13 €')
+    expect(compte(container)).toBe('5 articles · 1 retiré · total TTC 12,13 € · reste à encaisser 12,13 €')
   })
 
   // Une facture émise et PAYÉE : RIG v2 l'ouvre sur sa synthèse (PROC_FACTURE.cs:383-386, OPE_ENCAISSEMENT_SYNTHESE.LoadSynthesis :
@@ -559,10 +559,10 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
     })
     const { container } = render(<EcranFactures dossier={AmiensBillards} />)
     await waitFor(() => expect(compte(container)).toBe('4 articles · total TTC 13,39 € · reste à encaisser 0,00 €'))
-    expect(carte(container, 'Encaisse')).toBe('13,39 € sur 13,39 €')
+    expect(carte(container, 'Encaissé')).toBe('13,39 € sur 13,39 €')
     expect(solde(container).textContent).toBe('Facture soldée')
     // Le champ « Montant encaisse » reste celui d'un NOUVEL encaissement : vide, il n'efface pas ce qui est déjà ventilé.
-    expect(valeur('Montant encaisse')).toBe('')
+    expect(valeur('Montant encaissé')).toBe('')
   })
 
   // Le jumeau : un règlement PARTIEL, et une autre facture du même client sur l'affaire (la synthèse de RIG v2 la compte au débit,
@@ -583,9 +583,9 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
     const { container } = render(<EcranFactures dossier={AmiensBillards} />)
     await waitFor(() => expect(compte(container)).toBe('4 articles · total TTC 13,39 € · reste à encaisser 15,89 €'))
     expect(solde(container).textContent).toBe('Solde restant 15,89 EUR')
-    fireEvent.change(screen.getByLabelText('Montant encaisse'), { target: { value: '5.89' } })
+    fireEvent.change(screen.getByLabelText('Montant encaissé'), { target: { value: '5.89' } })
     expect(compte(container)).toBe('4 articles · total TTC 13,39 € · reste à encaisser 10,00 €')
-    expect(carte(container, 'Encaisse')).toBe('13,39 € sur 23,39 €')
+    expect(carte(container, 'Encaissé')).toBe('13,39 € sur 23,39 €')
   })
 
   it('branche : la TVA de la facture s\'arrondit au pair sur le total, comme Facture.Sauve (banc du parcours)', async () => {
@@ -710,8 +710,8 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
     const { container } = render(<EcranFactures />)
     await waitFor(() => expect(compte(container)).toBe('Aucun article'))
     expect(pont.appels).toHaveBeenCalledWith('EcranFactures.DemandeDe', null)
-    expect(lignes(container)).toEqual([['Aucun article enregistre : choisissez le client et les articles ci-dessus.']])
-    expect(valeur('N de demande')).toBe('')
+    expect(lignes(container)).toEqual([['Aucun article enregistré : choisissez le client et les articles ci-dessus.']])
+    expect(valeur('N° de demande')).toBe('')
     expect(valeur('Abrégé')).toBe('—')
     expect(screen.queryByRole('note')).toBeNull()
     sansFactureNiEncaissement(container)
@@ -742,7 +742,7 @@ describe('EcranFactures : demande du dossier lue dans la base', () => {
       expect(screen.queryByRole('button', { name: 'Remettre dans le total' })).toBeNull()
 
       fireEvent.click(screen.getByRole('button', { name: 'Retirer du total' }))
-      expect(compte(container)).toBe('5 articles · 2 retires · total TTC 101,06 € · reste à encaisser 0,00 €')
+      expect(compte(container)).toBe('5 articles · 2 retirés · total TTC 101,06 € · reste à encaisser 0,00 €')
       expect(screen.queryByRole('button', { name: 'Retirer du total' })).toBeNull()
 
       fireEvent.click(screen.getByRole('button', { name: 'Copier' }))

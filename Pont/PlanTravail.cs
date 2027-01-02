@@ -436,7 +436,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         var effets = EffetsRestants();
         if (effets.Length > 0)
             return "Reste à traiter : " + string.Join(", ", effets.Select(e => e.Libelle));
-        return "Terminer la tache et retirer son alerte";
+        return "Terminer la tâche et retirer son alerte";
     }
 
     /// <summary>
@@ -1767,8 +1767,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         string Motif(Pont.EntreeMenu entree, string place)
             => $"Ce que cette entrée doit servir : {entree.Detail}. {place} "
              + $"(code {entree.Code}). L'écran n'est pas encore porté depuis "
-             + "RIG v2 ; aucun écran voisin n'est affiché a sa place, cela "
-             + "donnerait une fausse idee de ce que fait la maquette.";
+             + "RIG v2 ; aucun écran voisin n'est affiché à sa place, cela "
+             + "donnerait une fausse idée de ce que fait la maquette.";
         foreach (var moment in Moments)
             foreach (var sous in moment.Sous)
                 if (sous.Entrees.FirstOrDefault(e => e.Code == code) is { } entree)

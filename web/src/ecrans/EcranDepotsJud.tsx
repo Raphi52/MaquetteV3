@@ -236,7 +236,7 @@ export function EcranDepotsJud({ ouvrirDossier, dossier = null }: ProprietesEcra
                     <span className="rig-saisie-champ__libelle">Évènement survenu</span>
                     <select className="rig-saisie-champ__saisie" value={evenement} onChange={(e) => setSaisie({ ...saisie, evenement: e.target.value })}
                             disabled={ouverte === null}>
-                      {ouverte === null && <option value="">Depliez une instance de la liste</option>}
+                      {ouverte === null && <option value="">Dépliez une instance de la liste</option>}
                       {horsListe && <option value="">Choisissez un évènement</option>}
                       {codes.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.libelle}</option>)}
                     </select>

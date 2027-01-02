@@ -175,7 +175,7 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
                 <th>Émetteur</th>
                 <th>Mode</th>
                 <th>Demande</th>
-                <th>Numerise</th>
+                <th>Numérisé</th>
                 <th>Reçu le</th>
               </tr>
             </thead>
@@ -210,12 +210,12 @@ export function EcranTeletransmission({ ouvrirDossier, dossier = null }: Proprie
         <BarreSelection nombre={coches.length} vider={selection.vider}
                         actions={actionsExportCopie({
                           fichier: 'teletransmissions-selection.csv',
-                          entetes: ['N Flux', 'Émetteur', 'Références', 'Mode', 'Demande', 'Numerise', 'Reçu le'],
+                          entetes: ['N° Flux', 'Émetteur', 'Références', 'Mode', 'Demande', 'Numérisé', 'Reçu le'],
                           lignes: () => coches.map((f) => [f.numero, f.nom, f.references, f.modeLisible, f.numDemande, f.numerise ? 'oui' : 'non', f.horodatage]),
                         })} />
 
         <PiedListe aide="Clic sur un flux pour ouvrir son affaire.">
-          <span><b>{affiches.length}</b>{affiches.length > 1 ? ' flux affiches' : ' flux affiche'}</span>
+          <span><b>{affiches.length}</b>{affiches.length > 1 ? ' flux affichés' : ' flux affiché'}</span>
           <span>À numériser <b>{aNumeriser}</b></span>
           <span>Sans demande <b>{sansDemande}</b></span>
         </PiedListe>

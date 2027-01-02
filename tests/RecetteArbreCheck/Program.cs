@@ -60,7 +60,7 @@ Exiger(Presente(deno, InformationsDossier.LibelleNoeud),
     "A : la fiche du dossier -- qui porte les champs -- n'est jamais repliee");
 Exiger(Presente(null, "Pièce d'identité du président"),
     "A : « Afficher tout le dossier » (recette nulle) rend la piece repliee");
-Exiger(deno.GardePiece("Avis BODACC - immatriculation") && !deno.GardePiece("Document numerise"),
+Exiger(deno.GardePiece("Avis BODACC - immatriculation") && !deno.GardePiece("Document numérisé"),
     "A : GardePiece tranche sur le libelle de la piece");
 // 17/09/2026 : la recette Dirigeant NOMME desormais ses pieces (elle etait la
 // seule a laisser tout le dossier a l'ecran). Le comportement de repli « sans

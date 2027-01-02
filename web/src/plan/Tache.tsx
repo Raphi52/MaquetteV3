@@ -22,8 +22,8 @@ function rien(): void { /* la coche vient de la trace du dossier */ }
 /** LA TACHE OUVERTE, en tete de la liste deroulee sous la pastille de l'entete. */
 export function TacheDossier({ tache, plan }: { tache: TacheVue, plan: GestePlan }) {
   return (
-    <section className="rig-tache" aria-label="Tache ouverte">
-      <Intitule className="rig-suivi__titre">Tache ouverte</Intitule>
+    <section className="rig-tache" aria-label="Tâche ouverte">
+      <Intitule className="rig-suivi__titre">Tâche ouverte</Intitule>
       <Reprise texte={tache.reprise} repartir={() => plan('tacheRepartir')} className="rig-reprise--dans" />
       <BandeauTache tache={tache} plan={plan} />
       <ChecklistsTache tache={tache} plan={plan} />
@@ -40,21 +40,21 @@ function BandeauTache({ tache, plan }: { tache: TacheVue, plan: GestePlan }) {
         <span className="rig-tache__titre">{tache.titre}</span>{' '}
         <button className="rig-bouton rig-bouton--plat rig-tache__tout"
                 aria-pressed={tache.toutLeDossier}
-                title="Afficher tout le dossier sans quitter la tache"
+                title="Afficher tout le dossier sans quitter la tâche"
                 onClick={() => plan('basculerTout')}>{tache.texteTout}</button>
         {/* CONTROLE DE COMPLETUDE : la tache ne se termine que lorsque TOUS ses
             champs sont renseignes. Le compte porte sur les CASES exigees : un
             champ repetable compte une fois PAR LIGNE. */}
         <span className={'rig-tache__etat ' + (tache.complete ? 'rig-tache__etat--ok' : '')}>
-          {tache.faits}{' / '}{tache.exiges}{' champs renseignes\n'}
+          {tache.faits}{' / '}{tache.exiges}{' champs renseignés\n'}
           {tache.facultatifs > 0 && <span className="rig-tache__reste">{'+ '}{tache.facultatifs}{' facultatif(s)'}</span>}
           {tache.reste !== null && <span className="rig-tache__reste">{'reste : '}{tache.reste}</span>}
         </span>{' '}
         <button className="rig-bouton rig-tache__terminer" disabled={!tache.peutClore}
                 title={tache.raison}
-                onClick={() => plan('terminerTache')}>Terminer la tache</button>{' '}
-        <button className="rig-bouton rig-bouton--plat" title="Fermer la tache sans la terminer"
-                onClick={() => plan('fermerTache')}>Fermer la tache</button>
+                onClick={() => plan('terminerTache')}>Terminer la tâche</button>{' '}
+        <button className="rig-bouton rig-bouton--plat" title="Fermer la tâche sans la terminer"
+                onClick={() => plan('fermerTache')}>Fermer la tâche</button>
       </div>
       {/* PLUSIEURS LIGNES : trois dirigeants changes le meme jour font UNE
           tache, pas trois. Chaque ligne a ses propres champs, sa propre trace,
@@ -64,7 +64,7 @@ function BandeauTache({ tache, plan }: { tache: TacheVue, plan: GestePlan }) {
           {tache.lignes.lignes.map((l) => (
             <button key={l.rang}
                     className={'rig-tache__ligne ' + (l.courante ? 'rig-tache__ligne--courante' : '') + ' ' + (l.trous === 0 ? 'rig-tache__ligne--ok' : '')}
-                    title={l.trous === 0 ? 'Ligne complete' : `${l.trous} champ(s) à renseigner`}
+                    title={l.trous === 0 ? 'Ligne complète' : `${l.trous} champ(s) à renseigner`}
                     onClick={() => plan('ligneTache', l.rang)}>
               {tache.lignes!.libelle}{' '}{l.rang}
             </button>
@@ -96,7 +96,7 @@ function ChecklistsTache({ tache, plan }: { tache: TacheVue, plan: GestePlan }) 
         <Intitule className="rig-tache__effets-titre">
           {' A saisir '}
           <span className="rig-tache__effets-compte">
-            {tache.casesFaites}{'\n / '}{tache.casesExigees}{' renseignes\n'}
+            {tache.casesFaites}{'\n / '}{tache.casesExigees}{' renseignés\n'}
           </span>
         </Intitule>
         {tache.cases.map((c, i) => (
@@ -106,15 +106,15 @@ function ChecklistsTache({ tache, plan }: { tache: TacheVue, plan: GestePlan }) 
             <input type="checkbox" checked={c.rempli} disabled={true} onChange={rien} />{' '}
             <span className="rig-tache__effet-libelle">{c.libelle}</span>
             {c.rempli && <span className="rig-tache__effet-preuve">{'saisi : '}{c.valeur}</span>}
-            {!c.exige && <span className="rig-tache__effet-note">non exige</span>}
+            {!c.exige && <span className="rig-tache__effet-note">non exigé</span>}
           </div>
         ))}
       </div>{' '}
       <div className="rig-tache__effets">
         <Intitule className="rig-tache__effets-titre">
-          {' Ce que ce changement entraine '}
+          {' Ce que ce changement entraîne '}
           <span className="rig-tache__effets-compte">
-            {tache.effetsTraites}{'\n / '}{tache.effetsObligatoires}{' traites\n'}
+            {tache.effetsTraites}{'\n / '}{tache.effetsObligatoires}{' traités\n'}
           </span>
         </Intitule>
         {tache.effets.map((e, i) => (
@@ -131,7 +131,7 @@ function ChecklistsTache({ tache, plan }: { tache: TacheVue, plan: GestePlan }) 
                     onClick={() => plan('viserEffet', i)}>{e.libelle}</button>{' '}
             <span className="rig-tache__effet-code">{e.code}</span>
             {e.atteste && <span className="rig-tache__effet-preuve">{'prouve : '}{e.piece}</span>}
-            {!e.obligatoire && <span className="rig-tache__effet-note">non exige</span>}
+            {!e.obligatoire && <span className="rig-tache__effet-note">non exigé</span>}
           </div>
         ))}
       </div>

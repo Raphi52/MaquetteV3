@@ -360,7 +360,7 @@ var editionsFormalite = formalites.Enfants[1].Enfants
     .FirstOrDefault(e => e.Libelle == RigV3Desktop.ArbreDemo.LibelleDocumentsGeneres);
 Exiger(editionsFormalite is { EstPiece: false, EstFiche: false } && editionsFormalite.NbPieces > 0
        && editionsFormalite.Enfants.All(e => e.Origine == "Édition greffe"),
-    "chaque formalite porte la categorie « Documents generes lors de la formalité » (EDITIONS v2)");
+    "chaque formalite porte la categorie « Documents générés lors de la formalité » (EDITIONS v2)");
 Exiger(Regex.IsMatch(vue, @"ArbreDemo.FicheADeplier\(") && vue.Contains("InformationsFormalite.Sections"),
     "la vue utilise la regle de depliage et affiche la fiche des formalites");
 // « Informations des depots » (demande du 15/09/2026) : premiere entree de
@@ -578,7 +578,7 @@ foreach (var (libelle, attendu) in new[] {
              ("Extrait de procès-verbal du conseil de surveillance", "pv"),
              ("Avis BODACC - immatriculation", "bodacc"), ("Liasse greffe - modification B1", "formulaire"),
              ("État des créances déclarées", "creances"), ("2022J00114-JUG-GONON-11/07/2023 17:50:58", "jugement"),
-             ("Document numerise", "tif"), ("Bilan 2023", "") })
+             ("Document numérisé", "tif"), ("Bilan 2023", "") })
     Exiger(RigV3Desktop.AccesGed.NatureDuLibelle(libelle) == attendu,
         $"« {libelle} » est lu comme « {(attendu.Length > 0 ? attendu : "aucune nature")} »");
 Exiger(RigV3Desktop.AccesGed.CodeIcone(
@@ -1215,12 +1215,12 @@ Exiger(pontAccueil.Contains("TacheDejaFaite(") && pontAccueil.Contains("Recettes
 
 Exiger(vueTache.Contains("TachePeutSeClore()") && vueTache.Contains("EffetsRestants()"),
     "la cloture exige AUSSI que la propagation soit traitee");
-Exiger(vueTache.Contains("Ce que ce changement entraine"),
+Exiger(vueTache.Contains("Ce que ce changement entraîne"),
     "la tache montre les endroits impactes");
 Exiger(vueTache.Contains("RaisonBlocage()"),
     "le bouton dit CE QUI manque, il ne se contente pas d'etre grise");
 
-Exiger(vueTache.Contains("Terminer la tache") && vueTache.Contains("ChampsManquants()"),
+Exiger(vueTache.Contains("Terminer la tâche") && vueTache.Contains("ChampsManquants()"),
     "la vue porte le bouton « Terminer la tache » et son controle de completude");
 // Depuis le 19/11/2026 le plan lit les TACHES ouvertes (TachesOuvertes) : la file
 // d'alertes (AlertesOuvertes) ne porte plus aucune tache depuis le 17/09/2026. Les

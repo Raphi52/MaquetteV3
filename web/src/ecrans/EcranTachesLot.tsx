@@ -157,14 +157,14 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Taches en attente</Intitule>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Tâches en attente</Intitule>
 
         {vue.lots.map((lot) => (
           <button key={lot.code}
                   className={`rig-alerte rig-alerte--lien ${lot.actif ? 'rig-alerte--actif' : ''}`}
                   type="button"
                   title={lot.aRepetition
-                    ? 'Cette tache se saisit dossier par dossier'
+                    ? 'Cette tâche se saisit dossier par dossier'
                     : `Traiter les ${lot.dossiers} dossiers en lot`}
                   onClick={() => geste('Choisir', lot.code)}>
             <span className="rig-filet-v rig-filet-v--action"></span>
@@ -179,7 +179,7 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
           </button>
         ))}
         {vue.lots.length === 0 && (
-          <div className="rig-vide">Aucune tache en attente.</div>
+          <div className="rig-vide">Aucune tâche en attente.</div>
         )}
       </aside>
 
@@ -194,7 +194,7 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
                        ? { valeur: rapide, changer: setRapide, indication: 'Aller à un dossier…' } : undefined} />
 
         {recette === null ? (
-          <div className="rig-vide rig-eg-note" role="status">Choisir une tache a gauche pour traiter ses dossiers ensemble.</div>
+          <div className="rig-vide rig-eg-note" role="status">Choisir une tâche à gauche pour traiter ses dossiers ensemble.</div>
         ) : recette.aRepetition ? (
           // Refus EXPLIQUE, pas un tableau vide : cette tache porte plusieurs
           // lignes par dossier, elle se traite une par une.
@@ -251,14 +251,14 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
                       <td>
                         <button className="rig-bouton rig-tache__terminer" disabled={!d.pret}
                                 title={d.pret
-                                  ? 'Terminer la tache sur ce dossier'
+                                  ? 'Terminer la tâche sur ce dossier'
                                   : 'Renseigner les champs et les publications d\'abord'}
                                 onClick={() => geste('Terminer', d.dossier)}>Terminer</button>
                       </td>
                     </tr>
                   ))}
                   {vue.dossiers.length === 0 && (
-                    <tr><td colSpan={nbColonnes} className="rig-table__vide">Plus aucun dossier en attente pour cette tache.</td></tr>
+                    <tr><td colSpan={nbColonnes} className="rig-table__vide">Plus aucun dossier en attente pour cette tâche.</td></tr>
                   )}
                   {vue.dossiers.length > 0 && affiches.length === 0 && (
                     <tr><td colSpan={nbColonnes} className="rig-table__vide">
@@ -288,7 +288,7 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
             {vue.dernierMessage.length > 0 && (
               <div className="rig-fiche__note">{vue.dernierMessage}</div>
             )}
-            <PiedListe aide="Terminer clôt la tache sur ce seul dossier, quand ses champs et ses publications sont faits.">
+            <PiedListe aide="Terminer clôt la tâche sur ce seul dossier, quand ses champs et ses publications sont faits.">
               <span><b>{affiches.length}</b>{' dossier(s) affiché(s)'}</span>
               <span>Prêts <b>{prets}</b></span>
             </PiedListe>

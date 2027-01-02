@@ -18,7 +18,7 @@ const onglets: OngletBarreVue[] = [
     verbe: { titre: 'Audiences', teinte: 'jud' } },
   { code: 'PROC_TARIF', libelle: 'Tarifs', actif: false, detache: false, glisse: false,
     verbe: { titre: 'Tarifs', teinte: 'compta' } },
-  { code: 'PROC_TACHES_LOT', libelle: 'Taches en lot', actif: false, detache: false, glisse: false, verbe: null },
+  { code: 'PROC_TACHES_LOT', libelle: 'Tâches en lot', actif: false, detache: false, glisse: false, verbe: null },
 ]
 
 function rendre() {

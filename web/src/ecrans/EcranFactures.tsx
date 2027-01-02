@@ -123,7 +123,7 @@ interface FicheClient {
 
 const Fiches: readonly FicheClient[] = [
   { nom: 'SELARL LEROY & ASSOCIES', abrege: 'LEROY',  typeClient: 'Client en compte', adresse: '12 rue de la Paix, 51100 Reims',      solde: 812.40 },
-  { nom: 'CABINET BLANC',           abrege: 'BLANC',  typeClient: 'Client WEB',       adresse: '4 avenue Jean Jaures, 51000 Chalons', solde: 326.15 },
+  { nom: 'CABINET BLANC',           abrege: 'BLANC',  typeClient: 'Client WEB',       adresse: '4 avenue Jean Jaurès, 51000 Châlons', solde: 326.15 },
   { nom: 'SCP DUPONT-MARTIN',       abrege: 'DUPONT', typeClient: 'Compte PC',        adresse: '9 place d Erlon, 51100 Reims',        solde: 149.00 },
   { nom: 'Client de passage',       abrege: 'DIVERS', typeClient: 'Client divers',    adresse: '',                                    solde: 0 },
 ]
@@ -487,10 +487,10 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
   const pourquoiRien = !demonstration && !enBase
     ? 'Aucun article : la base du greffe n\'a pas été lue (motif ci-dessus).'
     : enBase
-      ? (!dossier ? 'Aucun article enregistre : choisissez le client et les articles ci-dessus.'
+      ? (!dossier ? 'Aucun article enregistré : choisissez le client et les articles ci-dessus.'
         : !demande?.numero ? 'Aucune demande pour ce dossier dans la base du greffe : rien à facturer.'
         : demande.facture ? `Facture ${demande.facture} : aucun article dans la base du greffe.`
-        : `Demande ${demande.numero} : ni facture ni article tarife dans la base du greffe.`)
+        : `Demande ${demande.numero} : ni facture ni article tarifé dans la base du greffe.`)
       : NaturesGratuites.includes(nature)
         ? `Rien à facturer : ${nature}, dépôt gratuit au greffe.`
         : `Aucun article du tarif pour cette affaire${nature ? ` (${nature})` : ''}.`
@@ -566,7 +566,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
                 </select>
               </label>
               <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                <span className="rig-saisie-champ__libelle">N de demande</span>
+                <span className="rig-saisie-champ__libelle">N° de demande</span>
                 <input className="rig-saisie-champ__saisie" value={numDemande} onChange={(e) => saisir('numDemande', e.target.value, depart.numDemande)} />
               </label>
             </ZoneSaisir>
@@ -637,7 +637,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
         <EnteteListe titreMontre titre={demande?.facture ? `Articles de la facture ${demande.facture}` : 'Articles de la facture'}
                      synthese={sansArticle ? 'Aucun article' : <>
                        {articles.length}{articles.length > 1 ? ' articles' : ' article'}
-                       {retires.size > 0 && ` · ${retires.size} retire${retires.size > 1 ? 's' : ''}`}
+                       {retires.size > 0 && ` · ${retires.size} retiré${retires.size > 1 ? 's' : ''}`}
                        {' · total TTC '}<b>{montant(total / 100)}</b>{' · reste à encaisser '}<b>{montant(reste / 100)}</b></>}
                      filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller à un article…' }} />
         <ProvenanceEcran mode={provenance} message={demande?.message} quoi="Lignes de facture" />
@@ -686,10 +686,10 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
               segments: [
                 { cle: 'retenus', libelle: 'Retenus', valeur: total, teinte: 'vert', texte: montant(total / 100),
                   actif: filtre === 'retenus', choisir: basculerFiltre('retenus') },
-                { cle: 'retires', libelle: 'Retires', valeur: totalRetires, teinte: 'gris', texte: montant(totalRetires / 100),
+                { cle: 'retires', libelle: 'Retirés', valeur: totalRetires, teinte: 'gris', texte: montant(totalRetires / 100),
                   actif: filtre === 'retires', choisir: basculerFiltre('retires') },
               ] },
-            { cle: 'encaisse', titre: 'Encaisse', valeur: montant(encaisseTotal / 100), complement: `sur ${montant(du / 100)}`,
+            { cle: 'encaisse', titre: 'Encaissé', valeur: montant(encaisseTotal / 100), complement: `sur ${montant(du / 100)}`,
               teinte: 'vert' },
             { cle: 'frais', titre: 'BODACC · INPI · Autre', valeur: montant((frais('bodacc') + frais('inpi') + frais('autre')) / 100),
               ...(filtreFrais ? { choisir: () => setFiltre(null), indication: 'Tous les articles' } : {}),
@@ -741,7 +741,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : art.cle)} />
                     <CelluleIdentite nom={art.libelle} objet={art.code} titre={`${art.libelle} · ${art.code}`} />
                     <td className="rig-table__centre">{art.quantite}</td>
-                    <td><PointEtat teinte={retire ? 'gris' : 'vert'}>{retire ? 'Retire' : 'Retenu'}</PointEtat></td>
+                    <td><PointEtat teinte={retire ? 'gris' : 'vert'}>{retire ? 'Retiré' : 'Retenu'}</PointEtat></td>
                     <td className="rig-lm-droite" title={montant(art.ttc)}>
                       <MontantBarre valeur={art.ttc} max={ttcMax} texte={montant(art.ttc)} />
                     </td>
@@ -788,7 +788,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
             fichier: 'facture-articles-selection.csv',
             entetes: ['Code', 'Article', 'Quantité', 'État', 'Prix UHT', 'TVA', 'BODACC', 'INPI', 'Autre', 'Montant TTC', 'Commentaire'],
             lignes: () => cochees.map((a) => [
-              a.code, a.libelle, String(a.quantite), retires.has(a.cle) ? 'Retire' : 'Retenu',
+              a.code, a.libelle, String(a.quantite), retires.has(a.cle) ? 'Retiré' : 'Retenu',
               nombre(a.prixUht, 2), `${nombre(a.tauxTva, 1)} %`, nombre(a.bodacc, 2), nombre(a.inpi, 2), nombre(a.autre, 2),
               montant(a.ttc), a.commentaire,
             ]),
@@ -800,7 +800,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
             <Bloc titre="Encaissement" teinte="cyan" large>
               <ZoneSaisir titre="Encaissement" nombre={6}>
                 <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">Montant encaisse</span>
+                  <span className="rig-saisie-champ__libelle">Montant encaissé</span>
                   <input ref={champMontant} className="rig-saisie-champ__saisie" type="number" step="0.01"
                          value={encaisseTexte} onChange={(e) => saisirEncaisse(e.target.value)} />
                 </label>
@@ -824,7 +824,7 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
                   <input className="rig-saisie-champ__saisie" value={banque} onChange={(e) => saisir('banque', e.target.value, '')} />
                 </label>
                 <label className="rig-saisie-champ">
-                  <span className="rig-saisie-champ__libelle">N de titre</span>
+                  <span className="rig-saisie-champ__libelle">N° de titre</span>
                   <input className="rig-saisie-champ__saisie" value={numTitre} onChange={(e) => saisir('numTitre', e.target.value, '')} />
                 </label>
                 <label className="rig-saisie-champ rig-saisie-champ--pleine">
@@ -847,9 +847,9 @@ function Factures({ dossier = null }: ProprietesEcranFactures) {
 
         {!sansArticle && (
           <PiedListe aide="Clic sur un article pour le retirer du total ou l'y remettre.">
-            <span><b>{affiches.length}</b>{affiches.length > 1 ? ' articles affiches' : ' article affiche'}</span>
+            <span><b>{affiches.length}</b>{affiches.length > 1 ? ' articles affichés' : ' article affiché'}</span>
             <span>Total TTC <b>{montant(total / 100)}</b></span>
-            <span>Encaisse <b>{montant(encaisseTotal / 100)}</b></span>
+            <span>Encaissé <b>{montant(encaisseTotal / 100)}</b></span>
             <span>Reste <b>{montant(reste / 100)}</b></span>
           </PiedListe>
         )}

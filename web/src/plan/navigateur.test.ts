@@ -42,7 +42,7 @@ describe('glisser d\'un onglet', () => {
     expect(m.page[2]).toBe(36)
   })
 
-  it('l\'onglet suit le pointeur au-dela de 6 px, et reprend sa place au lacher ou a l\'arrachage', () => {
+  it('l\'onglet suit le pointeur au-delà de 6 px, et reprend sa place au lacher ou a l\'arrachage', () => {
     const { a } = barre()
     a.setPointerCapture = vi.fn()
     const retirer = ecouterGlisse()

@@ -131,7 +131,7 @@ describe('EcranCoffreFort branche sur la base', () => {
     const { container } = render(<EcranCoffreFort />)
     fireEvent.click(await screen.findByRole('button', { name: /^A transmettre 2/ }))
     expect(pont.appels).toHaveBeenCalledWith('EcranCoffreFort.ATransmettre', null, null)
-    expect(screen.getByRole('note').textContent).toBe('Documents du 01/03/2026 au 31/03/2026 : 2 affiches sur 3, resserrez la période.')
+    expect(screen.getByRole('note').textContent).toBe('Documents du 01/03/2026 au 31/03/2026 : 2 affichés sur 3, resserrez la période.')
     expect(codes(container)).toEqual(['2026J00012', '2026J00012'])
     expect(screen.getAllByRole('checkbox', { name: /^Cocher le dépôt/ })).toHaveLength(1)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))

@@ -49,7 +49,7 @@ describe('EcranTachesLot', () => {
     const { container } = render(
       <HabitDesListes.Provider value="rig-panneau"><EcranTachesLot session="s1" version={0} /></HabitDesListes.Provider>,
     )
-    const attente = await screen.findByText(/Choisir une tache a gauche/)
+    const attente = await screen.findByText(/Choisir une tâche à gauche/)
     const liste = screen.getByRole('region', { name: 'Traitement en lot' })
     const choix = screen.getByText('Changer la dénomination')
     expect(choix.closest('.rig-proc__corps > .rig-criteres.rig-panneau')).toBeTruthy()
@@ -79,7 +79,7 @@ describe('EcranTachesLot', () => {
     expect(morceaux(lots[0]!.querySelector('.rig-alerte__detail'))).toEqual(['2', ' dossier(s) '])
     expect(morceaux(lots[1]!.querySelector('.rig-alerte__detail')))
       .toEqual(['1', ' dossier(s) ', '· saisie ligne par ligne'])
-    expect(lots[1]!.getAttribute('title')).toBe('Cette tache se saisit dossier par dossier')
+    expect(lots[1]!.getAttribute('title')).toBe('Cette tâche se saisit dossier par dossier')
     // La tete de la liste moderne : le titre de la recette, puis ses evenements et les comptes du lot.
     expect(container.querySelector('.rig-lm-titre')!.textContent).toBe('Changer la dénomination')
     expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('DENO · 2 dossier(s) · 1 prêt(s) à terminer')
@@ -100,7 +100,7 @@ describe('EcranTachesLot', () => {
     expect(incomplet!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
     expect(pret!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
     expect(container.querySelector('.rig-lm-pied')!.textContent)
-      .toBe('2 dossier(s) affiché(s)Prêts 1Terminer clôt la tache sur ce seul dossier, quand ses champs et ses publications sont faits.')
+      .toBe('2 dossier(s) affiché(s)Prêts 1Terminer clôt la tâche sur ce seul dossier, quand ses champs et ses publications sont faits.')
   })
 
   it('« Aller à un dossier… » (Ctrl K) filtre les lignes affichées, sans geste vers la session', async () => {

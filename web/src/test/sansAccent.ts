@@ -20,6 +20,10 @@ depassent acceptes abrege echap numerises comptabilite
 
 repondu repondue
 
+credit credits dematerialise dematerialises dematerialisee dematerialisees numeriser role roles
+affectes ajoutes complete completes dela demat demarre depliez enregistres entraine etes generes idee idees impaye impayes imprimes
+numerise prononces qualifies ramene recente recentes rejetes renseignes retires tache taches utilises verrouilles
+
 cree depose deposent genere reserve reclame reclament repond repondent regle reglent rejete repete prefere revele libere
 declare declarent declenche delivre detecte detache determine developpe echoue edite elimine execute protege reglemente
 selectionne verifie verifient integre ecarte evite mere pese peuplee decoche procede prevoit previent
@@ -186,7 +190,10 @@ const Relues: ReadonlyArray<readonly [RegExp, string]> = [
   [/(?<![\p{L}\p{N}_'’.-])(?!s ont(?![\p{L}]))(?:[dlnsj]|[Qq]u|[Aa]ujourd) (?=[aàâeéèêiîoôuh]\p{Ll})/u, 'apostrophe manquante'],
   [/(?<![\p{L}\p{N}_])A (?=(?:moi|traiter|faire|signer|envoyer|venir|voir)(?![\p{L}]))/u, '« A » pour « À »'],
   [/(?<![\p{L}\p{N}_'’.-])[Nn] (?=(?:[Aa]rrivée|[Dd]emande|[Dd]ossier|[Dd]épôt|identifiant)(?![\p{L}]))/u, '« N » pour « N° »'],
-  [/(?<![\p{L}])(?:refuse|signe) par(?![\p{L}])|Rien trouve(?![\p{L}])|[Pp]assages? trouves?(?![\p{L}])|accuse de réception|jusqu['’]a(?![\p{L}])|— (?:dépose|notifie)(?![\p{L}])|Mise a disposition|Location-gerance/u, 'participe ou « à » sans accent'],
+  [/(?<![\p{L}])(?:refuse|signe) par(?![\p{L}])|Rien trouve(?![\p{L}])|[Pp]assages? trouves?(?![\p{L}])|accuse de réception|jusqu['’]a(?![\p{L}])|— (?:dépose|notifie)(?![\p{L}])|Mise a disposition|Location-gerance|(?<![\p{L}])ventile\(s\)|entièrement ventile(?![\p{L}])/u, 'participe ou « à » sans accent'],
+  // Le participe qui suit son nom (« documents lies », « Montant encaisse ») : au présent, un verbe appelle un complément.
+  [/(?<![\p{L}])(?:dossiers|dépôts|contrôles|articles|mouvements|flux|documents|pièces|demandes?|lignes?) (?:affiches|lies|traites|coches|trouves)(?![\p{L}])|(?<![\p{L}])(?:dépôt|contrôle|article|mouvement|flux|[Ll]ibellé) affiche$|(?<![\p{L}])(?:[Cc]ourrier arrive|[Mm]ontant encaisse|[Cc]ompte utilisateur lie|[Ll]ogin connecte|non exige|affaire prononce)$|^Prononce le$|(?<![\p{L}])(?:article|contact|client|dossier) enregistre(?= ?(?:[.:]|$))|[Cc]ompte bloque(?= ?(?:[.:]|$))/u, 'participe sans accent'],
+  [/(?<![\p{L}\p{N}_'’.-])N (?=(?:de |[Cc]ompte|[Ff]lux))/u, '« N » pour « N° »'],
   [/(?<![\p{L}])à (?=(?:pu|déjà|été|pris)(?![\p{L}]))/u, '« à » pour « a »'],
 ]
 
@@ -437,7 +444,7 @@ const TexteDOrigine: ReadonlyArray<readonly [string, readonly string[] | null, s
   ['Metier/CourriersDivers.cs', null, COMPOSE],
   ['Metier/SimulationEdi.cs', null, 'contenu d’un flux reçu simulé : de la donnée'],
   ['Pont/ApercuKbis.cs', null, REGISTRE],
-  ['Serveur/Socle/AnalyseDepots/ReglesDca.cs', ['resultat'], COMPARE],
+  ['Serveur/Socle/AnalyseDepots/ReglesDca.cs', ['resultat', 'retrait du role'], COMPARE],
   ['Serveur/Socle/Courriers/ModuleCourriers.cs', ['Etiquettes'], 'nom du fichier PDF imprimé'],
   ['Serveur/Socle/Echanges/CasierDossierNumerique.cs', ['A communiquer juge'], COMPARE],
   ['Serveur/Socle/Echanges/CorrectifsBanqueDeFrance.cs', ['Etat : A envoyer'], ECRIT],
@@ -503,6 +510,16 @@ const TexteDOrigine: ReadonlyArray<readonly [string, readonly string[] | null, s
   ['Pont/PlanTravail.cs', ['terminee par', 'nouvel element', 'piece jointe', 'controle final', 'apres validation'], ECRIT],
   ['Pont/PlanTravail.cs', ['piece', 'Convocation', 'Madame, Monsieur', 'Demande de pieces'], 'modèle de courriel envoyé'],
   ['Pont/PlanTravailPalette.cs', ['piece jointe'], ECRIT],
+  ['Pont/PlanTravail.cs', ['Tache '], ECRIT],
+  ['Pont/ChatJarvitel.cs', ['envie ou tache'], 'mot que le code relit dans la réponse (LigneNature)'],
+  ['Metier/AlertesGreffe.cs', ['tache:'], 'clé d’une alerte'],
+  ['Serveur/Socle/Courriers/ExtracteursCourriers.cs', ['Num role'], 'nom de champ des modèles de courrier de RIG v2'],
+  ['Serveur/Socle/EcransGeneres/DemandesRcs.cs', ['Nature, Role'], 'colonnes SQL'],
+  ['Serveur/Socle/EcransGeneres/EcrivainListeDeliberes.cs', ['N° Role'], COMPOSE],
+  ['Serveur/Socle/Echanges/AvocatsRpva.cs', ['demat RPJC'], 'texte de RIG v2 et journal du serveur'],
+  ['Serveur/Socle/Echanges/DematActes.cs', ['DAS Demat'], ECRIT],
+  ['Serveur/Socle/Echanges/DematComptesAnnuels.cs', ['DCA Demat'], ECRIT],
+  ['Serveur/Socle/Versions/ModuleVersions.cs', ['non demarre'], 'journal du serveur, pas un écran'],
 ]
 export const dOrigine = (fichier: string, texte: string) =>
   TexteDOrigine.some(([f, morceaux]) => f === fichier && (morceaux === null || morceaux.some((m) => texte.includes(m))))

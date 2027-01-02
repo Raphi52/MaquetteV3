@@ -504,7 +504,7 @@ describe('Accueil : la grille de tuiles', () => {
     expect(perf.style.zIndex).toBe('9')
   })
 
-  it('REDIMENSIONNER par la poignée : 3 colonnes au moins, jamais au-dela du bord', () => {
+  it('REDIMENSIONNER par la poignée : 3 colonnes au moins, jamais au-delà du bord', () => {
     const { container, gestes } = rendre()
     const grille = container.querySelector<HTMLElement>('.rig-grille')!
     grille.getBoundingClientRect = () => ({ width: 1188, height: 600, top: 0, left: 0, right: 1188, bottom: 600, x: 0, y: 0, toJSON: () => '' })

@@ -92,7 +92,7 @@ describe('DocumentDetacheVue', () => {
   const sommaire: GroupeSommaireVue[] = [
     { domaine: 'Dossier RCS', titre: '', teinte: 0, pieces: [
       { cle: 0, libelle: 'Kbis a jour', icone: 'kbis', date: '03/12/2026', pages: 1 },
-      { cle: 1, libelle: 'Statuts signes', icone: 'pdf', date: '12/03/2024', pages: 14 },
+      { cle: 1, libelle: 'Statuts signés', icone: 'pdf', date: '12/03/2024', pages: 14 },
     ] },
     { domaine: 'Dossier RCS', titre: 'Pièces jointes', teinte: 1, pieces: [
       { cle: 2, libelle: "Pièce d'identité du président", icone: 'image', date: '12/03/2024', pages: 1 },
@@ -172,7 +172,7 @@ describe('DocumentDetacheVue', () => {
     expect(textes(liste, 'button.rig-int__tete .rig-int__date')).toEqual(['15/09/2026', '12/03/2024'])
     expect(cartes.map((c) => c.querySelector('.rig-int__tete')!.getAttribute('aria-expanded'))).toEqual(['false', 'false'])
     expect(barre(liste)).toBe('2 rubriques · 0 ouverte')
-    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes'])
+    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signés'])
     const lignes = [...liste.querySelectorAll('button.rig-detache__piece')]
     expect(lignes[0]!.className).toContain('rig-arbre__ligne--actif')
     expect(lignes[0]!.getAttribute('aria-current')).toBe('true')
@@ -184,21 +184,21 @@ describe('DocumentDetacheVue', () => {
     // Plusieurs rubriques ouvertes a la fois : un clic ouvre la sienne sans fermer les
     // autres, un second clic la ferme.
     fireEvent.click(tete('Pièces jointes'))
-    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président", 'Certificat en matière de difficultes'])
+    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signés', "Pièce d'identité du président", 'Certificat en matière de difficultes'])
     expect(cartes[0]!.querySelector('.rig-int__tete')!.getAttribute('aria-expanded')).toBe('true')
     fireEvent.click(tete("Dépôts d'actes"))
-    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président",
+    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signés', "Pièce d'identité du président",
       'Certificat en matière de difficultes', 'Bail commercial'])
     expect(barre(liste)).toBe('2 rubriques · 2 ouvertes')
     fireEvent.click(tete("Dépôts d'actes"))
-    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président", 'Certificat en matière de difficultes'])
+    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signés', "Pièce d'identité du président", 'Certificat en matière de difficultes'])
     expect(barre(liste)).toBe('2 rubriques · 1 ouverte')
     // « Tout fermer », puis « Tout ouvrir » ; chacun est grise quand il n'a rien a faire.
     fireEvent.click(screen.getByText('Tout fermer'))
-    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes'])
+    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signés'])
     expect((screen.getByText('Tout fermer') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByText('Tout ouvrir'))
-    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président",
+    expect(pieces(liste)).toEqual(['Kbis a jour', 'Statuts signés', "Pièce d'identité du président",
       'Certificat en matière de difficultes', 'Bail commercial'])
     expect((screen.getByText('Tout ouvrir') as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByText('Tout fermer') as HTMLButtonElement).disabled).toBe(false)
@@ -228,13 +228,13 @@ describe('DocumentDetacheVue', () => {
     expect(screen.getAllByRole('tab').map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'true'])
     expect(pieces(container)).toEqual(['Jugement de clôture'])
     fireEvent.click(screen.getAllByRole('tab')[0]!)
-    expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signes'])
+    expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signés'])
     fireEvent.click(tete("Dépôts d'actes"))
     // Une autre piece est ouverte (depuis la fenetre principale ou cette liste) : la liste la suit,
     // et la rubrique ouverte a la main le reste.
     rerender(<DocumentDetacheVue piece={piece} sommaire={sommaire} courante={3} choisir={() => {}} />)
     expect(screen.getAllByRole('tab').map((o) => o.getAttribute('aria-selected'))).toEqual(['true', 'false'])
-    expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signes', "Pièce d'identité du président",
+    expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signés', "Pièce d'identité du président",
       'Certificat en matière de difficultes', 'Bail commercial'])
     expect(tete('Pièces jointes').getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByTitle('Certificat en matière de difficultes').getAttribute('aria-current')).toBe('true')
@@ -259,7 +259,7 @@ describe('DocumentDetacheVue', () => {
     expect(screen.getAllByRole('tab').map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'true'])
     expect(pieces(container)).toEqual(['Jugement de clôture'])
     fireEvent.click(screen.getByLabelText('Effacer le filtre'))
-    expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signes'])
+    expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signés'])
     expect(filtrerSommaire(sommaire, '  ')).toBe(sommaire)
   })
 
@@ -276,7 +276,7 @@ describe('DocumentDetacheVue', () => {
     expect(container.querySelector('.rig-detache__pieces')).toBeNull()
     expect(container.querySelector('.rig-detache__document .rig-apercu--detache')).not.toBeNull()
     fireEvent.click(screen.getByLabelText('Afficher la liste des pièces'))
-    expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signes'])
+    expect(pieces(container)).toEqual(['Kbis a jour', 'Statuts signés'])
   })
 
   it('un vrai PDF s\'ouvre en page entière dans un cadre, sans feuilles ni objectif applique', () => {

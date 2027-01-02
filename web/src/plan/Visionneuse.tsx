@@ -113,7 +113,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
   const avisPieces = d.avisPieces ? { numero: d.numero, avis: d.avisPieces } : null
   // Le code de la tache ouverte, rappele dans la pastille quelle que soit sa teinte.
   const puceTache = d.tache && (
-    <span className="rig-vged__defauts-tache" title={'Tache ouverte : ' + d.tache.titre}>{d.tache.code}</span>
+    <span className="rig-vged__defauts-tache" title={'Tâche ouverte : ' + d.tache.titre}>{d.tache.code}</span>
   )
   const scellement = useScellementCire({
     numero: d.numero,
@@ -208,9 +208,9 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                       </summary>
                     )
                     : (
-                      <summary className="rig-vged__defauts-pastille rig-vged__defauts-pastille--encours" title="Voir la tache ouverte">
+                      <summary className="rig-vged__defauts-pastille rig-vged__defauts-pastille--encours" title="Voir la tâche ouverte">
                         <IconeMenu dessin="liste" classe="" />
-                        {'Tache'}
+                        {'Tâche'}
                         {puceTache}
                       </summary>
                     )}

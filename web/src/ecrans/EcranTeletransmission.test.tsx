@@ -61,7 +61,7 @@ describe('EcranTeletransmission en liste moderne', () => {
     expect(premiere.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
     expect(premiere.querySelector('.rig-lm-etat')!.textContent).toBe('non')
     expect(container.querySelector('.rig-lm-pied')!.textContent)
-      .toBe('2 flux affichesÀ numériser 1Sans demande 1Clic sur un flux pour ouvrir son affaire.')
+      .toBe('2 flux affichésÀ numériser 1Sans demande 1Clic sur un flux pour ouvrir son affaire.')
   })
 
   it('les vues sont les deux modes, avec leur compte ; en choisir une change le critère', async () => {
@@ -187,7 +187,7 @@ describe('EcranTeletransmission — sélection multiple', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
     expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(2)
     expect((await copierLaSelection()).split('\r\n')).toEqual([
-      'N Flux\tÉmetteur\tRéférences\tMode\tDemande\tNumerise\tReçu le',
+      'N° Flux\tÉmetteur\tRéférences\tMode\tDemande\tNumérisé\tReçu le',
       'A7\tINFOGREFFE\tR1\tEdi\t004151\tnon\t09/09/2026 09:12',
       'A8\tINPI\tR2\tEdi\t\toui\t09/09/2026 09:30',
     ])

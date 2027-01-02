@@ -151,7 +151,7 @@ async function copierLaSelection(): Promise<string> {
 }
 
 describe('EcranControleVidiged — sélection multiple', () => {
-  it('« Tout cocher » sur les contrôles affiches ; Copier ; le filtre resserre la sélection', async () => {
+  it('« Tout cocher » sur les contrôles affichés ; Copier ; le filtre resserre la sélection', async () => {
     installerFauxPont({ 'EcranControleVidiged.Controles': (): VueControleVidiged => ({ mode: 'serveur', message: null, controles: lus() }) })
     const { container } = render(<EcranControleVidiged />)
     await waitFor(() => expect(guids(container)).toHaveLength(2))

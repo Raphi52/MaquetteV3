@@ -18,7 +18,7 @@ describe('corps des tuiles', () => {
     const vue = {
       vide: false, afficherDetail: true,
       groupes: [
-        { categorie: 'Arrivées', repliee: false, charge: 41, lignes: [ligne('a1', 22, 'DAS'), ligne('a2', 19, 'DAS qualifies')] },
+        { categorie: 'Arrivées', repliee: false, charge: 41, lignes: [ligne('a1', 22, 'DAS'), ligne('a2', 19, 'DAS qualifiés')] },
         { categorie: 'DCA', repliee: true, charge: 3, lignes: [] },
       ],
     }
@@ -39,14 +39,14 @@ describe('corps des tuiles', () => {
     expect(gestes()).toEqual([['repli', 'DCA'], ['alerte', 'a1']])
   })
 
-  it('« Mes taches du jour » remonte « tache » ; vide, il le dit', () => {
+  it('« Mes tâches du jour » remonte « tache » ; vide, il le dit', () => {
     const { geste, gestes } = espion()
     const { container, rerender } = render(<Taches lignes={[ligne('t1', 1, 'Renommer')]} geste={geste} />)
     expect(morceaux(container.querySelector('.rig-alerte__corps'))).toEqual(['<span>', '<br>', ' ', '<span>'])
     fireEvent.click(container.querySelector('.rig-alerte')!)
     expect(gestes()).toEqual([['tache', 't1']])
     rerender(<Taches lignes={[]} geste={geste} />)
-    expect(container.querySelector('.rig-vide')!.textContent).toBe('Aucune tache en attente sur les dossiers connus.')
+    expect(container.querySelector('.rig-vide')!.textContent).toBe('Aucune tâche en attente sur les dossiers connus.')
   })
 
   it('Actualités : filet et type nommes, auteur — horodatage en trois morceaux, « Rédiger »', () => {
@@ -102,7 +102,7 @@ describe('corps des tuiles', () => {
   const metier: MetierVue = {
     deploye: true, registre: 'RCS', titre: 'Arrivées', charge: 66, palierCharge: 'haut', menuOuvert: true,
     gestes: ['Numériser', 'Qualifier'], titreOuvrir: 'Aller vers Écran a1', filtre: '', filtreActif: false,
-    urgents: 0, demat: 35, lignes: [ligne('a1', 22, 'DAS à numériser'), ligne('a2', 19, 'DAS qualifies')], active: 'a1', panneau,
+    urgents: 0, demat: 35, lignes: [ligne('a1', 22, 'DAS à numériser'), ligne('a2', 19, 'DAS qualifiés')], active: 'a1', panneau,
   }
 
   it('widget METIER : en-tete, menu des gestes, recherche, compteurs, alertes, panneau des demandes', () => {
@@ -177,7 +177,7 @@ describe('corps des tuiles', () => {
     const vue = {
       genre: 'alertes' as const, niveauMini: 1, tri: 'gravite', limite: 5, afficherDetail: false, mesures: [],
       categories: [{ id: 'Arrivées', libelle: 'Arrivées', titre: 'Afficher ou masquer toutes les alertes de Arrivées', actif: true }],
-      alertes: [{ id: 'a1', libelle: 'DAS', titre: 'Mene vers Écran', actif: false }],
+      alertes: [{ id: 'a1', libelle: 'DAS', titre: 'Mène vers Écran', actif: false }],
     }
     const { container } = render(<Reglages vue={vue} geste={geste} />)
     const [niveau, ordre] = [...container.querySelectorAll('select')]

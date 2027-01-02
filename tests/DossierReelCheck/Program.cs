@@ -82,7 +82,7 @@ internal static partial class Programme
             $"sans serveur : la page de démonstration, inchangée ({exemple.Pieces} pièces, {exemple.Editions.Length} éditions), rien n'est lu");
         Agir(sans, "ouvrirNumero", "2026B01067");
         var interdits = TextesDeLaDemonstration(exemple, D(sans));
-        Exiger(interdits.Count > 300 && interdits.Contains("Statuts signes") && interdits.Contains("AMIENS BILLARDS"),
+        Exiger(interdits.Count > 300 && interdits.Contains("Statuts signés") && interdits.Contains("AMIENS BILLARDS"),
             $"les textes de la démonstration sont relevés sur elle-même ({interdits.Count})");
         void RienDeLaDemonstration(DossierVue d, string quoi)
         {

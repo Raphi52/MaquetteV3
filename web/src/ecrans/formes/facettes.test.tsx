@@ -72,7 +72,7 @@ describe('les filtres offerts par les lignes', () => {
     expect([e.champ.value, e.jetons()]).toEqual(['', ['en cours']])
   })
 
-  it('une annee part chercher dans la base, au-dela des lignes montrees ; les autres annees restent offertes', async () => {
+  it('une annee part chercher dans la base, au-delà des lignes montrees ; les autres annees restent offertes', async () => {
     const e = await ouvrir()
     e.ecrire('2024')
     e.ecrire('2024 ')
