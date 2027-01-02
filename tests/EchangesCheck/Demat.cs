@@ -584,8 +584,6 @@ internal static partial class BancDemat
         await using var r = await cmd.ExecuteReaderAsync();
         await using var cnCible = new SqlConnection(cible);
         await cnCible.OpenAsync();
-        using var copie = new SqlBulkCopy(cnCible, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls | (tableCible.StartsWith("jeu.", StringComparison.Ordinal) ? SqlBulkCopyOptions.FireTriggers : 0), null) { DestinationTableName = tableCible, BulkCopyTimeout = 300 };
-        foreach (var c in communes) copie.ColumnMappings.Add(c, c);
-        await copie.WriteToServerAsync(r);
+        await CopieRangee.EcrireAsync(cnCible, tableCible, r, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls | (tableCible.StartsWith("jeu.", StringComparison.Ordinal) ? SqlBulkCopyOptions.FireTriggers : 0));
     }
 }

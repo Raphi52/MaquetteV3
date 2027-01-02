@@ -37,7 +37,7 @@ internal static class Rejeux
         new("rejouer-creation-audience", "creation d'audience, GESTAUD", (id, t) => R.CreationAudienceAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-changement-juge", "changement de juge-commissaire, CHJCM", (id, t) => R.ChangementJugeAsync(id, t.Serveur, t.Jeu, t.Sortie)),
         new("rejouer-inscriptions", "radiation (RAD_INS), renouvellement (REN) et correction (XINS) d'une inscription", (id, t) => R.InscriptionsAsync([id], t.Serveur, t.Jeu, t.Sortie), (ids, t) => R.InscriptionsAsync(ids, t.Serveur, t.Jeu, t.Sortie)),
-        new("rejouer-guichet", "AVOIR, LRAR, PARAPH, DCOFFRE (jeu pose par demandes-a-soi)", (id, t) => R.GuichetAsync([id], t.Serveur, t.Jeu, t.Sortie, t.Source), (ids, t) => R.GuichetAsync(ids, t.Serveur, t.Jeu, t.Sortie, t.Source)),
+        new("rejouer-guichet", "AVOIR, LRAR, PARAPH, DCOFFRE, NOTIF, SSAC2A (jeu pose par demandes-a-soi)", (id, t) => R.GuichetAsync([id], t.Serveur, t.Jeu, t.Sortie, t.Source), (ids, t) => R.GuichetAsync(ids, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-avis-prealable", "avis prealable au BODACC, BOAP (jeu pose par demandes-a-soi)", (id, t) => R.AvisPrealableAsync(id, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-editions", "LISTEPC, REGR, REGE, VCJNETAT, BODCP, LBODCP, TRCJNRET, COURRIER (jeu pose par demandes-a-soi)", (id, t) => R.EditionsAsync([id], t.Serveur, t.Jeu, t.Sortie, t.Source), (ids, t) => R.EditionsAsync(ids, t.Serveur, t.Jeu, t.Sortie, t.Source)),
         new("rejouer-surveillances", "relances des surveillances, RSURV (jeu : surveillances, puis surveillances-reculer) ; --demandes 0 : vingt au sort par surveillance", (id, t) => R.RejouerSurveillancesAsync([id], t), R.RejouerSurveillancesAsync),

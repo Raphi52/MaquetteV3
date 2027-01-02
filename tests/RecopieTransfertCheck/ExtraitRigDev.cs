@@ -1,5 +1,6 @@
 using System.Data;
 using Microsoft.Data.SqlClient;
+using RigV3.Base;
 using RigV3.Serveur.Socle.Greffes;
 
 namespace RecopieTransfertCheck;
@@ -205,11 +206,9 @@ public static class ExtraitRigDev
         await src.OpenAsync();
         await using var cmd = new SqlCommand(select, src) { CommandTimeout = 600 };
         await using var lecteur = await cmd.ExecuteReaderAsync();
-        using var copie = new SqlBulkCopy(v2, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls)
-        { DestinationTableName = $"dbo.[{table}]", BulkCopyTimeout = 600, BatchSize = 20_000 };
-        for (var i = 0; i < lecteur.FieldCount; i++) copie.ColumnMappings.Add(lecteur.GetName(i), lecteur.GetName(i));
-        await copie.WriteToServerAsync(lecteur);
-        return copie.RowsCopied;
+        await using var cible = new SqlConnection(v2);
+        await cible.OpenAsync();
+        return await CopieRangee.EcrireAsync(cible, $"dbo.[{table}]", lecteur, SqlBulkCopyOptions.KeepIdentity | SqlBulkCopyOptions.KeepNulls);
     }
 
     private static async Task ExecuterAsync(string chaine, string sql)
