@@ -260,7 +260,8 @@ internal sealed partial class EcrivainImmatriculation
         {
             var enregistre = f.EnregistreLe is { } e ? $" enregistré au Service de l'Enregistrement de {f.Bureau} le {e:dd/MM/yyyy}, Dossier {f.Dossier}" : "";
             var acte = f.Acte is { } a && f.DateActe is { } d ? $"{a.Phrase} en date du {d:dd/MM/yyyy}{enregistre}{(f.Reference is { } r ? $". Référence : {r}" : "")}. " : "";
-            texte = acte + (adresseAncien is { } ancienne ? $"Adresse de l'ancien propriétaire : {await AdresseSurUneLigneAsync(geste, ancienne, ct)}. " : "")
+            // Sans adresse, RIG v2 ecrit la phrase quand meme : « Adresse de l'ancien propriétaire : . » (66 annonces, aucune sans la phrase).
+            texte = acte + $"Adresse de l'ancien propriétaire : {(adresseAncien is { } ancienne ? await AdresseSurUneLigneAsync(geste, ancienne, ct) : "")}. "
                     + (adresseNouveau is { } nouvelle ? $"Adresse du nouveau propriétaire : {await AdresseSurUneLigneAsync(geste, nouvelle, ct)}. " : "")
                     + (f.Nature == NatureFonds.Apport ? "Les déclarations de créance seront reçues" : "Les oppositions seront reçues") + " dans les dix jours suivant la publication prévue à l’article L.141-12 du code de commerce.";
         }

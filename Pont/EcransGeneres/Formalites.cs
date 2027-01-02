@@ -79,6 +79,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Texte("Établissement principal — code postal").Requis() with { VisibleSi = "Établissement principal à une autre adresse" },
                     Champ.Texte("Établissement principal — commune").Requis() with { VisibleSi = "Établissement principal à une autre adresse" },
                     Champ.Texte("Établissement principal — NIC") with { VisibleSi = "Établissement principal à une autre adresse" }),
+                .. FondsRepris("Achat", "Achat d'un fonds artisanal", "Adjudication", "Apport", "Apport d'un fonds artisanal", "Location-gérance"),
                 // fix-ok: cause mesurée (lot 29, 05/12/2026) -- le descripteur n'a aucune marche de transfert (0 occurrence de « transfert » ni de
                 // HORS_RESSORT / ASM dans la version lot29-immat-pm) : une demande B1_T (banc, Jeux/PROC_IMMAT.sql, demande 1101014) ne pouvait ni
                 // être saisie ni voir ses champs d'origine ; sa refus était générique, sans champ rouge.
@@ -86,7 +87,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // l'établissement principal viennent d'un autre ressort. Lu dans l'extrait RIG_DEV du chef (conv-687, 04/12/2026, demande
                 // 7035361) : HORS_RESSORT (2RIHR_1), ETABLISSEMENT ASM (ETB_SIEGE occurrence 1) et AEPM (ETB_PCPEC occurrence 1), événements
                 // ITRCB, TEPMH et MBE (REVN_1A). Ces champs ne s'affichent que case cochée ; ce qui est obligatoire quand elle l'est est
-                // contrôlé par l'écrivain. Les index des marches qui suivent sont décalés d'un rang (LecteurImmatriculation.MarcheTransfert = 4).
+                // contrôlé par l'écrivain. Les index des marches qui suivent se comptent avec ceux du fonds repris (LecteurImmatriculation.MarcheTransfert = 6).
                 Marche("Transfert depuis un autre ressort", "Une société venue d'un autre ressort (B1_T, ou D1_T pour une société civile) : cochez la case, puis saisissez son immatriculation d'origine (greffe, numéro de gestion, date), la date d'effet du transfert et son ancien siège. Son ancien établissement principal est à l'adresse de l'ancien siège, sauf si vous cochez « une autre adresse ». Sans case cochée, ces champs ne sont pas lus. Un transfert se facture comme RIG v2 : l'immatriculation principale par transfert, le dépôt d'actes, la taxe BODACC de son annonce, la notification au greffe d'origine selon son type (rien sans type ; sans la mise à jour des renseignements si le chèque est à l'ordre du greffe extérieur) et, s'il déclare ses bénéficiaires effectifs, leur dépôt modificatif. Sa réclamation, sa mise en attente et son refus se décident à l'étape « Réclamation ou refus », comme ceux d'une création. Une société qui a déjà ici une immatriculation secondaire (B2) et y transfère son siège : cochez aussi « Transformation » (MB2B1) ; son dossier secondaire devient principal, avec son numéro de gestion et sa date d'immatriculation, son ancien siège hors ressort se ferme, et la formalité se facture comme une modification (le titre de la modification d'une personne morale, la taxe BODACC de l'annonce « Nouveau siège. », le dépôt d'actes).", false,
                     Champ.Case("Immatriculation par transfert (B1_T)"),
                     // MB2B1 « Transformation d'un B2 en B1 » (MODELE_PROCESSUS 1189, lot 34) : les étapes du transfert (2RIHR_1, ETB_SIEGE, ETB_PCPEC,
@@ -175,19 +176,18 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client"),
                     // Lot 56 : la copie de la lettre de refus au CFE (ARECLARET_32/33/34_IMP), au choix de l'agent (EcrivainImmatriculation.ChampCopieCfe).
                     Champ.Case("Copie de la lettre au CFE")),
-                .. FondsRepris("Achat", "Achat d'un fonds artisanal", "Adjudication", "Apport", "Apport d'un fonds artisanal", "Location-gérance"),
             ],
             Lignes =
             [
                 Ligne("Alpha Conseil SAS", "Demande D2633700001 · arrivée au guichet", "Guichet", "AFaire"),
                 Ligne("Bêta Négoce SARL", "Demande D2633700002 · SIREN et forme saisis", "Guichet", "EnCours", 0, 1, 2),
-                Ligne("Gamma Bâtiment SAS", "Dossier 2026 B 00101 · immatriculée le 12/03/2026", "Guichet", "Validee", 0, 1, 2, 3, 5, 6, 7, 8, 9, 10),
+                Ligne("Gamma Bâtiment SAS", "Dossier 2026 B 00101 · immatriculée le 12/03/2026", "Guichet", "Validee", 0, 1, 2, 3, 7, 8, 9, 10, 11, 12),
                 Ligne("Delta Voyages SAS J00261778740", "Guichet unique · liasse reçue de l'INPI", "Guichet unique (INPI)", "AFaire"),
-                Ligne("Epsilon Café SARL J00261760409", "Guichet unique · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 13),
-                Ligne("Zêta Transport SAS J00261760410", "Dossier 2026 B 00102 · immatriculée le 14/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 5, 6, 7, 8, 9, 10),
-                Ligne("Êta Immobilier SCI J00261760411", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 13),
-                Ligne("Iota Patrimoine SCI J00261760413", "Dossier 2026 D 00012 · société civile, immatriculée le 16/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 5, 6, 7, 8, 10),
-                Ligne("Thêta Transfert SAS J00261760412", "Guichet unique · transfert, immatriculée le 13/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
+                Ligne("Epsilon Café SARL J00261760409", "Guichet unique · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 15),
+                Ligne("Zêta Transport SAS J00261760410", "Dossier 2026 B 00102 · immatriculée le 14/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 7, 8, 9, 10, 11, 12),
+                Ligne("Êta Immobilier SCI J00261760411", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 15),
+                Ligne("Iota Patrimoine SCI J00261760413", "Dossier 2026 D 00012 · société civile, immatriculée le 16/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 7, 8, 9, 10, 12),
+                Ligne("Thêta Transfert SAS J00261760412", "Guichet unique · transfert, immatriculée le 13/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 6, 7, 8, 9, 10, 11, 12),
             ],
         },
         // A1_C « Immatriculation principale personne physique - création » (MODELE_PROCESSUS 875 de RIG v2, 35 étapes : extrait RIG_DEV du chef
@@ -233,6 +233,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Liste("Statut du local", "R — au domicile du représentant", "P — provisoirement au domicile du représentant", "D — contrat de domiciliation",
                         "J — jouissance privative du local", "G — siège d'une société du même groupe", "E — ambulant, ressortissant de l'Union européenne"),
                     "Domiciliataire", "SIREN du domiciliataire", Champ.Date("Date de domiciliation")),
+                .. FondsRepris("Achat", "Achat d'un fonds artisanal", "Adjudication", "Apport", "Apport d'un fonds artisanal", "Location-gérance", "Donation"),
                 // A1_T (MODELE_PROCESSUS 877 ; lot 3 du plan-9ec7f16d, 22/12/2026) : l'ancien établissement AEPP, la date d'effet de l'évènement ITRCA, la première
                 // immatriculation du dossier et la notification 4RNOT_XML. Pas d'ancien siège ni de numéro de gestion d'origine : RIG v2 n'en garde aucun.
                 Marche("Transfert depuis un autre ressort", "Un commerçant venu d'un autre ressort (A1_T) : cochez la case, puis saisissez son greffe d'origine, sa date d'immatriculation là-bas, la date d'effet du transfert et l'adresse de l'établissement qu'il quitte. Sans case cochée, ces champs ne sont pas lus. Un transfert se facture comme RIG v2 : l'immatriculation principale et la notification au greffe d'origine selon son type, dont un micro-entrepreneur est dispensé, et la taxe BODACC, que tous paient. Il ne repart pas au casier judiciaire.", false,
@@ -280,17 +281,16 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 Marche("Réclamation ou refus", "Décision vide : la formalité est validée. « Réclamer », « Mettre en attente » ou « Refuser » : le motif (code des motifs RCS du greffe, son texte d'office, le montant manquant d'un « 9PAY ») est obligatoire, la formalité n'est pas enregistrée ; la demande passe en réclamation, en attente ou refusée avec sa lettre. Un refus est facturé au client (la décision de refus, et les frais de la réclamation qui l'a précédé) et part en recommandé avec accusé de réception ; sa lettre dit pourquoi : « Réclamation non régularisée » après une réclamation, « Non-conformité » pour un refus direct, ou « Demande du client ». Une demande en réclamation ou en attente se valide, ou se refuse, avec la date de réception de la réponse ; sa validation facture aussi les frais de la réclamation.", false,
                     Champ.Liste("Décision", "Réclamer", "Mettre en attente", "Refuser"), "Code du motif", Champ.Zone("Motif"), Champ.Montant("Montant manquant"), "Date de réception",
                     Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client")),
-                .. FondsRepris("Achat", "Achat d'un fonds artisanal", "Adjudication", "Apport", "Apport d'un fonds artisanal", "Location-gérance", "Donation"),
             ],
             Lignes =
             [
                 Ligne("Demande D2633800001", "Demande D2633800001 · arrivée au guichet", "Guichet", "AFaire"),
                 Ligne("Camille Lefort J00261880101", "Guichet unique · liasse reçue de l'INPI", "Guichet unique (INPI)", "AFaire"),
-                Ligne("Hugo Marchal J00261880102", "Guichet unique · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 8),
-                Ligne("MARCHAND Léa", "Dossier 2026 A 00101 · immatriculé le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 5, 6),
-                Ligne("PETIT Jean", "Dossier 2026 A 00102 · micro-entrepreneur, immatriculé le 13/03/2026", "Guichet", "Validee", 0, 1, 2, 3, 5, 6),
-                Ligne("ROCHE Paul", "Dossier 2026 A 00103 · transfert depuis un autre ressort, immatriculé le 14/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 4, 5, 6),
-                Ligne("Inès Garnier J00261880103", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 8),
+                Ligne("Hugo Marchal J00261880102", "Guichet unique · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 10),
+                Ligne("MARCHAND Léa", "Dossier 2026 A 00101 · immatriculé le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 7, 8),
+                Ligne("PETIT Jean", "Dossier 2026 A 00102 · micro-entrepreneur, immatriculé le 13/03/2026", "Guichet", "Validee", 0, 1, 2, 3, 7, 8),
+                Ligne("ROCHE Paul", "Dossier 2026 A 00103 · transfert depuis un autre ressort, immatriculé le 14/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 3, 6, 7, 8),
+                Ligne("Inès Garnier J00261880103", "Guichet unique · refusée", "Guichet unique (INPI)", "Rejetee", 0, 10),
             ],
         },
         // B2 « Immatriculation secondaire d'une société commerciale » (MODELE_PROCESSUS 967, catégorie 847, 28 étapes ; lot 34 du plan-0b5d53ce,
@@ -414,6 +414,11 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     // « C » de DRGNT_MODIF_DIRIGEANT_CFE : l'associé nommé gérant, qui reste associé (11 % des MD1).
                     Champ.ListeEditable("Fonctions ajoutées à un dirigeant", "Fonction", "Nom", "Prénoms", "Fonction ajoutée", "Date d'effet", "Pièce d'identité", "Date de la pièce", "N° de la pièce", "Rang", "Correction interne (oui)") with { Inscrits = [new("dirigeants", "Prend une fonction de plus", Personne) { Coche = "@case", Demande = ["Fonction ajoutée"] }] },
                     Champ.ListeEditable("Dirigeants dont l'identité change", "Fonction", "Nom", "Prénoms", "Nouveau nom", "Nouveaux prénoms", "Nouveau nom d'usage", "Nouvelle forme juridique") with { Inscrits = [new("dirigeants", "Change de nom", Personne) { Coche = "@case" }] },
+                    // La fiche rouverte sans rien y changer : RIG v2 garde qu'elle a été revue (« M », 6837916).
+                    Champ.ListeEditable("Dirigeants revus sans changement", "Fonction", "Nom", "Prénoms", "Date d'effet", "Rang", "Correction interne (oui)") with { Inscrits = [new("dirigeants", "Fiche revue, rien ne change", Personne) { Demande = [] }] },
+                    // COLPM : TYPE_CONJOINT du dirigeant et son conjoint (EcrivainModificationRcs.Societe.cs, EcrireConjointsAsync).
+                    Champ.ListeEditable("Conjoint d'un dirigeant", "Fonction", "Nom", "Prénoms", "Son conjoint est", "Conjoint — civilité", "Conjoint — nom", "Conjoint — prénoms", "Conjoint — date de naissance", "Conjoint — lieu de naissance") with
+                        { Inscrits = [new("dirigeants", "Son conjoint travaille avec lui", Personne) { Demande = ["Son conjoint est", "Conjoint — civilité", "Conjoint — nom", "Conjoint — prénoms", "Conjoint — date de naissance", "Conjoint — lieu de naissance"] }] },
                     // REPRESENTANT_PM « P » et « N » d'une société dirigeante « M » : 28 demandes depuis 2025 (EcrivainModificationRcs.Representants.cs).
                     Champ.ListeEditable("Changements de représentant permanent", "Fonction", "Dénomination", "Mouvement (arrive ou part)", "Civilité", "Nom", "Prénoms", "Nom d'usage", "Date de naissance", "Lieu de naissance",
                         "Département de naissance", "Pays de naissance", "Nationalité", "Domicile — voie", "Domicile — code postal", "Domicile — commune", "Domicile — pays") with { Inscrits =
@@ -458,13 +463,17 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Texte("Nom commercial") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     // ETBLS_DESTINATION_ETBLS_CFE de l'ancien : vide, il est fermé.
                     Champ.Liste("Devenir de l'ancien établissement", "Fermé", "Supprimé", "Vendu", "Devient un établissement secondaire", "Autre") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    // ETBLS_DESTINATION_AUTRE et ETBLS_DATE_CES_EMPLOI_SALARIE de l'ancien.
+                    Champ.Texte("Précision du devenir") with { VisibleSi = "Transfert du siège (TSSEP)" },
+                    Champ.Date("Fin d'emploi des salariés") with { VisibleSi = "Transfert du siège (TSSEP)" },
                     Champ.Texte("NIC de l'ancien établissement") with { VisibleSi = "Transfert du siège (TSSEP)" }),
                 // 2RIPM_1 « saisir identité d'une personne morale » : le capital (RCAP_1C, rcs.DossierMorale modifié sur place).
                 Marche("Capital", "Le nouveau capital de la société.", false,
                     Champ.Case("Modification du capital (CAPI)"),
                     Champ.Montant("Nouveau capital") with { VisibleSi = "Modification du capital (CAPI)" },
                     Champ.Texte("Monnaie") with { VisibleSi = "Modification du capital (CAPI)" },
-                    Champ.Case("Capital variable") with { VisibleSi = "Modification du capital (CAPI)" }),
+                    Champ.Case("Capital variable") with { VisibleSi = "Modification du capital (CAPI)" },
+                    Champ.Montant("Capital minimum statutaire") with { VisibleSi = "Capital variable" }),
                 // 2RDIR_S1 : la nouvelle adresse personnelle d'un dirigeant inscrit (DOMID), écrite sur sa ligne (DRGNT_MODIF_DIRIGEANT_CFE « M »).
                 Marche("Adresse d'un dirigeant", "Choisissez qui déménage, puis saisissez sa nouvelle adresse personnelle.", false,
                     Champ.Case("Adresse d'un dirigeant (DOMID)"),
@@ -481,7 +490,8 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // CESM : la date de cessation du dossier (DSSRC_DATE_CESSATION, état « en sommeil ») et l'établissement principal fermé (AEPM).
                 Marche("Cessation d'activité", "La société cesse toute activité sans disparaître, à la date d'effet.", false,
                     Champ.Case("Cessation totale d'activité (CESM)"),
-                    Champ.Liste("Devenir de l'établissement principal", "Fermé", "Supprimé", "Vendu", "Autre") with { VisibleSi = "Cessation totale d'activité (CESM)" }),
+                    Champ.Liste("Devenir de l'établissement principal", "Fermé", "Supprimé", "Vendu", "Autre") with { VisibleSi = "Cessation totale d'activité (CESM)" },
+                    Champ.Date("Fin d'emploi des salariés") with { VisibleSi = "Cessation totale d'activité (CESM)" }),
                 // DISS : la date de dissolution, le lieu de liquidation et le journal d'annonces légales de l'inscrit PM (INSPM_*). Le liquidateur se
                 // saisit dans « Dirigeants » (le gérant qui devient liquidateur, ou un nouveau dirigeant LIQ).
                 Marche("Dissolution", "La société est dissoute à la date d'effet. Le liquidateur se nomme dans « Dirigeants ». Le patrimoine transmis à l'associé unique (TUPA) : remplissez seulement sa liste.", false,
@@ -514,8 +524,13 @@ public sealed class DomaineFormalites : IDomaineEcrans
                 // ETB_PCPEC et 2RMOB_1 : un établissement se ferme et sa copie porte la modification.
                 Marche("Établissements", "Dites ce qui change pour chaque établissement, ou ajoutez celui qui ouvre. Un « - » retire une enseigne ou un nom commercial.", false,
                     Champ.ListeEditable("Établissements modifiés", "Évènements", "Établissement", "Activité", "Code NAF", "Nature de l'activité", "Enseigne", "Nom commercial", "Date de début", "NIC", "N° de voie", "Type de voie", "Voie", "Complément d'adresse", "Code postal", "Commune", "Avant la voie (lieu-dit, bâtiment)",
-                        "Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Origine du fonds", "Salariés (oui ou non)", "Même activité que la société (oui ou non)", "Devenir s'il ferme", "Précision du devenir", "Fin d'emploi des salariés", "Greffe", "Fonds annoncé", "Branche d'activité", "Début de la branche") with { Inscrits = _gestesEtablissement, Ajouter = "Ajouter un établissement qui ouvre", LigneNeuve = new Dictionary<string, string> { ["Évènements"] = "OETSC" },
-                            ColonnesEnPlus = ["Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Avant la voie (lieu-dit, bâtiment)", "Précision du devenir", "Fin d'emploi des salariés", "Greffe", "Fonds annoncé", "Branche d'activité", "Début de la branche"] }),
+                        "Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Origine du fonds", "Salariés (oui ou non)", "Même activité que la société (oui ou non)", "Devenir s'il ferme", "Précision du devenir", "Fin d'emploi des salariés", "Greffe", "Fonds annoncé", "Branche d'activité", "Début de la branche", "Déjà connu (oui ou non)") with { Inscrits = _gestesEtablissement, Ajouter = "Ajouter un établissement qui ouvre", LigneNeuve = new Dictionary<string, string> { ["Évènements"] = "OETSC" },
+                            ColonnesEnPlus = ["Occupation du local", "Domiciliataire", "SIREN du domiciliataire", "Greffe du domiciliataire", "Date de domiciliation", "Avant la voie (lieu-dit, bâtiment)", "Précision du devenir", "Fin d'emploi des salariés", "Greffe", "Fonds annoncé", "Branche d'activité", "Début de la branche", "Déjà connu (oui ou non)"] }),
+                .. FondsRepris(OriginesModification),
+                // FUSI et APAF (EcrivainModificationRcs.Fonds.cs) : les sociétés qui ont pris part, ENTOURAGE « FU » et « APA ».
+                Marche("Fusion, apport", "Une fusion ou un apport partiel d'actif : les sociétés qui y ont pris part. L'annonce ne paraît que si le capital augmente.", false,
+                    Champ.Case("Fusion"), Champ.Case("Apport partiel d'actif"), Champ.Case("L'opération augmente le capital"),
+                    Champ.ListeEditable("Sociétés participantes", ["Rôle (apporteuse ou bénéficiaire)", "Dénomination", "Forme juridique", "SIREN", "Greffe", "N° de gestion", .. _adresse])),
                 // BEEFFECTIF, FORMALBE : les bénéficiaires effectifs (EcrivainModificationRcs.Beneficiaires.cs).
                 Marche("Bénéficiaires effectifs", "Dites ce qui change pour chaque bénéficiaire, ou ajoutez-en un. Sans date, celle de la modification.", false,
                     Champ.Liste("Nature de la déclaration", "Modification", "Modification gratuite", "Régularisation", "Première déclaration"), Champ.Date("Date d'effet"),
@@ -558,27 +573,21 @@ public sealed class DomaineFormalites : IDomaineEcrans
                     Champ.Liste("Lettre de refus", "Réclamation non régularisée", "Non-conformité", "Demande du client"),
                     // Lot 56 : la copie de la lettre de refus au CFE (ARECLARET_32/33/34_IMP), au choix de l'agent (EcrivainImmatriculation.ChampCopieCfe ; 739 refus MB1 de RIG_DEV la portent).
                     Champ.Case("Copie de la lettre au CFE")),
-                // Les états des lignes désignent les étapes par leur rang : celles-ci restent les dernières.
-                .. FondsRepris(OriginesModification),
-                // FUSI et APAF (EcrivainModificationRcs.Fonds.cs) : les sociétés qui ont pris part, ENTOURAGE « FU » et « APA ».
-                Marche("Fusion, apport", "Une fusion ou un apport partiel d'actif : les sociétés qui y ont pris part. L'annonce ne paraît que si le capital augmente.", false,
-                    Champ.Case("Fusion (FUSI)"), Champ.Case("Apport partiel d'actif (APAF)"), Champ.Case("L'opération augmente le capital"),
-                    Champ.ListeEditable("Sociétés participantes", ["Rôle (apporteuse ou bénéficiaire)", "Dénomination", "Forme juridique", "SIREN", "Greffe", "N° de gestion", .. _adresse])),
             ]),
             Lignes =
             [
                 Ligne("Iota Conseil SAS", "Demande D2633800001 · reçue le 10/03/2026", "Guichet", "AFaire"),
                 Ligne("Kappa Négoce SARL", "Demande D2633800002 · dossier 2019 B 00201 · reçue le 11/03/2026", "Guichet unique (INPI)", "EnCours", 0, 1),
-                Ligne("Lambda Bâtiment SAS", "Demande D2633800003 · dossier 2020 B 00301 · modifiée le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 15),
-                Ligne("Mu Transport SAS", "Demande D2633800004 · dossier 2021 B 00401 · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 18),
-                Ligne("Nu Immobilier SCI", "Demande D2633800005 · dossier 2022 B 00501 · refusée le 13/03/2026", "Guichet", "Rejetee", 0, 18),
-                Ligne("Xi Services SARL", "Demande D2633800006 · dossier 2023 B 00601 · modifiée le 14/03/2026", "Guichet", "Validee", 0, 1, 2, 15),
+                Ligne("Lambda Bâtiment SAS", "Demande D2633800003 · dossier 2020 B 00301 · modifiée le 12/03/2026", "Guichet unique (INPI)", "Validee", 0, 1, 2, 18),
+                Ligne("Mu Transport SAS", "Demande D2633800004 · dossier 2021 B 00401 · en réclamation", "Guichet unique (INPI)", "EnAttente", 0, 21),
+                Ligne("Nu Immobilier SCI", "Demande D2633800005 · dossier 2022 B 00501 · refusée le 13/03/2026", "Guichet", "Rejetee", 0, 21),
+                Ligne("Xi Services SARL", "Demande D2633800006 · dossier 2023 B 00601 · modifiée le 14/03/2026", "Guichet", "Validee", 0, 1, 2, 18),
             ],
         },
     ];
 
-    /// <summary>Le fonds repris d'une immatriculation (B1_A, B1_L, B1_TA, B1_TL, A1_A, A1_L de RIG v2 ; lot 11 du plan-30d57fd7) : Serveur/Socle/EcransGeneres/EcrivainImmatriculation.Fonds.cs. Ces deux étapes sont les
-    /// dernières : les états des listes désignent les autres par leur rang.</summary>
+    /// <summary>Le fonds repris d'une immatriculation (B1_A, B1_L, B1_TA, B1_TL, A1_A, A1_L de RIG v2 ; lot 11 du plan-30d57fd7) : Serveur/Socle/EcransGeneres/EcrivainImmatriculation.Fonds.cs. Les états des listes
+    /// désignent les étapes par leur rang : en insérer une les recale.</summary>
     internal static MarcheEcran[] FondsRepris(params string[] origines) =>
     [
         Marche("Fonds repris", "Laissez l'étape vide pour un fonds créé. Pour un fonds acheté ou apporté : l'acte, le prix et le lieu des oppositions (pour un apport, le greffe où déclarer les créances). Pour une location-gérance : ses dates. « Vérifier » compose le texte de l'annonce, que vous pouvez corriger.", false,
@@ -629,7 +638,7 @@ public sealed class DomaineFormalites : IDomaineEcrans
         .Concat(new[] { "principal", "secondaire", "principal d'une secondaire" }.SelectMany(genre => new (string Libelle, string Code, string Genre, string[] Demande)[]
         {
             ("Fonds acheté par la société", "AFDC", genre, []), ("Fonds acheté par la société, qui en était locataire-gérante", "ACHA", genre, []), ("Pris en location-gérance", "RELG", genre, []),
-            ("Repris après une location-gérance", "RALG", genre, []), ("Branche d'activité achetée", "ABDA", genre, ["Branche d'activité", "Début de la branche"]),
+            ("Repris après une location-gérance", "RALG", genre, []), ("Branche d'activité achetée", "ABDA", genre, ["Branche d'activité", "Début de la branche", "Déjà connu (oui ou non)"]),
         }))
         .Select(g => new GesteInscrit("etablissements", g.Libelle, new Dictionary<string, string> { ["Évènements"] = g.Code, ["Établissement"] = "@designation" }) { Cumule = "Évènements", Si = ["genre", g.Genre], Demande = g.Demande }),
         // Le fonds qu'un avis préalable (BOAP) a annoncé : l'agent le reprend, sans ressaisir son adresse ni son activité.

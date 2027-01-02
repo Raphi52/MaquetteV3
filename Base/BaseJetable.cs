@@ -215,7 +215,7 @@ public sealed class BaseJetable : IAsyncDisposable
     public static async Task<bool> ExisteAsync(string nom, CancellationToken ct = default)
     {
         await using var cn = await OuvrirMaster(ServeurDesBancs(), ct);
-        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM sys.databases WHERE name = @n;", cn);
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM sys.databases WHERE name = @n;", cn) { CommandTimeout = 0 };   // comme la liste des restes : attend une base en cours de creation
         cmd.Parameters.AddWithValue("@n", nom);
         return (int)(await cmd.ExecuteScalarAsync(ct))! == 1;
     }

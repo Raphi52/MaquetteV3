@@ -330,6 +330,22 @@ Exiger(code == 2 && sortie.Contains("deja importe"), $"G. import explicite sans 
 (code, sortie) = await Outil(Bases("--controle-seul"));
 Exiger(code == 0 && sortie.Contains($"controles : {ControlesEssai + ControlesNote}, ecarts : 0"), $"G. --controle-seul : les trois tables, {ControlesEssai + ControlesNote} controles, aucun ecart (code {code})");
 if (code != 0) Console.WriteLine(sortie);
+// L'import attend son tour, il ne s'arrete pas au delai d'une commande : une table creee ailleurs et pas encore validee retient la lecture du catalogue,
+// un serveur charge aussi. Au delai par defaut (30 s, ici 1 s), le controle du 01/01/2027 s'arretait dessus (code 4).
+await using (var autre = new SqlConnection(v3.Connexion))
+{
+    static string UneSeconde(string connexion) => new SqlConnectionStringBuilder(connexion) { CommandTimeout = 1 }.ConnectionString;
+    await autre.OpenAsync();
+    await using var tenue = (SqlTransaction)await autre.BeginTransactionAsync();
+    await using (var creer = new SqlCommand("CREATE TABLE ess.EnCours (Id int NOT NULL);", autre, tenue)) await creer.ExecuteNonQueryAsync();
+    var controle = MoteurImport.ImporterAsync(new OptionsImport(UneSeconde(v2.Connexion), UneSeconde(v3.Connexion)) { ControleSeul = true, Regles = [new DomaineEssai()] });
+    await Task.Delay(TimeSpan.FromSeconds(4));
+    var attendait = !controle.IsCompletedSuccessfully;
+    await tenue.RollbackAsync();
+    string fin;
+    try { fin = await controle is var r && r.Ecarts.Count == 0 ? r.Etat : $"{r.Etat}, {r.Ecarts.Count} ecart(s)"; } catch (SqlException ex) { fin = ex.Message; }
+    Exiger(attendait && fin == "Fini", $"G. un controle retenu 4 s par un autre travail attend, puis va au bout ({fin})");
+}
 DomaineEssai.AvecNote = false;
 
 // --- H. Le grand volume : une empreinte par tranche d'IdV2 -----------------------------------------------------------------------------------

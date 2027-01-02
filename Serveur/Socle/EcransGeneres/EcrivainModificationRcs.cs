@@ -180,7 +180,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                           ChampDomCommune = "Domicile — commune", ChampPiece = "Pièce d'identité", ChampPieceDate = "Date de la pièce", ChampPieceNumero = "N° de la pièce",
                           ChampEntree = "Date d'entrée", ChampNumeroVoie = "N° de voie", ChampTypeVoie = "Type de voie", ChampVoie = "Voie",
                           ChampComplement = "Complément d'adresse", ChampCodePostal = "Code postal", ChampCommune = "Commune", ChampNic = "NIC",
-                          ChampCapital = "Nouveau capital", ChampMonnaie = "Monnaie", ChampVariable = "Capital variable",
+                          ChampCapital = "Nouveau capital", ChampMonnaie = "Monnaie", ChampVariable = "Capital variable", ChampCapitalMinimum = "Capital minimum statutaire",
                           ChampLettreRefus = "Lettre de refus", LettreNonRegularisee = "Réclamation non régularisée", LettreNonConformite = "Non-conformité",
                           LettreDemandeClient = "Demande du client",
                           ChampChangements = "Dirigeants qui changent de fonction", ChampDomid = "Adresse d'un dirigeant (DOMID)", ChampDirigeant = "Dirigeant",
@@ -210,11 +210,14 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
     internal const string ChampStatutLocal = "Occupation du local", ChampDomiciliataire = "Domiciliataire", ChampSirenDomiciliataire = "SIREN du domiciliataire", ChampDateDomiciliation = "Date de domiciliation", ChampGreffeDomiciliataire = "Greffe du domiciliataire";
     /// <summary>Ce que le transfert du siège change aussi à l'établissement principal qu'il emmène (ETB_PCPEC).</summary>
     internal const string ChampActiviteSiege = "Activité de l'établissement principal", ChampNatureSiege = "Nature de l'activité", ChampOrigineSiege = "Origine du fonds", ChampNafSiege = "Code NAF",
-                          ChampDevenirSiege = "Devenir de l'ancien établissement", ChampNicAncien = "NIC de l'ancien établissement", ChampMemeActiviteSiege = "Même activité que la société", ChampSalariesSiege = "Emploie des salariés",
+                          ChampDevenirSiege = "Devenir de l'ancien établissement", ChampNicAncien = "NIC de l'ancien établissement", ChampPrecisionSiege = "Précision du devenir", ChampFinSalaries = "Fin d'emploi des salariés", ChampMemeActiviteSiege = "Même activité que la société", ChampSalariesSiege = "Emploie des salariés",
                           ChampDebutSiege = "Date de début d'activité", ChampEnseigneSiege = "Enseigne", ChampNomCommercialSiege = "Nom commercial";
     /// <summary>Les autres greffes à prévenir, où la société a un établissement (47 et 49 par greffe, ANOTIF_1_IMP : 20 demandes de 2026, au choix de l'agent).</summary>
     internal const string ChampNotifies = "Autres greffes à notifier (nombre)";
     /// <summary>« Modification de la désignation d'un dirigeant » (« M ») : il garde sa fonction, son nom ou sa forme change (174 mentions depuis 2025).</summary>
+    /// <summary>La fiche d'un dirigeant que l'agent a rouverte sans rien y changer : RIG v2 marque sa ligne (« M », « X » en correction interne) et n'en dit rien pour une personne (TexteDirigeantPP, R1CC12 :
+    /// ULT_CMPMNTOBS.cls ; 6837916, 6965352, 6994595). Son rang peut changer (6982842). Ni case ni evenement : 9 demandes depuis le 01/09/2025 n'en ont aucun de dirigeant.</summary>
+    internal const string ChampRevus = "Dirigeants revus sans changement";
     internal const string ChampIdentites = "Dirigeants dont l'identité change", ColonneNouveauNom = "Nouveau nom", ColonneNouveauxPrenoms = "Nouveaux prénoms", ColonneNouvelUsage = "Nouveau nom d'usage", ColonneNouvelleForme = "Nouvelle forme juridique";
     private static readonly string[] ChampsDomiciliation = [ChampStatutLocal, ChampDomiciliataire, ChampSirenDomiciliataire, ChampGreffeDomiciliataire, ChampDateDomiciliation];
     internal static readonly (string Libelle, string Code)[] StatutsLocal =
@@ -246,8 +249,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         [ChampFonction, ChampCivilite, ChampNom, ChampPrenoms, ChampNomUsage, ChampNaissance, ChampLieu, ChampDepartement, ChampPays, ChampNationalite,
          ChampDomVoie, ChampDomCp, ChampDomCommune, ChampDomPays, ChampPiece, ChampPieceDate, ChampPieceNumero, ChampEntree];
 
-    private static readonly string[] ChampsSiege = [ColonneAvantVoie, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampNic, .. ChampsDomiciliation, ChampActiviteSiege, ChampNafSiege, ChampNatureSiege, ChampOrigineSiege, ChampDevenirSiege, ChampNicAncien, ChampMemeActiviteSiege, ChampSalariesSiege, ChampDebutSiege, ChampEnseigneSiege, ChampNomCommercialSiege];
-    private static readonly string[] ChampsCapital = [ChampCapital, ChampMonnaie, ChampVariable];
+    private static readonly string[] ChampsSiege = [ColonneAvantVoie, ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ChampNic, .. ChampsDomiciliation, ChampActiviteSiege, ChampNafSiege, ChampNatureSiege, ChampOrigineSiege, ChampDevenirSiege, ChampPrecisionSiege, ChampFinSalaries, ChampNicAncien, ChampMemeActiviteSiege, ChampSalariesSiege, ChampDebutSiege, ChampEnseigneSiege, ChampNomCommercialSiege];
+    private static readonly string[] ChampsCapital = [ChampCapital, ChampMonnaie, ChampVariable, ChampCapitalMinimum];
     /// <summary>Une adresse saisie : la nouvelle adresse d'un dirigeant (DOMID), l'autre adresse de liquidation (DISS).</summary>
     private static readonly string[] ChampsAdresse = [ChampNumeroVoie, ChampTypeVoie, ChampVoie, ChampComplement, ChampCodePostal, ChampCommune, ColonnePaysAdresse, ColonneAvantVoie];
     private static readonly string[] ChampsDissolution = [ChampJal, ChampDateJal, ChampLieuLiquidation, .. ChampsAdresse];
@@ -262,15 +265,15 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         .. new[] { ChampDemande, ChampArrivee }.Select(c => GesteEcran.Cle(EtapeDemande, c)),
         GesteEcran.Cle(EtapeDossier, ChampGestion),
         GesteEcran.Cle(EtapeEvenements, ChampEffet), GesteEcran.Cle(EtapeEvenements, ChampSansEffet),
-        .. new[] { ChampDste, ChampAsci, ChampAsso, ChampDgie, ChampMgie, ChampEffetDirigeants, ChampPartants, ChampChangements, ChampCumuls, ChampIdentites, ChampChangementsRepresentant, ChampAutresNouveaux, ChampNouveauxPm, ChampRepresentants }.Select(c => GesteEcran.Cle(EtapeDirigeants, c)), GesteEcran.Cle(EtapeDirigeants, ChampCac), GesteEcran.Cle(EtapeActes, ChampSansDepot),
+        .. new[] { ChampDste, ChampAsci, ChampAsso, ChampDgie, ChampMgie, ChampEffetDirigeants, ChampPartants, ChampChangements, ChampCumuls, ChampIdentites, ChampRevus, ChampChangementsRepresentant, ChampAutresNouveaux, ChampNouveauxPm, ChampRepresentants }.Select(c => GesteEcran.Cle(EtapeDirigeants, c)), GesteEcran.Cle(EtapeDirigeants, ChampCac), GesteEcran.Cle(EtapeActes, ChampSansDepot),
         .. ChampsSociete.Append(ChampNomsDomaine).Select(c => GesteEcran.Cle(EtapeSociete, c)), GesteEcran.Cle(EtapeEtablissements, ChampEtablissements), GesteEcran.Cle(EtapeDissolution, ChampTupa),
         .. EcrivainImmatriculation.SaisiesFonds, .. ChampsFusion.Select(c => GesteEcran.Cle(EtapeFusion, c)),
-        GesteEcran.Cle(EtapeDomicile, ChampOccultes), GesteEcran.Cle(EtapeDomicile, ChampRuedi),
+        GesteEcran.Cle(EtapeDomicile, ChampOccultes), GesteEcran.Cle(EtapeDirigeants, ChampConjoints), GesteEcran.Cle(EtapeDomicile, ChampRuedi),
         .. new[] { ChampNatureBe, ChampEffetBe, ChampNouveauxBe, ChampModifiesBe, ChampPartantsBe, ChampDetentions, ChampDivergences }.Select(c => GesteEcran.Cle(EtapeBeneficiaires, c)),
         .. ChampsSiege.Prepend(ChampTssep).Select(c => GesteEcran.Cle(EtapeSiege, c)),
         .. ChampsCapital.Prepend(ChampCapi).Select(c => GesteEcran.Cle(EtapeCapital, c)),
         .. new[] { ChampDomid, ChampAutresDomiciles }.Select(c => GesteEcran.Cle(EtapeDomicile, c)),
-        .. new[] { ChampCesm, ChampDevenir }.Select(c => GesteEcran.Cle(EtapeCessation, c)),
+        .. new[] { ChampCesm, ChampDevenir, ChampFinSalaries }.Select(c => GesteEcran.Cle(EtapeCessation, c)),
         .. ChampsDissolution.Prepend(ChampDiss).Select(c => GesteEcran.Cle(EtapeDissolution, c)),
         .. new[] { ChampDeno, ChampNouvelleDenomination }.Select(c => GesteEcran.Cle(EtapeDenomination, c)),
         GesteEcran.Cle(EtapeActes, ChampActes), GesteEcran.Cle(EtapeAutres, ChampAutres), GesteEcran.Cle(EtapeAutres, ChampObservations), GesteEcran.Cle(EtapeDomicile, ChampAutresDomiciles),
@@ -474,7 +477,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         var personnes = dste || coches.Overlaps(DesPersonnes);
         foreach (var e in Evenements.Where(e => coches.Contains(e.Code)))
             if (await CompatibleAsync(geste, e.Code, dossier.Types, ct) is { } horsType) Rouge(e.Etape, e.Champ, char.ToUpperInvariant(horsType[0]) + horsType[1..]);
-        string[] horsCases = [GesteEcran.Cle(EtapeAutres, ChampAutres), GesteEcran.Cle(EtapeEtablissements, ChampEtablissements), GesteEcran.Cle(EtapeDissolution, ChampTupa), GesteEcran.Cle(EtapeDomicile, ChampOccultes),
+        string[] horsCases = [GesteEcran.Cle(EtapeAutres, ChampAutres), GesteEcran.Cle(EtapeEtablissements, ChampEtablissements), GesteEcran.Cle(EtapeDissolution, ChampTupa), GesteEcran.Cle(EtapeDomicile, ChampOccultes), GesteEcran.Cle(EtapeDirigeants, ChampConjoints),
             .. ChampsSociete.Append(ChampNomsDomaine).Select(c => GesteEcran.Cle(EtapeSociete, c)), .. ChampsFusion.Select(c => GesteEcran.Cle(EtapeFusion, c)), GesteEcran.Cle(EtapeBeneficiaires, ChampNatureBe), GesteEcran.Cle(EtapeBeneficiaires, ChampNouveauxBe), GesteEcran.Cle(EtapeBeneficiaires, ChampModifiesBe),
             GesteEcran.Cle(EtapeBeneficiaires, ChampPartantsBe), .. ChampsCommercant.Select(c => GesteEcran.Cle(EtapeCommercant, c))];
         if (dossier.Physique && horsCases.All(c => string.IsNullOrWhiteSpace(geste.Demande.Valeurs.GetValueOrDefault(c))))
@@ -497,7 +500,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         if (effetPersonnes > jour) Rouge(EtapeDirigeants, ChampEffetDirigeants, "La date d'effet doit être antérieure ou égale à la date du jour.");
         foreach (var (coche, etape, champs, libelle) in new[] { (personnes, EtapeDirigeants, new[] { ChampIdentites }.Prepend(ChampCumuls).Prepend(ChampChangements).Prepend(ChampPartants).Append(ChampEffetDirigeants).Append(ChampAutresNouveaux).Append(ChampNouveauxPm).Append(ChampRepresentants).Append(ChampChangementsRepresentant).ToArray(), ChampDste),
                                                                 (tssep, EtapeSiege, ChampsSiege, ChampTssep), (capi, EtapeCapital, ChampsCapital, ChampCapi),
-                                                                (domid || personnes, EtapeDomicile, new[] { ChampAutresDomiciles }, ChampDomid), (cesm, EtapeCessation, new[] { ChampDevenir }, ChampCesm),
+                                                                (domid || personnes, EtapeDomicile, new[] { ChampAutresDomiciles }, ChampDomid), (cesm, EtapeCessation, new[] { ChampDevenir, ChampFinSalaries }, ChampCesm),
                                                                 (diss, EtapeDissolution, ChampsDissolution, ChampDiss),
                                                                 (deno, EtapeDenomination, new[] { ChampNouvelleDenomination }, ChampDeno) })
             if (!coche && champs.FirstOrDefault(c => S(etape, c).Length > 0) is { } rempli)
@@ -693,6 +696,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         var etablissementsActifs = tssep || cesm || diss ? await EtablissementsAsync(geste, dossier.Id, ct) : [];
         Etablissement? siegeActuel = etablissementsActifs.FirstOrDefault(e => EstSiege(e.Type)), principalActuel = etablissementsActifs.FirstOrDefault(e => EstPrincipal(e.Type));
         string voie = "", codePostal = "", commune = "", nic = "", devenirSiege = "F";
+        DateTime? finSalaries = null;
         DateTime? debutSiege = null;
         Domiciliation? domiciliation = null;
         if (tssep)
@@ -713,6 +717,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 if (DevenirsSiege.FirstOrDefault(x => string.Equals(x.Libelle, texteDevenirSiege, StringComparison.OrdinalIgnoreCase)) is { Code: { } sien }) devenirSiege = sien;
                 else Rouge(EtapeSiege, ChampDevenirSiege, $"« {texteDevenirSiege} » n'est pas un devenir de l'ancien établissement : {string.Join(", ", DevenirsSiege.Select(x => $"« {x.Libelle} »"))}.");
             }
+            finSalaries = LireDate(EtapeSiege, ChampFinSalaries, false);
+            if (S(EtapeSiege, ChampPrecisionSiege).Length > 0 && S(EtapeSiege, ChampDevenirSiege).Length > 0 && devenirSiege != "A") Rouge(EtapeSiege, ChampPrecisionSiege, "La précision du devenir ne se donne que pour « Autre ».");
+            else if (S(EtapeSiege, ChampPrecisionSiege).Length > 0) devenirSiege = "A";
             if (S(EtapeSiege, ChampNicAncien) is { Length: > 0 } nicAncien)
             {
                 if (devenirSiege != "SEC") Rouge(EtapeSiege, ChampNicAncien, "L'ancien établissement ne reprend un NIC que s'il devient un établissement secondaire.");
@@ -729,8 +736,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         }
 
         // 6. CAPI : le nouveau capital.
-        (bool EstPm, decimal? Montant, string? Monnaie, bool Variable) capitalActuel = (false, null, null, false);
-        decimal? capital = null;
+        (bool EstPm, decimal? Montant, string? Monnaie, bool Variable, decimal? Minimum) capitalActuel = (false, null, null, false, null);
+        decimal? capital = null, minimum = null;
         var variable = Coche(S(EtapeCapital, ChampVariable));
         var monnaie = S(EtapeCapital, ChampMonnaie).ToUpperInvariant();
         if (capi)
@@ -745,9 +752,18 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 else capital = decimal.Round(c, 2);
             }
             else if (!variable) Rouge(EtapeCapital, ChampCapital, Obligatoire($"{EtapeCapital} › {ChampCapital}"));
+            // Le minimum statutaire d'un capital variable (les 30 capitaux variables modifiés depuis 2025 en portent un, sans montant) ; sans saisie, celui du dossier reste.
+            if (S(EtapeCapital, ChampCapitalMinimum) is { Length: > 0 } texteMinimum)
+            {
+                if (!variable) Rouge(EtapeCapital, ChampCapitalMinimum, "Le capital minimum statutaire ne se saisit que pour un capital variable : cochez « Capital variable », ou videz-le.");
+                else if (!decimal.TryParse(texteMinimum.Replace(" ", "", StringComparison.Ordinal).Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out var mini) || mini <= 0)
+                    Rouge(EtapeCapital, ChampCapitalMinimum, "Le capital minimum statutaire n'est pas un montant positif.");
+                else minimum = decimal.Round(mini, 2);
+            }
+            else if (variable) minimum = capitalActuel.Minimum;
             if (!capitalActuel.EstPm)
                 Rouge(EtapeCapital, ChampCapital, $"Le dossier {FormeLigne.NumeroGestion(dossier.Gestion)} n'a pas d'inscrit personne morale (INSCRIT_PM) : son capital ne peut pas être modifié.");
-            else if (capital is not null && capital == capitalActuel.Montant && variable == capitalActuel.Variable && monnaie == (capitalActuel.Monnaie ?? monnaie))
+            else if (capital is not null && capital == capitalActuel.Montant && variable == capitalActuel.Variable && minimum == (variable ? capitalActuel.Minimum : null) && monnaie == (capitalActuel.Monnaie ?? monnaie))
                 Rouge(EtapeCapital, ChampCapital, $"Le capital inscrit est déjà de {Montant(capital.Value)} {monnaie} : une modification du capital le change.");
         }
 
@@ -793,6 +809,24 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             }
         }
 
+        // La fiche rouverte sans rien y changer (ChampRevus).
+        var revus = new List<(DirigeantInscrit Dirigeant, DateTime? Effet, bool Interne)>();
+        foreach (var l in ListeSaisie.Lire(S(EtapeDirigeants, ChampRevus), EtapeDirigeants, ChampRevus, erreurs))
+        {
+            void RougeRevu(string message) => Rouge(EtapeDirigeants, ChampRevus, $"Ligne {l.Rang} : {message}");
+            if (new[] { ChampFonction, ChampNom }.Where(c => l[c].Length == 0).ToList() is { Count: > 0 } manquants) { RougeRevu(Manquent(manquants)); continue; }
+            DateTime? sonEffet = null;
+            if (l[ChampEffet].Length > 0 && ((sonEffet = ListeSaisie.Date(l[ChampEffet])) is null || sonEffet > jour)) { RougeRevu($"« {l[ChampEffet]} » n'est pas une date d'effet (jj/mm/aaaa) antérieure ou égale à la date du jour."); continue; }
+            var sonRang = 0;
+            if (l[ColonneRangDirigeant].Length > 0 && !(int.TryParse(l[ColonneRangDirigeant], NumberStyles.None, CultureInfo.InvariantCulture, out sonRang) && sonRang is >= 1 and <= 999)) { RougeRevu($"le rang « {l[ColonneRangDirigeant]} » doit être un nombre (1 pour le premier dirigeant)."); continue; }
+            if (await DesignerAsync(EtapeDirigeants, ChampRevus, l[ChampFonction], l[ChampNom], "a été revu", l[ChampPrenoms]) is not { } revu) continue;
+            if (revus.Any(r => r.Dirigeant.Id == revu.Id)) { RougeRevu($"{l[ChampFonction]} {l[ChampNom]} est saisi deux fois."); continue; }
+            if (partants.Any(p => p.Id == revu.Id) || changements.Any(c => c.Dirigeant.Id == revu.Id) || identites.Any(i => i.Dirigeant.Id == revu.Id) || demenagements.Any(d => d.Dirigeant.Id == revu.Id) || representants.Any(r => r.Societe.Id == revu.Id))
+            { RougeRevu($"{l[ChampNom]} change déjà dans cette modification : sa fiche n'est pas « sans changement ». Retirez cette ligne."); continue; }
+            if (sonRang > 0) rangsChoisis.Add((revu.Fonction, l[ChampNom], l[ChampPrenoms], sonRang));
+            revus.Add((revu, sonEffet, Coche(l[ColonneInterne].ToLowerInvariant())));
+        }
+
         // L'adresse confidentielle d'un représentant permanent : il est inscrit pour cette société, ou il arrive dans cette modification.
         foreach (var o in societe.Occultes.Where(o => o.Representant.Length > 0))
         {
@@ -818,6 +852,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             if (tssep)
                 Rouge(EtapeCessation, ChampCesm, "La cessation d'activité ferme l'établissement principal que le transfert du siège recopie à la nouvelle adresse : " +
                                                  "validez le transfert dans une autre modification.");
+            finSalaries = LireDate(EtapeCessation, ChampFinSalaries, false);
             if (S(EtapeCessation, ChampDevenir) is { Length: > 0 } texteDevenir)
             {
                 if (Devenirs.FirstOrDefault(x => string.Equals(x.Libelle, texteDevenir, StringComparison.OrdinalIgnoreCase)) is { Code: { } code }) devenir = code;
@@ -950,8 +985,8 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         // Les évènements qui l'accompagnent non plus, quand l'agent n'en donne aucune (29 demandes sur 139 depuis le 01/09/2025 ; 6959390).
         bool SansDate(string code) => enTete && (code == beneficiaires!.Code ? beneficiaires.Effet is null : sansDateCommune && autres.All(a => a.Code != code || a.Effet is null));
         var objetsDuDepot = new HashSet<string>(StringComparer.Ordinal);
-        // Le dépôt d'une déclaration en tête : elle le porte seule ou avec les statuts (128 sur 131) ; avec une cession, une donation seules, c'est elles (57 sur 73, toutes les récentes).
-        var porteBe = enTete && (evenements.Count == 1 || evenements.Any(e => e.Code == "MSTA"));
+        // Le dépôt d'une déclaration en tête : elle le porte seule, avec les statuts (128 sur 131) ou avec deux autres évènements (donation et partage, 6788700) ; avec une cession, une donation seules, c'est elles (57 sur 73, toutes les récentes).
+        var porteBe = enTete && (evenements.Count != 2 || evenements.Any(e => e.Code == "MSTA"));
         foreach (var (code, etape, champ, dateEvenement, mention) in evenements)
         {
             var (developpe, objetDepot) = await CodeEvenementAsync(geste, code, ct);
@@ -1015,7 +1050,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         }
         // Le capital publié : le nouveau d'une CAPI ; l'inscrit avec une cessation (CESM :806-815, PublierCapital :3021-3069 : pas pour un siège
         // dans un autre pays de la CEE ; le minimum statutaire d'un capital variable). CESM D2606500664 : 5 000 EUR ; DISS+DSTE : aucun.
-        (decimal? Montant, string? Monnaie, bool Variable) capitalPublie = capi ? (capital, monnaie, variable) : (null, null, false);
+        (decimal? Montant, string? Monnaie, bool Variable) capitalPublie = capi ? (minimum ?? capital, monnaie, variable) : (null, null, false);
         if (annonce is not null && cesm && !capi && siegeActuel is not null && !await PaysCeeAsync(geste, siegeActuel.IdAdresse, ct))
             capitalPublie = await CapitalPublieAsync(geste, dossier.Id, ct);
         // 9. La facture (RCSMOPMP22), tarifée à la date d'arrivée.
@@ -1301,10 +1336,18 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
 
         // Une société dirigeante modifiée sans changer de nom, de forme ni de fonction : ses représentants, son siège, ou rien que RIG v2 dise (6877087).
         foreach (var d in representants.Select(r => r.Societe).Concat(personnes ? demenagements.Where(m => m.Dirigeant.FormePm is not null && !m.Interne).Select(m => m.Dirigeant) : [])
+                     .Concat(revus.Where(r => r.Dirigeant.FormePm is not null && !r.Interne).Select(r => r.Dirigeant))
                      .DistinctBy(d => d.Id).Where(d => !renommes.ContainsKey(d.Id) && !copies.ContainsKey(d.Id) && partants.All(p => p.Id != d.Id)))
         {
             Phrase(d.Fonction, 0, await LigneSocieteModifieeAsync(geste, d, await RepresentantsDeAsync(d.Id, true, true), ct));
             await MettreAJourAsync(geste, "rcs.Dirigeant", "Id", d.Id, new Dictionary<string, object?> { ["ModificationCfe"] = "M", ["DateEffetModification"] = effetPersonnes, ["IdAction"] = idAction }, ct);
+        }
+        // Une correction interne garde la date d'effet qu'elle ne saisit pas.
+        foreach (var (revu, sonEffet, interne) in revus)
+        {
+            var marque = new Dictionary<string, object?> { ["ModificationCfe"] = interne ? "X" : "M", ["IdAction"] = idAction };
+            if (!interne || sonEffet is not null) marque["DateEffetModification"] = sonEffet ?? effetPersonnes ?? effet!.Value;
+            await MettreAJourAsync(geste, "rcs.Dirigeant", "Id", revu.Id, marque, ct);
         }
         foreach (var r in representants)
         {
@@ -1328,7 +1371,9 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
             var absorbe = nic.Length > 0 ? (await ActifsAsync(geste, dossier.Id, ct)).FirstOrDefault(e => e.Type is not ("SPM" or "EPM") && e.Nic == nic) : null;
             foreach (var ancien in new[] { siegeActuel, principalActuel }.OfType<Etablissement>())
             {
-                await FermerEtablissementAsync(geste, dossier.Id, ancien.Id, ancien.Type, idAction, "T", devenirSiege, ct);
+                await FermerEtablissementAsync(geste, dossier.Id, ancien.Id, ancien.Type, idAction, "T", devenirSiege, ct,
+                    // Le siège n'emploie personne : la date va au seul établissement principal (385 sur 1 816 depuis 2025, aucun siège sur 1 825).
+                    precision: S(EtapeSiege, ChampPrecisionSiege), finSalaries: ancien.Type == "SPM" ? null : finSalaries);
                 var remplace = new Dictionary<string, object?>(EtablissementNeuf(ancien.Type, dossier.NonCommerciale, transfere: true))
                 {
                     ["IdAdresse"] = nouveauSiege, ["IdActionOuverture"] = idAction, ["Ordre"] = 1, ["TypeAdresse"] = ancien.Type,
@@ -1360,7 +1405,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 }
                 var modele = repris?.IdActivite ?? ancien.IdActivite;
                 await CopierEtablissementAsync(geste, repris?.Id ?? ancien.Id, remplace, ancien.Type == "SPM" ? null : modele,
-                    await ActiviteRecopieeAsync(geste, modele, demande.Inpi, dossier.NonCommerciale, true, activiteSiege, ct), ct);
+                    await ActiviteRecopieeAsync(geste, modele, demande.Inpi, dossier.NonCommerciale, true, activiteSiege, ct), ct, transfere: true);
             }
             if (absorbe is not null) await FermerEtablissementAsync(geste, dossier.Id, absorbe.Id, absorbe.Type, idAction, "S", null, ct);
             // L'ancien principal reste, établissement secondaire à son adresse (« C », « ES ») : son activité, son début et son NIC, sauf si l'agent en donne un autre (6986503, 6983492).
@@ -1371,14 +1416,16 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                     ["TypeAdresse"] = "EC", ["IdActionOuverture"] = idAction, ["Ordre"] = await RangOuvertAsync(geste, dossier.Id, ct), ["Etat"] = "C", ["Categorie"] = "ES", ["EstCommercial"] = !dossier.NonCommerciale,
                 };
                 if (S(EtapeSiege, ChampNicAncien) is { Length: > 0 } nicReste) reste["Nic"] = nicReste;
-                await RecreerEtablissementAsync(geste, principalActuel.Id, principalActuel.IdActivite, demande.Inpi, dossier.NonCommerciale, [], reste, ct);
+                await RecreerEtablissementAsync(geste, principalActuel.Id, principalActuel.IdActivite, demande.Inpi, dossier.NonCommerciale,
+                    // La nature déclarée avant ne le suit pas (0 reprise sur 4 depuis juin 2025 ; 6983676).
+                    new() { ["NatureActivite"] = null }, reste, ct);
             }
         }
 
         // CAPI : le capital de la société, modifié sur place (ou posé, si elle n'en avait pas déclaré).
         if (capi && capitalActuel.EstPm)
-            await geste.EcrireAsync("UPDATE rcs.DossierMorale SET MontantCapital = @m, MonnaieCapital = @mo, EstCapitalVariable = @v WHERE IdDossier = @d", ct,
-                new SqlParameter("@m", (object?)capital ?? DBNull.Value), new SqlParameter("@mo", monnaie), new SqlParameter("@v", variable), new SqlParameter("@d", dossier.Id));
+            await geste.EcrireAsync("UPDATE rcs.DossierMorale SET MontantCapital = @m, MonnaieCapital = @mo, EstCapitalVariable = @v, CapitalMinimum = @mi WHERE IdDossier = @d", ct,
+                new SqlParameter("@m", (object?)capital ?? DBNull.Value), new SqlParameter("@mo", monnaie), new SqlParameter("@v", variable), new SqlParameter("@mi", (object?)minimum ?? DBNull.Value), new SqlParameter("@d", dossier.Id));
 
         // DOMID : la ligne du dirigeant modifiée sur place (« M », la nouvelle adresse, la date d'effet, l'action ; dirigeant 365654 de l'action
         // 1549633), sans historique de l'ancienne adresse ni phrase BODACC.
@@ -1406,13 +1453,13 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
                 new SqlParameter("@id", quiDemenage.Id));
         }
 
-        if (personnes) await ReclasserDirigeantsAsync(geste, dossier.Id, [.. rangsChoisis, .. nouveauxPm.Where(p => p.Rang is not null).Select(p => (p.Fonction, p.Denomination, "", p.Rang!.Value))], ct);
+        if (personnes || rangsChoisis.Count > 0) await ReclasserDirigeantsAsync(geste, dossier.Id, [.. rangsChoisis, .. nouveauxPm.Where(p => p.Rang is not null).Select(p => (p.Fonction, p.Denomination, "", p.Rang!.Value))], ct);
 
         // CESM : l'établissement principal fermé sur place (AEPM, supprimé à l'instant du geste, rang + 100000, fermé par l'action,
         // état CFE F, le devenir choisi ; établissement 483843 de l'action 1548406).
         if (cesm && principalActuel is not null)
         {
-            await FermerEtablissementAsync(geste, dossier.Id, principalActuel.Id, principalActuel.Type, idAction, "F", devenir, ct);
+            await FermerEtablissementAsync(geste, dossier.Id, principalActuel.Id, principalActuel.Type, idAction, "F", devenir, ct, finSalaries: finSalaries);
         }
 
         // DISS : l'inscrit PM dissous (la date d'effet, la date de la formalité, le lieu de liquidation et son adresse, le journal et sa date).
@@ -1460,7 +1507,7 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         {
             // L'associé est introduit par « : », sans retour (« Modification relative aux associés de société civile : ») ; un dirigeant a déjà le sien.
             ["[TEXTE_DIRIGEANT]"] = TexteDirigeants("DSTE"), ["[DIRI_ADR_MOD]"] = jetonAdresses, ["[DATE_CESSATION]"] = $"{effet:dd/MM/yyyy}", ["[DATE_DISSOLUTION]"] = $"{effet:dd/MM/yyyy}",
-            ["[CAPITAL_ANC]"] = capi ? await CapitalEcritAsync(geste, capitalActuel.Montant, capitalActuel.Monnaie, ct) : "", ["[CAPITAL]"] = capi ? await CapitalEcritAsync(geste, capital, monnaie, ct) : "",
+            ["[CAPITAL_ANC]"] = capi ? await CapitalEcritAsync(geste, capitalActuel.Montant, capitalActuel.Minimum, capitalActuel.Monnaie, ct) : "", ["[CAPITAL]"] = capi ? await CapitalEcritAsync(geste, capital, minimum, monnaie, ct) : "",
             ["[ADR_SIEGE_ANC]"] = tssep ? await UneLigneAsync(siegeActuel?.IdAdresse) : "", ["[ADR_SIEGE]"] = await UneLigneAsync(nouveauSiege),
             ["[ADR_LIQUIDATION]"] = await UneLigneAsync(adresseLiquidation ?? (diss && codeLieu is null ? siegeActuel?.IdAdresse : null)), ["[JAL_DISSOLUTION]"] = diss ? await JournalEcritAsync(geste, journal, dateJal, ct) : "",
             ["[DENO_ANC]"] = inscritDeno.Denomination, ["[DENO]"] = nouvelleDenomination,
@@ -2032,11 +2079,11 @@ internal sealed partial class EcrivainModificationRcs : IEcrivainEcran
         return await r.ReadAsync(ct) ? (r.GetString(0), true) : ("", false);
     }
 
-    /// <summary>Le capital de la société du dossier : son montant, sa monnaie, s'il est variable ; EstPm faux : le dossier n'a pas d'inscrit personne morale.</summary>
-    private static async Task<(bool EstPm, decimal? Montant, string? Monnaie, bool Variable)> CapitalAsync(GesteEnCours geste, int dossier, CancellationToken ct)
+    /// <summary>Le capital de la société du dossier : son montant, sa monnaie, s'il est variable, son minimum statutaire ; EstPm faux : le dossier n'a pas d'inscrit personne morale.</summary>
+    private static async Task<(bool EstPm, decimal? Montant, string? Monnaie, bool Variable, decimal? Minimum)> CapitalAsync(GesteEnCours geste, int dossier, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT MontantCapital, MonnaieCapital, ISNULL(EstCapitalVariable, 0) FROM rcs.DossierMorale WHERE IdDossier = @d", ct, new SqlParameter("@d", dossier));
-        return await r.ReadAsync(ct) ? (true, r.IsDBNull(0) ? null : r.GetDecimal(0), r.IsDBNull(1) ? null : r.GetString(1), r.GetBoolean(2)) : (false, null, null, false);
+        await using var r = await geste.LireAsync("SELECT MontantCapital, MonnaieCapital, ISNULL(EstCapitalVariable, 0), CapitalMinimum FROM rcs.DossierMorale WHERE IdDossier = @d", ct, new SqlParameter("@d", dossier));
+        return await r.ReadAsync(ct) ? (true, r.IsDBNull(0) ? null : r.GetDecimal(0), r.IsDBNull(1) ? null : r.GetString(1), r.GetBoolean(2), r.IsDBNull(3) ? null : r.GetDecimal(3)) : (false, null, null, false, null);
     }
 
     /// <summary>Le capital qu'une cessation publie (PublierCapital, ULT_GERBODIMR.cls:3046-3062) : le montant, ou le minimum statutaire d'un

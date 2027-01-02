@@ -63,7 +63,7 @@ internal static partial class RejouerFormalite
     private const string Intitule = "intitulé d'un acte";
 
     private static readonly string[] SansDonnee = ["MSTA", "CPAR", "DONA", "DEVO", "PART", "APPO", "RMAND", "PERT", "RECP", "SUBST", "SUBRP", "RLUNI", "UNIRL", "NAGE", "PROR", "MORCA", "MORAP", "REPAC", "ATIT", "MORCE", "RACT", "MDAP", "RCAP", "ACAP", "EURO", "SCISS", "VENTE", "RESLG", "AESS", "MISSI"],
-        AvecEtape = ["DSTE", "ASCI", "ASSO", "CAC", "DGIE", "MGIE", "DOMID", "RUEDI", "CAPI", "DENO", "TSSEP", "CESM", "DISS", "FORM", "MACTM", "SIGL", "EXER", "DURE", "PEXE", "TUPA", "OCDOM", "AACT", "SACT", "AACTS", "ENSE", "NOCOM", "SNCOM",
+        AvecEtape = ["DSTE", "ASCI", "ASSO", "CAC", "DGIE", "MGIE", "DOMID", "RUEDI", "CAPI", "DENO", "TSSEP", "CESM", "DISS", "FORM", "MACTM", "SIGL", "EXER", "DURE", "PEXE", "TUPA", "OCDOM", "COLPM", "AACT", "SACT", "AACTS", "ENSE", "NOCOM", "SNCOM",
                      "MDDA", "RUE", "TETS", "TSSM", "OETSC", "FETS", "DACR", "MBE", "MBEG", "BEFH", "BEF",
                      "DOMI", "RUEPP", "NUSA", "NOPA", "COLL", "CTEM", "TSPP", "NOCOP", "SNCOP", "NODET",
                      "OETSL", "OETSA", "AACT2", "SACTS", "ORIG", "MLGE", "MLOG", "TEPMH", "RUEN", "TEPPM", "OETSN", "FETSN", "TETSN", "DAN", .. FondsEtSocietes];
@@ -216,7 +216,7 @@ internal static partial class RejouerFormalite
     private static bool _dossierRepris;
 
     private static async Task<int> ModificationAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, int dossier, string code, string adresse, string greffe,
-                                                     string compte, TextWriter sortie, HashSet<string>? ressaisis = null)
+                                                     string compte, TextWriter sortie, HashSet<string>? ressaisis = null, string articles = "")
     {
         var textesSaisis = ressaisis ?? [];
         Task<List<Dictionary<string, object?>>> Q(string sql) => LireAsync(v2, sql, ("@s", dossier), ("@a", d["DMND_ID_ACTRC"]), ("@b", d["DMND_ID_ACTION_2"]), ("@n", d["DMND_NUM_DEMANDE"]), ("@j", _jourSource));
@@ -237,6 +237,7 @@ internal static partial class RejouerFormalite
         var textes = mentions.ToDictionary(m => m.Key, m => T(m.Value, "OBSRC_TEXTE_MENTION"));
         string Entre(string mention, string motif) => Regex.Match(textes.GetValueOrDefault(mention, ""), motif, RegexOptions.Singleline) is { Success: true } m ? m.Groups[1].Value.Trim() : "";
         var coches = evenements.Select(Code).ToHashSet();
+        _rapportOffice = _jourSource < new DateTime(2026, 7, 1) && coches.Overlaps(["MORCA", "MORAP", "MORCE", "MORDI", "MOSDI", "MORNR", "MOSNR"]);
         var action = (await Q("SELECT * FROM dbo.ACTION_RCS WHERE ACTRC_ID_ACTRC = @a")).Single();
         // Ceux dont l'action a touche la ligne : RIG v2 ne compose de phrase que sur eux. Une phrase qui n'en nomme aucun est de la main de l'agent (6859763 : « régularisation formalité F25/026771 », aucune ligne).
         var touches = (await Q("""
@@ -287,6 +288,7 @@ internal static partial class RejouerFormalite
             SELECT TOP (1) c.Abrege FROM fac.ClientNomme AS c WHERE c.Statut = 'A' AND c.Type = 'D' AND NULLIF(c.Abrege, '') IS NOT NULL
               AND EXISTS (SELECT 1 FROM fac.AdresseDeClient AS a WHERE a.IdClient = c.Id AND a.ParDefaut = 1) ORDER BY c.Id DESC
             """)).Single(), "Abrege");
+        s["Facturation › Articles"] = articles;
         // Le rang des mentions suit celles du dossier : celles de cette action et des suivantes n'existaient pas encore.
         await ExecuterSqlAsync(v3, "UPDATE rcs.Mention SET Ordre = 0 WHERE IdDossier = @s AND Ordre >= (SELECT MIN(Ordre) FROM rcs.Mention WHERE IdAction = @a)", ("@s", dossier), ("@a", d["DMND_ID_ACTRC"]));
         // Le premier passage ne donne que les textes que l'ecran fait toujours taper (« [*] ») : un texte retouche a la main s'y voit comme un ecart, le second passage le ressaisit (PhraseAbsente).
@@ -332,7 +334,7 @@ internal static partial class RejouerFormalite
             // Un evenement dont l'agent a ecrit lui-meme toute la mention ne designe personne a l'ecran : elle se saisit, si rien n'y est compose par RIG v2.
             var aLaMain = ressaisis is null ? textes.Where(m => coches.Select(CodeMention).Contains(m.Key) && Defaut(m.Key) is { Length: > 0 } defaut && !defaut.Contains("[*]", StringComparison.Ordinal) && PhraseAbsente(defaut, Lignes(EnLigne(m.Value)), "", touches) is null).Select(m => m.Key).ToHashSet() : [];
             sortie.WriteLine($"  REFUSEE par la V3 : {(aLaMain.Count == 0 ? "rien a comparer" : $"rejoue avec le texte ecrit a la main ({string.Join(", ", aLaMain)})")}.");
-            return aLaMain.Count == 0 ? 1 : await ModificationAsync(v2, v3, d, dossier, code, adresse, greffe, compte, sortie, aLaMain) == 0 ? 5 : 4;
+            return aLaMain.Count == 0 ? 1 : await ModificationAsync(v2, v3, d, dossier, code, adresse, greffe, compte, sortie, aLaMain, articles) == 0 ? 5 : 4;
         }
 
         var (ecarts, nonComparees, notes) = (nonRejoues, new List<string>(), new List<string>());
@@ -352,6 +354,8 @@ internal static partial class RejouerFormalite
         static Dictionary<string, string> Prix(string tarif) => tarif.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split(' ', 2)).DistinctBy(l => l[0]).ToDictionary(l => l[0], l => l[1]);
         if (autreTarif) notes.Add("le tarif a change depuis la demande : articles, quantites et taux compares, pas les prix");
         var (retouches, intitules) = (new HashSet<string>(StringComparer.Ordinal), 0);
+        // Les ecarts de la seule facture, et les lignes de chaque cote (sans les relances).
+        var (ecartsFacture, factureV2, factureV3) = (0, new List<Dictionary<string, object?>>(), new List<Dictionary<string, object?>>());
         var declareBe = (await Q("SELECT * FROM dbo.EVENEMENT_RCS WHERE EVNRC_ID_ACTRC IN (@a, @b) AND EVNRC_CODE_EVENEMENT_RCS IN ('MBE', 'MBEG', 'BEFH', 'BEF')")).Count > 0;
         var (beneficiairesV2, beneficiairesV3) = (new Dictionary<string, int>(), new Dictionary<string, int>());
         static string NomTrie(Dictionary<string, object?> x) => new([.. $"{T(x, "BENEF_PATRONYME")}|{T(x, "BENEF_PRENOM_ETAT_CIVIL")}".ToUpperInvariant().Normalize(NormalizationForm.FormD).Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)]);
@@ -406,11 +410,14 @@ internal static partial class RejouerFormalite
                 avant.RemoveAll(a => relances.Contains(a) || relances.Any(x => Equals(a.GetValueOrDefault("ARTUT_ID_TITRE_LIE"), x["ARTUT_ID_ARTUT"])) && T(a, "ARTUT_CODE_ARTICLE") is var c && (c is "801" || c.EndsWith("-1", StringComparison.Ordinal)));
             }
             else if (t.Nom == "ARTICLE_UTILISE" && RetirerAffranchissement(avant)) notes.Add("l'affranchissement 801 des reclamations, que RIG v2 ne facture plus depuis le 11/07/2025, n'est pas compare");
+            if (t.Nom == "ARTICLE_UTILISE" && _rapportOffice && RetirerLettreRapport(avant)) notes.Add("l'acte 1 et la lettre 806 d'une mention d'office rapportee, que RIG v2 ne facture plus depuis juillet 2026 (ULT_ART_MOF.cs), ne sont pas compares");
             if (t.Nom == "LIGNE_EDITION") avant.RemoveAll(l => T(l, "LGEDT_CODE_MODELE_DOC") is "NUMLIASSE1_1_IMP" or "KBISEDIT_1_PDF");
             if (occulteRepris && (t.Nom is "DIRIGEANT" or "DIRIGEANT_PP") && avant.Count == 0) { nonComparees.Add($"{t.Nom} ({apres.Count} en V3)"); continue; }
+            if (t.Nom == "ARTICLE_UTILISE") (factureV2, factureV3) = (avant, apres);
             if (avant.Count != apres.Count)
             {
                 ecarts++;
+                if (t.Nom is "ARTICLE_UTILISE" or "FACTURE") ecartsFacture++;
                 var cle = avant.Concat(apres).First().Keys.FirstOrDefault(c => c.Contains("CODE_ARTICLE", StringComparison.Ordinal) || c.Contains("CODE_MODELE", StringComparison.Ordinal) || c.Contains("CODE_MENTION", StringComparison.Ordinal) || c.EndsWith("TYPE_ADRESSE", StringComparison.Ordinal) || c.EndsWith("ADMINISTRATION", StringComparison.Ordinal) || c.EndsWith("PATRONYME", StringComparison.Ordinal));
                 sortie.WriteLine($"  ECART {t.Nom} : {avant.Count} ligne(s) en V2, {apres.Count} en V3{(cle is null ? "" : $" -- V2 {string.Join(" ", avant.Select(l => T(l, cle)))} ; V3 {string.Join(" ", apres.Select(l => T(l, cle)))}")}");
                 continue;
@@ -429,6 +436,7 @@ internal static partial class RejouerFormalite
                     if (avant[i][colonne] is DateTime dx && apres[i][colonne] is DateTime dy && dx == dy) continue;
                     if (NonComparee(colonne, avant[i], y, apres[i]) is { } raison) { notes.Add($"{colonne} : {raison} (V2 « {Court(x)} », V3 « {Court(y)} »)"); continue; }
                     ecarts++;
+                    if (t.Nom is "ARTICLE_UTILISE" or "FACTURE") ecartsFacture++;
                     if (colonne == "OBSRC_TEXTE_MENTION" && textes.FirstOrDefault(m => m.Value.Trim() == T(avant[i], colonne)).Key is { } mention && !textesSaisis.Contains(mention))
                     {
                         // RIG v2 ecrit le nom d'usage tel qu'il est, meme vide (« Madame  Frédérique », 6904542) ; la V3 prend alors le nom.
@@ -449,12 +457,68 @@ internal static partial class RejouerFormalite
         sortie.WriteLine($"  {code} {d["DMND_ID_DMND"]} : {ecarts} ecart(s)");
         // Le seul texte d'une mention differe, et la V3 y compose tout ce que RIG v2 compose (PhraseAbsente) : l'agent l'a retouche apres. L'ecart reste compte (code 5) ; la meme demande se
         // rejoue avec le texte de l'agent saisi dans « Autres évènements », pour prouver que la V3 l'accepte et l'inscrit.
-        if (ecarts > 0 && ecarts == retouches.Count + intitules)
+        var retapes = articles.Length == 0 && ecartsFacture > 0 && !physique && ecarts == retouches.Count + intitules + ecartsFacture ? await ArticlesDeLAgentAsync(v2, d, code, factureV2, factureV3, sortie) : "";
+        if (ecarts > 0 && ecarts == retouches.Count + intitules + (retapes.Length > 0 ? ecartsFacture : 0))
         {
-            sortie.WriteLine($"  TEXTE RETOUCHE A LA MAIN ({string.Join(", ", retouches)}) : rejoue avec le texte de l'agent.");
-            return await ModificationAsync(v2, v3, d, dossier, code, adresse, greffe, compte, sortie, retouches) == 0 ? 5 : 4;
+            if (retouches.Count > 0) sortie.WriteLine($"  TEXTE RETOUCHE A LA MAIN ({string.Join(", ", retouches)}) : rejoue avec le texte de l'agent.");
+            if (retapes.Length > 0) sortie.WriteLine($"  FACTURE RETOUCHEE A LA MAIN : rejoue avec les articles de l'agent ({EnLigne(retapes)}).");
+            return await ModificationAsync(v2, v3, d, dossier, code, adresse, greffe, compte, sortie, [.. textesSaisis, .. retouches], retapes.Length > 0 ? retapes : articles) == 0 ? 5 : 4;
         }
         return ecarts == 0 ? 0 : 4;
+    }
+
+    /// <summary>Une mention d'office rapportee avant juillet 2026 : sa facture portait encore l'acte 1 et la lettre 806.</summary>
+    private static bool _rapportOffice;
+
+    private static bool RetirerLettreRapport(List<Dictionary<string, object?>> articles)
+    {
+        if (articles.FirstOrDefault(a => T(a, "ARTUT_CODE_ARTICLE") == "806") is not { } lettre) return false;
+        articles.Remove(lettre);
+        if (articles.FirstOrDefault(a => T(a, "ARTUT_CODE_ARTICLE").EndsWith("-1", StringComparison.Ordinal) && Equals(a["ARTUT_ID_TITRE_LIE"], lettre["ARTUT_ID_TITRE_LIE"])) is { } acte) articles.Remove(acte);
+        return true;
+    }
+
+    /// <summary>La facture que l'agent a corrigee, telle qu'il la taperait dans « Facturation › Articles » (un titre par ligne, puis « = code x quantite » pour sa composition) ; vide : rien ne prouve que c'est lui.
+    /// LA PREUVE, pour qu'une regle que la V3 ignore ne passe pas pour une retouche : parmi les demandes du meme processus et des memes evenements, plus nombreuses sont celles que RIG v2 a facturees comme la V3.</summary>
+    private static async Task<string> ArticlesDeLAgentAsync(SqlConnection v2, Dictionary<string, object?> d, string code, List<Dictionary<string, object?>> factureV2, List<Dictionary<string, object?>> factureV3, TextWriter sortie)
+    {
+        static string Court(Dictionary<string, object?> a) => T(a, "ARTUT_CODE_ARTICLE") is var c && c.IndexOf('-') == 2 ? c[3..] : c;
+        static int Quantite(Dictionary<string, object?> a) => Convert.ToInt32(a["ARTUT_QUANTITE"] ?? 1, CultureInfo.InvariantCulture);
+        static string Signature(IEnumerable<Dictionary<string, object?>> lignes) => string.Join(" ", lignes.Select(a => $"{Court(a)}x{Quantite(a)}").Order(StringComparer.Ordinal));
+        if (factureV2.Count == 0 || factureV3.Count == 0 || Signature(factureV2) == Signature(factureV3)) return "";
+        var pareilles = await LireAsync(v2, """
+            WITH e AS (SELECT d.DMND_ID_DMND AS Id, d.DMND_NUM_DEMANDE AS Numero, (SELECT STRING_AGG(RTRIM(x.EVNRC_CODE_EVENEMENT_RCS), '+') WITHIN GROUP (ORDER BY x.EVNRC_CODE_EVENEMENT_RCS) FROM dbo.EVENEMENT_RCS AS x WHERE x.EVNRC_ID_ACTRC IN (d.DMND_ID_ACTRC, d.DMND_ID_ACTION_2)) AS Evenements
+                       FROM dbo.DEMANDE AS d WHERE d.DMND_CODE_PROSS = @c AND d.DMND_ETAT_DEMANDE = 'V' AND d.DMND_DATE_VALIDATION >= '20250901')
+            SELECT e.Id, a.* FROM e JOIN dbo.ARTICLE_UTILISE AS a ON a.ARTUT_NUM_DEMANDE = e.Numero WHERE e.Evenements = (SELECT y.Evenements FROM e AS y WHERE y.Id = @d)
+            """, ("@c", code), ("@d", d["DMND_ID_DMND"]));
+        var factures = pareilles.GroupBy(a => a["Id"]).Select(g =>
+        {
+            var relances = g.Where(a => Court(a) is "RCREJ" or "RCSBEN").Select(a => a["ARTUT_ID_ARTUT"]).ToList();
+            var lignesFacture = g.Where(a => !relances.Contains(a["ARTUT_ID_ARTUT"]) && !(relances.Contains(a["ARTUT_ID_TITRE_LIE"]) && Court(a) is "801" or "1")).ToList();
+            if (_rapportOffice) RetirerLettreRapport(lignesFacture);
+            return Signature(lignesFacture);
+        }).ToList();
+        var (commeV3, commeAgent) = (factures.Count(f => f == Signature(factureV3)), factures.Count(f => f == Signature(factureV2)));
+        sortie.WriteLine($"  FACTURE : {commeV3} demande(s) aux memes evenements facturee(s) comme la V3, {commeAgent} comme celle-ci, sur {factures.Count}");
+        if (commeV3 <= commeAgent) return "";
+        var lignes = new List<string>();
+        var titresV3 = factureV3.Where(a => a["ARTUT_ID_TITRE_LIE"] is null).ToList();
+        var orphelins = factureV2.Where(a => a["ARTUT_ID_TITRE_LIE"] is { } titre && factureV2.All(x => !x["ARTUT_ID_ARTUT"]!.Equals(titre))).ToList();
+        foreach (var titre in factureV2.Where(a => a["ARTUT_ID_TITRE_LIE"] is null))
+        {
+            var sien = titresV3.FirstOrDefault(a => Court(a) == Court(titre));
+            if (sien is not null) titresV3.Remove(sien);
+            var commentaire = T(sien ?? titre, "ARTUT_COMMENTAIRE");
+            lignes.Add($"{T(sien ?? titre, "ARTUT_CODE_ARTICLE")} x {Quantite(titre)}{(commentaire.Length > 0 ? " · commentaire : " + commentaire : "")}");
+            var (composes, calcules) = (factureV2.Where(a => titre["ARTUT_ID_ARTUT"]!.Equals(a["ARTUT_ID_TITRE_LIE"])).ToList(), sien is null ? [] : factureV3.Where(a => sien["ARTUT_ID_ARTUT"]!.Equals(a["ARTUT_ID_TITRE_LIE"])).ToList());
+            // Rattache par l'agent a la relance, qui ne se compare pas (6968652) : sous le premier titre.
+            composes.AddRange(orphelins);
+            orphelins = [];
+            lignes.AddRange(calcules.Where(a => composes.All(x => Court(x) != Court(a))).Select(a => $"= {T(a, "ARTUT_CODE_ARTICLE")} x 0"));
+            // Chaque composant est redit, meme juste : une facture saisie ne garde du titre que sa composition au tarif (« BEEMOD » seul : ni 84-2 ni 801, 6781406).
+            foreach (var a in composes) lignes.Add($"= {T(calcules.FirstOrDefault(x => Court(x) == Court(a)) ?? a, "ARTUT_CODE_ARTICLE")} x {Quantite(a)}");
+        }
+        return string.Join("\n", lignes);
     }
 
     /// <summary>Ce qui differe sans etre un ecart de l'ecran, et pourquoi ; null : c'en est un. Chaque cas est ecrit dans la sortie du rejeu (NOTE).</summary>
@@ -512,7 +576,7 @@ internal static partial class RejouerFormalite
     private static readonly Dictionary<string, string[]> Composees = new()
     {
         ["[TEXTE_DIRIGEANT]"] = [@"\S\s+devient (?!:)", @"\S\s+n'est plus ", "^modification de la désignation d'un dirigeant", "^modification du représentant permanent de", "^Départ du représentant", "^Ajout du représentant", "^devient : "],
-        ["[DIRI_ADR_MOD]"] = ["^Ancienne Adresse :", "^Nouvelle Adresse :"], ["[TEXTE_OCCULTATION]"] = ["^Occultation de l'adresse"],
+        ["[DIRI_ADR_MOD]"] = ["^Ancienne Adresse :", "^Nouvelle Adresse :"], ["[TEXTE_OCCULTATION]"] = ["^Occultation de l'adresse"], ["[CONJOINT_DIRIGEANT]"] = ["^(?:Ajout|Modification|Suppression) du conjoint collaborateur de"],
     };
 
     /// <summary>Une phrase que le code de RIG v2 compose et que la V3 n'a pas ecrite : ce n'est pas une retouche de l'agent, c'est un ecart de l'ecran (6946315 passait pour une retouche). <paramref name="v2"/> et
@@ -576,6 +640,7 @@ internal static partial class RejouerFormalite
             ["Fonction"] = fonction, ["Nom"] = nom, ["Prénoms"] = prenoms, ["N° de voie"] = NumeroVoie(a), ["Type de voie"] = T(a, "ADRBS_TYPE_VOIE"), ["Voie"] = T(a, "ADRBS_NOM_VOIE"), ["Complément d'adresse"] = Complement(a),
             ["Code postal"] = T(a, "ADRBS_CODE_POSTAL"), ["Commune"] = CommuneDe(a), ["Pays"] = Pays(a), ["Avant la voie (lieu-dit, bâtiment)"] = Avant(a), ["Date d'effet"] = date, ["Correction interne (oui)"] = interne ? "oui" : "",
         };
+        var (revus, conjoints) = (new List<Dictionary<string, string>>(), new List<Dictionary<string, string>>());
         var (cumulent, representants, mouvements) = (new List<Dictionary<string, string>>(), new List<Dictionary<string, string>>(), new List<Dictionary<string, string>>());
         var annonce = string.Join('\n', (await q("SELECT CONVERT(varchar(max), t.BDCRCXD_ADMINISTRATION) AS t FROM dbo.ACTION_RCS JOIN dbo.BODACC_RCS_XML ON BDCRCX_ID_BDCRC = ACTRC_ID_BDCRC JOIN dbo.BODACC_RCS_XML_DET AS t ON t.BDCRCXD_ID_BDCRCX = BDCRCX_ID_BDCRCX WHERE ACTRC_ID_ACTRC = @a")).Select(x => T(x, "t")));
         var fermes = new List<(string Fonction, string Nom, string Prenoms)>();
@@ -598,8 +663,8 @@ internal static partial class RejouerFormalite
             var (fonction, nom, prenoms) = (T(g, "DRGNT_FONCTION_DIRIGEANT"), pp is not null ? T(pp, "DRGPP_PATRONYME") : T(pm ?? [], "DRGPM_DENOMINATION_USAGE"), pp is null ? "" : T(pp, "DRGPP_PRENOMS_ETAT_CIVIL"));
             var a = await AdresseAsync(v2, g["DRGNT_ID_ADRBS"]);
             var modification = T(g, "DRGNT_MODIF_DIRIGEANT_CFE");
-            // Arrive par cette action, puis rouvert avant la validation : « M » au lieu de « N », mais la mention dit « devient » (6933053).
-            if (modification == "M" && id > dernier && personnesMentionnees.Split('\n').Any(l => l.Contains(nom, StringComparison.OrdinalIgnoreCase) && Regex.IsMatch(l, $@"devient\s+{Regex.Escape(Libelle(fonction))}", RegexOptions.IgnoreCase))
+            // Arrive par cette action, puis rouvert avant la validation : « M » au lieu de « N », mais la mention dit « devient » (6933053) ; par son prenom aussi : le frere revu le meme jour n'arrive pas (6994595).
+            if (modification == "M" && id > dernier && personnesMentionnees.Split('\n').Any(l => l.Contains(nom, StringComparison.OrdinalIgnoreCase) && l.Contains(prenoms.Split(' ')[0], StringComparison.OrdinalIgnoreCase) && Regex.IsMatch(l, $@"devient\s+{Regex.Escape(Libelle(fonction))}", RegexOptions.IgnoreCase))
                 && dossierV2.Where(x => Id(x) != id && x["DRGNT_ID_ACTRC"] is int autre && autre != Convert.ToInt32(g["DRGNT_ID_ACTRC"], CultureInfo.InvariantCulture) && !_suivantes.Contains(autre)).All(x => Id(x) < id))
             {
                 (modification, _arriveRouvert) = ("N", true);
@@ -740,6 +805,20 @@ internal static partial class RejouerFormalite
                         UPDATE rcs.Dirigeant SET IdAdresse = SCOPE_IDENTITY(), IdAction = NULL WHERE IdV2 = @i
                         """, ("@i", id));
                     break;
+                // Son conjoint (COLPM) : le nom d'avant n'est que dans la mention, un ajout n'en avait pas.
+                case "M" when pp is not null && Regex.Match(textes.GetValueOrDefault("COLPM", ""), $@"^(Ajout|Modification|Suppression) du conjoint collaborateur de : [^\r\n]*{Regex.Escape(nom)}", RegexOptions.Multiline) is { Success: true } sien:
+                    var union = pp["DRGPP_ID_MTRMN"] is int m ? (await LireAsync(v2, "SELECT * FROM dbo.SITUATION_MATRIMO WHERE MTRMN_ID_MTRMN = @x", ("@x", m))).FirstOrDefault() ?? [] : [];
+                    conjoints.Add(new() { ["Fonction"] = fonction, ["Nom"] = nom, ["Prénoms"] = prenoms, ["Son conjoint est"] = T(pp, "DRGPP_TYPE_CONJOINT") switch { "1" => "collaborateur", "2" => "associé", "3" => "salarié", _ => "retiré" },
+                        ["Conjoint — civilité"] = T(union, "MTRMN_CIVILITE"), ["Conjoint — nom"] = T(union, "MTRMN_NOM_CONJOINT"), ["Conjoint — prénoms"] = T(union, "MTRMN_PRENOMS_CONJOINT"),
+                        ["Conjoint — date de naissance"] = JourFr(union.GetValueOrDefault("MTRMN_DATE_NAISSANCE")), ["Conjoint — lieu de naissance"] = T(union, "MTRMN_LIEU_NAISSANCE") });
+                    await ExecuterSqlAsync(v3, "UPDATE rcs.Dirigeant SET IdAction = NULL, ModificationCfe = NULL, TypeConjoint = @t, IdSituationMatrimoniale = NULL WHERE IdV2 = @i", ("@i", id), ("@t", sien.Groups[1].Value == "Ajout" ? null : "1"));
+                    break;
+                // Rien que la base garde ne dit qu'il a change : sa fiche a ete rouverte puis refermee (6837916, 6965352, 6994595).
+                case "M" or "X" when !neufs.Contains(id):
+                    revus.Add(new() { ["Fonction"] = fonction, ["Nom"] = nom, ["Prénoms"] = prenoms, ["Correction interne (oui)"] = modification == "X" ? "oui" : "",
+                        ["Date d'effet"] = modification == "M" ? JourFr(g["DRGNT_DATE_EFFET_MODIF"]) : "" });
+                    await ExecuterSqlAsync(v3, "UPDATE rcs.Dirigeant SET IdAction = NULL, ModificationCfe = NULL WHERE IdV2 = @i", ("@i", id));
+                    break;
                 case var autre:
                     sortie.WriteLine($"  ECART dirigeant {id} ({fonction}) modifie « {autre} » : pas rejoue");
                     s["#non rejoues"] = (int.Parse(s.GetValueOrDefault("#non rejoues", "0"), CultureInfo.InvariantCulture) + 1).ToString(CultureInfo.InvariantCulture);
@@ -829,12 +908,19 @@ internal static partial class RejouerFormalite
                     && actifs.Any(y => Id(y) != Id(sienne) && (Tri(y) < Tri(sienne) && Rang(y) > Rang(sienne) || Tri(y) > Tri(sienne) && Rang(y) < Rang(sienne) || Tri(y) == Tri(sienne) && !neufs.Contains(Id(y)) && Rang(y) > Rang(sienne) && T(sienne, "DRGNT_MODIF_DIRIGEANT_CFE") != "Z" || Tri(y) == Tri(sienne) && T(sienne, "DRGNT_MODIF_DIRIGEANT_CFE") == "C" && T(y, "DRGNT_MODIF_DIRIGEANT_CFE") == "N" && neufs.Contains(Id(y)) && Rang(y) > Rang(sienne))))
                     l["Rang"] = Rang(sienne).ToString(CultureInfo.InvariantCulture);
         }
+        // Un dirigeant revu n'est pas a la place de sa fonction : l'agent a choisi son rang (6982842).
+        foreach (var l in revus)
+            if (actifs.FirstOrDefault(x => T(x, "DRGNT_FONCTION_DIRIGEANT") == l["Fonction"] && T(x, "Qui").StartsWith(l["Nom"], StringComparison.OrdinalIgnoreCase) && T(x, "Qui").EndsWith(l["Prénoms"], StringComparison.OrdinalIgnoreCase)) is { } sien
+                && actifs.Any(y => Tri(y) < Tri(sien) && Rang(y) > Rang(sien) || Tri(y) > Tri(sien) && Rang(y) < Rang(sien)))
+                l["Rang"] = Rang(sien).ToString(CultureInfo.InvariantCulture);
         Ranger(nouveaux, "Fonction", "Nom"); Ranger(cumulent, "Fonction ajoutée", "Nom"); Ranger(changent, "Nouvelle fonction", "Nom"); Ranger(morales, "Fonction", "Dénomination");
         s["Dirigeants › Dirigeants qui changent de fonction"] = Grille(changent);
         s["Dirigeants › Nouveaux dirigeants"] = Grille(nouveaux);
         s["Dirigeants › Nouveaux dirigeants personnes morales"] = Grille(morales);
         if (reprises.Count > 0) s["#reprises"] = string.Join('\n', reprises);
         s["Dirigeants › Dirigeants dont l'identité change"] = Grille(identites);
+        s["Dirigeants › Dirigeants revus sans changement"] = Grille(revus);
+        s["Dirigeants › Conjoint d'un dirigeant"] = Grille(conjoints);
         s["Dirigeants › Fonctions ajoutées à un dirigeant"] = Grille(cumulent);
         s["Dirigeants › Représentants permanents"] = Grille(representants);
         s["Dirigeants › Changements de représentant permanent"] = Grille(mouvements);
@@ -858,13 +944,16 @@ internal static partial class RejouerFormalite
         if (coches.Contains("CAPI"))
         {
             var capital = (await q("SELECT c.* FROM dbo.CAPITAL AS c JOIN dbo.INSCRIT_PM ON INSPM_ID_INSPM = CPTL_ID_INSPM WHERE INSPM_ID_DSRCS = @s")).First();
-            var ancien = entre("CAPI", @"Ancien capital : ([\d.]+) ");
-            (s["Capital › Modification du capital (CAPI)"], s["Capital › Nouveau capital"], s["Capital › Monnaie"]) = ("true", Convert.ToDecimal(capital["CPTL_MONTANT"], CultureInfo.InvariantCulture).ToString("0.##", CultureInfo.InvariantCulture), T(capital, "CPTL_MONNAIE"));
+            string Decimal(string colonne) => capital[colonne] is null or DBNull ? "" : Convert.ToDecimal(capital[colonne], CultureInfo.InvariantCulture).ToString("0.##", CultureInfo.InvariantCulture);
+            var (ancien, ancienMinimum) = (entre("CAPI", @"Ancien capital : ([\d.]+) "), entre("CAPI", @"Ancien capital : minimum statutaire : ([\d.]+) "));
+            (s["Capital › Modification du capital (CAPI)"], s["Capital › Nouveau capital"], s["Capital › Monnaie"]) = ("true", Decimal("CPTL_MONTANT"), T(capital, "CPTL_MONNAIE"));
+            s["Capital › Capital minimum statutaire"] = Vrai(capital["CPTL_VARIABLE"]) ? Decimal("CPTL_MINIMUM_STATUTAIRE") : "";
             s["Capital › Capital variable"] = Vrai(capital["CPTL_VARIABLE"]) ? "true" : "";
             // Le montant de la mention, quand la base en porte un autre : corrige depuis (6800722).
-            if (decimal.TryParse(entre("CAPI", @"Nouveau capital : ([\d.]+) "), NumberStyles.Number, CultureInfo.InvariantCulture, out var dit) && dit > 0 && dit != Convert.ToDecimal(capital["CPTL_MONTANT"], CultureInfo.InvariantCulture))
+            if (decimal.TryParse(entre("CAPI", @"Nouveau capital : ([\d.]+) "), NumberStyles.Number, CultureInfo.InvariantCulture, out var dit) && dit > 0 && dit.ToString("0.##", CultureInfo.InvariantCulture) != Decimal("CPTL_MONTANT"))
                 (s["Capital › Nouveau capital"], _capitalCorrige) = (dit.ToString("0.##", CultureInfo.InvariantCulture), true);
             await Inscrit("MontantCapital", decimal.TryParse(ancien, NumberStyles.Number, CultureInfo.InvariantCulture, out var montantAncien) ? montantAncien : null);
+            await Inscrit("CapitalMinimum", decimal.TryParse(ancienMinimum, NumberStyles.Number, CultureInfo.InvariantCulture, out var minimumAncien) ? minimumAncien : null);
         }
         if (coches.Contains("DENO"))
         {
@@ -919,7 +1008,7 @@ internal static partial class RejouerFormalite
             }
             else
             {
-                var associe = (await q("SELECT * FROM dbo.ENTOURAGE JOIN dbo.INSCRIT_PM ON INSPM_ID_INSPM = ENTRG_ID_INSPM LEFT JOIN dbo.ADRESSE_BASE ON ADRBS_ID_ADRBS = ENTRG_ID_ADRBS WHERE INSPM_ID_DSRCS = @s AND ENTRG_ROLE_ENTOURAGE = 'ASU' ORDER BY ENTRG_ID_ENTRG DESC")).FirstOrDefault() ?? throw new InvalidOperationException("TUPA : RIG v2 n'a pas de ligne d'associe unique (ENTOURAGE) pour ce dossier, son texte a ete ecrit a la main");
+                var associe = (await q("SELECT * FROM dbo.ENTOURAGE JOIN dbo.INSCRIT_PM ON INSPM_ID_INSPM = ENTRG_ID_INSPM LEFT JOIN dbo.ADRESSE_BASE ON ADRBS_ID_ADRBS = ENTRG_ID_ADRBS WHERE INSPM_ID_DSRCS = @s AND ENTRG_ROLE_ENTOURAGE = 'ASU' ORDER BY ENTRG_ID_ENTRG DESC")).FirstOrDefault() ?? throw new InvalidOperationException("TUPA : RIG v2 n'a pas de ligne d'associe unique (ENTOURAGE) pour ce dossier, RIG v2 l'a retiree depuis (34 TUPA sur 63 entre le 01/09/2025 et le 25/03/2026)");
                 s["Dissolution › Transmission à l'associé unique (TUPA)"] = Grille([new()
                 {
                     ["Dénomination"] = T(associe, "ENTRG_DENOMINATION"), ["Forme juridique"] = T(associe, "ENTRG_FORME_JURIDIQUE_UTI"), ["SIREN"] = T(associe, "ENTRG_NUM_SIREN"), ["Greffe"] = T(associe, "ENTRG_CODE_GREFFE"), ["N° de gestion"] = T(associe, "ENTRG_NUM_GESTION"),
@@ -955,16 +1044,14 @@ internal static partial class RejouerFormalite
                 nouveaux.Remove(n);
             }
         foreach (var n in nouveaux) await ExecuterSqlAsync(v3, RetirerEtablissements("Id = @i"), ("@i", n["ETBLS_ID_ETBLS"]));
-        // La precision du devenir et la fin d'emploi des salaries se saisissent avec la fermeture. Le siege transfere d'une societe (TSSEP, ecran MB1) n'a pas encore ces cases : la ligne garde celles de la base.
-        var fermetureSaisie = !coches.Overlaps(["TSSEP", "CESM"]);
         foreach (var a in anciens)
         {
             var remplacant = nouveaux.FirstOrDefault(n => T(n, "ETBLS_TYPE_ADRESSE") == Ouvert(a));
             await ExecuterSqlAsync(v3, """
                 UPDATE rcs.Etablissement SET TypeAdresse = @t, EstSupprime = 0, DateFin = NULL, IdActionFermeture = NULL, Etat = NULL, Destination = NULL, Ordre = @o,
-                    AutreDestination = CASE WHEN @saisi = 1 THEN NULL ELSE AutreDestination END, DateFinEmploi = CASE WHEN @saisi = 1 THEN NULL ELSE DateFinEmploi END
+                    AutreDestination = NULL, DateFinEmploi = NULL
                 WHERE Id = @i
-                """, ("@t", Ouvert(a)), ("@o", Ouvert(a) == "EC" ? remplacant?["ETBLS_NUM_ORDRE"] ?? 2 : 1), ("@i", a["ETBLS_ID_ETBLS"]), ("@saisi", fermetureSaisie));
+                """, ("@t", Ouvert(a)), ("@o", Ouvert(a) == "EC" ? remplacant?["ETBLS_NUM_ORDRE"] ?? 2 : 1), ("@i", a["ETBLS_ID_ETBLS"]));
         }
         var physique = nouveaux.Concat(anciens).Any(e => Ouvert(e) is "EPP" or "APA") || coches.Overlaps(["DOMI", "RUEPP", "CTEM"]) || (await q("SELECT * FROM dbo.INSCRIT_PP WHERE INSPP_ID_DSRCS = @s")).Count > 0;
         var lignes = new List<Dictionary<string, string>>();
@@ -977,6 +1064,7 @@ internal static partial class RejouerFormalite
         {
             var l = new Dictionary<string, string> { ["Évènements"] = codes, ["Établissement"] = designation };
             if (n is null) return l;
+            l["Déjà connu (oui ou non)"] = Vrai(n["ETBLS_DEJA_CONNU_TRANSFERT"]) ? "oui" : "non";
             var liste = codes.Split('+');
             if (liste.Any(c => c is "AACT" or "SACT" or "AACTS" or "AACT2" or "SACTS" or "MLGE" or "TEPMH") || entier)
             {
@@ -984,7 +1072,7 @@ internal static partial class RejouerFormalite
                 (l["Activité"], l["Code NAF"], l["Nature de l'activité"]) = (ActiviteDAlors(T(activite, "ACTVT_ACTIVITE_DECLAREE")), T(activite, "ACTVT_CODE_NAF"), T(activite, "ACTVT_NATURE_ACTIVITES"));
             }
             var ancien = anciens.FirstOrDefault(a => Ouvert(a) == T(n, "ETBLS_TYPE_ADRESSE"));
-            if (ancien is not null && fermetureSaisie) Fermeture(l, ancien);
+            if (ancien is not null) Fermeture(l, ancien);
             if (ancien is not null && !entier && !l.ContainsKey("Code NAF"))
             {
                 async Task<string> NafAsync(Dictionary<string, object?> x) => T((await LireAsync(v2, "SELECT * FROM dbo.ACTIVITE WHERE ACTVT_ID_ACTVT = @i", ("@i", x["ETBLS_ID_ACTVT"]))).FirstOrDefault() ?? [], "ACTVT_CODE_NAF");
@@ -1065,6 +1153,7 @@ internal static partial class RejouerFormalite
             }
             var quitte = anciens.FirstOrDefault(x => Ouvert(x) == "EPM") ?? anciens.FirstOrDefault(x => Ouvert(x) == "SPM") ?? [];
             s[e + "Devenir de l'ancien établissement"] = T(quitte, "ETBLS_DESTINATION_ETBLS_CFE") switch { "S" => "Supprimé", "V" => "Vendu", "A" => "Autre", "SEC" => "Devient un établissement secondaire", _ => "" };
+            (s[e + "Précision du devenir"], s[e + "Fin d'emploi des salariés"]) = (T(quitte, "ETBLS_DESTINATION_AUTRE"), Jour(quitte.GetValueOrDefault("ETBLS_DATE_CES_EMPLOI_SALARIE")));
             if (restant is not null) s[e + "NIC de l'ancien établissement"] = T(restant, "ETBLS_NIC");
             if (principal is not null) s[e + "Emploie des salariés"] = Vrai(principal["ETBLS_PRESENCE_SALARIE_OUI"]) ? "Oui" : Vrai(principal["ETBLS_PRESENCE_SALARIE_NON"]) ? "Non" : "Sans réponse";
             if (principal is not null) s[e + "Même activité que la société"] = Vrai(principal["ETBLS_ACTIVITE_IDEM"]) ? "Oui" : "Non";
@@ -1080,7 +1169,8 @@ internal static partial class RejouerFormalite
             }
         }
         if (coches.Contains("CESM") && anciens.FirstOrDefault(a => Ouvert(a) == "EPM") is { } cesse)
-            s["Cessation d'activité › Devenir de l'établissement principal"] = T(cesse, "ETBLS_DESTINATION_ETBLS_CFE") switch { "S" => "Supprimé", "V" => "Vendu", "A" => "Autre", _ => "Fermé" };
+            (s["Cessation d'activité › Fin d'emploi des salariés"], s["Cessation d'activité › Devenir de l'établissement principal"]) =
+                (Jour(cesse.GetValueOrDefault("ETBLS_DATE_CES_EMPLOI_SALARIE")), T(cesse, "ETBLS_DESTINATION_ETBLS_CFE") switch { "S" => "Supprimé", "V" => "Vendu", "A" => "Autre", _ => "Fermé" });
         if (surPlace.Count > 0)
             lignes.Add(await LigneAsync(string.Join("+", surPlace), principal ?? secondaire, principal is not null ? "" : anciens.Count == 0 ? "" : await DesignationAsync(v2, anciens.FirstOrDefault(a => Ouvert(a) == "EC") ?? anciens[0]), surPlace.Any(c => c is "RUE" or "TETS" or "TSPP" or "TEPPM" or "TEPMH"), false));
         if (coches.Contains("AACTS") && !surPlace.Contains("AACTS") && anciens.First(a => Ouvert(a) == "EC") is { } sonAncien)
@@ -1120,7 +1210,7 @@ internal static partial class RejouerFormalite
             {
                 var l = await LigneAsync("FETS", null, ferme.Count == 0 ? "" : Ouvert(ferme) is "EPP" or "APA" ? "principal" : await DesignationAsync(v2, ferme), false, false);
                 l["Devenir s'il ferme"] = T(ferme, "ETBLS_DESTINATION_ETBLS_CFE");
-                if (ferme.Count > 0 && fermetureSaisie) Fermeture(l, ferme);
+                if (ferme.Count > 0) Fermeture(l, ferme);
                 lignes.Add(l);
             }
         await FondsAvantAsync(v2, v3, q, s, textes, coches, nouveaux, anciens, lignes, dossier);
@@ -1194,12 +1284,24 @@ internal static partial class RejouerFormalite
                 foreach (var (n, nature) in new[] { ("plein", "pleine propriété"), ("nue", "nue-propriété"), ("usu", "usufruit") })
                     if ((m, n) != ("DIRECT", "plein") && (T(b, $"BENMC_CAP_{m}_{n}"), T(b, $"BENMC_DV_{m}_{n}")) is var (c, v) && (c is not ("" or "0") || v is not ("" or "0")))
                         parts.Add(new() { ["Bénéficiaire"] = $"{nom} {prenoms}", ["Mode"] = mode, ["Nature"] = nature, ["% du capital"] = c, ["% des droits de vote"] = v });
+            // Le total d'un mode que ses natures n'expliquent pas (6880442 : « indivision 33,33 % », rien d'autre ; 6903201 : l'usufruit, dont le capital n'a pas de colonne) : sur la part en usufruit, sinon une part sans nature.
+            foreach (var (m, mode) in new[] { ("INDIVI", "indivision"), ("PM", "personne morale") })
+            {
+                double Manque(string droit) => Math.Round(Nombre($"BENMC_{droit}_{m}_total") - new[] { "plein", "nue", "usu" }.Sum(n => Nombre($"BENMC_{droit}_{m}_{n}")), 2);
+                var (c, v) = (Manque("CAP"), Manque("DV"));
+                if (c <= 0 && v <= 0) continue;
+                static string Dit(double p) => p > 0 ? p.ToString(CultureInfo.InvariantCulture) : "";
+                var usufruit = v <= 0 ? parts.FirstOrDefault(x => x["Bénéficiaire"] == $"{nom} {prenoms}" && x["Mode"] == mode && x["Nature"] == "usufruit") : null;
+                if (usufruit is not null) usufruit["% du capital"] = Dit(c);
+                else parts.Add(new() { ["Bénéficiaire"] = $"{nom} {prenoms}", ["Mode"] = mode, ["Nature"] = "non précisée", ["% du capital"] = Dit(c), ["% des droits de vote"] = Dit(v) });
+            }
             // La pleine propriete directe se deduit du total ; l'agent de RIG v2 en a parfois saisi une autre.
             var (directe, vote) = (Nombre("BENMC_CAP_DIRECT_plein"), Nombre("BENMC_DV_DIRECT_plein"));
             if (parts.Any(x => x["Bénéficiaire"] == $"{nom} {prenoms}") && (Deduite("CAP", "BENMC_CAPITAL_PCT_TOTAL") != directe || Deduite("DV", "BENMC_DROITVOTE_PCT_TOTAL") != vote))
                 parts.Add(new() { ["Bénéficiaire"] = $"{nom} {prenoms}", ["Mode"] = "directe", ["Nature"] = "pleine propriété", ["% du capital"] = T(b, "BENMC_CAP_DIRECT_plein") is { Length: > 0 } c0 ? c0 : "0", ["% des droits de vote"] = T(b, "BENMC_DV_DIRECT_plein") is { Length: > 0 } v0 ? v0 : "0" });
             double Nombre(string colonne) => b.GetValueOrDefault(colonne) is { } valeur ? Convert.ToDouble(valeur, CultureInfo.InvariantCulture) : 0;
-            double Deduite(string droit, string total) => Math.Max(0, Math.Round(Nombre(total) - new[] { "DIRECT", "INDIVI", "PM" }.SelectMany(m => new[] { "plein", "nue", "usu" }, (m, n) => (m, n)).Where(x => x != ("DIRECT", "plein")).Sum(x => Nombre($"BENMC_{droit}_{x.m}_{x.n}")), 2));
+            double Deduite(string droit, string total) => Math.Max(0, Math.Round(Nombre(total) - new[] { "DIRECT", "INDIVI", "PM" }.SelectMany(m => new[] { "plein", "nue", "usu" }, (m, n) => (m, n)).Where(x => x != ("DIRECT", "plein")).Sum(x => Nombre($"BENMC_{droit}_{x.m}_{x.n}"))
+                - new[] { "INDIVI", "PM" }.Sum(m => Math.Max(0, Nombre($"BENMC_{droit}_{m}_total") - new[] { "plein", "nue", "usu" }.Sum(n => Nombre($"BENMC_{droit}_{m}_{n}")))), 2));
         }
         (s[e + "Nouveaux bénéficiaires"], s[e + "Bénéficiaires modifiés"], s[e + "Bénéficiaires qui partent"], s[e + "Modalités de détention"]) = (Grille(nouveaux), Grille(modifies), Grille(partants), Grille(parts));
         _ = (d, coches, dossier);

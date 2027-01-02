@@ -31,6 +31,16 @@ internal static class InscritsDuDossier
         return await r.ReadAsync(ct) ? (r.GetInt32(0), $"{FormeLigne.NumeroGestion(r.GetString(1))} · {(r.IsDBNull(2) ? "" : r.GetString(2).Trim())}", r.GetString(3)) : null;
     }
 
+    /// <summary>Rien a choisir, et pourquoi : la demande saisie n'existe pas, ou n'est liee a aucun dossier ; le dossier saisi non plus. Rien de saisi : sans motif.</summary>
+    internal static async Task<ChoixEcran> SansDossierAsync(SqlConnection cn, string demande, string dossier, IReadOnlyDictionary<string, CodeAChoisir[]> listes, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand("SELECT COUNT(*) FROM rcs.Demande WHERE NumeroDemande = @n", cn);
+        cmd.Parameters.AddWithValue("@n", demande);
+        var motif = demande.Length > 0 ? (int)(await cmd.ExecuteScalarAsync(ct))! == 0 ? $"La demande {demande} n'existe pas dans ce greffe : vérifiez son numéro." : $"La demande {demande} n'est liée à aucun dossier : ce qui est inscrit ne peut pas s'afficher."
+            : dossier.Length > 0 ? $"Le dossier {dossier} n'existe pas dans ce greffe : vérifiez son numéro." : null;
+        return new ChoixEcran(null, new Dictionary<string, InscritAuDossier[]>(), listes) { Motif = motif };
+    }
+
     /// <summary>Les dirigeants actifs, au libelle de leur fonction. <paramref name="caseDe"/> : la case de l'ecran que coche une modification de cette fonction (dirigeant, associe, commissaire).</summary>
     internal static Task<InscritAuDossier[]> DirigeantsAsync(SqlConnection cn, int dossier, Func<string, string> caseDe, CancellationToken ct) => LireAsync(cn, """
         SELECT d.Fonction, COALESCE(NULLIF(RTRIM(f.LibelleDeveloppe), ''), NULLIF(RTRIM(f.Libelle), ''), d.Fonction) AS Qualite, d.EstPhysique, ISNULL(RTRIM(CASE WHEN d.EstPhysique = 1 THEN d.Patronyme ELSE d.Denomination END), '') AS Nom,

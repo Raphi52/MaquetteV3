@@ -67,6 +67,9 @@ public static class MoteurImport
 {
     public static async Task<RapportImport> ImporterAsync(OptionsImport o, CancellationToken ct = default)
     {
+        // Sans delai par defaut, pour toutes les commandes de l'import : une vingtaine gardait les 30 s de SQL Server, et un serveur charge coupait le travail sur la
+        // premiere venue (controle arrete a la lecture du catalogue, code 4, 01/01/2027 ; ImportCheck G). L'appelant arrete l'import par son jeton.
+        o = o with { ConnexionV2 = SansDelai(o.ConnexionV2), ConnexionV3 = SansDelai(o.ConnexionV3) };
         var chrono = Stopwatch.StartNew();
         var mode = o.ControleSeul ? "Controle" : "Import";
         var v2 = new SqlConnectionStringBuilder(o.ConnexionV2);
@@ -1155,6 +1158,8 @@ public static class MoteurImport
             finally { await cn.DisposeAsync(); }
         }
     }
+
+    private static string SansDelai(string connexion) => new SqlConnectionStringBuilder(connexion) { CommandTimeout = 0 }.ConnectionString;
 
     private static async Task<Verrou?> VerrouAsync(OptionsImport o, CancellationToken ct)
     {

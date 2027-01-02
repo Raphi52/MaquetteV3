@@ -51,9 +51,9 @@ const choix: ChoixEcranVue = {
 }
 const base = { mode: 'base', message: null, greffe: '3801', exemples: [], lignes: [] }
 
-const ouvrir = async (reponse: ChoixEcranVue = choix) => {
+const ouvrir = async (reponse: ChoixEcranVue | ((demande: unknown) => ChoixEcranVue) = choix) => {
   const pont = installerFauxPont({
-    'EcranGenere.Lignes': () => base, 'EcranGenere.Choix': () => reponse,
+    'EcranGenere.Lignes': () => base, 'EcranGenere.Choix': (_code: unknown, demande: unknown) => (typeof reponse === 'function' ? reponse(demande) : reponse),
     'EcranGenere.Geste': () => ({ fait: true, sansEcrivain: false, ids: ['1'], message: 'Enregistré.', editions: [] }),
     'EcranGenere.Verifier': () => ({ fait: false, sansEcrivain: false, ids: [], message: '', erreurs: [], propositions: {} }),
   })
@@ -153,5 +153,40 @@ describe('les inscrits du dossier se choisissent', () => {
     expect(await v.findByText('Sans serveur : les personnes inscrites ne se lisent pas.')).toBeTruthy()
     fireEvent.click(v.getAllByRole('button', { name: 'Ajouter une ligne' })[0]!)
     expect(v.getByLabelText('Nom 1')).toBeTruthy()
+  })
+
+  const autre: ChoixEcranVue = { ...choix, dossier: '2021 B 00202 · AUTRE SARL', inscrits: { dirigeants: [inscrit('Gérant', 'TIERS Jean', { fonction: 'GERAN', nom: 'TIERS', prenoms: 'Jean', case: 'Dirigeants (DSTE)' })] } }
+  const changerDeDemande = (v: { getByLabelText: (t: string) => HTMLElement }, numero: string) => fireEvent.change(v.getByLabelText('N° de la demande'), { target: { value: numero } })
+
+  it('la demande change de dossier : ce qui vient de l’autre se dit, rien ne s’efface seul, un clic le retire avec sa case', async () => {
+    const v = await ouvrir((d) => (d === 'D2600000002' ? autre : choix))
+    fireEvent.change(await dans(v, 'Dirigeants').findByLabelText('Ce qui arrive à MODELE Anne (Gérant)'), { target: { value: '0' } })
+    expect(v.queryByRole('alert')).toBeNull()
+    changerDeDemande(v, 'D2600000002')
+    const alerte = await waitFor(() => { const a = v.container.querySelector('.rig-inscrits__ailleurs'); expect(a).not.toBeNull(); return a! })
+    expect(alerte.textContent).toContain('2020 D 00101 · SCI DE L’EXEMPLE')
+    expect(alerte.textContent).toContain('Gérant MODELE Anne, « Part »')
+    expect(v.getByRole('group', { name: 'Dirigeants qui partent : ligne 1' })).toBeTruthy()
+    // Un choix du nouveau dossier n'est pas dans l'avertissement, et reste quand l'autre ligne se retire.
+    fireEvent.change(dans(v, 'Dirigeants').getByLabelText('Ce qui arrive à TIERS Jean (Gérant)'), { target: { value: '0' } })
+    fireEvent.click(v.getByRole('button', { name: 'Retirer cette ligne' }))
+    expect(v.container.querySelector('.rig-inscrits__ailleurs')).toBeNull()
+    expect(v.queryByText(/MODELE Anne/)).toBeNull()
+    expect((v.getByRole('checkbox', { name: 'Dirigeants (DSTE)' }) as HTMLInputElement).checked).toBe(true)
+    fireEvent.click(v.getByRole('button', { name: 'Annuler « Part » pour TIERS Jean' }))
+    expect((v.getByRole('checkbox', { name: 'Dirigeants (DSTE)' }) as HTMLInputElement).checked).toBe(false)
+  })
+
+  it('l’ancien numéro remis, l’avertissement s’en va et la ligne est toujours là ; seule ligne retirée, sa case se décoche', async () => {
+    const v = await ouvrir((d) => (d === 'D2600000002' ? autre : choix))
+    fireEvent.change(await dans(v, 'Dirigeants').findByLabelText('Ce qui arrive à MODELE Anne (Gérant)'), { target: { value: '0' } })
+    changerDeDemande(v, 'D2600000002')
+    await v.findByRole('button', { name: 'Retirer cette ligne' })
+    changerDeDemande(v, 'D2600000001')
+    await waitFor(() => expect(v.container.querySelector('.rig-inscrits__ailleurs')).toBeNull())
+    expect(v.getByRole('group', { name: 'Dirigeants qui partent : Gérant · MODELE Anne' })).toBeTruthy()
+    changerDeDemande(v, 'D2600000002')
+    fireEvent.click(await v.findByRole('button', { name: 'Retirer cette ligne' }))
+    expect((v.getByRole('checkbox', { name: 'Dirigeants (DSTE)' }) as HTMLInputElement).checked).toBe(false)
   })
 })

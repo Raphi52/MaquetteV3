@@ -68,3 +68,57 @@ Mise au point (jamais comptée) :
 - 3 : 6801871, 6930899, 6988410, 6880442, 6792667, 6789990, 6969504, 6811224, 6779835, 6827326, 6979984, 6866224, 6840867, 6816667, 6943823, 6800191, 6849361, 6960641, 6813648, 6865016, 6895702, 6944397, 6886342, 6928246, 6951053, 6773748, 6819391, 6804635, 6786971, 6805490, 6958770, 6817516, 6829463, 6841850, 6861305, 6972324, 6933672, 6956491, 6943306, 6787196, 6915838, 6800037, 6827491, 6895727, 7000226, 7012640, 6927968, 6884443, 6788686, 6933702, 6856982, 6812899, 6854701, 6942568, 6943834, 6858795, 6813647, 6926147, 6950921, 7013659, 6856763, 6836493, 6811676, 6796253, 6923721, 6815547, 6835861, 6994721, 6986037, 6792672, 6760128, 6926659, 6901534, 6884445, 6982254, 6925826, 6958507, 6830637, 6962468, 6971504, 6832144, 6918620, 6881603, 6830259, 6859385
 - 4 : 6848183, 6785008, 6957066, 6790046, 6921136, 6973812, 6807542, 6864642, 6974116, 6815874, 6823683, 7008822, 6960716, 6987612, 6910190, 6755744, 6785010, 6795180, 6898997, 6854460, 6943835, 6837916, 6937368, 6988952, 6959637, 6806556, 6937248, 6936403, 6797497, 6955465, 6840979, 6819293, 6948431, 6773786, 6830642, 6938744, 6905424, 6990097, 6924160, 6788700, 6875460, 6835620, 6865693, 6874326, 6802923, 6939349, 6907180, 6875459, 6853519, 6790288, 6850248, 6837121, 6800436, 6866923, 6899012, 6896053, 6845889, 6989861, 6907645, 6784760, 6950094, 6801923, 6956387, 6812456, 6875465, 6792801, 6958335
 - 5 : 6995495, 6910567, 6910205, 6824153, 6915763, 6906276, 6857889, 6778740, 6867871, 6947166, 6855232, 6887111, 6994595, 6933062, 6960763, 6989164, 7011125, 6901043, 6855234, 6980404, 6967771, 6949132, 6965866, 6973150, 6960715, 6817524, 6897089, 6790481, 6857809, 6929949, 6981504, 6912384, 6854100, 6919314, 6870200, 6903201, 6778743, 6887859, 6824448, 6970636, 6907226, 6865138, 6787976, 6829469, 6884371, 6773460, 6943295, 6754273, 6856532, 6933053
+
+# Le lot 27 (01/01/2027) : 82 % au mieux, la barre de 90 % n'est pas atteinte
+
+Même requête, 20 demandes par code, hors des 2 703 numéros déjà cités dans ce dossier (7 768 demandes dans la période). Deux tirages mesurés, aucun corrigé après coup :
+
+| Graine | Version | Sans écart | Avec le texte ressaisi |
+|---|---|---|---|
+| `lot27-preuve-1-` | 88908a211 | 30 sur 40 | **33 (82 %)** |
+| `lot27-preuve-2-` | 794d13a36 | 26 | 30 (75 %) |
+
+Ensemble : 63 sur 80 (79 %). Mesure : `Outils/Repetition/rejouer-liste.ps1 -Fichier <jeu> -Demandes <liste>`.
+Rejoués après les corrections, les tirages 4 et 5 du lot 16 donnent 38 (95 %) et 35 (87 %) sur 40 : ce chiffre ne prouve rien, les corrections viennent d'eux.
+
+## Ce que le lot 27 a fermé
+
+- Le dirigeant rouvert sans rien changer, la facture retouchée par l'agent, les parts de bénéficiaire au seul total : l'écran a le geste, l'outil le rejoue.
+- L'établissement transféré : pas d'autre destination (0 sur 66), « N » au nouveau siège ; l'ancien principal devenu secondaire perd sa nature d'activité (0 sur 4).
+- Un total de détention au-dessus de 100 % (12 dossiers sur 4 277) s'accepte avec un avertissement ; au-delà de 300 %, refusé.
+- L'établissement rouvert sans catégorie devient « SEP » (10 sur 10 ; 6855589, corrigé après le premier tirage).
+- L'outil rejoue seule, une fois, une demande tombée en erreur 500 parce que le compteur de numéros était tenu par un autre rejeu.
+
+## Les écarts du premier tirage
+
+| Demande | Ce qui diffère | Nature |
+|---|---|---|
+| 6909599, 6806338 | erreur 500 : compteur d'inscriptions tenu plus de 10 s par les rejeux simultanés | voulu : le verrou tient jusqu'à la fin de la validation, pour ne pas trouer la numérotation (`Base/migrations/NUM-001_compteurs.sql`). Le défaut : au-delà de 10 s, les écrans générés rendent une erreur 500, seul `Serveur/Numerotation/Compteur/ModuleCompteur.cs` dit « compteur occupé » |
+| 6946411 | total d'indivision vide dans RIG v2 (5 sur 673) | cas isolé |
+| 6956185 | DAAC et OETSA sur le même établissement : l'outil envoie une ligne vide, refusée | outil |
+| 6820159 | demande sans numéro d'arrivée dans RIG v2 (1 sur 7 782) | donnée RIG v2 |
+| 7028379 | adresse masquée : date d'effet gardée (6 sur 32) et nom écrit autrement | selon l'agent |
+| 6855589 | catégorie « SEP » | V3, corrigé |
+
+## Les écarts du second tirage (rien n'a été corrigé)
+
+| Demande | Ce qui diffère | Piste |
+|---|---|---|
+| 6979990 | DOMID refusé dans « Autres évènements » : il a sa propre grille | outil : il ne reconnaît pas l'adresse du dirigeant |
+| 6873571 | l'évènement DOMID n'est pas rejoué (7 évènements contre 6) | même famille, avec un changement de forme |
+| 6900970 | DOMID et DSTE avec changement de forme : textes du dirigeant vides ou incomplets (gérant devenu président) | même famille |
+| 6862071 | fusion avec augmentation de capital : ordre de la phrase, et annonce sans les sociétés apporteuses | V3 |
+| 6758315 | radiation d'office rapportée : code NAF de l'activité, 4619B contre 6820B | à lire |
+| 7027094 | article 801 à 1,30 dans RIG v2 (777 sur 790), 1,05 dans la V3 | donnée : la table ARTICLE de RIG_DEV s'arrête à 1,05 (version du 01/01/2020), la version à 1,30 n'y est pas (déjà dit dans `Serveur/Socle/EcransGeneres/FacturationV2.cs`) |
+| 7014028 | même article 801 ; et « la rue » de trop devant l'ancienne adresse | même donnée absente ; le texte vient de la V3 |
+| 7001513 | transmission de patrimoine : date de l'associé unique vide dans RIG v2 | à lire |
+| 6932791 | location-gérance : nom commercial en trop dans l'annonce, statut et numéro « 9999B99999 » absents | V3 |
+| 6917919 | départ d'un représentant : pièce d'identité et naissance perdues, texte vide dans RIG v2 | V3 pour la pièce d'identité |
+
+Trois familles pèsent le plus : l'adresse du dirigeant avec un changement de forme (3), l'article 801 (2), les fonds et fusions (2).
+
+## Les listes du lot 27
+
+- `lot27-preuve-1-` : 6983451, 6909599, 6946411, 6956185, 6806338, 6887854, 6867004, 6853523, 6820159, 6935014, 6956662, 6967445, 6972291, 6838463, 6847676, 6822865, 6926865, 6812709, 7028379, 6824931, 6763800, 6872148, 6854511, 6994912, 6923058, 6809119, 6854947, 6829023, 6962036, 6789994, 6840958, 6767778, 6965260, 6797394, 6926192, 6964454, 6938747, 6855589, 6904543, 6882073
+- `lot27-preuve-2-` : 6847862, 6979990, 6929957, 6921140, 6873571, 6819656, 6862071, 6978759, 6948992, 6758315, 7027094, 7001513, 6947894, 6913215, 6932791, 7014028, 6939710, 6846777, 6921111, 6851470, 6865712, 6917919, 6968856, 6957606, 6734150, 6896041, 6837772, 6796990, 6885081, 6926803, 6971079, 6866978, 6869047, 6900970, 6803707, 6960476, 6952057, 6797292, 7016134, 6841852
+- Mise au point (jamais comptée) : 6856181, 6918627, 6899236, 6983676, 6772803, 6977217, 6986006, 6771713, 6770106, 6779752, 6881179, 7000562, 6882845, 6914030, 6909601, 6987093, 6881551, 6830255, 6784356, 6842086, 6998496, 6812455, 6789803, 6857219, 6759466, 6915333, 6856122, 6872551, 6800169, 6960825, 6856742, 6877088, 6938347, 6858781, 6945232, 6965736, 6800435, 6984342, 6949599, 6992505, 6813388, 6870208, 6921139, 6829819, 6909728, 6818051, 6800715, 6983724, 6912390, 6775811, 6862391, 6875501, 6794547, 6804787, 6958463, 6963153, 6903198, 6842077, 6868623, 6865009

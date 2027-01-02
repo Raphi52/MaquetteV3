@@ -581,7 +581,7 @@ internal static partial class RejouerFormalite
     /// pour une reprise, le dossier du meme type que la copie porte deja.</summary>
     private static async Task<string> PoserDemandeAsync(SqlConnection v2, SqlConnection v3, Dictionary<string, object?> d, string code, int dossier, Dictionary<string, string> valeurs)
     {
-        var numero = "D99" + (DateTime.Now.Ticks / 1_000_000 % 100_000_000).ToString("00000000", CultureInfo.InvariantCulture);
+        var numero = "D99" + (DateTime.Now.Ticks / TimeSpan.TicksPerMillisecond % 100_000_000).ToString("00000000", CultureInfo.InvariantCulture);
         var reprise = code.StartsWith("REPRI", StringComparison.Ordinal);
         int? cible = null;
         if (reprise)

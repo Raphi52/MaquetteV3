@@ -88,7 +88,7 @@ internal sealed partial class EcrivainModificationRcs
     /// <summary>L'etape qui saisit un evenement portant une donnee (EcrivainModificationRcs.Societe.cs et .Beneficiaires.cs) ; null pour les autres.</summary>
     private static string? Etape(string code) => EvenementsEtablissement.ContainsKey(code) ? EtapeEtablissements : code switch
     {
-        "FORM" or "GAEAR" or "NODOM" or "MACTM" or "SIGL" or "EXER" or "DURE" or "PEXE" => EtapeSociete, "TUPA" => $"{EtapeDissolution} › {ChampTupa}", "OCDOM" => $"{EtapeDomicile} › {ChampOccultes}", "FUSI" or "APAF" => EtapeFusion,
+        "FORM" or "GAEAR" or "NODOM" or "MACTM" or "SIGL" or "EXER" or "DURE" or "PEXE" => EtapeSociete, "TUPA" => $"{EtapeDissolution} › {ChampTupa}", "OCDOM" => $"{EtapeDomicile} › {ChampOccultes}", "COLPM" => $"{EtapeDirigeants} › {ChampConjoints}", "FUSI" or "APAF" => EtapeFusion,
         "MBE" or "MBEG" or "BEFH" or "BEF" => EtapeBeneficiaires, "OBS" => $"{EtapeAutres} › {ChampObservations}",
         "DOMI" or "RUEPP" or "NUSA" or "NOPA" or "COLL" or "CTEM" => EtapeCommercant, _ => null,
     };
@@ -141,8 +141,8 @@ internal sealed partial class EcrivainModificationRcs
     }
 
     /// <summary>« 179889.82 EUROS » (:333-347 : le montant tel que la base le donne).</summary>
-    private static async Task<string> CapitalEcritAsync(GesteEnCours geste, decimal? montant, string? monnaie, CancellationToken ct)
-        => montant is not { } m ? "" : $"{m.ToString("0.####", CultureInfo.InvariantCulture)} {await DeveloppeAsync(geste, "ref.Monnaie", monnaie ?? "", ct)}";
+    private static async Task<string> CapitalEcritAsync(GesteEnCours geste, decimal? montant, decimal? minimum, string? monnaie, CancellationToken ct)
+        => (montant ?? minimum) is not { } m ? "" : $"{(montant is null ? "minimum statutaire : " : "")}{m.ToString("0.####", CultureInfo.InvariantCulture)} {await DeveloppeAsync(geste, "ref.Monnaie", monnaie ?? "", ct)}";
 
     /// <summary>« - Publicité dans un journal d'annonces légales : Affiches.fr du 31/01/2026 » (TagJAL).</summary>
     private static async Task<string> JournalEcritAsync(GesteEnCours geste, string code, DateTime? date, CancellationToken ct)
