@@ -26,8 +26,8 @@ public static class GreffeEditions
     public static async Task<Parametres> ParametresAsync(SqlConnection cn, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT TOP (1) ISNULL(PRMED_ADRESSE_MIN, ''), ISNULL(PRMED_ADRESSE_ENTETE1, ''), ISNULL(PRMED_VILLE_MIN, ''), ISNULL(PRMED_TELEPHONE, '')
-            FROM v2.PARAM_EDITIONS
+            SELECT TOP (1) ISNULL(AdresseComplete, ''), ISNULL(AdresseEnTete, ''), ISNULL(VilleEdition, ''), ISNULL(Telephone, '')
+            FROM ref.InformationGreffe
             """, cn);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return new Parametres([], [], "", "");

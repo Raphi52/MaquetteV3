@@ -24,7 +24,7 @@ using SocleCourrielsCheck;
 // refonte-rig\carnet\socle.json), qui cite son id ; tout refus a son jumeau accepte.
 //
 // OU IL ECRIT : le SQL Server LOCAL seulement (docker compose up -d) -- ses bases jetables (BaseJetable) : la base
-// commune (catalogue), la base V3 du greffe A (et ses copies ref.InformationGreffe, v2.PARAM_EDITIONS), une seconde base V3 pour la reprise
+// commune (catalogue), la base V3 du greffe A (et son greffe, ref.InformationGreffe), une seconde base V3 pour la reprise
 // d'un schema V2 « versionne », et une fausse base V2 du greffe A (ses modeles) ; un dossier temporaire (logo, habillage en fichier,
 // boite de depot) ; tout est supprime en sortie.
 // OU IL LIT : RIG_DEV sur SQL-DEV\DEV, par LectureV2 (un SELECT seul), pour la reprise des 40 modeles (CA01).
@@ -147,12 +147,9 @@ try
         IF SCHEMA_ID(N'v2') IS NULL EXEC (N'CREATE SCHEMA v2');
         """);
     await Executer(v3a.Connexion, """
-        
         INSERT INTO ref.Greffe (Code) VALUES ('3801');
-        INSERT INTO ref.InformationGreffe (CodeGreffe, CourrielRcs, CourrielJudiciaire, CourrielSansReponse, CourrielAccuseEnvoiJudiciaire)
-        VALUES ('3801', 'rcs@greffe-banc.example', 'judiciaire@greffe-banc.example', 'ne-pas-repondre@greffe-banc.example', 'accuse-jud@greffe-banc.example');
-        CREATE TABLE v2.PARAM_EDITIONS (PRMED_VILLE_MAJ varchar(35) NULL, PRMED_VILLE_MIN varchar(35) NULL);
-        INSERT INTO v2.PARAM_EDITIONS VALUES ('GRENOBLE', 'Grenoble');
+        INSERT INTO ref.InformationGreffe (CodeGreffe, CourrielRcs, CourrielJudiciaire, CourrielSansReponse, CourrielAccuseEnvoiJudiciaire, VilleMajuscule, VilleEdition)
+        VALUES ('3801', 'rcs@greffe-banc.example', 'judiciaire@greffe-banc.example', 'ne-pas-repondre@greffe-banc.example', 'accuse-jud@greffe-banc.example', 'GRENOBLE', 'Grenoble');
         """);
 
     // --- La fausse base V2 du greffe A : des modeles au schema du projet versionne (16 colonnes, sans les deux de la signature)
@@ -329,7 +326,7 @@ try
     var habille = await Preparer("BANC_DOC");
     var html = habille.Rendu.VueHtml ?? "";
     Exiger(habille.Rendu.Habille && html.Contains("Tribunal de commerce de GRENOBLE") && html.Contains("Le greffier : Maître Banc, greffier"),
-        "SOC-006 CA02 : {{VILLE_TRIBUNAL}} (v2.PARAM_EDITIONS de la base V3) et {{NOM_GREFFIER}} (GREFFE_PARAMETRE repris) sont remplaces");
+        "SOC-006 CA02 : {{VILLE_TRIBUNAL}} (ref.InformationGreffe) et {{NOM_GREFFIER}} (GREFFE_PARAMETRE repris) sont remplaces");
     Exiger(html.Contains("<p>[]</p>") && !html.Contains("{{"),
         "SOC-006 CA02 : un jeton inconnu de l'habillage devient vide, comme GreffeMailBuilder.ReplaceTokens ; aucun {{…}} ne reste");
     Exiger(html.Contains("Madame, Monsieur,<br/>Voici vos documents :<br/>") && html.Contains(">Lien n&#176;1</a>") && html.Contains(">Lien n&#176;2</a>")
@@ -348,13 +345,13 @@ try
         "SOC-006 CA02 : les mots de passe d'INFO_GREFFE ne sont jamais des valeurs de courriel ([PWD_SQL] reste vide), les adresses si");
     Exiger(valeurs.VilleTribunal == "GRENOBLE" && valeurs.Manques.All(m => !m.Contains("INFO_GREFFE") && !m.Contains("PARAM_EDITIONS")),
         $"lot 6 : INFO_GREFFE et PARAM_EDITIONS lus dans la base V3 du greffe (v2.*), sa base V2 ne les a pas ({string.Join(" ; ", valeurs.Manques)})");
-    // Jumeau : une base V3 que le transfert n'a pas encore remplie -- la valeur manque, le manque le dit, rien ne casse.
-    await Executer(v3a.Connexion, "EXEC sp_rename N'v2.PARAM_EDITIONS', N'PARAM_EDITIONS_CACHEE';");
+    // Jumeau : un greffe dont la ville n'est pas dite -- la valeur manque, le manque le dit, rien ne casse.
+    await Executer(v3a.Connexion, "UPDATE ref.InformationGreffe SET VilleMajuscule = NULL;");
     var sansCopie = await LectureValeursGreffe.LireAsync(GreffeA, cnValeurs, baseRig, default);
-    await Executer(v3a.Connexion, "EXEC sp_rename N'v2.PARAM_EDITIONS_CACHEE', N'PARAM_EDITIONS';");
-    Exiger(sansCopie.VilleTribunal == "" && sansCopie.Manques.Contains(LectureValeursGreffe.TableAbsente("PARAM_EDITIONS"))
+    await Executer(v3a.Connexion, "UPDATE ref.InformationGreffe SET VilleMajuscule = 'GRENOBLE';");
+    Exiger(sansCopie.VilleTribunal == "" && sansCopie.Manques.Any(m => m.StartsWith("ville du tribunal", StringComparison.Ordinal))
            && sansCopie.InfoGreffe["ADRESSE_MAIL_RCS"] == "rcs@greffe-banc.example",
-        $"lot 6 (jumeau) : v2.PARAM_EDITIONS absente de la base V3 -> ville vide et « {LectureValeursGreffe.TableAbsente("PARAM_EDITIONS")} », INFO_GREFFE lue quand meme");
+        $"lot 6 (jumeau) : ville absente du greffe -> ville vide, le manque dit ({string.Join(" ; ", sansCopie.Manques)}), les adresses lues quand meme");
 
     // Habillage en BASE prioritaire sur le fichier : le reglage pointe deja le fichier, c'est la base qui a servi.
     Exiger(!html.Contains("Habillage du fichier"), "SOC-006 CA02 : l'habillage en base passe avant le fichier du reglage (MailTemplateStore.cs:22-28)");

@@ -99,13 +99,11 @@ internal static class Banc
             SELECT 'DMD', v.Annee, 'LAQC', 2, 'D', 5, 1 FROM (VALUES (YEAR(GETDATE())), (YEAR(GETDATE()) + 1)) v (Annee);
             INSERT INTO rcs.ModeArrivee (Code, Libelle) VALUES ('AUT', 'Autre');   -- celui des demandes faites au greffe
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
-            CREATE TABLE v2.EMAIL_MODEL (EMAILMOD_TYPE varchar(50) NOT NULL PRIMARY KEY, EMAILMOD_LIBELLE_ECRAN varchar(100) NULL, EMAILMOD_ONLY_AMITEL bit NOT NULL DEFAULT 0);
-            INSERT INTO v2.EMAIL_MODEL VALUES ('PIECE', 'Une pièce', 0), ('HTML', 'Mis en forme', 0), ('VARIABLES', 'À variables', 0), ('VARIABLES_HTML', 'À variables, mis en forme', 0), ('AMITEL', 'Réservé', 1), ('DISPARU', 'Absent de la messagerie', 0);
+            UPDATE soc.ModeleMessage SET ReserveAmitel = 1 WHERE Type = 'AMITEL';
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY(1, 1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50) NOT NULL, GDRG_EXTENSION varchar(10) NOT NULL,
                 GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(255) NULL, GDRG_REFERENCE varchar(100) NULL, GDRG_LOGIN_NT_ARCHIVAGE varchar(50) NOT NULL,
                 GDRG_DATE_ARCHIVAGE datetime NOT NULL, GDRG_FICHIER_PDF varbinary(max) NULL, GDRG_DATE_FICHIER_PDF datetime NULL, GDRG_NB_PAGE int NULL, GDRG_GUID_VIDIGED uniqueidentifier NULL);
-            CREATE TABLE v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE varchar(255) NOT NULL PRIMARY KEY, IMPED_NOM_PHYSIQUE varchar(255) NULL, IMPED_ONLY_AMITEL bit NOT NULL DEFAULT 0);
-            INSERT INTO v2.IMPRIMANTE_EDITION VALUES ('Production', 'COPIEUR-RCS', 0), ('Guichet', 'ACCUEIL', 0), ('BROUILLON', 'ACCUEIL', 0), ('Amitel', 'AMITEL-7', 1), ('Sans port', '', 0);
+            INSERT INTO jeu.ImprimanteV2 (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_ONLY_AMITEL) VALUES ('Production', 'COPIEUR-RCS', 0), ('Guichet', 'ACCUEIL', 0), ('BROUILLON', 'ACCUEIL', 0), ('Amitel', 'AMITEL-7', 1), ('Sans port', '', 0);
             """, ("@g", Greffe), ("@a", Agent), ("@l", Lecteur));
     }
 

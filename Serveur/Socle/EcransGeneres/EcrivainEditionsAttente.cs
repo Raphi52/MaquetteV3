@@ -39,7 +39,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///          batch d'envoi lit : EditionLot2EnvoieMail.cs:104-110) -- les deux messages de :651-660 ; ces regles jouent quand la case, les
 ///          adresses OU le modele changent ;
 ///        - MODELE DU COURRIEL (demande du 10/12/2026, conv-2444 : le panneau n'avait aucun moyen d'en choisir un) : un modele des modeles
-///          du greffe (v2.EMAIL_MODEL), comme TreeviewDestinataire.ModeleEmail de RIG v2 (PROC_TABLEAU_LOT3\Classes\TreeviewDestinataire.cs:
+///          du greffe (soc.ModeleMessage), comme TreeviewDestinataire.ModeleEmail de RIG v2 (PROC_TABLEAU_LOT3\Classes\TreeviewDestinataire.cs:
 ///          282-293, qui ignore en silence un type inconnu -- ici refuse, ModeleCourrielInconnu). Un modele reserve a Amitel s'accepte :
 ///          RIG v2 ne le cache que dans la liste (LecteurEditionsAttente.ModelesCourrielAsync). Change, il efface le sujet et le corps
 ///          (DMNED_EMAIL_SUJET, DMNED_EMAIL_CORPS) pris de l'ancien : le batch prend alors ceux du nouveau (EditionLot2EnvoieMail.cs:113-114),
@@ -623,7 +623,7 @@ internal static class EcrivainEditionsAttente
 
     /// <summary>
     /// DemandeEdition.SupprimerEdition (DemandeEdition.cs:4501-4531), dans son ordre (en-tete, [RET]) : la ligne entiere dans
-    /// soc.LigneSupprimee, les reeditees detachees, l'historique, les impressions supplementaires, les evenements, puis
+    /// soc.LigneSupprimee, les reeditees detachees, l'historique, les impressions supplementaires, puis
     /// l'edition. Chaque table est cherchee avant d'y ecrire. Joue aussi par le suivi des documents produits (SED-003, Serveur/Socle/Editions/Suivi).
     /// </summary>
     internal static async Task SupprimerAsync(GesteEnCours geste, int id, HashSet<string> colonnesEdition, CancellationToken ct)
@@ -633,11 +633,6 @@ internal static class EcrivainEditionsAttente
         await geste.EcrireAsync("UPDATE edi.Edition SET IdEditionRefaite = NULL WHERE IdEditionRefaite = @id", ct, parametre());
         await geste.EcrireAsync("DELETE FROM edi.EditionSuivi WHERE IdEdition = @id", ct, parametre());
         await geste.EcrireAsync("DELETE FROM edi.EditionCourriel WHERE IdEdition = @id", ct, parametre());
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.JOURNAL_EVENEMENT", ct)) is var journal
-            && new[] { "JREVT_NOM_TABLE", "JREVT_CHAMP_CLE", "JREVT_VALEUR_CLE" }.All(journal.Contains))
-            await geste.EcrireAsync("""
-                DELETE FROM v2.JOURNAL_EVENEMENT WHERE JREVT_NOM_TABLE = 'DEMANDE_EDITION' AND JREVT_CHAMP_CLE = 'DMNED_ID_DMNED' AND JREVT_VALEUR_CLE = @valeur
-                """, ct, new SqlParameter("@valeur", Texte(id)));
         await geste.EcrireAsync("DELETE FROM edi.Edition WHERE Id = @id", ct, parametre());
     }
 
@@ -677,13 +672,11 @@ internal static class EcrivainEditionsAttente
         return await r.ReadAsync(ct) ? Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) : 0;
     }
 
-    /// <summary>Le modele <paramref name="type"/> est un des modeles de courriel du greffe (v2.EMAIL_MODEL, la liste dont RIG v2 tire le
-    /// modele choisi, TreeviewDestinataire.ModeleEmail) ; une base sans la table n'en a aucun (cherchee avant : un SELECT sur une table
-    /// absente echoue, et la lecture V2 n'admet qu'un SELECT seul). Aussi le canal courriel de la barre « Écrire » (CourriersDuDossier, lot 24).</summary>
+    /// <summary>Le modele <paramref name="type"/> est un des modeles de courriel du greffe (soc.ModeleMessage, la liste dont RIG v2 tire le
+    /// modele choisi, TreeviewDestinataire.ModeleEmail). Aussi le canal courriel de la barre « Écrire » (CourriersDuDossier, lot 24).</summary>
     internal static async Task<bool> ModeleExisteAsync(GesteEnCours geste, string type, CancellationToken ct)
     {
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.EMAIL_MODEL", ct)).Contains("EMAILMOD_TYPE")) return false;
-        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.EMAIL_MODEL WHERE EMAILMOD_TYPE = @type", ct, new SqlParameter("@type", type));
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM soc.ModeleMessage WHERE Type = @type", ct, new SqlParameter("@type", type));
         return await r.ReadAsync(ct) && Convert.ToInt32(r.GetValue(0), CultureInfo.InvariantCulture) > 0;
     }
 

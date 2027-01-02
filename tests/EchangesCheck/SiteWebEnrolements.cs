@@ -146,7 +146,7 @@ internal static partial class BancJudiciaire
         Exiger(pieces == acceptes, $"{pieces}/{acceptes} assignations classées au dossier numérique (RIG v2 les laissait dans le dossier du site)");
 
         // --- La confirmation : aux mots de RIG v2, a l'avocat, et seulement pour un enrolement accepte du site.
-        await Lire(b.Greffe, "UPDATE ref.InformationGreffe SET SiteLocal = 'http://www.greffe-du-banc.fr'; IF OBJECT_ID('v2.PARAM_EDITIONS') IS NOT NULL DROP TABLE v2.PARAM_EDITIONS; SELECT CONVERT(varchar(50), 'de Grenoble') PRMED_DE_NOM_MIN INTO v2.PARAM_EDITIONS;");
+        await Lire(b.Greffe, "UPDATE ref.InformationGreffe SET SiteLocal = 'http://www.greffe-du-banc.fr'; DELETE FROM jeu.ParamEditionsV2; INSERT INTO jeu.ParamEditionsV2 (PRMED_DE_NOM_MIN) VALUES ('de Grenoble');");
         var courriel = await EnrolementsSiteWeb.ConfirmationAsync(b.Greffe, premier, "greffe@exemple.fr", default);
         var role = V((await Lire(b.Greffe, "SELECT INSTN_NUM_ROLE r FROM jeu.InstanceV2 JOIN jeu.EnrolementRecuV2 ON RPJCE_ID_INSTN = INSTN_ID_INSTN WHERE RPJCE_ID_RPJCE = @i", ("@i", premier)))[0]["r"]);
         Exiger(courriel is not null && courriel.Destinataires == V(tires[0]["mail"]) && courriel.Sujet == $"Greffe de Commerce de Grenoble : Confirmation de votre demande d'enrôlement du {(DateTime)tires[0]["le"]!:dd/MM/yyyy}" && courriel.Html.Contains($"Numéro de rôle : {role}<br />", StringComparison.Ordinal),

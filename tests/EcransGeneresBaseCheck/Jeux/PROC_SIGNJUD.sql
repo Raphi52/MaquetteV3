@@ -86,8 +86,8 @@ SET @sql = N'INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMNED, DMNED_PHASE_TRAIT
 VALUES (2000304, ''E'', ''Courrier différé du banc 10'', ''AMI_BANC9'', ''BANC10-G01'', 0' + @zeros + N');';
 EXEC sp_executesql @sql;
 EXEC sp_executesql N'
-IF NOT EXISTS (SELECT 1 FROM v2.IMPRIMANTE_EDITION WHERE IMPED_NOM_LOGIQUE = ''Imprimante Amitel'')
-    INSERT INTO v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_ONLY_AMITEL) VALUES (''Imprimante Amitel'', ''RL'', 1);';
+IF NOT EXISTS (SELECT 1 FROM jeu.ImprimanteV2 WHERE IMPED_NOM_LOGIQUE = ''Imprimante Amitel'')
+    INSERT INTO jeu.ImprimanteV2 (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_ONLY_AMITEL) VALUES (''Imprimante Amitel'', ''RL'', 1);';
 
 -- Lot 10 du plan-0b5d53ce, 3e passage (03/12/2026) : les controles de RIG v2 sur les requetes en GED et les deux juges, et l'envoi au juge
 -- par paquets (EcrivainSignatureElectronique). Colonnes de RIG_DEV : positions et texte des signatures, juge remplacant, acte de saisine.

@@ -239,8 +239,8 @@ internal static partial class Programme
             UPDATE ref.InformationGreffe SET CodeGreffe=@greffe;
             SELECT * INTO v2.GED_RIG FROM {baseV3}.v2.GED_RIG
             WHERE GDRG_NUM_DOCUMENT IN (
-                SELECT MQTT_NUM_DOCUMENT FROM {baseV3}.v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE=@modele
-                UNION SELECT ELMFS_NUM_DOCUMENT FROM {baseV3}.v2.ELEMENT_FUSION);
+                SELECT NumeroDocument FROM {baseV3}.edi.Maquette WHERE Code=@modele
+                UNION SELECT NumeroDocument FROM {baseV3}.edi.ElementFusion);
             SELECT * INTO edi.FileImpression FROM {baseV3}.edi.FileImpression;
             SELECT TOP (0) * INTO edi.Impression FROM {baseV3}.edi.Impression;
             ALTER TABLE edi.Impression ADD DEFAULT N'I' FOR Etat;   -- fix-ok: SELECT INTO ne recopie pas les valeurs par defaut d'EDI-040

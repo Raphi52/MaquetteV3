@@ -821,8 +821,8 @@ internal static class EvenementsSaisisPcV2
             && await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM pcol.Evenement WHERE Id = @id AND APieceNumerisee = 1", ct,
                 new SqlParameter("@id", e.Id)) is int n && n > 0)
             return true;
-        if (!(await EditionsV2.ColonnesAsync(geste, "v2.CEP_EDITION", ct)).Contains("CEPED_TYPE_EP")) return false;
-        return await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM v2.CEP_EDITION WHERE CEPED_CODE_EVE_PRO = @c AND CEPED_TYPE_EP IN ('P', 'B', 'J', 'C')", ct,
+        if (!(await EditionsV2.ColonnesAsync(geste, "edi.EditionParEvenement", ct)).Contains("Famille")) return false;
+        return await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM edi.EditionParEvenement WHERE TypeEvenement = @c AND Famille IN ('P', 'B', 'J', 'C')", ct,
             new SqlParameter("@c", e.Code)) is int m && m > 0;
     }
 

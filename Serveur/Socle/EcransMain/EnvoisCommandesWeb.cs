@@ -93,20 +93,18 @@ public static class EnvoisCommandesWeb
             while (await r.ReadAsync(ct))
                 modeles.Add(new(FormeLigne.Texte(r, "Type").Trim(), FormeLigne.Texte(r, "LibelleEcran").Trim(), FormeLigne.Texte(r, "Sujet").Trim()));
         var parMaquette = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        if (tables.Contains("PARAMETRE_LIGNE_EDITION"))
-            await using (var r = await lire("""
-                SELECT PLGEDT_CODE_MODELE_DOC, PLGEDT_EMAIL_TYPE FROM v2.PARAMETRE_LIGNE_EDITION
-                WHERE PLGEDT_CODE_PROC = 'REQUI' AND PLGEDT_EMAIL_TYPE IS NOT NULL ORDER BY PLGEDT_ID_PLGEDT
-                """))
-                while (await r.ReadAsync(ct))
-                    if (FormeLigne.Texte(r, "PLGEDT_EMAIL_TYPE").Trim() is { Length: > 0 } type)
-                        parMaquette.TryAdd(FormeLigne.Texte(r, "PLGEDT_CODE_MODELE_DOC").Trim(), type);
+        await using (var r = await lire("""
+            SELECT CodeModele, TypeCourriel FROM edi.EditionParEcran
+            WHERE CodeProcessus = 'REQUI' AND TypeCourriel IS NOT NULL ORDER BY Id
+            """))
+            while (await r.ReadAsync(ct))
+                if (FormeLigne.Texte(r, "TypeCourriel").Trim() is { Length: > 0 } type)
+                    parMaquette.TryAdd(FormeLigne.Texte(r, "CodeModele").Trim(), type);
         var imprimantes = new List<string>();
-        if (tables.Contains("IMPRIMANTE_PS"))
-            await using (var r = await lire("SELECT R_IMPRIMANTE_VALEUR FROM v2.IMPRIMANTE_PS WHERE R_IMPRIMANTE_ACTIVATION = 1 ORDER BY R_IMPRIMANTE_VALEUR"))
-                while (await r.ReadAsync(ct))
-                    if (FormeLigne.Texte(r, "R_IMPRIMANTE_VALEUR") is var nom && !string.Equals(nom, Proximite, StringComparison.OrdinalIgnoreCase))
-                        imprimantes.Add(nom);
+        await using (var r = await lire("SELECT Nom FROM edi.Imprimante WHERE Genre = N'Ligne' AND EstActive = 1 ORDER BY Nom"))
+            while (await r.ReadAsync(ct))
+                if (FormeLigne.Texte(r, "Nom") is var nom && !string.Equals(nom, Proximite, StringComparison.OrdinalIgnoreCase))
+                    imprimantes.Add(nom);
         var (file, imprimante, panne) = await SortieAsync(lire, tables, null, ct);
         return new EnvoisCommandesWebLus([.. modeles], parMaquette, [.. imprimantes], panne is null ? imprimante : null, panne is null ? file : null,
                                          production, panne);
@@ -169,8 +167,7 @@ public static class EnvoisCommandesWeb
     /// <summary>ImprimantesRequi.DeclareeAsync : le greffe déclare l'imprimante, active ou non.</summary>
     private static async Task<bool> DeclareeAsync(Lecteur lire, HashSet<string> tables, string imprimante, CancellationToken ct)
     {
-        if (!tables.Contains("IMPRIMANTE_PS")) return false;
-        await using var r = await lire("SELECT TOP (1) 1 FROM v2.IMPRIMANTE_PS WHERE R_IMPRIMANTE_VALEUR = @i", new SqlParameter("@i", imprimante));
+        await using var r = await lire("SELECT TOP (1) 1 FROM edi.Imprimante WHERE Genre = N'Ligne' AND Nom = @i", new SqlParameter("@i", imprimante));
         return await r.ReadAsync(ct);
     }
 

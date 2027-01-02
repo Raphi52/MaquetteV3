@@ -93,9 +93,6 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
     // Les tables d'edition qu'ecrivent Terminer (D) et la validation d'un certificat (C, qui joue avant D), aux types de RIG_DEV : la
     // premiere section jouee les cree, une seule definition pour les deux.
     private const string TablesEdition = """
-        IF OBJECT_ID('v2.PSEUDO_VARIABLE') IS NULL
-            CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
-                PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(8000) NOT NULL);
         -- Les etats d'une ligne, que l'ecrivain des lignes d'edition pose toujours (LignesEditionV2.cs:48-56), et son destinataire.
         """;
     private async Task RequisitionsAsync()
@@ -141,7 +138,7 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
                 WHERE d.CodeFonction = 'LPLURI' AND d.Nom LIKE 'REQUI de la {numero} - %'
                 """) == "KBISXML_1_PDF PDF 1 x2 SECURISE, ACNF_1_IMP IMP 2 x1 SECURISE"
                && await Valeur($"""
-                SELECT p.PSDVR_VALEUR_VARIABLE FROM v2.PSEUDO_VARIABLE AS p JOIN rcs.DemandeLiee AS d ON d.Id = p.PSDVR_ID_DEMANDE
+                SELECT p.PSDVR_VALEUR_VARIABLE FROM jeu.VariableEditionV2 AS p JOIN rcs.DemandeLiee AS d ON d.Id = p.PSDVR_ID_DEMANDE
                 WHERE p.PSDVR_NOM_VARIABLE = 'DATE_CERTIFICAT' AND d.Nom LIKE 'REQUI de la {numero} - %'
                 """) == "02/11/2026",
             "Terminer : les editions de la demande LPLURI (KBISXML_1_PDF puis ACNF_1_IMP, transmission tiree du code) et la date du certificat");
@@ -342,11 +339,9 @@ internal sealed record BancParcoursLot7(Func<string, (string Nom, object? Valeur
         // CMDWB_CODE_GREFFE) masquait ce controle de delivrance (6ac61261) ; les donnees du banc ne portaient ni l'un ni l'autre.
         await Sql(TablesEdition);
         await Sql("""
-            IF OBJECT_ID('v2.CODE_MODELE_DOC') IS NULL
-                CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL);
             INSERT INTO ref.TypeAdresse (Code, EstAncienEtablissement) SELECT 'SPM', 0 WHERE NOT EXISTS (SELECT 1 FROM ref.TypeAdresse WHERE Code = 'SPM');
-            INSERT INTO v2.CODE_MODELE_DOC SELECT v.c, v.l FROM (VALUES ('EFORMA1_3_IMP', 'lettre d''envoi REQUI'), ('ACNF_1_IMP', 'Certificat de non faillite'),
-                ('7CNO_6_IMP', 'Non opp réd. capital sans dépôt')) AS v (c, l) WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_MODELE_DOC WHERE R_CODEMODELE_VALEUR = v.c);
+            INSERT INTO jeu.ModeleEditionDeLigneV2 (R_CODEMODELE_VALEUR, R_CODEMODELE_LIBELLE_ECRAN) SELECT v.c, v.l FROM (VALUES ('EFORMA1_3_IMP', 'lettre d''envoi REQUI'), ('ACNF_1_IMP', 'Certificat de non faillite'),
+                ('7CNO_6_IMP', 'Non opp réd. capital sans dépôt')) AS v (c, l) WHERE NOT EXISTS (SELECT 1 FROM jeu.ModeleEditionDeLigneV2 WHERE R_CODEMODELE_VALEUR = v.c);
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) SELECT v.c, v.c, v.v FROM (VALUES ('NOM_FICHIER_SIGNATURE', 'Signature'),
                 ('NOM_FICHIER_SCEAU_ET_SIGNATURE', 'sceau-et-signature'), ('CMDWEB_MAQUETTE_CNO_RC_SANS_OPERATION', '7CNO_6_IMP'),
                 ('REQUI_EDITION', '0')) AS v (c, v)

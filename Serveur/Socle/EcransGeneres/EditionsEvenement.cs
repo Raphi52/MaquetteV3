@@ -62,10 +62,6 @@ internal static class EditionsEvenement
                                                  IReadOnlyList<Remplacant>? remplacants = null, bool codeBarre = false, Func<string?, bool>? retenu = null,
                                                  IReadOnlyList<EditionsEvenementV2.Destinataire>? choisis = null)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null
-            || await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'edi.Edition')", ct) is DBNull or null)
-            return new Bilan([], ["les éditions de l'événement (tables CEP_EDITION ou DEMANDE_EDITION absentes de la base du greffe)"]);
-
         var colEve = await RelancesRsurv.ColonnesAsync(geste, "pcol.Evenement", ct);
 
         // L'evenement et son instance.
@@ -161,7 +157,7 @@ internal static class EditionsEvenement
     internal static async Task<Bilan> CreerPcAsync(GesteEnCours geste, Func<Task<(int Id, string? Numero)?>> demande, int porteur, bool prevention,
         DepotsPcV2.ContextePc contexte, int idEvenement, CancellationToken ct, IReadOnlyList<EditionsEvenementV2.Destinataire>? choisis = null)
     {
-        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'v2.CEP_EDITION')", ct) is DBNull or null)
+        if (await RelancesRsurv.Scalaire(geste, "SELECT OBJECT_ID(N'edi.EditionParEvenement')", ct) is DBNull or null)
             return Bilan.Vide;
         var (table, numero) = prevention ? ("pcol.Prevention", "NumeroPrevention") : ("pcol.ProcedureCollective", "NumeroProcedure");
         var colP = await RelancesRsurv.ColonnesAsync(geste, table, ct);

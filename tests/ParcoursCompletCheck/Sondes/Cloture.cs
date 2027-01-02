@@ -86,10 +86,6 @@ public sealed class SondeCloture : ISondeEcran
         -- 09/12/2026) : sans elle, « Invalid column name 'PRCLL_ID_PRCLL_PC_JOINTE' » et un 500 (mesuré au parcours du 19/12/2026, lot 2 du plan-72560f4a).
         -- Celle du banc (PROC_SUPP_ACTEUR_JUD.sql:34) n'a que l'id, la PC, le nom et l'intervenant répertorié (mesuré le 28/11/2026).
         -- Lot 22 : l'huissier de la PC tel que la grille et la convocation le lisent, et le répertoire des huissiers (types de RIG_DEV).
-        IF OBJECT_ID(N'v2.CEP_EDITION') IS NULL
-            CREATE TABLE v2.CEP_EDITION (CEPED_ID_CEPED int NOT NULL PRIMARY KEY, CEPED_CODE_EVE_PRO varchar(10) NOT NULL, CEPED_TYPE_EP varchar(1) NOT NULL,
-                CEPED_CODE_EDITION varchar(20) NOT NULL, CEPED_DESTI_MODE_ENVOI varchar(250) NULL, CEPED_CONDITION varchar(250) NULL,
-                CEPED_AUTRE_PARAMETRE varchar(100) NULL);
         IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JRPC')
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('JRPC', YEAR(@aujourdhui), 'ALC', 4, 'F', 5, 1);
         IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'JGAFF')
@@ -112,14 +108,14 @@ public sealed class SondeCloture : ISondeEcran
         IF NOT EXISTS (SELECT 1 FROM jeu.TypeEvenementV2 WHERE R_CODEEVEPRO_VALEUR = 'ED_CLOTLJ')
             INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_AVEC_DEPOT)
             VALUES ('ED_CLOTLJ', 'edition pour audience de cloture', 'E', 0);
-        IF NOT EXISTS (SELECT 1 FROM v2.CEP_EDITION WHERE CEPED_CODE_EVE_PRO = 'CLOTINCITR')
-            INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, CEPED_CONDITION)
+        IF NOT EXISTS (SELECT 1 FROM jeu.EditionParEvenementV2 WHERE CEPED_CODE_EVE_PRO = 'CLOTINCITR')
+            INSERT INTO jeu.EditionParEvenementV2 (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, CEPED_CONDITION)
             VALUES (4100121, 'CLOTINCITR', 'P', 'INCIT_RDEB_CLOT_PC', 'DIR', '');
         -- La convocation par huissier ADRESSÉE À L'HUISSIER (« HUI ») : le paramétrage d'un greffe qui l'envoie à l'huissier, celui où le choix
         -- de l'huissier de la grille se voit (OPE_SELECT_PC.cs:1926-1962). RIG_DEV la garde en document interne ('' = DI, CEP_EDITION 870) :
         -- là, ni RIG v2 ni la V3 n'écrivent l'huissier dans une édition (lot 22).
-        IF NOT EXISTS (SELECT 1 FROM v2.CEP_EDITION WHERE CEPED_CODE_EVE_PRO = 'ED_CLOTLJ')
-            INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, CEPED_CONDITION)
+        IF NOT EXISTS (SELECT 1 FROM jeu.EditionParEvenementV2 WHERE CEPED_CODE_EVE_PRO = 'ED_CLOTLJ')
+            INSERT INTO jeu.EditionParEvenementV2 (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, CEPED_CONDITION)
             VALUES (4100122, 'ED_CLOTLJ', 'I', '01CLOTLJ', 'DI', '-NAIMP'), (4100123, 'ED_CLOTLJ', 'I', 'CONV_HUIS_CLOT', 'HUI', '-NAIMP');
         -- Le récapitulatif des enrôlements (RecapitulatifSaisine, OPE_SELECT_PC.cs:2324), comme RIG_DEV (lu le 28/11/2026).
         IF NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = 'CLOT_RECAP')

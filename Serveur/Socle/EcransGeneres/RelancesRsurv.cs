@@ -321,34 +321,28 @@ internal static class RelancesRsurv
 
     // fix-ok: lot 18 (plan-0b5d53ce, 04/12/2026) -- cause mesurée : le pied de page et le XML de la liste SDBE étaient seuls ici ; la liste SRBE
     // (EcrivainRappelsRbe.cs:36) a besoin des mêmes ; le constructeur XML est passé à EditionsV2.XmlListeAspose, le pied à PiedListeAsync.
-    /// <summary>Une colonne de l'unique ligne de PARAM_EDITIONS, les parametres d'edition du greffe (RIG v2 : ParametresEdition, RigGreffe.cs:1650-1669) ;
-    /// vide sans la table.</summary>
+    /// <summary>Une colonne de l'unique ligne de ref.InformationGreffe, les parametres d'edition du greffe (RIG v2 : ParametresEdition, RigGreffe.cs:1650-1669).</summary>
     internal static async Task<string> ParamEditionAsync(GesteEnCours geste, string colonne, CancellationToken ct)
     {
-        return await Scalaire(geste, "SELECT CASE WHEN OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL THEN NULL ELSE 1 END", ct) is DBNull or null ? ""
-             : await Scalaire(geste, $"SELECT TOP (1) {colonne} FROM v2.PARAM_EDITIONS", ct) as string ?? "";
+        return await Scalaire(geste, $"SELECT TOP (1) {colonne} FROM ref.InformationGreffe", ct) as string ?? "";
     }
 
     /// <summary>Le pied de page d'une liste : l'adresse minimale des editions (PRMED_ADRESSE_MIN), « | » et « &lt;BR&gt; » devenus « - »
     /// (PROC_RSURV.cs:474-483 ; PROC_SRBE_RAPPEL.cs:227).</summary>
     internal static async Task<string> PiedListeAsync(GesteEnCours geste, CancellationToken ct) =>
-        (await ParamEditionAsync(geste, "PRMED_ADRESSE_MIN", ct)).Replace("|", " - ").Replace("<BR>", " - ");
+        (await ParamEditionAsync(geste, "AdresseComplete", ct)).Replace("|", " - ").Replace("<BR>", " - ");
 
     /// <summary>RigGreffe.ParametresEdition.TypeEtNomGreffeMaj (RigTools\TOOLS\RigGreffe.cs:1576-1586) : le type du greffe en majuscules
     /// (TYPE_GREFFE.NomGreffeMajuscule du CODE_GREFFE du greffe), une espace, PARAM_EDITIONS.PRMED_DE_NOM_MAJ (« | » devenus
     /// « &lt;BR&gt; », :1543) ; vide sans type trouve. Le code du greffe : INFO_GREFFE.CODE_GREFFE, comme l'etat du bordereau LR de RIG v2
-    /// (MetierProcBordlr.cs). Null : une de ces tables manque a la base. Venue d'EcrivainPublicationsBodacc, supprime de main (4beff5fb) :
+    /// (MetierProcBordlr.cs).  Venue d'EcrivainPublicationsBodacc, supprime de main (4beff5fb) :
     /// l'en-tete de la liste des dossiers relances en est le seul lecteur.</summary>
     private static async Task<string?> GreffeNomAsync(GesteEnCours geste, CancellationToken ct)
     {
-        await using (var t = await geste.LireAsync("""
-            SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL THEN 0 ELSE 1 END)
-            """, ct))
-            if (!await t.ReadAsync(ct) || !t.GetBoolean(0)) return null;
         await using var r = await geste.LireAsync("""
             SELECT TOP (1) CASE WHEN tg.Code IS NULL THEN ''
                                 ELSE ISNULL(tg.NomGreffeMajuscule, '') + ' '
-                                   + ISNULL((SELECT TOP (1) REPLACE(pe.PRMED_DE_NOM_MAJ, '|', '<BR>') FROM v2.PARAM_EDITIONS AS pe), '') END
+                                   + ISNULL((SELECT TOP (1) REPLACE(pe.DeNomMajuscule, '|', '<BR>') FROM ref.InformationGreffe AS pe), '') END
             FROM ref.InformationGreffe AS ig
             LEFT JOIN ref.Greffe AS cg ON cg.Code = ig.CodeGreffe
             LEFT JOIN ref.TypeGreffe AS tg ON tg.Code = cg.TypeGreffe

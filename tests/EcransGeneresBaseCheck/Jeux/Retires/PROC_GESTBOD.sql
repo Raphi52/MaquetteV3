@@ -45,12 +45,6 @@ INSERT INTO jeu.AnnonceV2 (BDCCR_ID_BDCRC, BDCCR_TYPE_BODACC, BDCCR_ETAT_BODACC,
 -- Le nom du greffe de l'etat (RigGreffe.TypeEtNomGreffeMaj : EcrivainPublicationsBodacc.GreffeNomAsync), le greffe 9201 du banc.
 -- PARAM_EDITIONS a la forme de la copie de dev, comme PROC_DCA_RELANCE.sql et PROC_DEP.sql (lot 11 du plan-e9308773) : ses 17 colonnes aux types
 -- de RIG v2 (D:\RigApplication\Source\BaseDeDonnées\RigDatabase\dbo\Tables\PARAM_EDITIONS.sql).
-IF OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL
-    CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(128) NULL, PRMED_NOM_MAJ varchar(128) NULL, PRMED_DE_NOM_MIN varchar(128) NULL,
-        PRMED_DE_NOM_MAJ varchar(128) NULL, PRMED_VILLE_MIN varchar(35) NULL, PRMED_VILLE_MAJ varchar(35) NULL, PRMED_DE_VILLE_MIN varchar(35) NULL,
-        PRMED_DE_VILLE_MAJ varchar(35) NULL, PRMED_ABREGE_MIN varchar(35) NULL, PRMED_ABREGE_MAJ varchar(35) NULL, PRMED_ADRESSE_MIN varchar(max) NULL,
-        PRMED_ADRESSE_MAJ varchar(max) NULL, PRMED_ADRESSE_ENTETE1 varchar(max) NULL, PRMED_ADRESSE_ENTETE2 varchar(max) NULL,
-        PRMED_TELEPHONE varchar(30) NULL, PRMED_TELECOPIE varchar(30) NULL, PRMED_ADRESSE_TRIBUNAL varchar(max) NULL);
 
 EXEC sp_executesql N'
 -- Ordre des cles etrangeres du modele neuf (REF-001) : le type, le greffe, puis le greffe de la base.
@@ -60,7 +54,7 @@ IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = ''9201'')
     INSERT INTO ref.Greffe (Code, TypeGreffe) VALUES (''9201'', ''C'');
 IF NOT EXISTS (SELECT 1 FROM ref.InformationGreffe) INSERT INTO ref.InformationGreffe (CodeGreffe) VALUES (''9201'');
 -- « | » : la V2 le change en « <BR> » (RigGreffe.cs:1543).
-IF NOT EXISTS (SELECT 1 FROM v2.PARAM_EDITIONS) INSERT INTO v2.PARAM_EDITIONS (PRMED_DE_NOM_MAJ) VALUES (''DU BANC|ONZE'');
+IF NOT EXISTS (SELECT 1 FROM jeu.ParamEditionsV2) INSERT INTO jeu.ParamEditionsV2 (PRMED_DE_NOM_MAJ) VALUES (''DU BANC|ONZE'');
 INSERT INTO jeu.TypeAnnonceV2 (R_TYPEBODACC_VALEUR, R_TYPEBODACC_LIBELLE_ECRAN)
 SELECT v, l FROM (VALUES (''P1'', N''Jgt ouverture du banc''), (''P2'', N''Jgt rectifié du banc'')) AS t(v, l)
 WHERE NOT EXISTS (SELECT 1 FROM jeu.TypeAnnonceV2 AS x WHERE x.R_TYPEBODACC_VALEUR = t.v);

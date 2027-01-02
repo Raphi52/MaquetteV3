@@ -53,7 +53,7 @@ internal static partial class Programme
         foreach (var (maquette, editions) in ListesAsposeReference)
         {
             var modele = await FusionAspose.MaquetteAsync(v3, maquette, CancellationToken.None);
-            Exiger(modele is not null, $"{maquette} : la base V3 porte la maquette .docx (v2.MAQUETTE, v2.GED_RIG)");
+            Exiger(modele is not null, $"{maquette} : la base V3 porte la maquette .docx (edi.Maquette, v2.GED_RIG)");
             if (modele is null) continue;
             if (editions.Length == 0) Console.WriteLine($"       {maquette} : aucune édition de RIG_DEV n'a son flux XML lisible dans GED_RIG, rien à comparer (écart nommé dans editions.md)");
             foreach (var edition in editions)

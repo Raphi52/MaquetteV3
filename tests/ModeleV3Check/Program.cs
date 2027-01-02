@@ -457,6 +457,10 @@ static class Refonte
         ["soc.PassageEtape.DebutLe"] = "trace du passage, posee par la base (DEFAULT)",
         ["soc.PassageEtape.FiniLe"] = "trace du passage pour l'exploitant : vide, l'etape a ete coupee",
         ["soc.PassageEtape.Detail"] = "trace du passage pour l'exploitant : ce que l'etape a constate",
+        ["edi.CompositionModele.Id"] = "composition d'un document redige en plusieurs maquettes (COMPOSITION_MODELE, 200 lignes) : gardee par l'import, aucun ecran ne la lit encore",
+        ["edi.CompositionModele.ModeleDocument"] = "composition d'un document redige en plusieurs maquettes (COMPOSITION_MODELE, 200 lignes) : gardee par l'import, aucun ecran ne la lit encore",
+        ["edi.CompositionModele.IdMaquette"] = "composition d'un document redige en plusieurs maquettes (COMPOSITION_MODELE, 200 lignes) : gardee par l'import, aucun ecran ne la lit encore",
+        ["edi.CompositionModele.Ordre"] = "composition d'un document redige en plusieurs maquettes (COMPOSITION_MODELE, 200 lignes) : gardee par l'import, aucun ecran ne la lit encore",
         ["edi.BodaccAnterieur.ReleveLe"] = "date du relevé, posée par la base (DEFAULT) : trace d'une reprise faite une fois",
         ["edi.ModeleLotUn.ReprisLe"] = "date de reprise du modèle, posée par la base (DEFAULT) : trace de l'import",
         ["fac.Client.EstDoublon"] = "un code abrégé que RIG v2 donnait à deux clients : écrit par le seul import, lu par l'index qui refuse d'en ajouter un autre (UX_Client_Abrege, FAC-005)",
@@ -556,7 +560,7 @@ static class Refonte
 
     private const string ParLaFiche = "lue et corrigée par la fiche « Informations du dossier », sous son nom de RIG v2 (LectureInformationsDossier et EcritureInformationsDossier passent par la carte)";
 
-    private const string ParLObservatoire = "lue par l'observatoire statistique (ObservatoireActivite.cs) sous son nom de RIG v2 : les requêtes du greffe (v2.CNG_REQUETES) la nomment, la carte l'y rend";
+    private const string ParLObservatoire = "lue par l'observatoire statistique (ObservatoireActivite.cs) sous son nom de RIG v2 : les requêtes du greffe (edi.RequeteStatistique) la nomment, la carte l'y rend";
 
     /// <summary>R14, par table : les colonnes que rien ne nomme et la raison qu'elles partagent (lot 26 du plan-ed72ac5b, RCS-008 et RCS-009).</summary>
     private static readonly (string Table, string Raison, string Colonnes)[] Groupes =

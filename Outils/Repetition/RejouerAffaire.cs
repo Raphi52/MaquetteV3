@@ -70,7 +70,7 @@ internal static partial class RejouerFormalite
         {
             Saisir("Événements", "Texte de la mention d'office", T(e, "EVNPR_TEXTE_NARRATIF"));
             if (await PubliciteDeAsync(e["EVNPR_ID_EVNPR"]) is not { } jal) continue;
-            await ExecuterSqlAsync(v3, "UPDATE v2.DESTINATAIRE_INSTITUTIONNEL SET DTINS_ACTIF = 1 WHERE DTINS_TYPE = 'JAL' AND DTINS_CODE = @j", ("@j", jal["j"]));
+            await ExecuterSqlAsync(v3, "UPDATE ref.Institution SET EstActive = 1 WHERE Type = 'JAL' AND Code = @j", ("@j", jal["j"]));
             Saisir("Événements", "Journal d'annonces légales", T(jal, "j"));
             Saisir("Événements", "Texte de la publicité JAL", T(jal, "t"));
         }

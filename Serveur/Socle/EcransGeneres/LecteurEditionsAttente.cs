@@ -230,7 +230,7 @@ internal static class LecteurEditionsAttente
 
     /// <summary>Les tables que la lecture cherche avant d'en lire une colonne (une base qui ne les porte pas -- un banc -- n'en lit rien).</summary>
     private static readonly string[] TablesCherchees =
-        ["DEMAT_GEIDE_DDE_EDITION", "DEMAT_CFEC", "DESTINATAIRE_INSTITUTIONNEL"];
+        ["DEMAT_GEIDE_DDE_EDITION", "DEMAT_CFEC"];
 
     /// <summary>Les demandes d'edition en attente du dossier (DMND_ID_DSRCS, GetIEDITION_VGEDByDossierRCS), avec le groupe d'impression
     /// de chacune (son lot et son imprimante, [GRP]), sa ligne Tribunal digital (la premiere, DETD_ID_DMNED) et ce que lisent les regles 1,
@@ -313,7 +313,7 @@ internal static class LecteurEditionsAttente
         var (imprimantes, ecartees) = await ImprimantesAsync(baseGreffe, estAmitel, ct);
         return new EditionsAttenteLues(n, true, [.. lues.Select(l => AvecVerdict(l.Ligne, l.Etat, regles, deposes))], total, null,
                                        imprimantes, await CoffresFortsAsync(baseGreffe, ct),
-                                       await DestinatairesProposablesAsync(baseGreffe, editions, colonnes, ct),
+                                       await DestinatairesProposablesAsync(baseGreffe, editions, ct),
                                        await DocumentsProposablesAsync(baseGreffe, editions, ct), ecartees,
                                        await ModelesCourrielAsync(baseGreffe, estAmitel, ct),
                                        avecTribunal ? await EditionTribunalDigital.NaturesAsync(baseGreffe, ct) : null);
@@ -392,12 +392,10 @@ internal static class LecteurEditionsAttente
     internal static async Task<(string[] Proposees, ImprimanteEcartee[] Ecartees)> ImprimantesAsync(BaseLue baseGreffe, bool estAmitel,
                                                                                                    CancellationToken ct)
     {
-        var colonnes = await ColonnesAsync(baseGreffe, ct, "IMPRIMANTE_PS", "IMPRIMANTE_EDITION");
         var imprimantes = new List<string>();
         var ecartees = new List<ImprimanteEcartee>();
-        async Task LireAsync(string colonneNom, string requete, Func<SqlDataReader, string?> motif)
+        async Task LireAsync(string requete, Func<SqlDataReader, string?> motif)
         {
-            if (!colonnes.Contains(colonneNom)) return;
             await using var r = await baseGreffe.LireAsync(requete, ct);
             while (await r.ReadAsync(ct))
             {
@@ -406,15 +404,9 @@ internal static class LecteurEditionsAttente
                 else if (!imprimantes.Contains(nom, StringComparer.OrdinalIgnoreCase)) imprimantes.Add(nom);
             }
         }
-        static bool Oui(SqlDataReader r, string colonne) => Convert.ToInt32(r[colonne], CultureInfo.InvariantCulture) == 1;
-        var active = colonnes.Contains("IMPRIMANTE_PS.R_IMPRIMANTE_ACTIVATION") ? "CASE WHEN R_IMPRIMANTE_ACTIVATION = 1 THEN 1 ELSE 0 END" : "1";
-        await LireAsync("IMPRIMANTE_PS.R_IMPRIMANTE_VALEUR",
-            $"SELECT R_IMPRIMANTE_VALEUR AS Nom, {active} AS Active FROM v2.IMPRIMANTE_PS ORDER BY R_IMPRIMANTE_VALEUR",
-            r => Oui(r, "Active") ? null : ImprimanteDesactivee);
-        var amitel = colonnes.Contains("IMPRIMANTE_EDITION.IMPED_ONLY_AMITEL") ? "CASE WHEN IMPED_ONLY_AMITEL = 1 THEN 1 ELSE 0 END" : "0";
-        await LireAsync("IMPRIMANTE_EDITION.IMPED_NOM_LOGIQUE",
-            $"SELECT IMPED_NOM_LOGIQUE AS Nom, {amitel} AS Amitel FROM v2.IMPRIMANTE_EDITION ORDER BY IMPED_NOM_LOGIQUE",
-            r => !estAmitel && Oui(r, "Amitel") ? ImprimanteReserveeAmitel : null);
+        await LireAsync("SELECT Nom, EstActive FROM edi.Imprimante WHERE Genre = N'Ligne' ORDER BY Nom", r => r["EstActive"] is true ? null : ImprimanteDesactivee);
+        await LireAsync("SELECT Nom, EstReserveeAmitel FROM edi.Imprimante WHERE Genre = N'Edition' ORDER BY Nom",
+                        r => !estAmitel && r["EstReserveeAmitel"] is true ? ImprimanteReserveeAmitel : null);
         return ([.. imprimantes],
                 [.. ecartees.Where(e => !imprimantes.Contains(e.Nom, StringComparer.OrdinalIgnoreCase)).DistinctBy(e => e.Nom, StringComparer.OrdinalIgnoreCase)]);
     }
@@ -441,9 +433,9 @@ internal static class LecteurEditionsAttente
                 if (titulaire.Length > 0 && !titulaires.Contains(titulaire, StringComparer.OrdinalIgnoreCase)) titulaires.Add(titulaire);
             }
         }
-        await LireAsync("v2.DESTINATAIRE_INSTITUTIONNEL", ["DTINS_NOM_COFFRE", "DTINS_LIBELLE"], """
-            SELECT DTINS_NOM_COFFRE AS Nom, DTINS_LIBELLE AS Titulaire FROM v2.DESTINATAIRE_INSTITUTIONNEL
-            WHERE LTRIM(RTRIM(ISNULL(DTINS_NOM_COFFRE, ''))) <> '' ORDER BY DTINS_NOM_COFFRE, DTINS_LIBELLE
+        await LireAsync("ref.Institution", ["NomCoffre", "Libelle"], """
+            SELECT NomCoffre AS Nom, Libelle AS Titulaire FROM ref.Institution
+            WHERE LTRIM(RTRIM(ISNULL(NomCoffre, ''))) <> '' ORDER BY NomCoffre, Libelle
             """);
         await LireAsync("pcol.MandataireNomme", ["NomCoffre", "Civilite", "Denomination", "ComplementDenomination"], """
             SELECT NomCoffre AS Nom, CONCAT(Civilite, ' ', Denomination, ' ', ComplementDenomination) AS Titulaire FROM pcol.MandataireNomme
@@ -463,15 +455,12 @@ internal static class LecteurEditionsAttente
     /// </summary>
     internal static async Task<ModeleCourrielEdition[]> ModelesCourrielAsync(BaseLue baseGreffe, bool estAmitel, CancellationToken ct)
     {
-        var colonnes = await ColonnesAsync(baseGreffe, ct, "EMAIL_MODEL");
-        if (!colonnes.Contains("EMAIL_MODEL.EMAILMOD_TYPE")) return [];
-        var libelle = colonnes.Contains("EMAIL_MODEL.EMAILMOD_LIBELLE_ECRAN") ? "EMAILMOD_LIBELLE_ECRAN" : "NULL";
-        var reserves = !estAmitel && colonnes.Contains("EMAIL_MODEL.EMAILMOD_ONLY_AMITEL") ? "WHERE ISNULL(EMAILMOD_ONLY_AMITEL, 0) = 0" : "";
+        var reserves = estAmitel ? "" : "WHERE ReserveAmitel = 0";
         var modeles = new List<ModeleCourrielEdition>();
         await using var r = await baseGreffe.LireAsync(
-            $"SELECT EMAILMOD_TYPE, {libelle} AS Libelle FROM v2.EMAIL_MODEL {reserves} ORDER BY EMAILMOD_TYPE", ct);
+            $"SELECT Type, LibelleEcran FROM soc.ModeleMessage {reserves} ORDER BY Type", ct);
         while (await r.ReadAsync(ct))
-            if (FormeLigne.Texte(r, "EMAILMOD_TYPE") is { Length: > 0 } type) modeles.Add(new ModeleCourrielEdition(type, FormeLigne.Texte(r, "Libelle")));
+            if (FormeLigne.Texte(r, "Type") is { Length: > 0 } type) modeles.Add(new ModeleCourrielEdition(type, FormeLigne.Texte(r, "LibelleEcran")));
         return [.. modeles];
     }
 
@@ -598,10 +587,10 @@ internal static class LecteurEditionsAttente
     /// Les destinataires qu'on peut ajouter ([REP], [INS]) : ceux des <paramref name="editions"/> des demandes de l'affaire -- le document
     /// interne d'abord, puis un par designation, adresse, courriel, coffre, code et valeur d'entite, par designation -- puis les
     /// destinataires institutionnels ACTIFS, par type et libelle. Aucun sans edition lue (RIG v2 n'ouvre pas le tableau d'une demande qui
-    /// n'en a pas) ; aucun institutionnel d'une table qui n'a pas ses colonnes.
+    /// n'en a pas).
     /// </summary>
     private static async Task<DestinataireProposable[]> DestinatairesProposablesAsync(BaseLue baseGreffe, IReadOnlyList<EditionDeLaDemande> editions,
-                                                                                      HashSet<string> colonnes, CancellationToken ct)
+                                                                                      CancellationToken ct)
     {
         if (editions.Count == 0) return [];
         var proposables = new List<DestinataireProposable> { new(IdDocumentInterne, false, DocumentInterne, "", "", "", "", "", "") };
@@ -616,23 +605,15 @@ internal static class LecteurEditionsAttente
         }
         proposables.AddRange(source.Values.OrderBy(d => d.Designation, StringComparer.OrdinalIgnoreCase).ThenBy(d => d.Id, StringComparer.Ordinal));
 
-        if (!new[] { "DTINS_CODE", "DTINS_LIBELLE", "DTINS_TYPE", "DTINS_ACTIF" }.All(c => colonnes.Contains("DESTINATAIRE_INSTITUTIONNEL." + c)))
-            return [.. proposables];
-        string C(string colonne) => colonnes.Contains("DESTINATAIRE_INSTITUTIONNEL." + colonne) ? colonne : $"NULL AS {colonne}";
-        var coffre = colonnes.Contains("DESTINATAIRE_INSTITUTIONNEL.DTINS_NOM_COFFRE")
-            ? colonnes.Contains("DESTINATAIRE_INSTITUTIONNEL.DTINS_DATE_DEMARRAGE_COFFRE")
-                ? "CASE WHEN DTINS_DATE_DEMARRAGE_COFFRE > CAST(CAST(GETDATE() AS date) AS datetime) THEN NULL ELSE DTINS_NOM_COFFRE END"
-                : "DTINS_NOM_COFFRE"
-            : "NULL";
-        await using var r = await baseGreffe.LireAsync($"""
-            SELECT DTINS_CODE, DTINS_LIBELLE, {C("DTINS_BLOC_ADRESSE")}, DTINS_TYPE, {C("DTINS_ADRESSE_MAIL")}, {coffre} AS NomCoffre
-            FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_ACTIF = 1 ORDER BY DTINS_TYPE, DTINS_LIBELLE, DTINS_CODE
+        await using var r = await baseGreffe.LireAsync("""
+            SELECT Code, Libelle, BlocAdresse, Type, Courriel, CASE WHEN CoffreOuvertLe > CAST(GETDATE() AS date) THEN NULL ELSE NomCoffre END AS NomCoffre
+            FROM ref.Institution WHERE EstActive = 1 ORDER BY Type, Libelle, Code
             """, ct);
         while (await r.ReadAsync(ct))
         {
             string T(string colonne) => FormeLigne.Texte(r, colonne);
-            proposables.Add(new DestinataireProposable($"DESTINATAIRE_INSTITUTIONNEL_{T("DTINS_CODE")}", true, T("DTINS_LIBELLE"), T("DTINS_BLOC_ADRESSE"),
-                                                       T("DTINS_ADRESSE_MAIL"), T("NomCoffre"), T("DTINS_TYPE"), "INST_" + T("DTINS_TYPE"), T("DTINS_CODE")));
+            proposables.Add(new DestinataireProposable($"DESTINATAIRE_INSTITUTIONNEL_{T("Code")}", true, T("Libelle"), T("BlocAdresse"),
+                                                       T("Courriel"), T("NomCoffre"), T("Type"), "INST_" + T("Type"), T("Code")));
         }
         return [.. proposables];
     }

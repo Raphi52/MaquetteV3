@@ -137,8 +137,8 @@ public sealed record LotsImpression(LotImpressionLu[] Lots, int Erreurs, Travail
 /// (<paramref name="ToutReimprimer"/>, toutes ses editions).</summary>
 public sealed record RelanceLot(string Groupe, bool ToutReimprimer);
 
-/// <summary>Une imprimante logique du greffe (v2.IMPRIMANTE_EDITION) : le nom que les documents et les lots utilisent, l'imprimante physique vers
-/// laquelle il est redirige, ses types de papier (les etiquettes BAC_* de v2.TAG_POSTSCRIPT), reservee a Amitel, et combien de lots, de files et
+/// <summary>Une imprimante logique du greffe (edi.Imprimante) : le nom que les documents et les lots utilisent, l'imprimante physique vers
+/// laquelle il est redirige, ses types de papier (les etiquettes BAC_* de edi.PapierImprimante), reservee a Amitel, et combien de lots, de files et
 /// d'editions en attente l'appellent.</summary>
 public sealed record ImprimanteGreffe(string Nom, string Physique, string[] TypesPapier, bool ReserveeAmitel, int Appels);
 

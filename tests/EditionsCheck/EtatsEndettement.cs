@@ -71,22 +71,25 @@ internal static partial class Programme
             ("fac.ClientNomme", $"SELECT CLIEN_ID_CLIEN AS Id, CLIEN_NOM AS Nom FROM dbo.CLIENT WHERE CLIEN_ID_CLIEN IN (SELECT X_EXPRM_ID_CLIEN FROM dbo.EXPRIMER WHERE X_EXPRM_ID_DMND IN ({demandes}))"),
             ("v2.EXPRIMER", $"SELECT X_EXPRM_ID_DMND, X_EXPRM_ID_CLIEN FROM dbo.EXPRIMER WHERE X_EXPRM_ID_DMND IN ({demandes})"),
             ("edi.LigneEdition", $"SELECT LGEDT_ID_LGEDT, LGEDT_ID_DMND, LGEDT_CODE_MODELE_DOC, LGEDT_DATE_EDT, LGEDT_ID_INFDS FROM dbo.LIGNE_EDITION WHERE {itreu}"),
-            ("v2.PRECISER_SELECTION", $"SELECT X_SLCTN_ID_LGEDT, X_SLCTN_TYPE FROM dbo.PRECISER_SELECTION WHERE X_SLCTN_ID_LGEDT IN (SELECT LGEDT_ID_LGEDT FROM dbo.LIGNE_EDITION WHERE {itreu})"),
+            ("edi.SelectionDeLigne", $"SELECT X_SLCTN_ID_X_SLCTN AS Ordre, X_SLCTN_ID_LGEDT AS IdLigne, RTRIM(X_SLCTN_TYPE) AS Type FROM dbo.PRECISER_SELECTION WHERE X_SLCTN_TYPE <> 'ADRESSE' AND X_SLCTN_ID_LGEDT IN (SELECT LGEDT_ID_LGEDT FROM dbo.LIGNE_EDITION WHERE {itreu})"),
             ("edi.Edition", $"SELECT DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_CODE_PROCESSUS, DMNED_CODE_ENTITE_SOURCE, DMNED_VALEUR_ID_SOURCE, DMNED_DATE_CREATION, DMNED_ID_INFDS, DMNED_DESIGNATION_DESTINATAIRE, DMNED_LIBELLE_SOURCE, DMNED_PARAMETRE_GENERATION FROM dbo.DEMANDE_EDITION WHERE {nouveaux}"),
             ("edi.DestinataireEdition", $"SELECT INFDS_ID_INFDS, INFDS_NOM_DESTINATAIRE FROM dbo.INFO_DESTINATAIRE WHERE INFDS_ID_INFDS IN (SELECT LGEDT_ID_INFDS FROM dbo.LIGNE_EDITION WHERE {itreuDuMois} UNION SELECT DMNED_ID_INFDS FROM dbo.DEMANDE_EDITION WHERE {nouveaux})"),
             ("fac.LigneFacture", $"SELECT ARTUT_ID_ARTUT AS Id, ARTUT_NUM_DEMANDE AS NumeroDemande, ARTUT_LIBELLE AS Libelle FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE IN ({numeros})"),
             ("fac.Facture", $"SELECT FACTU_NUMERO_FACTURE AS NumeroFacture, FACTU_NUM_DEMANDE AS NumeroDemande FROM dbo.FACTURE WHERE FACTU_NUM_DEMANDE IN ({numeros})"),
         ];
         foreach (var (table, requete) in tables) await RecopierAsync(v2, requete, cn, table);
+        // Les types choisis pour un etat sont une liste sur sa ligne dans la V3 (import : PRECISER_SELECTION).
+        await SqlAsync(cn, "ALTER TABLE edi.LigneEdition ADD Selection nvarchar(1000) NULL");
+        await SqlAsync(cn, "UPDATE l SET Selection = c.Types FROM edi.LigneEdition AS l JOIN (SELECT IdLigne, STRING_AGG(Type, ',') WITHIN GROUP (ORDER BY Ordre) AS Types FROM edi.SelectionDeLigne GROUP BY IdLigne) AS c ON c.IdLigne = l.Id");
         await RecopierDemandesAsync(v2, cn, avecAffaire);
         // Le client de la demande est une colonne de rcs.Demande dans la V3 (import : EXPRIMER).
         await SqlAsync(cn, "IF COL_LENGTH('rcs.DemandeLiee', 'IdClient') IS NULL ALTER TABLE rcs.DemandeLiee ADD IdClient int NULL");
         await SqlAsync(cn, "UPDATE d SET IdClient = e.X_EXPRM_ID_CLIEN FROM rcs.DemandeLiee AS d JOIN v2.EXPRIMER AS e ON e.X_EXPRM_ID_DMND = d.Id");
-        foreach (var table in new[] { "ref.FormeJuridique", "ref.TypeVoie", "ref.Pays", "ref.Civilite", "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe", "rcs.TypeDemande", "soc.Reglage", "v2.PARAM_EDITIONS", "v2.ELEMENT_FUSION" })
+        foreach (var table in new[] { "ref.FormeJuridique", "ref.TypeVoie", "ref.Pays", "ref.Civilite", "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe", "rcs.TypeDemande", "soc.Reglage", "edi.ElementFusion" })
             await RecopierAsync(v3, $"SELECT * FROM {table}", cn, table);
-        await RecopierAsync(v3, "SELECT * FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT IN (SELECT ELMFS_NUM_DOCUMENT FROM v2.ELEMENT_FUSION)", cn, "v2.GED_RIG");
+        await RecopierAsync(v3, "SELECT * FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT IN (SELECT NumeroDocument FROM edi.ElementFusion)", cn, "v2.GED_RIG");
         await SqlAsync(cn, "CREATE TABLE edi.ModeleLotUn (Id int IDENTITY, Code nvarchar(40), Version int, Fichier nvarchar(260), Contenu varbinary(max), Empreinte binary(32), ReprisLe datetime2 DEFAULT SYSDATETIME(), Origine nvarchar(260) NULL)");
-        foreach (var index in new[] { "rcs.FormaliteSurete (IdSurete)", "rcs.ActeSurete (IdFormalite)", "rcs.ActeSurete (IdSurete)", "rcs.Surete (Id)", "v2.PRECISER_SELECTION (X_SLCTN_ID_LGEDT)", "edi.LigneEdition (IdDemande)", "rcs.CommandeEtatSurete (Id)" })
+        foreach (var index in new[] { "rcs.FormaliteSurete (IdSurete)", "rcs.ActeSurete (IdFormalite)", "rcs.ActeSurete (IdSurete)", "rcs.Surete (Id)", "edi.LigneEdition (IdDemande)", "rcs.CommandeEtatSurete (Id)" })
             await SqlAsync(cn, $"CREATE INDEX IX_{index.GetHashCode(StringComparison.Ordinal) & 0xFFFFFF:X} ON {index}");
     }
 

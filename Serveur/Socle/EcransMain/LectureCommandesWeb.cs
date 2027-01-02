@@ -169,8 +169,8 @@ public static class LectureCommandesWeb
         // (source CMD_ETAT_END) l'imprime -- la lettre de la même demande ne la porte pas.
         // fix-ok: la lecture des éditions ne relisait pas PSEUDO_VARIABLE (banc CommandesWebCheck rouge, « lecture LOT2_ETAT_END_RSM= » sur ALPHA).
         var autres = pseudo && colonnes.Contains("EntiteSource")
-            ? "CASE WHEN e.EntiteSource = 'CMD_ETAT_END' THEN (SELECT TOP (1) p.PSDVR_VALEUR_VARIABLE FROM v2.PSEUDO_VARIABLE AS p "
-              + $"WHERE p.PSDVR_ID_DEMANDE = e.IdDemande AND p.PSDVR_NOM_VARIABLE = '{EnvoisCommandesWeb.AutresInscriptions}') END"
+            ? "CASE WHEN e.EntiteSource = 'CMD_ETAT_END' THEN (SELECT TOP (1) p.Valeur FROM edi.VariableEdition AS p "
+              + $"WHERE p.IdDemande = e.IdDemande AND p.Nom = '{EnvoisCommandesWeb.AutresInscriptions}') END"
             : "NULL";
         return $"""
             SELECT e.IdDemande, {C("LibelleDocument")}, {C("CodeMaquette")}, {C("TypePapier")},
@@ -493,7 +493,7 @@ public static class LectureCommandesWeb
         await using (var c = await LectureV2.LireAsync(baseGreffe, "SELECT name FROM sys.columns WHERE object_id = OBJECT_ID('edi.Edition')", ct))
             while (await c.ReadAsync(ct)) colonnes.Add(c.GetString(0));
         if (!colonnes.Contains("IdDemande") || !colonnes.Contains("Id")) return parDemande;
-        var pseudo = await LectureV2.ValeurAsync(baseGreffe, "SELECT CASE WHEN OBJECT_ID('v2.PSEUDO_VARIABLE') IS NULL THEN 0 ELSE 1 END", ct) is 1;
+        var pseudo = await LectureV2.ValeurAsync(baseGreffe, "SELECT CASE WHEN OBJECT_ID('edi.VariableEdition') IS NULL THEN 0 ELSE 1 END", ct) is 1;
         await using var r = await LectureV2.LireAsync(baseGreffe, RequeteEditions(colonnes, pseudo), ct,
                                                       new SqlParameter("@demandes", SqlDbType.NVarChar, -1) { Value = JsonSerializer.Serialize(demandes) });
         while (await r.ReadAsync(ct))

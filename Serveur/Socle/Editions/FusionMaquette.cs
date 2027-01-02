@@ -9,7 +9,7 @@ namespace RigV3.Serveur.Socle.Editions;
 
 /// <summary>
 /// LA FUSION D'UNE MAQUETTE WORD DU GREFFE avec les donnees d'une edition (SED-001, lot 1 du plan-78e3a1ea, 18/12/2026) : la maquette .docx
-/// (v2.MAQUETTE.MQTT_NUM_DOCUMENT_DOCX, rangee dans GED_RIG) recoit ses champs de fusion, et ses regions se repetent sur les donnees. Le
+/// (edi.Maquette.NumeroDocumentWord, rangee dans GED_RIG) recoit ses champs de fusion, et ses regions se repetent sur les donnees. Le
 /// resultat est un .docx que <see cref="RenduPdf"/> met en PDF. Aucune bibliotheque payante : la maquette est lue en XML (WordprocessingML,
 /// ECMA-376 Part 1, 17.16 « Fields and Hyperlinks »).
 ///

@@ -71,7 +71,7 @@ public static class LettreEnvoiReda
         string nom;
         await using (var cmd = new SqlCommand("""
             SELECT e.NomDestinataire, e.BlocAdresse, e.CreeLe, dj.Id AS DCJDC_ID_DCJDC, dj.IdInstance AS DCJDC_ID_INSTN, dj.DateDecision AS DCJDC_DATE,
-                   i.NumeroRole AS INSTN_NUM_ROLE, td.NomDecision AS R_TYPEDECISI_NOM_DECISION, td.LibelleDeveloppe AS R_TYPEDECISI_DEVELOPPE_EDIT, pe.PRMED_DE_NOM_MAJ, pe.PRMED_NOM_MAJ, pe.PRMED_ADRESSE_MIN,
+                   i.NumeroRole AS INSTN_NUM_ROLE, td.NomDecision AS R_TYPEDECISI_NOM_DECISION, td.LibelleDeveloppe AS R_TYPEDECISI_DEVELOPPE_EDIT, pe.DeNomMajuscule, pe.NomMajuscule, pe.AdresseComplete,
                    (SELECT STRING_AGG(RTRIM(x.TypeDocument), ' ') FROM edi.Edition AS x
                     WHERE x.IdDemande = e.IdDemande AND x.ValeurSource = e.ValeurSource AND x.EntiteSource = e.EntiteSource
                       AND ISNULL(x.EntiteDestinataire, '') = ISNULL(e.EntiteDestinataire, '')
@@ -81,7 +81,7 @@ public static class LettreEnvoiReda
             JOIN pcol.Decision AS dj ON dj.Id = TRY_CONVERT(int, e.ValeurSource)
             JOIN pcol.Instance AS i ON i.Id = dj.IdInstance
             LEFT JOIN pcol.TypeDecision AS td ON td.Code = dj.TypeDecision
-            OUTER APPLY (SELECT TOP (1) p.PRMED_DE_NOM_MAJ, p.PRMED_NOM_MAJ, p.PRMED_ADRESSE_MIN FROM v2.PARAM_EDITIONS AS p) AS pe
+            OUTER APPLY (SELECT TOP (1) p.DeNomMajuscule, p.NomMajuscule, p.AdresseComplete FROM ref.InformationGreffe AS p) AS pe
             WHERE e.Id = @id AND e.EntiteSource = 'DECISION_JUD'
             """, cn))
         {
@@ -95,8 +95,8 @@ public static class LettreEnvoiReda
             donnees.Avec("LibelleDestinataire", T("NomDestinataire")).Avec("AdresseDestinataire", Lignes(T("BlocAdresse")))
                    .Avec("NumRole", T("INSTN_NUM_ROLE")).Avec("DateDJ", Jour("DCJDC_DATE")).Avec("NomExemplaire", NomExemplaire(T("Pli")))
                    .Avec("TypeDecision", T("R_TYPEDECISI_NOM_DECISION")).Avec("LibelleDecision", T("R_TYPEDECISI_DEVELOPPE_EDIT"))
-                   .Avec("DeVilleTexte", T("PRMED_DE_NOM_MAJ")).Avec("VilleEntete", T("PRMED_NOM_MAJ")).Avec("VilleTexte", T("PRMED_NOM_MAJ"))
-                   .Avec("AdressePiedPage", Lignes(T("PRMED_ADRESSE_MIN"))).Avec("DateCreation", Jour("CreeLe"));
+                   .Avec("DeVilleTexte", T("DeNomMajuscule")).Avec("VilleEntete", T("NomMajuscule")).Avec("VilleTexte", T("NomMajuscule"))
+                   .Avec("AdressePiedPage", Lignes(T("AdresseComplete"))).Avec("DateCreation", Jour("CreeLe"));
         }
         donnees.Avec("PremierDemandeur", await PartiesAsync(cn, idInstance, 'D', ct)).Avec("PremierDefendeur", await PartiesAsync(cn, idInstance, 'F', ct));
         if (await GabaritsReda.DocumentEntierAsync(cn, TypeGabarit, Partie, ct) is not { } modele)

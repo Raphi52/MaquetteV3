@@ -98,16 +98,10 @@ INSERT INTO jeu.Encaissement (Id, Montant, DateEncaissement, NomPayeur, ModePaie
 --   2207235 CLI EDITION SOL  : SOLDE A LA FIN (photo de +30 de juin 1999, facture de 30 de fev. 2000) : retenu, ecarte si « Exclure ... » est coche.
 -- Le modele RELCLI (EMAIL_MODEL) : ses colonnes sont ajoutees par ALTER, donc son INSERT passe par sp_executesql (une colonne ajoutee dans
 -- le meme lot n'est pas connue a la compilation, cf. PROC_MPC.sql).
-IF OBJECT_ID(N'v2.EMAIL_MODEL') IS NULL CREATE TABLE v2.EMAIL_MODEL (EMAILMOD_TYPE varchar(50) NOT NULL PRIMARY KEY);
-IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_SUJET') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_SUJET varchar(255) NULL;
-IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_CORPS') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_CORPS varchar(max) NULL;
-IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_FROM') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_FROM varchar(255) NULL;
-IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_CORPS_HTML') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_CORPS_HTML bit NULL;
-IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_COPY_TO') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_COPY_TO varchar(255) NULL;
 
 EXEC sp_executesql N'
-IF NOT EXISTS (SELECT 1 FROM v2.EMAIL_MODEL WHERE EMAILMOD_TYPE = ''RELCLI'')
-    INSERT INTO v2.EMAIL_MODEL (EMAILMOD_TYPE, EMAILMOD_SUJET, EMAILMOD_CORPS, EMAILMOD_FROM, EMAILMOD_CORPS_HTML, EMAILMOD_COPY_TO)
+IF NOT EXISTS (SELECT 1 FROM jeu.ModeleMessageV2 WHERE EMAILMOD_TYPE = ''RELCLI'')
+    INSERT INTO jeu.ModeleMessageV2 (EMAILMOD_TYPE, EMAILMOD_SUJET, EMAILMOD_CORPS, EMAILMOD_FROM, EMAILMOD_CORPS_HTML, EMAILMOD_COPY_TO)
     VALUES (''RELCLI'', ''Votre releve de compte'', ''Bonjour, veuillez trouver votre releve pour le compte * (piece jointe).'', ''noreply@exemple.fr'', 1, '''');
 INSERT INTO jeu.Client (Id, Abrege, NumeroCompte, Nom, Type, Statut, Groupe, ReleveFacture, EstComptePc, EstCompteWeb, Email) VALUES
     (2207231, ''L12EDMAIL'', ''411L12EDMAIL'', ''CLI EDITION MAIL'', ''C'', ''S'', ''ST'', 1, 0, 0, ''releve.edition@exemple.fr''),

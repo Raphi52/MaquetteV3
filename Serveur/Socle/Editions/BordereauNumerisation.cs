@@ -129,7 +129,7 @@ public static class BordereauNumerisation
     /// et l'action de son depot, le depot, le dossier, au moins un acte depose pour « DEPOT-ACTE », la maquette .docx dans la GED --, sans
     /// composer aucun champ. Elle est appelee apres la validation de chaque geste qui pose un bordereau (EditionsV2.VisualisablesAsync).</summary>
     // fix-ok: cause mesuree le 19/12/2026 (lot 11 du plan-e9308773 ; README de couverture-v2, « Ce que la repetition a trouve », point 4) --
-    // cette fonction composait chaque bordereau (BordereauxAsync -> ChampsCommunsAsync -> GreffeAsync, lecture de v2.PARAM_EDITIONS.PRMED_VILLE_MAJ) :
+    // cette fonction composait chaque bordereau (BordereauxAsync -> ChampsCommunsAsync -> GreffeAsync, lecture de ref.InformationGreffe.PRMED_VILLE_MAJ) :
     // sur une base sans cette colonne, l'exception levee APRES la validation de PROC_DCA « Créer » faisait repondre 500 (« Rien n'est enregistré »).
     public static async Task<IReadOnlyCollection<int>> FabricablesAsync(SqlConnection cn, IReadOnlyCollection<int> ids, CancellationToken ct)
     {
@@ -145,8 +145,8 @@ public static class BordereauNumerisation
             WHERE de.Id IN ({string.Join(", ", marques)}) AND de.NumeroDocument IS NULL AND de.CodeMaquette = @m
               AND (de.TypeDocument = 'DEPOT-MAND'
                    OR (de.TypeDocument = 'DEPOT-ACTE' AND EXISTS (SELECT 1 FROM rcs.ActeDepose AS x WHERE x.IdDepot = p.Id)))
-              AND EXISTS (SELECT 1 FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
-                          WHERE m.MQTT_CODE_MAQUETTE = @m AND g.GDRG_FICHIER IS NOT NULL)
+              AND EXISTS (SELECT 1 FROM edi.Maquette AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.NumeroDocument
+                          WHERE m.Code = @m AND g.GDRG_FICHIER IS NOT NULL)
             """, cn);
         var n = 0;
         foreach (var id in ids) cmd.Parameters.AddWithValue(marques[n++], id);
@@ -156,11 +156,11 @@ public static class BordereauNumerisation
         return fabricables;
     }
 
-    /// <summary>La maquette .docx de CDCA_2_IMP dans la base V3 (v2.MAQUETTE.MQTT_NUM_DOCUMENT, v2.GED_RIG) ; null sans elle.</summary>
+    /// <summary>La maquette .docx de CDCA_2_IMP dans la base V3 (edi.Maquette.NumeroDocument, v2.GED_RIG) ; null sans elle.</summary>
     public static async Task<byte[]?> MaquetteAsync(SqlConnection cn, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT g.GDRG_FICHIER FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT WHERE m.MQTT_CODE_MAQUETTE = @m
+            SELECT g.GDRG_FICHIER FROM edi.Maquette AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.NumeroDocument WHERE m.Code = @m
             """, cn);
         cmd.Parameters.AddWithValue("@m", Maquette);
         if (await cmd.ExecuteScalarAsync(ct) is not byte[] fichier) return null;
@@ -300,7 +300,7 @@ public static class BordereauNumerisation
     /// entre ses trois lignes.</summary>
     private static async Task<Greffe> GreffeAsync(SqlConnection cn, CancellationToken ct)
     {
-        var p = await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) PRMED_VILLE_MAJ, PRMED_NOM_MIN, PRMED_DE_NOM_MIN FROM v2.PARAM_EDITIONS", ct);
+        var p = await FluxModelesHtml.LigneAsync(cn, "SELECT TOP (1) VilleMajuscule, Nom, DeNom FROM ref.InformationGreffe", ct);
         var code = await GreffeEditions.CodeGreffeAsync(cn, ct);
         var c = await FluxModelesHtml.LigneAsync(cn, """
             SELECT PiedPageLigne1 AS L1, PiedPageLigne2 AS L2,
@@ -308,7 +308,7 @@ public static class BordereauNumerisation
             FROM ref.Greffe WHERE Code = @c
             """, ct, ("@c", code));
         string V(Dictionary<string, object?>? l, string col) => l is null ? "" : FluxModelesHtml.Texte(l[col]);
-        return new Greffe(V(p, "PRMED_VILLE_MAJ"), V(p, "PRMED_NOM_MIN"), V(p, "PRMED_DE_NOM_MIN"), V(c, "L1") + "\n" + V(c, "L2") + "\n" + V(c, "L3"));
+        return new Greffe(V(p, "VilleMajuscule"), V(p, "Nom"), V(p, "DeNom"), V(c, "L1") + "\n" + V(c, "L2") + "\n" + V(c, "L3"));
     }
 
     /// <summary>Siren.Format (RigMetier\Numerotation\Siren.cs:39-58) : les chiffres seuls, groupes par trois.</summary>

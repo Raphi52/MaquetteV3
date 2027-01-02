@@ -39,7 +39,6 @@ internal static class BancPieces
             PSSDT_VIDI_GUID uniqueidentifier NULL, PSSDT_VIDI_NB_PAGE int NULL);
         CREATE TABLE v2.GED_RIG (GDRG_NUM_DOCUMENT varchar(40) NOT NULL PRIMARY KEY, GDRG_EXTENSION varchar(10) NOT NULL, GDRG_FICHIER image NULL, GDRG_FICHIER_PDF varbinary(max) NULL,
             GDRG_NOM_FICHIER varchar(160) NULL, GDRG_NB_PAGE int NULL, GDRG_GUID_VIDIGED uniqueidentifier NULL);
-        CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL, R_CODEMODELE_VDAS bit NOT NULL);
         CREATE TABLE v2.CATEGORIE_VGED (CTGVG_NOM_CAT_VGED varchar(100) NOT NULL PRIMARY KEY, CTGVG_NOM_DOSSIER varchar(100) NULL, CTGVG_GROUPE varchar(100) NULL);
         CREATE TABLE v2.INSCRIPTION_GED_ANNEXES (INSGA_ID_INSGA int NOT NULL PRIMARY KEY, INSGA_ID_INSCR int NOT NULL, INSGA_DATE_PIECE datetime NULL, INSGA_VIDI_GUID uniqueidentifier NULL, INSGA_VIDI_NB_PAGE int NULL,
             INSGA_LIBELLE_PIECE varchar(256) NULL, INSGA_DATE_CREATION datetime NULL);
@@ -121,7 +120,7 @@ internal static class BancPieces
             (206, 106, 'DOC200', '20260303', NULL, NULL, 'AUTRE interne'), (207, 107, 'DOC200', '20260404', NULL, NULL, 'Lettre libre'), (208, 108, 'DOC200', '20260405', NULL, NULL, 'Sans catégorie'),
             (209, 109, 'DOC200', '20260406', NULL, NULL, 'Relance du capital'), (210, 110, 'DOC200', '20240502', NULL, NULL, 'Bordereau d''inscription'), (211, 111, 'DOC200', '20240502', NULL, NULL, 'AUTRE débiteur'),
             (212, 112, 'DOC200', '20260902', NULL, NULL, 'AUTRE dossier'), (213, 115, 'DOC200', '20260604', NULL, NULL, 'Lettre de refus');
-        INSERT INTO v2.CODE_MODELE_DOC VALUES ('VDAS1', 'Déclaration au VDAS', 1), ('ORD', 'Modèle ordinaire', 0);
+        INSERT INTO jeu.ModeleEditionDeLigneV2 (R_CODEMODELE_VALEUR, R_CODEMODELE_LIBELLE_ECRAN, R_CODEMODELE_VDAS) VALUES ('VDAS1', 'Déclaration au VDAS', 1), ('ORD', 'Modèle ordinaire', 0);
         INSERT INTO jeu.InfoDestinataireV2 (INFDS_ID_INFDS, INFDS_NOM_DESTINATAIRE) VALUES (1, 'INSEE');
         INSERT INTO jeu.LigneEditionV2 (LGEDT_ID_LGEDT, LGEDT_ID_DMND, LGEDT_ID_INFDS, LGEDT_CODE_MODELE_DOC, LGEDT_DATE_EDT, LGEDT_VIDIGED_DOCUMENT_GUID) VALUES (300, 103, 1, 'VDAS1', '20260111', @g), (301, 103, NULL, 'MOF_PC', '20260110', NULL);
         -- Un courrier vide de la V3 : sa ligne ET sa demande d'edition (204), une seule piece attendue (lot 24 du plan-9ec7f16d).

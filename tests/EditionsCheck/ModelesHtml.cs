@@ -10,7 +10,7 @@ using RigV3.Serveur.Socle.Editions;
 // LES MODELES « RIG .html » DE RIG v2 FABRIQUES PAR LA V3 (lot 1 du plan-e9308773, 19/12/2026 ; Serveur/Socle/Editions/MoteurModelesHtml.cs).
 //   1. Les quatre modeles HTML les plus demandes (ReferencesHtml), chacun sur une demande d'edition de RIG_DEV dont RIG v2 a produit le document :
 //      la V3 extrait les donnees de SA base (FluxModelesHtml, copie de dev completee des affaires : Outils\Repetition\DonneesDev.cs,
-//      EditionsDeReference), fusionne le modele de SA base (v2.MAQUETTE) et rend l'archive web ; le banc compare CHAMP PAR CHAMP (chaque ULT que le
+//      EditionsDeReference), fusionne le modele de SA base (edi.Maquette) et rend l'archive web ; le banc compare CHAMP PAR CHAMP (chaque ULT que le
 //      modele lit, dans chaque etape et operation : la valeur de la V3 contre celle du XML que RIG v2 a pose en GED) puis MOT A MOT (le texte visible
 //      des deux documents, en-tetes et pieds compris, lus par le meme Word du poste).
 //   2. « --serie » : chaque modele RIG .html prioritaire (P1 de editions.md) qui a un document V2 lisible dans RIG_DEV (le plus recent, produit
@@ -49,7 +49,7 @@ internal static partial class Programme
             var fluxV3 = await FluxModelesHtml.FluxAsync(v3, e, CancellationToken.None, DateTime.Now);
             if (fluxV3 is null) { Exiger(false, $"{modele} : la V3 extrait les données de la demande {id} de SA base (compléter la copie de dev : .\\donnees-dev.ps1 -Completer)"); continue; }
             var m = await MoteurModelesHtml.ModeleAsync(v3, modele, CancellationToken.None, MoteurModelesHtml.Origine);
-            if (m is null) { Exiger(false, $"{modele} : la base V3 porte le modèle (v2.MAQUETTE et son archive .ht2)"); continue; }
+            if (m is null) { Exiger(false, $"{modele} : la base V3 porte le modèle (edi.Maquette et son archive .ht2)"); continue; }
             Exiger(MoteurModelesHtml.NonRepris(m) is null, $"{modele} : le modèle n'a rien que la V3 ne refait pas ({MoteurModelesHtml.NonRepris(m) ?? "rien"})");
 
             // Champ par champ : chaque ULT que le modele lit, dans chaque occurrence de son etape et de son operation.
@@ -221,7 +221,7 @@ internal static partial class Programme
             return new(modele, id, "autre génération", $"type de génération {await cmd.ExecuteScalarAsync()} : pas une fusion HTML (FUSION_RIG)");
         }
         var m = await MoteurModelesHtml.ModeleAsync(v3, modele, CancellationToken.None, MoteurModelesHtml.Origine);
-        if (m is null) return new(modele, id, "sans modèle", "modèle absent de la base V3 (v2.MAQUETTE ou son archive .ht2)");
+        if (m is null) return new(modele, id, "sans modèle", "modèle absent de la base V3 (edi.Maquette ou son archive .ht2)");
         if (MoteurModelesHtml.NonRepris(m) is { } non) return new(modele, id, "non repris", non);
         var flux = await FluxV2Async(v2, id);
         var docV2 = await DocumentV2Async(v2, e.NumeroDocument);

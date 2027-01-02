@@ -203,16 +203,12 @@ UPDATE jeu.EtablissementProcedureV2 SET ETBPC_NUM_ORDRE = 4 WHERE ETBPC_ID_ETBPC
 -- du banc (lot 37, Program.cs, « les balises de la PC ») crée ces tables seulement si elles sont absentes et y écrit le régime « R15 », son développé
 -- et le texte de loi. fix-ok: cause mesurée le 09/12/2026 à la réunion avec main 7b4a5f34 -- « Invalid column name 'R_REGIMEPC_DEVELOPPE_EDIT' », le
 -- banc s'arrêtait. Aucun contrôle de la modification ne lit la longueur du régime (ChampsPcV2 : la liste REGIME_PC seule).
-IF OBJECT_ID(N'v2.DESTINATAIRE_INSTITUTIONNEL') IS NULL
-    CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY, DTINS_LIBELLE varchar(100) NOT NULL, DTINS_TYPE varchar(10) NULL);
-IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_TYPE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_TYPE varchar(10) NULL;
-IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_ACTIF') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_ACTIF bit NULL;
 EXEC (N'INSERT INTO jeu.RegimeProcedureV2 (R_REGIMEPC_VALEUR, R_REGIMEPC_UTILISABLE_SAISIE) VALUES (''1'', 1), (''3'', 0);
 INSERT INTO ref.CategorieJuridique (Code, EstActif) VALUES (''MPCSA'', 1);
 INSERT INTO ref.Juridiction (Code, Libelle, EstActif) VALUES (''MPCJX'', ''JURIDICTION DU BANC'', 1);
 INSERT INTO rcs.TypePatrimoine (Code, EstActif) VALUES (''2'', 1);
 INSERT INTO jeu.CategorieTaeV2 (R_CATTAE_VALEUR, R_CATTAE_UTILISABLE_SAISIE, R_CATTAE_AVEC_OBSERVATION) VALUES (''MPCT1'', 1, 0), (''MPCT2'', 1, 1);
-INSERT INTO v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE, DTINS_LIBELLE, DTINS_TYPE, DTINS_ACTIF) VALUES (''MPCRM'', ''REGISTRE DES METIERS DU BANC'', ''RM'', 0);
+INSERT INTO jeu.InstitutionV2 (DTINS_CODE, DTINS_LIBELLE, DTINS_TYPE, DTINS_ACTIF) VALUES (''MPCRM'', ''REGISTRE DES METIERS DU BANC'', ''RM'', 0);
 INSERT INTO jeu.NonInscrit (Id, EstMorale) VALUES (1316991, 0);
 UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_TAE = 1, PRCLL_CATEGORIE_TAE = ''MPCT1'', PRCLL_ID_NINSC = 1316991 WHERE PRCLL_ID_PRCLL = 1316107;');
 -- Lot 30 (08/12/2026) : la SUITE DE LA PC et l'HISTORIQUE D'ÉTAT (SuitePcV2.cs ; blocs 92 et suivants de Apres/PROC_MPC.gestes). Colonnes et tables aux types
@@ -313,12 +309,9 @@ EXEC (N'INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBEL
 -- ============================================================ LOT 30 (09/12/2026) : LES EDITIONS D'UN EVENEMENT SURVENU AJOUTE par la fiche (OPE_EVENEMENT,
 -- DoGenererLesEditions :1729-1731 : Evenement.CreateDemandeEdition d'un survenu pas encore enregistre ; EditionsEvenement.CreerPcAsync). Le code MPCED porte
 -- une maquette « P » (evenement de PC) au document interne ; son parametre d'edition, source EVT_PROC. Libelle et modele du banc, pas ceux de RIG_DEV.
-IF OBJECT_ID(N'v2.CEP_EDITION') IS NULL
-    CREATE TABLE v2.CEP_EDITION (CEPED_ID_CEPED int NOT NULL PRIMARY KEY, CEPED_CODE_EVE_PRO varchar(10) NOT NULL, CEPED_TYPE_EP varchar(1) NOT NULL,
-        CEPED_CODE_EDITION varchar(32) NOT NULL, CEPED_DESTI_MODE_ENVOI varchar(max) NULL);
 EXEC (N'
 INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_DEVELOPPE_EDIT) VALUES (''MPCED'', ''Survenu édité de banc MPC'', ''survenu édité de banc'');
-INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI) VALUES (1316990, ''MPCED'', ''P'', ''MPCEDP'', ''DI'');
+INSERT INTO jeu.EditionParEvenementV2 (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI) VALUES (1316990, ''MPCED'', ''P'', ''MPCEDP'', ''DI'');
 IF NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = ''MPCEDP'')
     INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE) VALUES (''MPCEDP'', ''Avis de banc MPC'',
         ''<PARAMETRES CODE_ENTITE_SOURCE="EVT_PROC" IMPRESSION="1" LIBELLE_DOCUMENT="Avis de banc MPC" TYPE_GENERATION="FUSION_RIG" />'');');

@@ -45,7 +45,7 @@ resultat: fait
 contient: certificat d'endettement commandé
 controle: SELECT CONCAT(c.TypesSurete, '|', CONVERT(int, c.AvecKbis), '|', CONVERT(int, c.AvecCertificatNonFaillite), '|', c.Etat, '|', c.Objet, '|', CASE WHEN LEN(c.NumeroFacture) > 0 THEN 'facturee' ELSE 'sans facture' END) FROM rcs.CommandeEtatSurete AS c WHERE c.IdDemande = (SELECT MAX(d.Id) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS') => L,T|1|0|1|Entreprise|facturee
 controle: SELECT COUNT(*) FROM (SELECT p.*, (SELECT e.Id FROM rcs.Identite AS e WHERE e.IdPersonne = p.IdPersonne AND e.EstCourante = 1) AS IdEntreprise FROM rcs.PartieSureteNommee AS p WHERE p.Qualite = 'Debiteur') AS d JOIN rcs.CommandeEtatSurete AS c ON c.IdPartieSurete = d.Id WHERE c.IdDemande = (SELECT MAX(x.Id) FROM rcs.DemandeLiee AS x WHERE x.CodeFonction = 'CINS') AND c.IdIdentite = d.IdEntreprise => 1
-controle: SELECT CONCAT(p.PSDVR_NOM_VARIABLE, '|', p.PSDVR_VALEUR_VARIABLE) FROM v2.PSEUDO_VARIABLE AS p WHERE p.PSDVR_ID_DEMANDE = (SELECT MAX(d.Id) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS') => DATE_CERTIFICAT|12/06/2025
+controle: SELECT CONCAT(p.PSDVR_NOM_VARIABLE, '|', p.PSDVR_VALEUR_VARIABLE) FROM jeu.VariableEditionV2 AS p WHERE p.PSDVR_ID_DEMANDE = (SELECT MAX(d.Id) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'CINS') => DATE_CERTIFICAT|12/06/2025
 ---
 # 3. Une location avec DEUX créanciers : PEAC (FRANCE) (ordre 1) et BANQUE DU SECOND RANG, avec son SIREN et son adresse (ordre 2 ; lot 52 : l'adresse
 #    que le greffe exige de chaque créancier, OPE_CREANCIER.cs:333-334) : deux lignes CREANCIER sur l'inscription. Jumeau refusé : bloc 21 (PROC_CINS.gestes, SIREN du second sans nom). Ecrit une demande : joue ici.

@@ -43,11 +43,6 @@ INSERT INTO v2.DOCUMENT_DOSSIER (DCMDS_ID_DCMDS, DCMDS_CODE_ENTITE, DCMDS_VALEUR
 --   - le document de 2000602 nomme le type DDFP dans ses grosses supplementaires (6e passage : DDFP n'est plus liste, voir la fin du jeu).
 --     Les tables, a leur definition de RIG_DEV ou du jeu qui les cree, si elles manquent.
 -- MODE_PRESENTATION a l'identique de PROC_MODIF_REPER.sql (joue apres), puis les colonnes des documents (types de RIG_DEV).
-IF OBJECT_ID(N'v2.DESTINATAIRE_INSTITUTIONNEL') IS NULL
-    CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY, DTINS_LIBELLE varchar(100) NOT NULL,
-        DTINS_BLOC_ADRESSE varchar(150) NULL, DTINS_TYPE varchar(10) NOT NULL, DTINS_CIVILITE_DEVELOPPEE varchar(500) NULL,
-        DTINS_FORMULE_POLITESSE varchar(1000) NULL, DTINS_ADRESSE_MAIL varchar(1000) NULL, DTINS_NOM_COFFRE varchar(100) NULL,
-        DTINS_DATE_DEMARRAGE_COFFRE datetime NULL, DTINS_ACTIF bit NOT NULL);
 SET IDENTITY_INSERT rcs.Adresse ON;
 INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite) VALUES (2000601, '5', 'RUE', 'des Destinataires', '38000', 'GRENOBLE');
 SET IDENTITY_INSERT rcs.Adresse OFF;

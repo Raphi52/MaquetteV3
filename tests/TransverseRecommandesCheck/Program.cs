@@ -139,13 +139,7 @@ await Sql("""
     CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY(3980001, 1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50) NOT NULL,
         GDRG_EXTENSION varchar(10) NOT NULL, GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(255) NULL, GDRG_REFERENCE varchar(100) NULL,
         GDRG_LOGIN_NT_ARCHIVAGE varchar(50) NOT NULL, GDRG_DATE_ARCHIVAGE datetime NOT NULL, GDRG_FICHIER_PDF varbinary(max) NULL, GDRG_NB_PAGE int NULL);
-    CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(40) NOT NULL PRIMARY KEY, MQTT_LIBELLE varchar(255) NULL, MQTT_NUM_DOCUMENT_DOCX varchar(50) NULL);
-    CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(255) NULL, PRMED_NOM_MAJ varchar(255) NULL, PRMED_DE_NOM_MIN varchar(255) NULL,
-        PRMED_DE_NOM_MAJ varchar(255) NULL, PRMED_VILLE_MIN varchar(255) NULL, PRMED_VILLE_MAJ varchar(255) NULL, PRMED_DE_VILLE_MIN varchar(255) NULL,
-        PRMED_DE_VILLE_MAJ varchar(255) NULL, PRMED_ABREGE_MIN varchar(255) NULL, PRMED_ABREGE_MAJ varchar(255) NULL, PRMED_ADRESSE_MIN varchar(255) NULL,
-        PRMED_ADRESSE_MAJ varchar(255) NULL, PRMED_ADRESSE_ENTETE1 varchar(255) NULL, PRMED_ADRESSE_ENTETE2 varchar(255) NULL,
-        PRMED_TELEPHONE varchar(255) NULL, PRMED_TELECOPIE varchar(255) NULL, PRMED_ADRESSE_TRIBUNAL varchar(255) NULL);
-    INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
+    INSERT INTO jeu.ParamEditionsV2 (PRMED_NOM_MIN, PRMED_NOM_MAJ, PRMED_DE_NOM_MIN, PRMED_DE_NOM_MAJ, PRMED_VILLE_MIN, PRMED_VILLE_MAJ, PRMED_DE_VILLE_MIN, PRMED_DE_VILLE_MAJ, PRMED_ABREGE_MIN, PRMED_ABREGE_MAJ, PRMED_ADRESSE_MIN, PRMED_ADRESSE_MAJ, PRMED_ADRESSE_ENTETE1, PRMED_ADRESSE_ENTETE2, PRMED_TELEPHONE, PRMED_TELECOPIE, PRMED_ADRESSE_TRIBUNAL) VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
         'Grenoble', 'GRENOBLE', 'Greffe du Tribunal de Commerce de Grenoble', 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE',
         'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE', 'Palais de Justice Place Firmin Gautier - 38019 GRENOBLE CEDEX 1', '04.56.58.50.50', '04.56.58.50.00', 'Place Firmin Gautier');
     CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_CODEGREFFE_TYPE_GREFFE varchar(15) NULL, R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL,
@@ -186,7 +180,7 @@ foreach (var code in new[] { "3801_JLRAR", "3801_JLR" })
     await Sql("""
         INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_EXTENSION, GDRG_FICHIER, GDRG_NOM_FICHIER, GDRG_REFERENCE, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE)
         VALUES (@n, 'docx', @f, @nom, 'MAQUETTE.MQTT_NUM_DOCUMENT_DOCX', 'banc', SYSDATETIME());
-        INSERT INTO v2.MAQUETTE (MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX) VALUES (@c, @c, @n);
+        INSERT INTO jeu.MaquetteV2 (MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX) VALUES (@c, @c, @n);
         """, ("@n", numero), ("@f", Zip($"maquetteOri{code}.v2.docx", File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Maquettes", code + ".docx")))),
         ("@nom", $"maquetteOri{code}.v2.docx"), ("@c", code));
 }
@@ -263,9 +257,6 @@ authentification.Remove("Data Source");
 
 // LRAR (lot 7 du plan-9ec7f16d) : ce que la lettre d'un dossier lit et ecrit -- l'inscrit PM ou PP du dossier, son etablissement, et les tables du processus LRAR de
 // RIG v2 aux types de RIG_DEV. Le siege du dossier radie est a l'etranger ; le vivant est une societe (un ancien siege supprime, le nouveau), le cesse une personne physique.
-await Sql("""
-    CREATE TABLE v2.COLLECTION (CLLCT_ID_CLLCT int IDENTITY(55169, 1) NOT NULL PRIMARY KEY, CLLCT_LIBELLE varchar(70) NULL, CLLCT_DATE_CREATION datetime NULL);
-    """);
 await LiensDuJeu.PoserAsync(b.Connexion, () => Sql("""
     SET IDENTITY_INSERT rcs.Adresse ON;
     INSERT INTO rcs.Adresse (Id, NumeroVoie, TypeVoie, NomVoie, CodePostal, Localite, Pays) VALUES (3980404, '1', NULL, 'Rue de la Loi', '1000', 'BRUXELLES', 'BEL');
@@ -449,11 +440,11 @@ Exiger(cDroit == HttpStatusCode.Forbidden && bDroit.Contains("Vous n'êtes pas a
        $"TRA-009 CA06 : sans la fonction JLR, refus 403 de RIG v2 ; sans paramètre JLRAR, la V3 refuse et le dit (RIG v2 n'éditait rien sans rien dire) ; rien d'écrit ({cDroit} | {rParam?.Message})");
 
 // ---- CA07 (contre-epreuve du moteur) : une maquette sans document Word : l'imprime ne se produit pas et RIEN ne reste (ni demande, ni numero).
-await Sql("UPDATE v2.MAQUETTE SET MQTT_NUM_DOCUMENT_DOCX = NULL WHERE MQTT_CODE_MAQUETTE = '3801_JLRAR'");
+await Sql("UPDATE jeu.MaquetteV2 SET MQTT_NUM_DOCUMENT_DOCX = NULL WHERE MQTT_CODE_MAQUETTE = '3801_JLRAR'");
 avant = await Empreinte();
 var (cMaq, rMaq, _) = await Saisir(new SaisieRecommande("LRAR", [new DestinataireRecommande("Maître H", "1 rue H", null)]));
 var sansTrace = await Empreinte() == avant;
-await Sql("UPDATE v2.MAQUETTE SET MQTT_NUM_DOCUMENT_DOCX = (SELECT TOP (1) GDRG_NUM_DOCUMENT FROM v2.GED_RIG WHERE GDRG_NOM_FICHIER = 'maquetteOri3801_JLRAR.v2.docx') " +
+await Sql("UPDATE jeu.MaquetteV2 SET MQTT_NUM_DOCUMENT_DOCX = (SELECT TOP (1) GDRG_NUM_DOCUMENT FROM v2.GED_RIG WHERE GDRG_NOM_FICHIER = 'maquetteOri3801_JLRAR.v2.docx') " +
           "WHERE MQTT_CODE_MAQUETTE = '3801_JLRAR'");
 Exiger(cMaq == HttpStatusCode.UnprocessableEntity && rMaq?.Message.Contains("3801_JLRAR", StringComparison.Ordinal) == true && sansTrace,
        $"TRA-009 CA07 : un imprimé qui ne se produit pas (maquette sans .docx) refuse la saisie entière : ni demande, ni numéro, ni document ({rMaq?.Message})");

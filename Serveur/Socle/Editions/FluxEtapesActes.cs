@@ -303,7 +303,7 @@ internal sealed partial class ExtractionJudiciaire
         var etape = Flux.Etape("Affichage Publicite");
         if (idPublicite is not int id || await Ligne("""
                 SELECT p.Id, p.EnvoyeeLe, p.DatePublication, p.JournalSaisi, p.Journal, p.Texte, e.TypeEvenement AS EVNPR_CODE_EVE_PRO, e.DateEvenement AS EVNPR_DATE,
-                       e.DateFixe AS EVNPR_DATE_FIXE, e.DatePact AS EVNPR_DATE_PACT, e.Texte AS EVNPR_TEXTE, c.DateCessationPaiements AS PRCLL_DATE_CESS_PAIEMENT, (SELECT TOP (1) DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_TYPE = 'JAL' AND DTINS_CODE = p.Journal) AS NomJournal
+                       e.DateFixe AS EVNPR_DATE_FIXE, e.DatePact AS EVNPR_DATE_PACT, e.Texte AS EVNPR_TEXTE, c.DateCessationPaiements AS PRCLL_DATE_CESS_PAIEMENT, (SELECT TOP (1) Libelle FROM ref.Institution WHERE Type = 'JAL' AND Code = p.Journal) AS NomJournal
                 FROM edi.Annonce AS p LEFT JOIN pcol.Evenement AS e ON e.Id = p.IdEvenement LEFT JOIN pcol.ProcedureCollective AS c ON c.Id = e.IdProcedure WHERE p.Id = @p
                 """, ("@p", id)) is not { } p) return;
         var publie = await Reference("CODE_EVE_PRO", "CODEEVEPRO", T(p, "EVNPR_CODE_EVE_PRO"));

@@ -469,9 +469,9 @@ public static partial class EcritureCommandesWeb
         {
             await DemandesRcs.LierAsync(geste, v.Demande, ct, ("IdEntreprise", entreprise));
             // NéoRIG 75b5223b3 EditionCertificatsRequi.cs:410-429. Le CNO ne porte pas DATE_CERTIFICAT.
-            async Task Variable(string nom, string valeur) => await geste.InsererAsync("v2.PSEUDO_VARIABLE", "PSDVR_CPT", new Dictionary<string, object?>
+            async Task Variable(string nom, string valeur) => await geste.InsererAsync("edi.VariableEdition", "Id", new Dictionary<string, object?>
             {
-                ["PSDVR_ID_DEMANDE"] = v.Demande, ["PSDVR_NOM_VARIABLE"] = nom, ["PSDVR_VALEUR_VARIABLE"] = valeur,
+                ["IdDemande"] = v.Demande, ["Nom"] = nom, ["Valeur"] = valeur,
             }, ct);
             if (v.Famille == 5 && certificats.Count > 0) await Variable("DATE_CERTIFICAT", geste.Maintenant.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
             if (certificats.Select(c => c.Certificat?.Etablissement).FirstOrDefault(id => id.HasValue) is { } site)
@@ -524,10 +524,10 @@ public static partial class EcritureCommandesWeb
             // Les inscriptions du débiteur (EditionEtatEndettementRequi.cs:93-119, :185-205) : EnvoisCommandesWeb.DebiteurAsync.
             var debiteur = await EnvoisCommandesWeb.DebiteurAsync(geste, entreprise, etat.Types, ct);
             if (debiteur.AutresInscriptions)
-                await geste.InsererAsync("v2.PSEUDO_VARIABLE", "PSDVR_CPT", new Dictionary<string, object?>
+                await geste.InsererAsync("edi.VariableEdition", "Id", new Dictionary<string, object?>
                 {
-                    ["PSDVR_ID_DEMANDE"] = v.Demande, ["PSDVR_NOM_VARIABLE"] = EnvoisCommandesWeb.AutresInscriptions,
-                    ["PSDVR_VALEUR_VARIABLE"] = EnvoisCommandesWeb.ValeurAutresInscriptions,
+                    ["IdDemande"] = v.Demande, ["Nom"] = EnvoisCommandesWeb.AutresInscriptions,
+                    ["Valeur"] = EnvoisCommandesWeb.ValeurAutresInscriptions,
                 }, ct);
             var commande = await geste.InsererAsync("rcs.CommandeEtatSurete", "Id", new Dictionary<string, object?>
             {
@@ -679,14 +679,14 @@ public static partial class EcritureCommandesWeb
     {
         var libelles = new Dictionary<string, string>(StringComparer.Ordinal);
         var demandees = maquettes.Distinct(StringComparer.Ordinal).ToList();
-        if (demandees.Count == 0 || (await EditionsV2.ColonnesAsync(geste, "v2.CODE_MODELE_DOC", ct)).Count == 0) return libelles;
+        if (demandees.Count == 0 || (await EditionsV2.ColonnesAsync(geste, "edi.ModeleEdition", ct)).Count == 0) return libelles;
         var parametres = demandees.Select((m, i) => new SqlParameter($"@m{i}", m)).ToArray();
         await using var r = await geste.LireAsync($"""
-            SELECT R_CODEMODELE_VALEUR, R_CODEMODELE_LIBELLE_ECRAN FROM v2.CODE_MODELE_DOC
-            WHERE R_CODEMODELE_VALEUR IN ({string.Join(", ", parametres.Select(p => p.ParameterName))})
+            SELECT Code, Libelle FROM edi.ModeleEdition
+            WHERE Code IN ({string.Join(", ", parametres.Select(p => p.ParameterName))})
             """, ct, parametres);
         while (await r.ReadAsync(ct))
-            libelles[FormeLigne.Texte(r, "R_CODEMODELE_VALEUR").Trim()] = FormeLigne.Texte(r, "R_CODEMODELE_LIBELLE_ECRAN").Trim();
+            libelles[FormeLigne.Texte(r, "Code").Trim()] = FormeLigne.Texte(r, "Libelle").Trim();
         return libelles;
     }
 

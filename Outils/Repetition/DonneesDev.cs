@@ -345,8 +345,10 @@ public static partial class PreparationDonneesDev
             noter($"import a sens unique (Serveur/Import) : {r.Motif}");
             return;
         }
-        foreach (var e in r.Ecarts.Take(20)) noter("  ecart : " + e.Texte);
-        foreach (var x in r.Rejets.Take(10)) noter($"  rejet : {x.TableV3} IdV2 {x.IdV2} : {x.Motif}");
+        // Une ligne par table en ecart et par cause de rejet, et non les premieres venues : 7 rejets d'une seule table en cachaient 111 d'une autre (lot 36 du plan-ed72ac5b).
+        foreach (var e in r.Ecarts.GroupBy(e => e.TableV3)) noter($"  ecart : {e.First().Texte}{(e.Count() > 1 ? $" (et {e.Count() - 1} autre(s) de cette table)" : "")}");
+        foreach (var x in r.Rejets.GroupBy(x => (x.TableV3, x.Motif.Split(" n'a l'IdV2 ")[0])))
+            noter($"  rejet : {x.First().TableV3} IdV2 {x.First().IdV2} : {x.First().Motif}{(x.Count() > 1 ? $" (et {x.Count() - 1} autre(s) ligne(s) pour la meme cause)" : "")}");
         if (r.Etat != "Fini") throw new ImportRefuse($"import a sens unique {r.Etat} (imp.Import n° {r.IdImport}) : {r.Motif}");
         noter($"import a sens unique (Serveur/Import), imp.Import n° {r.IdImport} : {string.Join(", ", r.Domaines.Select(d => d.Domaine))} importe(s) et controle(s), " +
               $"{r.Tables.Sum(t => t.Ecrites)} lignes dans {r.Tables.Count} table(s) neuve(s)");
@@ -1621,6 +1623,12 @@ public static partial class PreparationDonneesDev
             new("DEMAT_RPJC_REN", ["RPJCR_ID_AUDIENCE_CHOISIE"], "AUDIENCE_CABINET", ["AUDNC_ID_ADNC"]),
             new("DEMAT_RPJC_REN_HISTO", ["RPJCRH_ID_RPJCR"], "DEMAT_RPJC_REN", ["RPJCR_ID_RPJCR"]),
             new("CNBF_CORRESP_STRUCTURE", ["CNBFC_ID_RPJCI"], "DEMAT_RPJC_INS", ["RPJCI_ID_RPJCI"]),
+            // La demande d'un envoi d'ordonnances au Tresor, le juge et le greffier d'un memoire, la decision de sa ligne, sans cle eux aussi : la V3 en a une (fac.DemandeTresor). 0 orphelin dans RIG_DEV ; une copie
+            // reduite perdait 24 envois sur 30 et les 6 memoires, et l'import entier etait refuse (02/01/2027).
+            new("TPG_DEMANDE_TRESOR", ["TPGDT_ID_DMND_MERE"], "DEMANDE", ["DMND_ID_DMND"]),
+            new("OTIJ_MEMOIRE", ["OTJME_ID_JUG"], "JUGE", ["JUG_ID_JUG"]),
+            new("OTIJ_MEMOIRE", ["OTJME_ID_GRASS"], "GREFFIER_ASSERMENTE", ["GRASS_ID_GRASS"]),
+            new("OTIJ_LIGNE", ["OTJLI_ID_DCJDC"], "DECISION_JUDICIAIRE", ["DCJDC_ID_DCJDC"]),
         ],
         Enfants =
         [

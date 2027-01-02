@@ -60,7 +60,7 @@ internal static class EtatsEndettement
     {
         var lues = await FluxEditionsRcs.LignesAsync(cn, $"""
             SELECT s.*, d.NumeroDemande, d.IdAffaire, c.TypesSurete,
-                   (SELECT STRING_AGG(CONVERT(nvarchar(max), RTRIM(p.X_SLCTN_TYPE)), ',') FROM v2.PRECISER_SELECTION AS p WHERE p.X_SLCTN_ID_LGEDT = s.Ligne AND p.X_SLCTN_TYPE <> 'ADRESSE') AS Selection,
+                   (SELECT p.Selection FROM edi.LigneEdition AS p WHERE p.Id = s.Ligne) AS Selection,
                    -- Le nom écrit sur l'état le jour de sa délivrance, d'abord : le débiteur a pu en changer depuis.
                    COALESCE(NULLIF(LTRIM(RTRIM(s.Nomme)), ''), NULLIF(LTRIM(RTRIM(b.Denomination)), ''), NULLIF({Nom("i")}, ''), NULLIF(LTRIM(RTRIM(b.Designation)), ''), n.Navire) AS Debiteur,
                    COALESCE(NULLIF(LTRIM(RTRIM(cl.Nom)), ''), NULLIF(LTRIM(RTRIM(f.Nom)), ''), s.Destinataire) AS Client,
@@ -148,8 +148,7 @@ internal static class EtatsEndettement
 
         var etats = new Compte();
         foreach (var l in await FluxEditionsRcs.LignesAsync(cn, $"""
-            SELECT s.Cle, s.Ligne, COALESCE(c.TypesSurete, (SELECT STRING_AGG(CONVERT(nvarchar(max), RTRIM(p.X_SLCTN_TYPE)), ',') FROM v2.PRECISER_SELECTION AS p
-                                                            WHERE p.X_SLCTN_ID_LGEDT = s.Ligne AND p.X_SLCTN_TYPE <> 'ADRESSE')) AS Types
+            SELECT s.Cle, s.Ligne, COALESCE(c.TypesSurete, (SELECT p.Selection FROM edi.LigneEdition AS p WHERE p.Id = s.Ligne)) AS Types
             FROM ({Selection("LIKE 'ITREU[_]%[_]___'", borneV2)}) AS s LEFT JOIN rcs.CommandeEtatSurete AS c ON c.Id = s.Commande
             """, ct, Bornes(du, au, borneV2)))
         {

@@ -160,7 +160,7 @@ public static class TribunalDigitalEdition
     public const string SansAnnuaire = "L'annuaire du Tribunal digital n'est pas branché pour ce greffe : une édition ne peut pas y être destinée.";
 }
 
-/// <summary>Un modèle de courriel du greffe (v2.EMAIL_MODEL) : son type (EMAILMOD_TYPE, ce que l'édition porte en DMNED_EMAIL_TYPE et
+/// <summary>Un modèle de courriel du greffe (soc.ModeleMessage) : son type (EMAILMOD_TYPE, ce que l'édition porte en DMNED_EMAIL_TYPE et
 /// que le batch d'envoi relit) et son libellé d'écran (EMAILMOD_LIBELLE_ECRAN, vide s'il n'en a pas).</summary>
 public sealed record ModeleCourrielEdition(string Type, string Libelle);
 
@@ -171,7 +171,7 @@ public sealed record ImprimanteEcartee(string Nom, string Motif);
 /// <summary>
 /// Un destinataire qu'on peut ajouter, avec ce qu'il faut pour créer son édition : <paramref name="Id"/> le désigne d'une lecture à
 /// l'autre (« DOCUMENT_INTERNE », « DEMANDE_EDITION_&lt;id de l'édition qui le porte&gt; », « DESTINATAIRE_INSTITUTIONNEL_&lt;DTINS_CODE&gt; ») ;
-/// <paramref name="Institutionnel"/> : de v2.DESTINATAIRE_INSTITUTIONNEL (la seconde liste de RIG v2), sinon d'une demande de l'affaire ;
+/// <paramref name="Institutionnel"/> : de edi.Institution (la seconde liste de RIG v2), sinon d'une demande de l'affaire ;
 /// <paramref name="Type"/> : le type du destinataire institutionnel (DTINS_TYPE ; vide pour les autres) ; <paramref name="CodeEntite"/> et
 /// <paramref name="ValeurId"/> : ce que l'édition portera en DMNED_CODE_ENTITE_DESTINATAIRE et DMNED_VALEUR_ID_DESTINATAIRE.
 /// </summary>

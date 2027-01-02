@@ -114,7 +114,7 @@ public static class LectureDemandes
         }
         var cochees = (r.Etats ?? []).Where(e => !string.IsNullOrWhiteSpace(e)).ToList();
         if (cochees.Remove(EtatTraitementEdi))
-            sql.Append(" AND d.Id IN (SELECT ed.EDIDO_ID_DMND FROM v2.EDI_DOSSIER AS ed)");
+            sql.Append(" AND d.Id IN (SELECT Id FROM rcs.Demande WHERE EstRecueParEchange = 1)");
         var valeurs = cochees.Select(l => etats.FirstOrDefault(e => e.Libelle == l).Valeur).ToList();
         if (valeurs.Count > 0)
         {

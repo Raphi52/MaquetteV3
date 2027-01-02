@@ -39,7 +39,7 @@ internal static partial class BancJudiciaire
         foreach (var t in Tarifs.Tables.Reverse()) await Lire(b.Greffe, $"DELETE FROM {t.Cible}");
         foreach (var t in Tarifs.Tables) await Copier(b, $"SELECT {string.Join(", ", t.NomsV3.Values)} FROM ({t.SourceV2}) s", t.Cible);
         // Un reglage d'essai pose dans RIG_DEV apres les acceptations (premiere edition le 22/10/2026, trois demandes) : il n'existait pas quand RIG v2 les a traitees.
-        await Lire(b.Greffe, "DELETE FROM v2.CEP_EDITION WHERE CEPED_CODE_EDITION = 'PV_AUDITION_REF'");
+        await Lire(b.Greffe, "DELETE FROM jeu.EditionParEvenementV2 WHERE CEPED_CODE_EDITION = 'PV_AUDITION_REF'");
         foreach (var c in await Lire(b.Rig, "SELECT R_CIVILITE_VALEUR v, R_CIVILITE_ABREGE_EDIT a FROM CIVILITE WHERE R_CIVILITE_VALEUR <> ''"))
             await Lire(b.Greffe, "UPDATE ref.Civilite SET LibelleAbrege = @a WHERE Code = @v", ("@v", c["v"]), ("@a", c["a"]));
         foreach (var c in await Lire(b.Rig, "SELECT R_TYPEVOIE_VALEUR v, R_TYPEVOIE_LIBELLE_ECRAN a FROM TYPE_VOIE WHERE R_TYPEVOIE_VALEUR <> ''"))

@@ -30,7 +30,7 @@ namespace RigV3.Serveur.Socle.Editions;
 ///
 /// ÉCARTS NOMMÉS : l'adresse de courriel du greffe (« MailRejet », R_CODEGREFFE_EMAIL) n'est pas dans ref.Greffe, aucun modèle ne la lit ; RIG_DEV n'a ni bateau
 /// ni inscription maritime : ces branches suivent la source, comparées à un jeu fabriqué, jamais à un cas réel ; depuis le 28/08/2026 RIG v2 dev fait
-/// le récépissé d'inscription avec un modèle Word (réglage MQTT_USE_DOCX), la V3 avec son modèle HTML ; à Papeete, le numéro d'une entreprise est son SIREN, pas son numéro de gestion abrégé.
+/// le récépissé d'inscription avec un modèle Word (réglage MQTT_USE_DOCX), la V3 avec son modèle HTML ; le code du motif de rejet n'a plus son blanc final (EDI-029), sans effet sur le document imprimé ; à Papeete, le numéro d'une entreprise est son SIREN, pas son numéro de gestion abrégé.
 /// </summary>
 internal sealed partial class FluxInscriptions
 {
@@ -264,7 +264,7 @@ internal sealed partial class FluxInscriptions
         var greffe = await UneAsync("SELECT * FROM ref.Greffe WHERE Code = @p", await GreffeEditions.CodeGreffeAsync(_cn, _ct));
         (_greffeConnu, _greffe) = (greffe is not null, greffe ?? new([]));
         _coordonnees = await UneAsync("""
-            SELECT (SELECT TOP (1) PRMED_TELEPHONE FROM v2.PARAM_EDITIONS) AS Telephone, (SELECT TOP (1) PRMED_TELECOPIE FROM v2.PARAM_EDITIONS) AS Telecopie,
+            SELECT (SELECT TOP (1) Telephone FROM ref.InformationGreffe) AS Telephone, (SELECT TOP (1) Telecopie FROM ref.InformationGreffe) AS Telecopie,
                    (SELECT TOP (1) CourrielRcs FROM ref.InformationGreffe) AS CourrielRcs
             """) ?? new([]);
     }
@@ -496,8 +496,8 @@ internal sealed partial class FluxInscriptions
             .Ult("objet envoi CINS", $"Votre demande {edition} a été régularisée par les services du greffe.");
 
         foreach (var piece in await LignesAsync("""
-            SELECT de.NombreExemplaires, ISNULL(m.MQTT_LIBELLE, de.LibelleDocument) AS Modele
-            FROM edi.Edition AS de LEFT JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = de.CodeMaquette
+            SELECT de.NombreExemplaires, ISNULL(m.Libelle, de.LibelleDocument) AS Modele
+            FROM edi.Edition AS de LEFT JOIN edi.Maquette AS m ON m.Code = de.CodeMaquette
             WHERE de.IdDemande = @p AND (de.EstImprimee = 1 OR de.EstEnvoyeeParCourriel = 1) AND ISNULL(de.NatureEdition, '') <> 'RECLAMATION'
               AND de.Id <> @edition AND ISNULL(de.NumeroGroupe, '') = @groupe AND ISNULL(de.NomDestinataire, '') <> 'Document interne'
             ORDER BY de.NomImprimante, de.OrdreGroupe, de.Id

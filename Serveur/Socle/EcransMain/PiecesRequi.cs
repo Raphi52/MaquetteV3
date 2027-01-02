@@ -188,10 +188,10 @@ public static class PiecesRequi
                 var cloture = Jour(FormeLigne.DateDe(r, "DateCloture"));
                 commentaire = $" déposé le {Jour(FormeLigne.DateDe(r, "DateActe") ?? FormeLigne.DateDe(r, "DateDepot"))} n° {Chaine(r, "NumeroDepot")}" + (cloture.Length > 0 ? $" clôt le {cloture}" : "");
             }
-            await using (var r = await geste.LireAsync("SELECT R_CODEDOCUME_LIBELLE_ECRAN, R_CODEDOCUME_CODE_TARIF FROM v2.CODE_DOCUMENT WHERE R_CODEDOCUME_VALEUR = @c", ct, new SqlParameter("@c", prefixe + sorte)))
+            await using (var r = await geste.LireAsync("SELECT Libelle, CodeTarif FROM edi.TypeCopie WHERE Code = @c", ct, new SqlParameter("@c", prefixe + sorte)))
             {
                 if (!await r.ReadAsync(ct)) return ([], $"le document {prefixe}{sorte} n'est pas tarifé dans ce greffe");
-                (article, commentaire) = (FormeLigne.Texte(r, "R_CODEDOCUME_CODE_TARIF").Trim(), FormeLigne.Texte(r, "R_CODEDOCUME_LIBELLE_ECRAN").Trim() + commentaire);
+                (article, commentaire) = (FormeLigne.Texte(r, "CodeTarif").Trim(), FormeLigne.Texte(r, "Libelle").Trim() + commentaire);
             }
             // Un document unilatéral d'un commerçant ou d'un agent, les comptes d'un EIRL : l'article de leur registre (:617-668).
             var personnel = type.Contains("DAP", StringComparison.Ordinal);

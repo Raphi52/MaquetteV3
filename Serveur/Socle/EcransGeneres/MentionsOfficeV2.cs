@@ -358,8 +358,7 @@ internal static partial class MentionsOfficeV2
                 new SqlParameter("@j", juridiction));
             return await j.ReadAsync(ct) ? FormeLigne.Texte(j, "NomTribunal").Trim() : "";
         }
-        var deNom = (await EditionsV2.ColonnesAsync(geste, "v2.PARAM_EDITIONS", ct)).Contains("PRMED_DE_NOM_MIN")
-            ? "ISNULL((SELECT TOP (1) REPLACE(pe.PRMED_DE_NOM_MIN, '|', '<BR>') FROM v2.PARAM_EDITIONS AS pe), '')" : "''";
+        const string deNom = "ISNULL((SELECT TOP (1) REPLACE(pe.DeNom, '|', '<BR>') FROM ref.InformationGreffe AS pe), '')";
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) ISNULL(tg.NomTribunalMinuscule, '') + ' ' + {deNom}
             FROM ref.InformationGreffe AS ig

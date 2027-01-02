@@ -36,7 +36,7 @@ internal static partial class CampagneRelancesFactures
         if (string.Equals(type, "AUCUN", StringComparison.OrdinalIgnoreCase)) return (null, SansModele);
         ModeleCourriel? modele = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) EMAILMOD_SUJET, EMAILMOD_CORPS, EMAILMOD_FROM, EMAILMOD_COPY_TO, EMAILMOD_CORPS_HTML FROM v2.EMAIL_MODEL WHERE EMAILMOD_TYPE = @t
+            SELECT TOP (1) Sujet, Corps, Expediteur, Copie, CorpsHtml FROM soc.ModeleMessage WHERE Type = @t
             """, ct, new SqlParameter("@t", type)))
             if (await r.ReadAsync(ct))
             {

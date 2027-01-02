@@ -324,15 +324,13 @@ internal static class EditionsEvenementV2
                                                    CancellationToken ct)
     {
         var maquettes = new List<(string CodeEdition, string Desti, string Condition, string Autres)>();
-        var colCep = await RelancesRsurv.ColonnesAsync(x.Geste, "v2.CEP_EDITION", ct);
-        string C(string col) => colCep.Contains(col) ? col : $"CAST(NULL AS varchar(max)) AS {col}";
-        await using (var r = await x.Geste.LireAsync($"""
-            SELECT CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, {C("CEPED_CONDITION")}, {C("CEPED_AUTRE_PARAMETRE")}
-            FROM v2.CEP_EDITION WHERE CEPED_CODE_EVE_PRO = @c AND CEPED_TYPE_EP = @t ORDER BY CEPED_ID_CEPED
+        await using (var r = await x.Geste.LireAsync("""
+            SELECT CodeModele, Destinataires, Condition, Parametres
+            FROM edi.EditionParEvenement WHERE TypeEvenement = @c AND Famille = @t ORDER BY Id
             """, ct, new SqlParameter("@c", x.Eve.Code), new SqlParameter("@t", typeEp)))
             while (await r.ReadAsync(ct))
                 // Le meme reglage saisi deux fois (2ETAT, « Duplicata BODACC » : lignes 660 et 890 de RIG_DEV) ne fait qu'une edition : aucune demande de RIG_DEV n'en a deux (lot 38 du plan-9ec7f16d).
-                if ((FormeLigne.Texte(r, "CEPED_CODE_EDITION").Trim(), FormeLigne.Texte(r, "CEPED_DESTI_MODE_ENVOI"), FormeLigne.Texte(r, "CEPED_CONDITION"), FormeLigne.Texte(r, "CEPED_AUTRE_PARAMETRE")) is var reglage
+                if ((FormeLigne.Texte(r, "CodeModele").Trim(), FormeLigne.Texte(r, "Destinataires"), FormeLigne.Texte(r, "Condition"), FormeLigne.Texte(r, "Parametres")) is var reglage
                     && !maquettes.Contains(reglage)) maquettes.Add(reglage);
         var cle = new Compteur();
         foreach (var m in maquettes)
@@ -423,11 +421,11 @@ internal static class EditionsEvenementV2
                         coffres++;
                         break;
                     default:
-                        // « MAIL(modele) » (:3349-3369) : comme MAIL, le modele pose sur les destinataires a courriel s'il existe (EMAIL_MODEL) ;
+                        // « MAIL(modele) » (:3349-3369) : comme MAIL, le modele pose sur les destinataires a courriel s'il existe (soc.ModeleMessage) ;
                         // « CFEC(code) » (:3370-3392) : comme CFEC, le code de depot (DEMAT_CFEC_PARAMETRAGE) pose sur ceux qui ont un coffre.
                         if (envoi.StartsWith("MAIL(", StringComparison.Ordinal))
                         {
-                            if (Parentheses(envoi) is { } modele && await ExisteAsync(x.Geste, "v2.EMAIL_MODEL", "EMAILMOD_TYPE", modele, ct) is not null)
+                            if (Parentheses(envoi) is { } modele && await ExisteAsync(x.Geste, "soc.ModeleMessage", "Type", modele, ct) is not null)
                                 foreach (var e in specifiques.Where(e => e.Email.Length > 0)) e.ModeleMail = modele;
                             Ajouter(dico["SIMPLE"], specifiques.Where(e => e.Email.Length == 0));
                             Ajouter(dico["EMAIL"], specifiques.Where(e => e.Email.Length > 0));
@@ -944,13 +942,11 @@ internal static class EditionsEvenementV2
     }
 
     /// <summary>La maquette « _LR » / « _LRAR » si elle existe (Maquette.GetMaquette, Maquette\Maquette.cs:118), sinon la maquette
-    /// de base ; la base de base si la table des maquettes n'est pas dans la base du greffe.</summary>
+    /// de base.</summary>
     private static async Task<string> MaquetteAsync(GesteEnCours geste, string maquette, string suffixe, CancellationToken ct)
     {
         if (maquette.Length == 0) return "";
-        var col = await RelancesRsurv.ColonnesAsync(geste, "v2.MAQUETTE", ct);
-        if (!col.Contains("MQTT_CODE_MAQUETTE")) return maquette;
-        return await RelancesRsurv.Scalaire(geste, "SELECT MQTT_CODE_MAQUETTE FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = @m", ct,
+        return await RelancesRsurv.Scalaire(geste, "SELECT Code FROM edi.Maquette WHERE Code = @m", ct,
                                             new SqlParameter("@m", maquette + suffixe)) is string m ? m.Trim() : maquette;
     }
 
@@ -1313,28 +1309,22 @@ internal static class EditionsEvenementV2
     private static async Task RegistreDependantAsync(GesteEnCours geste, List<Destinataire> liste, string table, string cle, string dependance, int id, bool coffreSiDependant,
                                                      CancellationToken ct)
     {
-        var colDi = await RelancesRsurv.ColonnesAsync(geste, "v2.DESTINATAIRE_INSTITUTIONNEL", ct);
-        if (!Toutes(colDi, "DTINS_TYPE", "DTINS_CODE", "DTINS_LIBELLE", "DTINS_ACTIF")) return;
         var colP = await RelancesRsurv.ColonnesAsync(geste, table, ct);
         var rm = colP.Contains(dependance) ? $"p.{dependance}" : "CAST(NULL AS varchar(20))";
-        var coffre = Coffre(colDi);
+        const string coffre = "CASE WHEN di.CoffreOuvertLe > @auj THEN '' ELSE di.NomCoffre END";   // DestinataireInstitutionnel.NomCoffre : vide avant l'ouverture du coffre
         await SourceAsync(geste, liste, Nom.Texte, new Dictionary<string, string>
         {
-            ["Code"] = "'RMPC'", ["Valeur"] = "di.DTINS_CODE", ["P1"] = "di.DTINS_LIBELLE", ["Adresse"] = Ou(colDi, "DTINS_BLOC_ADRESSE", "di"),
-            ["Email"] = Ou(colDi, "DTINS_ADRESSE_MAIL", "di"), ["Cle"] = "'DESTINATAIRE_INSTITUTIONNEL_' + di.DTINS_CODE",
-            ["Coffre"] = coffreSiDependant ? coffre : $"CASE WHEN di.DTINS_CODE = rm.Rm THEN NULL ELSE {coffre} END",
+            ["Code"] = "'RMPC'", ["Valeur"] = "di.Code", ["P1"] = "di.Libelle", ["Adresse"] = "di.BlocAdresse",
+            ["Email"] = "di.Courriel", ["Cle"] = "'DESTINATAIRE_INSTITUTIONNEL_' + di.Code",
+            ["Coffre"] = coffreSiDependant ? coffre : $"CASE WHEN di.Code = rm.Rm THEN NULL ELSE {coffre} END",
         }, $"""
-           FROM v2.DESTINATAIRE_INSTITUTIONNEL AS di
+           FROM ref.Institution AS di
            CROSS APPLY (SELECT {rm} AS Rm FROM {table} AS p WHERE p.{cle} = @id) AS rm
-           WHERE di.DTINS_ACTIF = 1
-             AND (di.DTINS_CODE = rm.Rm OR (di.DTINS_TYPE = 'RM' AND NOT EXISTS (SELECT 1 FROM v2.DESTINATAIRE_INSTITUTIONNEL AS d2 WHERE d2.DTINS_CODE = rm.Rm AND d2.DTINS_ACTIF = 1)))
-           ORDER BY di.DTINS_TYPE, di.DTINS_CODE
+           WHERE di.EstActive = 1
+             AND (di.Code = rm.Rm OR (di.Type = 'RM' AND NOT EXISTS (SELECT 1 FROM ref.Institution AS d2 WHERE d2.Code = rm.Rm AND d2.EstActive = 1)))
+           ORDER BY di.Type, di.Code
            """, ct, [new("@id", id), new("@auj", geste.Maintenant.Date)]);
     }
-
-    /// <summary>DestinataireInstitutionnel.NomCoffre : vide avant la date de demarrage du coffre (le calcul des institutionnels).</summary>
-    private static string Coffre(HashSet<string> colDi) => colDi.Contains("DTINS_NOM_COFFRE")
-        ? $"CASE WHEN {Ou(colDi, "DTINS_DATE_DEMARRAGE_COFFRE", "di", "date")} > @auj THEN '' ELSE di.DTINS_NOM_COFFRE END" : "CAST(NULL AS nvarchar(100))";
 
     /// <summary>Les institutionnels d'une PC ou d'une prevention (RecupDestEditLot2DestinataireInstitutionnelForPc, :2241-2274, et ForPrv,
     /// :2279-2319) : les actifs hors RM tries par type, puis les RM actifs sous « INST_RM ».</summary>
@@ -1413,17 +1403,17 @@ internal static class EditionsEvenementV2
     {
         var liste = new List<Destinataire>();
         await using var r = await geste.LireAsync("""
-            SELECT DTINS_CODE, DTINS_TYPE, DTINS_LIBELLE, DTINS_BLOC_ADRESSE, DTINS_ADRESSE_MAIL,
-                   CASE WHEN DTINS_DATE_DEMARRAGE_COFFRE > CAST(GETDATE() AS date) THEN '' ELSE DTINS_NOM_COFFRE END AS NomCoffre
-            FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_ACTIF = 1 ORDER BY DTINS_TYPE, DTINS_CODE
+            SELECT Code, Type, Libelle, BlocAdresse, Courriel,
+                   CASE WHEN CoffreOuvertLe > CAST(GETDATE() AS date) THEN '' ELSE NomCoffre END AS NomCoffre
+            FROM ref.Institution WHERE EstActive = 1 ORDER BY Type, Code
             """, ct);
         while (await r.ReadAsync(ct))
             liste.Add(new Destinataire
             {
-                Code = "INST_" + FormeLigne.Texte(r, "DTINS_TYPE"), Valeur = FormeLigne.Texte(r, "DTINS_CODE"),
-                Libelle = FormeLigne.Texte(r, "DTINS_LIBELLE"), Adresse = Bloc(r, "DTINS_BLOC_ADRESSE"),
-                Email = FormeLigne.Texte(r, "DTINS_ADRESSE_MAIL"), NomCoffre = FormeLigne.Texte(r, "NomCoffre"),
-                Cle = "DESTINATAIRE_INSTITUTIONNEL_" + FormeLigne.Texte(r, "DTINS_CODE"),
+                Code = "INST_" + FormeLigne.Texte(r, "Type"), Valeur = FormeLigne.Texte(r, "Code"),
+                Libelle = FormeLigne.Texte(r, "Libelle"), Adresse = Bloc(r, "BlocAdresse"),
+                Email = FormeLigne.Texte(r, "Courriel"), NomCoffre = FormeLigne.Texte(r, "NomCoffre"),
+                Cle = "DESTINATAIRE_INSTITUTIONNEL_" + FormeLigne.Texte(r, "Code"),
             });
         return liste;
     }
@@ -1432,9 +1422,8 @@ internal static class EditionsEvenementV2
     internal static async Task<HashSet<string>> TypesInstitutionnelsAsync(GesteEnCours geste, CancellationToken ct)
     {
         var types = new HashSet<string>(StringComparer.Ordinal);
-        if (!(await RelancesRsurv.ColonnesAsync(geste, "v2.DESTINATAIRE_INSTITUTIONNEL", ct)).Contains("DTINS_TYPE")) return types;
-        await using var r = await geste.LireAsync("SELECT DISTINCT DTINS_TYPE FROM v2.DESTINATAIRE_INSTITUTIONNEL", ct);
-        while (await r.ReadAsync(ct)) types.Add(FormeLigne.Texte(r, "DTINS_TYPE"));
+        await using var r = await geste.LireAsync("SELECT DISTINCT Type FROM ref.Institution", ct);
+        while (await r.ReadAsync(ct)) types.Add(FormeLigne.Texte(r, "Type"));
         return types;
     }
 
@@ -1705,9 +1694,9 @@ internal static class EditionsEvenementV2
         ligne["EstEnvoyeeAuCoffre"] = e.Coffre;
         ligne["EstEnvoyeeParCourriel"] = e.Courriels;
         // Le sujet et le corps du modele du greffe, comme le tableau des editions les pose (TreeviewDestinataire.ModeleEmail) ; rien ne part ici. Lot 38 du plan-9ec7f16d.
-        if (e.Courriels && e.Colonnes.GetValueOrDefault("TypeCourriel") is string { Length: > 0 } typeModele && (await EditionsV2.ColonnesAsync(geste, "v2.EMAIL_MODEL", ct)) is var modeles && modeles.Contains("EMAILMOD_SUJET") && modeles.Contains("EMAILMOD_CORPS"))
-            await using (var r = await geste.LireAsync("SELECT TOP (1) EMAILMOD_SUJET, CONVERT(varchar(max), EMAILMOD_CORPS) AS Corps FROM v2.EMAIL_MODEL WHERE EMAILMOD_TYPE = @t", ct, new SqlParameter("@t", typeModele)))
-                if (await r.ReadAsync(ct)) (ligne["SujetCourriel"], ligne["CorpsCourriel"]) = (Nul(FormeLigne.Texte(r, "EMAILMOD_SUJET")), Nul(FormeLigne.Texte(r, "Corps")));
+        if (e.Courriels && e.Colonnes.GetValueOrDefault("TypeCourriel") is string { Length: > 0 } typeModele)
+            await using (var r = await geste.LireAsync("SELECT Sujet, Corps FROM soc.ModeleMessage WHERE Type = @t", ct, new SqlParameter("@t", typeModele)))
+                if (await r.ReadAsync(ct)) (ligne["SujetCourriel"], ligne["CorpsCourriel"]) = (Nul(FormeLigne.Texte(r, "Sujet")), Nul(FormeLigne.Texte(r, "Corps")));
         ligne["NomFile"] = e.Lot;
         ligne["TypePapier"] = L("TYPE_PAPIER") is { Length: > 0 } tp ? tp : "NORMAL";
         ligne["TypeGeneration"] = e.TypeGeneration ?? RelancesRsurv.TypeGeneration(L("TYPE_GENERATION"), "");

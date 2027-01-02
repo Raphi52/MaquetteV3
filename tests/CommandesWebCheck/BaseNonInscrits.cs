@@ -60,7 +60,7 @@ internal static class BancNonInscrits
             INSERT INTO rcs.Surete (Id, NumeroInscription, TypeSurete, EstParTransfert, DateInscription, DatePeremption, EstRenouvelable, DateDiffusion) VALUES (3186901, '2022N00186', 'N', 0, '20220101', NULL, 0, '20220101');
             SET IDENTITY_INSERT rcs.Surete OFF;
             INSERT INTO jeu.PartieSurete (Id, IdEntreprise, IdSurete, IdAdresse, Designation, Siren, Qualite, Ordre) VALUES (3186901, 3186001, 3186901, 3186001, 'GAMBIER CLEMENT', '527600017', 'Debiteur', 1);
-            INSERT INTO v2.CODE_MODELE_DOC VALUES ('ACNF_2_IMP', 'Certificat non faillite NI'), ('CNIRC_1_IMP', 'Certificat non inscrit RCS');
+            INSERT INTO jeu.ModeleEditionDeLigneV2 (R_CODEMODELE_VALEUR, R_CODEMODELE_LIBELLE_ECRAN) VALUES ('ACNF_2_IMP', 'Certificat non faillite NI'), ('CNIRC_1_IMP', 'Certificat non inscrit RCS');
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SCEAU_ET_SIGNATURE', 'Sceau', 'Sceau');
             
             INSERT INTO ref.Greffe (Code, Libelle, Ville, Etat) VALUES ('9318', 'GTC Banc', 'Banc', '1'), ('9317', 'GTC Ancien', 'Ancien', '1'), ('9999', 'GTC RECETTE', '.', '0'),

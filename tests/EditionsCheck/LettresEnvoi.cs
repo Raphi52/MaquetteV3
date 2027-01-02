@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
 using RigV3.Serveur.Socle.EcransGeneres;
 using RigV3.Serveur.Socle.Editions;
@@ -19,7 +20,7 @@ internal static partial class Programme
         ("pcol.Decision", "SELECT * FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({1})"),
         ("pcol.Instance", "SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN (SELECT DCJDC_ID_INSTN FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({1}))"),
         ("pcol.PartieNommee", "SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN IN (SELECT DCJDC_ID_INSTN FROM dbo.DECISION_JUDICIAIRE WHERE DCJDC_ID_DCJDC IN ({1}))"),
-        ("pcol.TypeDecision", "SELECT * FROM dbo.TYPE_DECISION"), ("v2.PARAM_EDITIONS", "SELECT * FROM dbo.PARAM_EDITIONS"),
+        ("pcol.TypeDecision", "SELECT * FROM dbo.TYPE_DECISION"), ("ref.InformationGreffe", LiensDuJeu.NomDuGreffeDeV2),
         ("ref.Civilite", "SELECT R_CIVILITE_VALEUR AS Code, R_CIVILITE_DEVELOPPE_EDIT AS LibelleDeveloppe FROM dbo.CIVILITE"),
     ];
 

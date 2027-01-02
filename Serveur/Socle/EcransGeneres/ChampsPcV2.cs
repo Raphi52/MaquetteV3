@@ -258,7 +258,7 @@ internal static class ChampsPcV2
             if (num is { Length: > LongueurNumRm }) return (null, Rouge(ChampNumRm, $"« {ChampNumRm} » : {LongueurNumRm} caractères au plus ({num})."));
             if (dependant is not null && dependant != l.RmDependant)
             {
-                await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_TYPE = 'RM' AND DTINS_CODE = @c", ct, new SqlParameter("@c", dependant));
+                await using var r = await geste.LireAsync("SELECT TOP (1) 1 FROM ref.Institution WHERE Type = 'RM' AND Code = @c", ct, new SqlParameter("@c", dependant));
                 if (!await r.ReadAsync(ct))
                     return (null, Rouge(ChampRmDependant, $"« {dependant} » n'est pas un registre des métiers de la base du greffe (DESTINATAIRE_INSTITUTIONNEL de type RM)."));
             }

@@ -383,15 +383,15 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
         return await r.ReadAsync(ct) && Math.Round(r.GetDecimal(0), 2) == 0;
     }
 
-    /// <summary>Le modele de courriel des releves (EMAIL_MODEL de type RELCLI, EmailModel.GetEmailModel). Null : il n'est pas parametre, et aucun
+    /// <summary>Le modele de courriel des releves (soc.ModeleMessage de type RELCLI, EmailModel.GetEmailModel). Null : il n'est pas parametre, et aucun
     /// releve ne part par courriel (PROC_RELCLI.cs:307).</summary>
     private sealed record Modele(string Sujet, string Corps, string From, bool CorpsHtml, string CopieA);
 
     private static async Task<Modele?> ModeleRelevesAsync(GesteEnCours geste, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) EMAILMOD_SUJET, EMAILMOD_CORPS, EMAILMOD_FROM, EMAILMOD_CORPS_HTML, EMAILMOD_COPY_TO
-            FROM v2.EMAIL_MODEL WHERE EMAILMOD_TYPE = @type
+            SELECT TOP (1) Sujet, Corps, Expediteur, CorpsHtml, Copie
+            FROM soc.ModeleMessage WHERE Type = @type
             """, ct, new SqlParameter("@type", TypeModele));
         if (!await r.ReadAsync(ct)) return null;
         return new Modele(Texte(r, 0), Texte(r, 1), Texte(r, 2), !r.IsDBNull(3) && Convert.ToBoolean(r.GetValue(3), CultureInfo.InvariantCulture), Texte(r, 4));

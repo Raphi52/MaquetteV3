@@ -118,11 +118,11 @@ internal static class RegistreArrivees
     /// <summary>
     /// La maquette du registre dans la base du greffe : déjà là (celle du greffe, ou celle posée par un registre précédent), rien ; sinon la
     /// V3 la dépose -- son .docx dans GED_RIG (une archive ZIP du fichier « &lt;guid&gt;.docx », comme RIG v2 range ses documents) et sa ligne
-    /// v2.MAQUETTE. Rend vrai si elle vient d'être déposée.
+    /// edi.Maquette. Rend vrai si elle vient d'être déposée.
     /// </summary>
     internal static async Task<bool> MaquetteAsync(GesteEnCours geste, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT 1 FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = @c", ct, new SqlParameter("@c", MaquetteRegistre.Code)))
+        await using (var r = await geste.LireAsync("SELECT 1 FROM edi.Maquette WHERE Code = @c", ct, new SqlParameter("@c", MaquetteRegistre.Code)))
             if (await r.ReadAsync(ct)) return false;
         var numero = Guid.NewGuid().ToString().ToUpperInvariant();
         var nom = $"{numero}.docx";
@@ -140,21 +140,10 @@ internal static class RegistreArrivees
             ["GDRG_REFERENCE"] = "MAQUETTE.MQTT_NUM_DOCUMENT_DOCX",
             ["GDRG_LOGIN_NT_ARCHIVAGE"] = geste.Agent.CompteWindows, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
         }, ct);
-        // fix-ok: cause mesurée (lot 6, 20/12/2026) -- la v2.MAQUETTE de la copie de RIG_DEV a quatre bit obligatoires sans défaut
-        // (MQTT_ENTETE_FORMAT_PLIEUSE, MQTT_USE_DOCX, MQTT_IS_ENVOI_MAIL_FORMAT_ORIGINE, MQTT_AFFICHER_VDOSSIER) que le schéma du dépôt V2 n'a
-        // pas : l'insertion à trois colonnes levait « Cannot insert the value NULL » (500 à l'écran, reproduit par le banc).
-        // Les valeurs : celles des maquettes Word publiées de RIG_DEV (0603_AVIS_CR_ENQUETE... : type RIG, USE_DOCX 1, les trois autres à 0).
-        var valeurs = new Dictionary<string, object>
-        {
-            ["MQTT_CODE_MAQUETTE"] = MaquetteRegistre.Code, ["MQTT_LIBELLE"] = MaquetteRegistre.Libelle, ["MQTT_NUM_DOCUMENT_DOCX"] = numero,
-            ["MQTT_EXTENSION"] = "docx", ["MQTT_TYPE_MAQUETTE"] = "RIG", ["MQTT_CODE_PROCESSUS_COMPATIBLE"] = PlisArrivee.ProcessusArrivee,
-            ["MQTT_USE_DOCX"] = true, ["MQTT_ENTETE_FORMAT_PLIEUSE"] = false, ["MQTT_IS_ENVOI_MAIL_FORMAT_ORIGINE"] = false, ["MQTT_AFFICHER_VDOSSIER"] = false,
-            ["MQTT_INFO_ERREUR_CONVERSION"] = "Maquette fournie par RIG v3 (registre des arrivées, TRA-005) : RIG v2 n'en a pas.",
-        };
-        var presentes = await EditionsV2.ColonnesAsync(geste, "v2.MAQUETTE", ct);
-        var colonnes = valeurs.Keys.Where(presentes.Contains).ToList();
-        await geste.EcrireAsync($"INSERT INTO v2.MAQUETTE ({string.Join(", ", colonnes)}) VALUES ({string.Join(", ", colonnes.Select(c => "@" + c))})", ct,
-            [.. colonnes.Select(c => new SqlParameter("@" + c, valeurs[c]))]);
+        await geste.EcrireAsync("""
+            INSERT INTO edi.Maquette (Code, Libelle, Genre, Extension, CodeProcessus, NumeroDocumentWord, EstWord) VALUES (@c, @l, N'RIG', N'docx', @p, @n, 1)
+            """, ct, new SqlParameter("@c", MaquetteRegistre.Code), new SqlParameter("@l", MaquetteRegistre.Libelle),
+            new SqlParameter("@p", PlisArrivee.ProcessusArrivee), new SqlParameter("@n", numero));
         return true;
     }
 }

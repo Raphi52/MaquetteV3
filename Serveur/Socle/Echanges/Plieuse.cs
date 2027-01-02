@@ -69,7 +69,7 @@ internal sealed class Plieuse(SqlConnection cn, SqlTransaction tx, string greffe
             ? p.Modele : greffe + "-" + p.Modele;
         await using var cmd = new SqlCommand("""
             SELECT (SELECT IMD_HAVE_ADRESSE FROM dbo.IMP_MODELE_DOC WHERE IMD_CODE_GREFFE=@g AND IMD_CODE_MODELE_DOC=@code),
-                   (SELECT MQTT_ENTETE_FORMAT_PLIEUSE FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE=@m)
+                   (SELECT AvecEnTetePlieuse FROM edi.Maquette WHERE Code=@m)
             """, cn, tx);
         cmd.Parameters.AddWithValue("@g", greffe);
         cmd.Parameters.AddWithValue("@code", code ?? "");

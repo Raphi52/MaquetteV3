@@ -427,7 +427,7 @@ internal static partial class BancAutomate
             INSERT INTO rcs.Action (IdDossier, IdPassageCfe, IdDepot, CodeProcessus, EtatAction)
                 VALUES (3190001,1,1,'REQUI','3'),(3190003,2,NULL,'REQUI','3'),(3190001,3,NULL,'REQUI','3');
             INSERT INTO rcs.EvenementRegistre (IdAction, Ordre, TypeEvenement, DateEffet) SELECT Id,1,'RCAP',GETDATE() FROM rcs.Action WHERE IdPassageCfe=1;
-            INSERT INTO v2.CODE_MODELE_DOC VALUES ('CNO_RC_TEST','Non-opposition'),('CNO_SANS_TEST','Sans opération');
+            INSERT INTO jeu.ModeleEditionDeLigneV2 (R_CODEMODELE_VALEUR, R_CODEMODELE_LIBELLE_ECRAN) VALUES ('CNO_RC_TEST','Non-opposition'),('CNO_SANS_TEST','Sans opération');
             INSERT INTO soc.Reglage(Code,Libelle,Valeur) VALUES ('CERTIF_NON_OPPOSITION_DELAI_NB_JOURS','Seuil','9'),
                 ('CMDWEB_MAQUETTE_CNO_RC','RC','CNO_RC_TEST'), ('CMDWEB_MAQUETTE_CNO_RC_SANS_OPERATION','RC sans opération','CNO_SANS_TEST');
             """);
@@ -501,7 +501,7 @@ internal static partial class BancAutomate
 
         await Ajouter(3190510,"CNO-FS",13,"419000001");
         await Sql("""
-            INSERT INTO v2.CODE_MODELE_DOC VALUES ('FS_TEST','Fusion');
+            INSERT INTO jeu.ModeleEditionDeLigneV2 (R_CODEMODELE_VALEUR, R_CODEMODELE_LIBELLE_ECRAN) VALUES ('FS_TEST','Fusion');
             INSERT INTO soc.Reglage(Code,Libelle,Valeur) VALUES ('CMDWEB_MAQUETTE_CNO_FS','Fusion','FS_TEST');
             INSERT INTO jeu.AnnonceV2 (BDCCR_ID_BDCRC, BDCCR_DATE_PUBLICITE) VALUES (2,GETDATE());
             INSERT INTO jeu.AnnonceContenuV2 (BDCRCX_ID_BDCRC) VALUES (2);
@@ -556,7 +556,7 @@ internal static partial class BancAutomate
             INSERT INTO jeu.JournalAnnoncesV2 (R_JOURNALANN_VALEUR) VALUES ('JAL1');
             INSERT INTO jeu.InscritMoral (IdDossier, JournalAnnonces) VALUES (3190001,'JAL1');
             INSERT INTO rcs.EvenementRegistre (IdAction, Ordre, TypeEvenement, DateEffet) SELECT MIN(Id),3,'TUPA',GETDATE() FROM rcs.Action WHERE IdDossier=3190001;
-            INSERT INTO v2.CODE_MODELE_DOC VALUES ('TUP_TEST','Transmission');
+            INSERT INTO jeu.ModeleEditionDeLigneV2 (R_CODEMODELE_VALEUR, R_CODEMODELE_LIBELLE_ECRAN) VALUES ('TUP_TEST','Transmission');
             INSERT INTO soc.Reglage(Code,Libelle,Valeur) VALUES ('CMDWEB_MAQUETTE_CNO_TUP','TUP','TUP_TEST');
             """);
         Dictionary<string,string> tup = new() { ["Dossier"]="3190001", ["Quantite"]="2", [ChampsDecisionCommandeWeb.Publication]="JAL" };
@@ -573,7 +573,7 @@ internal static partial class BancAutomate
 
         await Ajouter(3190512,"CNF",siren:"419000001");
         await Sql("""
-            INSERT INTO v2.CODE_MODELE_DOC VALUES ('CETBNQ_1_IMP','Non-inscription établissement');
+            INSERT INTO jeu.ModeleEditionDeLigneV2 (R_CODEMODELE_VALEUR, R_CODEMODELE_LIBELLE_ECRAN) VALUES ('CETBNQ_1_IMP','Non-inscription établissement');
             UPDATE rcs.Etablissement SET EstSupprime=1 WHERE Id=10;
             INSERT INTO jeu.Etablissement (Id, IdDossier, IdNonInscrit, TypeAdresse, EstSupprime, IdAdresse) VALUES (1,3190001,NULL,'APA',0,NULL),(2,3190001,NULL,'APA',0,NULL);
             """);
@@ -590,7 +590,7 @@ internal static partial class BancAutomate
         rcs[ChampsDecisionCommandeWeb.Version] = (await Lire(3190512,rcs)).Version;
         exiger(await Valider(3190512,rcs) && await Pieces(3190512)=="V|EFORMA1_3_IMP:1,CETBNQ_1_IMP:2"
             && await valeur("""
-                SELECT p.PSDVR_VALEUR_VARIABLE FROM v2.PSEUDO_VARIABLE p JOIN jeu.CommandeWebV2 w ON w.CMDWB_ID_DMND=p.PSDVR_ID_DEMANDE
+                SELECT p.PSDVR_VALEUR_VARIABLE FROM jeu.VariableEditionV2 p JOIN jeu.CommandeWebV2 w ON w.CMDWB_ID_DMND=p.PSDVR_ID_DEMANDE
                 WHERE w.CMDWB_ID_CMDWB=3190512 AND p.PSDVR_NOM_VARIABLE='ETBLS_PARUTION'
                 """)=="2", "non-inscription RCS sur l'établissement choisi, deux exemplaires");
 
@@ -641,7 +641,7 @@ internal static partial class BancAutomate
                 """)=="0", "retrait individuel de la non-faillite, aucune ligne ni pièce jointe, deux non-RCS conservés");
 
         await Ajouter(3190522,"CNF",siren:"419000001");
-        await Sql("INSERT INTO v2.CODE_MODELE_DOC VALUES ('CNIRC_2_IMP','Non-inscription RSAC')");
+        await Sql("INSERT INTO jeu.ModeleEditionDeLigneV2 (R_CODEMODELE_VALEUR, R_CODEMODELE_LIBELLE_ECRAN) VALUES ('CNIRC_2_IMP','Non-inscription RSAC')");
         var rsac = new Dictionary<string,string>(negatif) { ["Certificats"]="NonFaillite=0;NonRsac=1" };
         var inscritRsac = await Lire(3190522,rsac);
         exiger(inscritRsac.Refus?.Contains("RSAC")==true && inscritRsac.Pieces.Length==0,

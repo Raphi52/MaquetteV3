@@ -219,9 +219,9 @@ internal static class EditionsALaDemande
         var code = await CodeGreffeAsync(geste, ct);
         var valeurs = new Dictionary<string, object?> { ["ReferencesClient"] = code, ["EstAdresseLibre"] = true };
         await using (var r = await geste.LireAsync("""
-            SELECT g.*, t.NomGreffeMinuscule AS NomDuGreffe, v.LibelleDeveloppe AS LibelleVoie, p.Libelle AS LibellePays, m.PRMED_DE_NOM_MIN AS DeVille
+            SELECT g.*, t.NomGreffeMinuscule AS NomDuGreffe, v.LibelleDeveloppe AS LibelleVoie, p.Libelle AS LibellePays, m.DeNom AS DeVille
             FROM ref.Greffe AS g LEFT JOIN ref.TypeGreffe AS t ON t.Code = g.TypeGreffe LEFT JOIN ref.TypeVoie AS v ON v.Code = g.TypeVoie LEFT JOIN ref.Pays AS p ON p.Code = 'FRA'
-            OUTER APPLY (SELECT TOP (1) PRMED_DE_NOM_MIN FROM v2.PARAM_EDITIONS) AS m WHERE g.Code = @c
+            OUTER APPLY (SELECT TOP (1) DeNom FROM ref.InformationGreffe) AS m WHERE g.Code = @c
             """, ct, new SqlParameter("@c", code)))
             if (await r.ReadAsync(ct))
             {

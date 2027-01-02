@@ -67,13 +67,13 @@ internal sealed class LecteurSuiviDematerialisation : ILecteurEcran
                      MAX(TeletransmiseLe) AS DateEnvoi, MAX(NumeroParution) AS NumParution, MAX(DateEvenement) AS DateEvenement,
                      MAX(Libelle) AS Evenement, MAX(NumeroProcedure) AS NumPc, MAX(NomAffaire) AS NomPc,
                      MAX(PREVE_NUM_PRV) AS NumPrv, MAX(PREVE_NOM_AFFAIRE) AS NomPrv, MAX(XmlCreeLe) AS DateEdi,
-                     MAX(DTINS_LIBELLE) AS Journal, MAX(IdJal) AS IdJal, MAX(IdFacture) AS IdFacture,
+                     MAX(NomJournal) AS Journal, MAX(IdJal) AS IdJal, MAX(IdFacture) AS IdFacture,
                      MAX(MAX(Doublon)) OVER (PARTITION BY Id) AS Doublon
               FROM (SELECT r.*, CASE WHEN COUNT(*) OVER (PARTITION BY r.Id, r.IdFacture) > 1
                                        OR COUNT(*) OVER (PARTITION BY r.Id, r.IdJal) > 1 THEN 1 ELSE 0 END AS Doublon
                     FROM (SELECT p.Id, p.DatePublication, p.TeletransmiseLe, p.NumeroParution, e.DateEvenement,
                                  c.Libelle, pc.NumeroProcedure, pc.NomAffaire, pv.NumeroPrevention AS PREVE_NUM_PRV, pv.NomAffaire AS PREVE_NOM_AFFAIRE,
-                                 bj.XmlCreeLe, d.DTINS_LIBELLE, v.VGIDX_DATE_RECEPTION,
+                                 bj.XmlCreeLe, d.Libelle AS NomJournal, v.VGIDX_DATE_RECEPTION,
                                  CASE WHEN v.VGIDX_NATURE_DOC = 'JAL' THEN v.VGIDX_ID_VGIDX ELSE 0 END AS IdJal,
                                  CASE WHEN v.VGIDX_NATURE_DOC = 'FACTJAL' THEN v.VGIDX_ID_VGIDX ELSE 0 END AS IdFacture
                           FROM edi.Annonce AS p
@@ -81,7 +81,7 @@ internal sealed class LecteurSuiviDematerialisation : ILecteurEcran
                           JOIN pcol.TypeEvenement AS c ON e.TypeEvenement = c.Code
                           {{Affaire}}
                           LEFT JOIN edi.Bordereau AS bj ON bj.Support = p.Support AND bj.Numero = p.NumeroBordereau
-                          LEFT JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS d ON d.DTINS_CODE = p.Journal
+                          LEFT JOIN ref.Institution AS d ON d.Code = p.Journal
                           LEFT JOIN v2.VIDIGED_INDEX AS v ON v.VGIDX_ID_PBLCT = {{AnnoncesEdi.NumeroGed}}
                                                           AND (v.VGIDX_NATURE_DOC = 'JAL' OR v.VGIDX_NATURE_DOC = 'FACTJAL')
                           WHERE p.Support = N'Journal' AND {{DateDecision}}) AS r) AS dbl

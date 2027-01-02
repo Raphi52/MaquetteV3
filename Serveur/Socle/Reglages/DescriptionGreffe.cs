@@ -8,8 +8,8 @@ namespace RigV3.Serveur.Socle.Reglages;
 /// <summary>
 /// DECRIRE LE GREFFE (TRA-025, lot 5 du plan-78e3a1ea) : son tribunal, ses reglages d'edition et ses demandes en ligne, lus dans la base
 /// V3 du greffe. Le tribunal au modele cible REF-002 (ref.InformationGreffe, ref.Greffe, ref.TypeGreffe : l'import a sens unique les remplit
-/// depuis INFO_GREFFE, CODE_GREFFE et TYPE_GREFFE, Serveur/Import/ReglesReferentiels.cs ; lot 34) ; le reste la ou la recopie l'a pose tel quel
-/// (v2.PARAM_EDITIONS, v2.WEB_PARAMETRAGE, pcol.NatureAffaire ; docs/reconstruction/recopie.md). Tout est une LECTURE : RIG v2 n'a aucun ecran
+/// depuis INFO_GREFFE, CODE_GREFFE et TYPE_GREFFE, Serveur/Import/ReglesReferentiels.cs ; lot 34), ou PARAM_EDITIONS est aussi ;
+/// les demandes en ligne dans edi.EquivalenceCode et pcol.NatureAffaire. Tout est une LECTURE : RIG v2 n'a aucun ecran
 /// qui ecrive PARAM_EDITIONS ni INFO_GREFFE (grep « UPDATE PARAM_EDITIONS » du depot V2 : rien) ; ces lignes se posent a l'installation du greffe.
 ///
 /// SOURCE (ancien RIG) :
@@ -36,12 +36,12 @@ public static class DescriptionDuGreffe
     /// <summary>Les colonnes de PARAM_EDITIONS (PARAM_EDITIONS.sql) dans l'ordre de RigGreffe.ParamEdition, et leur libelle.</summary>
     public static readonly (string Colonne, string Libelle)[] ColonnesEdition =
     [
-        ("PRMED_NOM_MIN", "Nom"), ("PRMED_NOM_MAJ", "Nom en capitales"), ("PRMED_DE_NOM_MIN", "« de » nom"), ("PRMED_DE_NOM_MAJ", "« de » nom en capitales"),
-        ("PRMED_VILLE_MIN", "Ville"), ("PRMED_VILLE_MAJ", "Ville en capitales"), ("PRMED_DE_VILLE_MIN", "« de » ville"),
-        ("PRMED_DE_VILLE_MAJ", "« de » ville en capitales"), ("PRMED_ABREGE_MIN", "Abrégé"), ("PRMED_ABREGE_MAJ", "Abrégé en capitales"),
-        ("PRMED_ADRESSE_MIN", "Adresse"), ("PRMED_ADRESSE_MAJ", "Adresse en capitales"), ("PRMED_ADRESSE_ENTETE1", "En-tête, ligne 1"),
-        ("PRMED_ADRESSE_ENTETE2", "En-tête, ligne 2"), ("PRMED_TELEPHONE", "Téléphone"), ("PRMED_TELECOPIE", "Télécopie"),
-        ("PRMED_ADRESSE_TRIBUNAL", "Adresse du tribunal"),
+        ("Nom", "Nom"), ("NomMajuscule", "Nom en capitales"), ("DeNom", "« de » nom"), ("DeNomMajuscule", "« de » nom en capitales"),
+        ("VilleEdition", "Ville"), ("VilleMajuscule", "Ville en capitales"), ("DeVille", "« de » ville"),
+        ("DeVilleMajuscule", "« de » ville en capitales"), ("NomAbrege", "Abrégé"), ("NomAbregeMajuscule", "Abrégé en capitales"),
+        ("AdresseComplete", "Adresse"), ("AdresseMajuscule", "Adresse en capitales"), ("AdresseEnTete", "En-tête, ligne 1"),
+        ("AdresseEnTeteSuite", "En-tête, ligne 2"), ("Telephone", "Téléphone"), ("Telecopie", "Télécopie"),
+        ("AdresseTribunal", "Adresse du tribunal"),
     ];
 
     private static async Task<bool> TableAsync(SqlConnection cn, string table, CancellationToken ct)
@@ -90,7 +90,7 @@ public static class DescriptionDuGreffe
         else
         {
             if (info.Count > 1) manques.Add($"ref.InformationGreffe (INFO_GREFFE) a {info.Count} lignes : la première est décrite.");
-            valeurs.AddRange(info[0].Where(kv => kv.Key is not ("Id" or "IdV2")).Select(kv => new ValeurGreffe("ref.InformationGreffe", kv.Key, kv.Key, kv.Value)));
+            valeurs.AddRange(info[0].Where(kv => kv.Key is not ("Id" or "IdV2") && ColonnesEdition.All(c => c.Colonne != kv.Key)).Select(kv => new ValeurGreffe("ref.InformationGreffe", kv.Key, kv.Key, kv.Value)));
         }
 
         var t = await GreffeEditions.TribunalAsync(cn, code.Length > 4 ? code[..4] : code, ct);
@@ -112,39 +112,36 @@ public static class DescriptionDuGreffe
 
         // ---- Les reglages d'edition : la premiere ligne de PARAM_EDITIONS, puis ce que RIG v2 en compose.
         ReglagesEdition editions;
-        if (await TableAsync(cn, "v2.PARAM_EDITIONS", ct))
         {
-            var nombre = int.Parse((await LignesAsync(cn, "SELECT COUNT(*) AS Nombre FROM v2.PARAM_EDITIONS", ct))[0]["Nombre"], CultureInfo.InvariantCulture);
+            var nombre = info.Count;
             // La ligne que lit le moteur des documents (lot 1), par SA lecture : la description ne peut pas montrer une autre ligne que
             // celle qui sort sur les documents.
             var l = await DonneesEdition.ParametresEditionAsync(cn, null, ct);
-            if (nombre == 0)
-                editions = new ReglagesEdition(0, [], "PARAM_EDITIONS est vide : les documents sortent sans le nom, la ville ni l'adresse du greffe (RIG v2 de même).");
+            string P(string colonne) => l.TryGetValue(colonne, out var v) ? v ?? "" : "";
+            if (nombre == 0 || ColonnesEdition.All(c => P(c.Colonne).Length == 0))
+                editions = new ReglagesEdition(0, [], "ref.InformationGreffe ne dit pas le nom du greffe : les documents sortent sans le nom, la ville ni l'adresse du greffe (RIG v2 de même).");
             else
             {
-                string P(string colonne) => l.TryGetValue(colonne, out var v) ? v ?? "" : "";
-                var liste = ColonnesEdition.Select(c => new ValeurGreffe("PARAM_EDITIONS", c.Colonne, c.Libelle, P(c.Colonne))).ToList();
+                var liste = ColonnesEdition.Select(c => new ValeurGreffe("ref.InformationGreffe", c.Colonne, c.Libelle, P(c.Colonne))).ToList();
                 // RigGreffe.ParamEdition._ChargerTypeGreffe (:1702-1711) : « type + " " + de nom », meme sans type (un espace devant).
                 string Joint(string type, string deNom) => t is null ? "" : type + " " + deNom;
                 liste.AddRange(
                 [
                     new("ref.TypeGreffe", "TypeGreffeMin", "Type du greffe", t?.NomGreffeMin ?? ""),
                     new("ref.TypeGreffe", "TypeTribunalMin", "Type du tribunal", t?.NomTribunalMin ?? ""),
-                    new("PARAM_EDITIONS", "TypeEtNomGreffeMin", "Greffe, en toutes lettres", Joint(t?.NomGreffeMin ?? "", P("PRMED_DE_NOM_MIN"))),
-                    new("PARAM_EDITIONS", "TypeEtNomGreffeMaj", "Greffe, en capitales", Joint(t?.NomGreffeMaj ?? "", P("PRMED_DE_NOM_MAJ"))),
-                    new("PARAM_EDITIONS", "TypeEtNomTribunalMin", "Tribunal, en toutes lettres", Joint(t?.NomTribunalMin ?? "", P("PRMED_DE_NOM_MIN"))),
-                    new("PARAM_EDITIONS", "TypeEtNomTribunalMaj", "Tribunal, en capitales", Joint(t?.NomTribunalMaj ?? "", P("PRMED_DE_NOM_MAJ"))),
+                    new("ref.InformationGreffe", "TypeEtNomGreffeMin", "Greffe, en toutes lettres", Joint(t?.NomGreffeMin ?? "", P("DeNom"))),
+                    new("ref.InformationGreffe", "TypeEtNomGreffeMaj", "Greffe, en capitales", Joint(t?.NomGreffeMaj ?? "", P("DeNomMajuscule"))),
+                    new("ref.InformationGreffe", "TypeEtNomTribunalMin", "Tribunal, en toutes lettres", Joint(t?.NomTribunalMin ?? "", P("DeNom"))),
+                    new("ref.InformationGreffe", "TypeEtNomTribunalMaj", "Tribunal, en capitales", Joint(t?.NomTribunalMaj ?? "", P("DeNomMajuscule"))),
                     new("ref.Greffe", "TypeGTC", "Développé des éditions", t?.Developpe ?? ""),
                 ]);
                 editions = new ReglagesEdition(nombre, [.. liste],
-                    nombre > 1 ? $"PARAM_EDITIONS a {nombre} lignes : la première sert aux documents (RIG v2 de même), les autres ne servent à rien." : null);
+                    nombre > 1 ? $"ref.InformationGreffe a {nombre} lignes : la première sert aux documents (RIG v2 de même), les autres ne servent à rien." : null);
             }
         }
-        else editions = new ReglagesEdition(0, [], "PARAM_EDITIONS n'est pas dans la base du greffe.");
 
         // ---- Les demandes en ligne : les rubriques TYPE_WEB et les natures d'affaire qui s'y rangent.
         var rubriques = new List<RubriqueEnLigne>();
-        if (await TableAsync(cn, "v2.WEB_PARAMETRAGE", ct))
         {
             var natures = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             if (await TableAsync(cn, "pcol.NatureAffaire", ct))
@@ -154,12 +151,11 @@ public static class DescriptionDuGreffe
                     """, ct))
                     (natures.TryGetValue(n["Rubrique"], out var l) ? l : natures[n["Rubrique"]] = []).Add(n["Nature"]);
             foreach (var r in await LignesAsync(cn,
-                         "SELECT WBPRM_CODE, WBPRM_LIBELLE FROM v2.WEB_PARAMETRAGE WHERE WBPRM_TYPE = 'TYPE_WEB' ORDER BY WBPRM_CODE", ct))
-                rubriques.Add(new RubriqueEnLigne(r["WBPRM_CODE"], r["WBPRM_LIBELLE"],
-                    natures.TryGetValue(r["WBPRM_CODE"], out var l) ? [.. l] : []));
-            if (rubriques.Count == 0) manques.Add("Aucune rubrique de demande en ligne (WEB_PARAMETRAGE, type TYPE_WEB).");
+                         "SELECT CodeGreffe AS Code, CodePartenaire AS Libelle FROM edi.EquivalenceCode WHERE Partenaire = N'AssignationWeb' AND Liste = N'TYPE_WEB' ORDER BY CodeGreffe", ct))
+                rubriques.Add(new RubriqueEnLigne(r["Code"], r["Libelle"],
+                    natures.TryGetValue(r["Code"], out var l) ? [.. l] : []));
+            if (rubriques.Count == 0) manques.Add("Aucune rubrique de demande en ligne (edi.EquivalenceCode, AssignationWeb / TYPE_WEB).");
         }
-        else manques.Add("WEB_PARAMETRAGE n'est pas dans la base du greffe.");
         if (editions.Anomalie is { } a) manques.Add(a);
 
         return new DescriptionGreffe(code, tribunal, editions, [.. rubriques], [.. manques]);

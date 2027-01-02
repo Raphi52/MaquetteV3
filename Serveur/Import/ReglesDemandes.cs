@@ -59,9 +59,11 @@ public sealed class ReglesDemandes : IReglesImport
             new("DMND_ARRIVEE_SAISIE", "EstArriveeSaisie"), new("DMND_EDITION", "EstEditee"),
             new("DMND_FACTURE", "EstFacturee"), new("DMND_TEXTE_PARAMETRE", "Parametre"), new("DMND_INTERROMPU", "SaisieInterrompue"), new("DMND_DATE_CREATION", "CreeLe"),
             new("DMND_DATE_MODIFICATION", "ModifieeLe"), new("DMND_DATE_VALIDATION", "ValideeLe"),
+            new("", "EstRecueParEchange", new Conversion("un fichier recu la porte (EDI_DOSSIER)", "CAST(CASE WHEN recue.Id IS NULL THEN 0 ELSE 1 END AS bit)")),
         ])
         {
-            Jointure = $"LEFT JOIN dbo.EXPRIMER ON X_EXPRM_ID_DMND = DMND_ID_DMND {Clients.ClientConnu("X_EXPRM_ID_CLIEN")} {Clients.ClientConnu("DMND_ID_CLIENT_EXPEDITION", "exp")}", Jointes = [Demandeur],
+            Jointure = $"LEFT JOIN dbo.EXPRIMER ON X_EXPRM_ID_DMND = DMND_ID_DMND {Clients.ClientConnu("X_EXPRM_ID_CLIEN")} {Clients.ClientConnu("DMND_ID_CLIENT_EXPEDITION", "exp")} " +
+                       "LEFT JOIN (SELECT DISTINCT EDIDO_ID_DMND AS Id FROM dbo.EDI_DOSSIER) AS recue ON recue.Id = DMND_ID_DMND", Jointes = [Demandeur],
             ColonnesEcartees = EcartsDeListe.Ecarter("DMND_",
                 ("ou en etait l'ecran de RIG v2 (son curseur, son moteur) : la V3 l'ecrivait sans le relire", "FOCUS ETAT_PROSS"),
                 ("l'adresse du dossier ce jour-la, que la V3 ecrivait sans la relire : l'adresse envoyee est sur le courrier", "ID_ADRBS"),

@@ -21,6 +21,8 @@ internal static class ImportReferentiels
 {
     public static async Task<RapportImport> ImporterAsync(string connexion, params string[] tablesV2)
     {
+        var greffe = tablesV2.Contains("CODE_GREFFE", StringComparer.OrdinalIgnoreCase);
+        var informations = tablesV2.Contains("INFO_GREFFE", StringComparer.OrdinalIgnoreCase);
         var cartes = tablesV2.Select(t => Referentiels.DeV2(t) ?? throw new ArgumentException($"{t} n'est pas une table du domaine ref", nameof(tablesV2)))
                              .ToList();
         await using (var cn = new SqlConnection(connexion))
@@ -51,6 +53,15 @@ internal static class ImportReferentiels
                     IF OBJECT_ID(N'dbo.{p.Table}') IS NULL CREATE TABLE dbo.{p.Table} ([{p.Colonne}] nvarchar(100) NULL)
                     IF COL_LENGTH(N'dbo.{p.Table}', N'{p.Colonne}') IS NULL ALTER TABLE dbo.{p.Table} ADD [{p.Colonne}] nvarchar(100) NULL
                     """);
+            // Le nom du greffe sur ses documents (PARAM_EDITIONS) vit sur la ligne du greffe, que l'import de CODE_GREFFE et d'INFO_GREFFE pose et
+            // refuse de trouver deja la : ce que le jeu en a dit (jeu.ParamEditionsV2) est mis de cote sous dbo, ou la regle d'INFO_GREFFE le lit.
+            if (greffe || informations)
+                await ExecuterAsync(cn, $"""
+                    IF OBJECT_ID(N'jeu.ParamEditionsV2') IS NOT NULL EXEC (N'SELECT * INTO dbo.PARAM_EDITIONS FROM jeu.ParamEditionsV2');
+                    ELSE CREATE TABLE dbo.PARAM_EDITIONS ({string.Join(", ", Maquettes.DuGreffe.Select(c => c.V2 + " nvarchar(400) NULL"))});
+                    DELETE FROM ref.InformationGreffe;
+                    """);
+            if (greffe) await ExecuterAsync(cn, "DELETE FROM ref.Greffe;");
         }
         var cibles = cartes.Select(t => t.Cible).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var rapport = await MoteurImport.ImporterAsync(new OptionsImport(connexion, connexion)
@@ -58,7 +69,15 @@ internal static class ImportReferentiels
             Domaines = [Referentiels.Schema],
             Regles = [new Limitees([.. new ReglesReferentiels().Tables.Where(r => cibles.Contains(r.Cible))])],
         });
-        return rapport.Etat == "Fini" ? rapport : throw new InvalidOperationException("import des referentiels du jeu refuse :\n" + rapport.Texte());
+        if (rapport.Etat != "Fini") throw new InvalidOperationException("import des referentiels du jeu refuse :\n" + rapport.Texte());
+        // Sans INFO_GREFFE dans le jeu, la regle n'a pas repris ce nom : il revient sur la ligne du greffe importe.
+        if (greffe && !informations)
+        {
+            await using var cn = new SqlConnection(connexion);
+            await cn.OpenAsync();
+            await ExecuterAsync(cn, "IF OBJECT_ID(N'jeu.ParamEditionsV2') IS NOT NULL EXEC (N'INSERT INTO jeu.ParamEditionsV2 SELECT * FROM dbo.PARAM_EDITIONS');");
+        }
+        return rapport;
     }
 
     /// <summary>Les règles du domaine ref limitées aux tables du jeu (la classe vit dans le banc : la découverte du serveur ne la voit pas).</summary>

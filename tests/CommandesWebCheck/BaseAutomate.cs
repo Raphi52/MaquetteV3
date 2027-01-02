@@ -143,14 +143,8 @@ internal static partial class BancAutomate
                 ('N', 'Nantissement fonds de commerce', '01'),
                 ('V', 'Privilège de vendeur', '02');
             INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_CODE_PROCESSUS, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_TYPE_PAPIER) VALUES ('LOT2_ETAT_END_RSM', 'Etat d''endettement', 1, 'ETAT_ENDETTEMENT', 'LOT2_ETAT_END_RSM', 'FUSION_RIG', 'SECURISE');
-            CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL);
-            INSERT INTO v2.CODE_MODELE_DOC VALUES ('EFORMA1_3_IMP', 'lettre d''envoi REQUI ');
-            CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3190701, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
-                PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(max) NULL);
-            CREATE TABLE v2.IMPRIMANTE_PS (R_IMPRIMANTE_VALEUR varchar(255) NOT NULL PRIMARY KEY, R_IMPRIMANTE_ACTIVATION bit NOT NULL);
-            INSERT INTO v2.IMPRIMANTE_PS VALUES ('IMP_A', 1);
-            CREATE TABLE v2.PARAMETRE_LIGNE_EDITION (PLGEDT_ID_PLGEDT int NOT NULL PRIMARY KEY, PLGEDT_CODE_PROC varchar(40) NOT NULL,
-                PLGEDT_CODE_MODELE_DOC varchar(50) NOT NULL, PLGEDT_EMAIL_TYPE varchar(40) NULL);
+            INSERT INTO jeu.ModeleEditionDeLigneV2 (R_CODEMODELE_VALEUR, R_CODEMODELE_LIBELLE_ECRAN) VALUES ('EFORMA1_3_IMP', 'lettre d''envoi REQUI ');
+            INSERT INTO jeu.ImprimanteDeLigneV2 (R_IMPRIMANTE_VALEUR, R_IMPRIMANTE_ACTIVATION) VALUES ('IMP_A', 1);
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SIGNATURE', 'Signature', 'Signature'),
@@ -696,7 +690,7 @@ internal static partial class BancAutomate
             INSERT INTO ref.Commune (CodeInsee, Nom, LocalitePostale, CodePostal, CodeGreffe, EstPerime) VALUES ('13001','PARADOU','PARADOU','13520','9311',0);
             UPDATE rcs.Adresse SET Pays='FRA' WHERE Id=3190801;
             INSERT INTO jeu.Etablissement (Id, IdDossier, TypeAdresse, IdAdresse) VALUES (10, 3190001, 'SPM', 3190801);
-            INSERT INTO v2.CODE_MODELE_DOC VALUES ('ACNF_1_IMP', 'Certificat de non faillite');
+            INSERT INTO jeu.ModeleEditionDeLigneV2 (R_CODEMODELE_VALEUR, R_CODEMODELE_LIBELLE_ECRAN) VALUES ('ACNF_1_IMP', 'Certificat de non faillite');
             INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('NOM_FICHIER_SCEAU_ET_SIGNATURE', 'Sceau et signature', 'SceauSignature');
             """);
         await Commande(3190411, "IG", "IG-61203-AUTO11", 5, "A", "419000001", "ALPHA AUTOMATE SARL", avecFlux: true);

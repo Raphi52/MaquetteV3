@@ -104,13 +104,6 @@ foreach (var (code, nomBase) in new[] { (Greffe, greffe.Nom), (GreffeMuet, $"{Ba
         "VALUES (@c, @n, @s, @v2, @v3, 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME());",
         ("@c", code), ("@n", $"Greffe {code} du banc"), ("@s", serveurBancs.DataSource), ("@v2", "RIG_BANC_" + code), ("@v3", nomBase));
 
-// Les tables V2 lues : les colonnes lues, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le
-// 26/11/2026). DOSSIER_RCS, ENTREPRISE, CLIENT, UTILISATEUR et PROCESSUS_ET_FONCTIONALITE sont les fiches des migrations
-// (rec.DossierRcs, rcs.Identite, fac.ClientNomme, soc.Compte, soc.Fonction : Serveur/Recopie/FichesV3.cs, ReprisesPhase1.cs).
-await Sql("""
-    CREATE TABLE v2.EDI_DOSSIER (EDIDO_ID_EDIDO int NOT NULL PRIMARY KEY, EDIDO_ID_DMND int NULL);
-    """);
-
 // Deux dossiers et leurs entreprises ; deux clients ; les traitements (fiche soc.Fonction : une procedure DLL, EXE ou
 // PROCVB6 est un traitement ; une fonction FONC / FONCVB6 non, OPE_SEARCH_BLOC_2.cs:47-55) ; les etats de RIG v2.
 async Task Dossier(int id, string nom, string siren, string gestion, DateTime immat, string forme)
@@ -153,7 +146,7 @@ await Demande(2700012, "Modification - GAMMA BASE", null, "A", false, "IMMAT", n
 await Demande(2700014, "Reclamation - EPSILON BASE", null, "N", false, "DCA", null, null, jour.AddDays(-5));
 await Sql("""
     INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande, IdClient, DateFacture) VALUES ('F270001', '2700010', 2700001, @j9), ('F270002', '2700010', 2700002, @j2), ('F270003', '2700011', 2700001, @j1);
-    INSERT INTO v2.EDI_DOSSIER VALUES (2700001, 2700011);
+    INSERT INTO jeu.DemandeRecueV2 (EDIDO_ID_DMND) VALUES (2700011);
     """, ("@j9", jour.AddDays(-9)), ("@j2", jour.AddDays(-2)), ("@j1", jour.AddDays(-1)));
 
 async Task<DemandesLues> Demandes(string? texte = null, string? client = null, string? processus = null, DateTime? du = null,
@@ -716,16 +709,12 @@ Exiger((await EcranConsultationJud.XmlAsync(client, Greffe, "1640001")) == new X
 // (Instance.cs:3750-3752), qui ne l'affiche pas : sa saisie s'arrete sur l'instance nulle (PROC_CJUD.cs:462) -- l'ecran le dit ; un XML
 // illisible aussi.
 await Sql("""
-    CREATE TABLE v2.EXPERIAN_CORRESP_EDI (EXPCE_TYPE varchar(20) NOT NULL, EXPCE_CODE varchar(20) NOT NULL, EXPCE_LIBELLE varchar(100) NOT NULL,
-        EXPCE_UTILISABLE_SAISIE bit NOT NULL DEFAULT 1);
-    """);
-await Sql("""
     INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_TYPE_NUM_ROLE, R_CODEAFFAIR_INFOGREFFE) VALUES ('CA64', 'JRCT', 'XX;AS64');
     INSERT INTO ref.Civilite (Code) SELECT x.Code FROM (VALUES ('M'), ('MME')) AS x (Code) WHERE NOT EXISTS (SELECT 1 FROM ref.Civilite AS c WHERE c.Code = x.Code);
     UPDATE ref.Civilite SET CodeInfogreffe = Code WHERE Code IN ('M', 'MME');
     INSERT INTO jeu.ModeDelivranceV2 (R_DELIVRANCE_VALEUR, R_DELIVRANCE_INFOGREFFE) VALUES ('D1', 'SIG1'), ('D2', 'XX;SIG1');
     INSERT INTO ref.Pays (Code, CodeInfogreffe) VALUES ('FRA', 'FR');
-    INSERT INTO v2.EXPERIAN_CORRESP_EDI (EXPCE_TYPE, EXPCE_CODE, EXPCE_LIBELLE) VALUES ('FORME_JURIDIQUE_UTI', 'FJ99', 'Forme du banc');
+    INSERT INTO jeu.EquivalencePortailV2 (EXPCE_TYPE, EXPCE_CODE, EXPCE_LIBELLE) VALUES ('FORME_JURIDIQUE_UTI', 'FJ99', 'Forme du banc');
     INSERT INTO jeu.AvocatNommeV2 (MNDTR_ID_MNDTR, MNDTR_ABREGE, MNDTR_NOM, MNDTR_ACTIF, MNDTR_NUMERO_CNBF) VALUES (1640301, 'MARTIN', 'MARTIN Paul', 1, 'CNBF64'), (1640302, 'DURAND', 'DURAND Pierre', 1, 'CNBF64'),
         (1640303, 'ANCIEN', 'ANCIEN Avocat', 0, 'CNBF64');
     INSERT INTO jeu.EnrolementRecuV2 (RPJCE_ID_RPJCE, RPJCE_DATE_CREATION, RPJCE_ETAT, RPJCE_REFERENCE_DEMANDE) VALUES (1640005, '20200101', '1', 'R164005');

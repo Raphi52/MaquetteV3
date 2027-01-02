@@ -9,7 +9,7 @@ namespace RigV3.Serveur.Socle.Editions;
 
 /// <summary>
 /// LE MOTEUR COMMUN DES DOCUMENTS DU GREFFE (SED-001, lot 1 du plan-78e3a1ea, 18/12/2026, fil chef conv-892) : le SEUL chemin par lequel
-/// la V3 fabrique un document. Une edition (edi.Edition) devient un PDF : sa maquette Word du greffe (v2.MAQUETTE, document .docx de
+/// la V3 fabrique un document. Une edition (edi.Edition) devient un PDF : sa maquette Word du greffe (edi.Maquette, document .docx de
 /// GED_RIG) est fusionnee avec ses donnees (<see cref="FusionMaquette"/>), mise en page (<see cref="RenduPdf"/>), rangee dans GED_RIG et
 /// attachee a l'edition (DMNED_NUM_DOCUMENT_EDITION), qui avance de phase. Avant ce lot, la V3 posait les editions dans la file et attendait
 /// le service d'edition de RIG v2 : aucun document n'etait fabrique (constat de fin du plan precedent).

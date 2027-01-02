@@ -25,7 +25,7 @@ namespace RigV3.Serveur.Socle.Courriers;
 ///   - un dossier RCS : PROC_COURRIER.cs (« Edition d'un courrier sur un dossier RCS ») et son courrier divers COURRIER_DIV (:20-27), au
 ///     destinataire saisi (OPE_DESTINATAIRE : designation et bloc adresse, :206-213), le parametre d'edition exige (« Le paramètre d'édition
 ///     {0} n'existe pas dans ce greffe. », _VerifierParametrageEditions, :150-155).
-/// CE QUE FAIT LA V3 : le modele est relu ICI dans la base du greffe (edi.CourrierJudiciaire, edi.ModeleEdition, v2.MAQUETTE) ; l'edition est
+/// CE QUE FAIT LA V3 : le modele est relu ICI dans la base du greffe (edi.CourrierJudiciaire, edi.ModeleEdition, edi.Maquette) ; l'edition est
 /// posee par EditionsV2.DemandeEditionWordAsync puis PRODUITE en PDF par le moteur commun (MoteurEditions.ProduireUneAsync, lot 1), dans le
 /// meme geste : un courrier qui ne se produit pas n'ecrit rien. Les donnees du dossier viennent de l'extracteur de son entite
 /// (ExtracteursCourriers.cs, ExtracteurProcedureCollective du lot 1).
@@ -169,10 +169,10 @@ internal static class CourriersDuDossier
     {
         if (parametre.Length == 0) return $"Le courrier « {libelle} » n'a pas de Code de Paramètre Edition.";
         await using var cmd = new SqlCommand("""
-            SELECT TOP (1) ISNULL(p.TypeGeneration, ''), ISNULL(p.CodeMaquette, ''), ISNULL(m.MQTT_NUM_DOCUMENT_DOCX, ''),
-                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT_DOCX) THEN 1 ELSE 0 END)
+            SELECT TOP (1) ISNULL(p.TypeGeneration, ''), ISNULL(p.CodeMaquette, ''), ISNULL(m.NumeroDocumentWord, ''),
+                   CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT = m.NumeroDocumentWord) THEN 1 ELSE 0 END)
             FROM edi.ModeleEdition AS p
-            OUTER APPLY (SELECT TOP (1) x.MQTT_NUM_DOCUMENT_DOCX FROM v2.MAQUETTE AS x WHERE x.MQTT_CODE_MAQUETTE = p.CodeMaquette) AS m
+            OUTER APPLY (SELECT TOP (1) x.NumeroDocumentWord FROM edi.Maquette AS x WHERE x.Code = p.CodeMaquette) AS m
             WHERE p.Code = @c
             """, cn, tx);
         cmd.Parameters.AddWithValue("@c", parametre);
@@ -418,7 +418,7 @@ internal static class CourriersDuDossier
             [EditionsALaDemande.Trace($"le courrier vide de {d.Libelle}", posee, new { Dossier = d.Numero })], ct), posee);
     }
 
-    /// <summary>L'envoi par courriel choisi : les adresses nettoyees (« ; ») et le type de modele de v2.EMAIL_MODEL.</summary>
+    /// <summary>L'envoi par courriel choisi : les adresses nettoyees (« ; ») et le type de modele de soc.ModeleMessage.</summary>
     internal sealed record Courriel(string Adresse, string Modele);
 
     /// <summary>Le champ du canal et ceux du courriel, pour les refus champ par champ.</summary>

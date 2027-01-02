@@ -595,16 +595,10 @@ internal static partial class DepotsPcV2
         static (PubliciteJal?, IssueGeste?) Rouge(string etape, string champ, string motif) =>
             (null, IssueGeste.Refuser(motif, [IssueGeste.Champ(etape, champ, motif)]));
 
-        // Les journaux JAL actifs (la liste de la combo d'OPE_PUBLICITE) ; une base sans la table : aucun.
+        // Les journaux JAL actifs (la liste de la combo d'OPE_PUBLICITE).
         var journaux = new List<(string Code, string Libelle)>();
-        if ((await EditionsV2.ColonnesAsync(geste, "v2.DESTINATAIRE_INSTITUTIONNEL", ct)).Count > 0)
-        {
-            await using var r = await geste.LireAsync("""
-                SELECT di.DTINS_CODE, di.DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL AS di
-                WHERE di.DTINS_TYPE = 'JAL' AND di.DTINS_ACTIF = 1 ORDER BY di.DTINS_CODE
-                """, ct);
-            while (await r.ReadAsync(ct)) journaux.Add((FormeLigne.Texte(r, "DTINS_CODE").Trim(), FormeLigne.Texte(r, "DTINS_LIBELLE").Trim()));
-        }
+        await using (var r = await geste.LireAsync("SELECT Code, Libelle FROM ref.Institution WHERE Type = 'JAL' AND EstActive = 1 ORDER BY Code", ct))
+            while (await r.ReadAsync(ct)) journaux.Add((FormeLigne.Texte(r, "Code").Trim(), FormeLigne.Texte(r, "Libelle").Trim()));
         var liste = string.Join(", ", journaux.Select(j => j.Libelle.Length > 0 ? $"{j.Code} ({j.Libelle})" : j.Code));
         (string Code, string Libelle)? journal = null;
         if (saisieJournal.Length > 0)
@@ -1240,8 +1234,7 @@ internal static partial class DepotsPcV2
     /// devenus « &lt;BR&gt; », :1542) ; « Greffe du Tribunal de Commerce de Grenoble » dans RIG_DEV. Vide si la base n'a pas ces tables.</summary>
     internal static async Task<string> GreffeNomAsync(GesteEnCours geste, CancellationToken ct)
     {
-        var deNom = (await EditionsV2.ColonnesAsync(geste, "v2.PARAM_EDITIONS", ct)).Contains("PRMED_DE_NOM_MIN")
-            ? "ISNULL((SELECT TOP (1) REPLACE(pe.PRMED_DE_NOM_MIN, '|', '<BR>') FROM v2.PARAM_EDITIONS AS pe), '')" : "''";
+        const string deNom = "ISNULL((SELECT TOP (1) REPLACE(pe.DeNom, '|', '<BR>') FROM ref.InformationGreffe AS pe), '')";
         await using var r = await geste.LireAsync($"""
             SELECT TOP (1) ISNULL(tg.NomGreffeMinuscule, '') + ' ' + {deNom}
             FROM ref.InformationGreffe AS ig

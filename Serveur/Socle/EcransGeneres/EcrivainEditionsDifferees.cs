@@ -276,12 +276,10 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
     private static string? NullSiVide(string s) => s.Length == 0 ? null : s;
 
     /// <summary>L'imprimante d'edition du greffe de ce nom logique (la liste ULT_COMBO_IMPRIMANTE : IMPED_NOM_LOGIQUE, sans casse) ; null
-    /// si elle n'y est pas (une base sans la table, un banc, n'en a aucune).</summary>
+    /// si elle n'y est pas.</summary>
     private static async Task<string?> ImprimanteAsync(GesteEnCours geste, string saisie, CancellationToken ct)
     {
-        await using (var existe = await geste.LireAsync("SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.IMPRIMANTE_EDITION') IS NULL THEN 0 ELSE 1 END)", ct))
-            if (!await existe.ReadAsync(ct) || !existe.GetBoolean(0)) return null;
-        await using var r = await geste.LireAsync("SELECT TOP (1) IMPED_NOM_LOGIQUE FROM v2.IMPRIMANTE_EDITION WHERE IMPED_NOM_LOGIQUE = @i", ct,
+        await using var r = await geste.LireAsync("SELECT TOP (1) Nom FROM edi.Imprimante WHERE Genre = N'Edition' AND Nom = @i", ct,
                                                   new SqlParameter("@i", saisie));
         return await r.ReadAsync(ct) ? r.GetString(0) : null;
     }
@@ -289,11 +287,7 @@ internal sealed class EcrivainEditionsDifferees : IEcrivainEcran
     /// <summary>Vrai si <paramref name="imprimante"/> est une imprimante reservee a Amitel (ImprimanteLot2.IMPED_ONLY_AMITEL, :56-58).</summary>
     private static async Task<bool> ImprimanteAmitelAsync(GesteEnCours geste, string imprimante, CancellationToken ct)
     {
-        // Une base sans la table (un banc) n'a pas d'imprimante d'Amitel : la table se teste avant d'etre lue (un SELECT qui la nomme
-        // echoue a la compilation quand elle manque).
-        await using (var existe = await geste.LireAsync("SELECT CONVERT(bit, CASE WHEN OBJECT_ID(N'v2.IMPRIMANTE_EDITION') IS NULL THEN 0 ELSE 1 END)", ct))
-            if (!await existe.ReadAsync(ct) || !existe.GetBoolean(0)) return false;
-        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.IMPRIMANTE_EDITION WHERE IMPED_NOM_LOGIQUE = @i AND IMPED_ONLY_AMITEL = 1",
+        await using var r = await geste.LireAsync("SELECT COUNT(*) FROM edi.Imprimante WHERE Genre = N'Edition' AND Nom = @i AND EstReserveeAmitel = 1",
                                                   ct, new SqlParameter("@i", imprimante));
         return await r.ReadAsync(ct) && r.GetInt32(0) > 0;
     }

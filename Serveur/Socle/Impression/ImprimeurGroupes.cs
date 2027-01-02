@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.Impression;
 /// sont emis (E) ; en echec, le groupe passe en erreur (PZ) et le travail garde la raison (TRVIMPR_RAISON_ECHEC) -- « Relancer un lot » le
 /// reprend. Les statuts du travail sont ceux de RIG v2 (EnumStatusTravail : ImpressionReussie, ImpressionEchouee).
 ///   - Le nom de l'imprimante du groupe est un nom LOGIQUE (celui que les documents et les lots utilisent) : il sort sur l'imprimante PHYSIQUE
-///     que le greffe lui declare (v2.IMPRIMANTE_EDITION, IMPED_NOM_LOGIQUE -> IMPED_NOM_PHYSIQUE ; ImprimanteLot2, SED-006). Un nom que le greffe
+///     que le greffe lui declare (edi.Imprimante, Nom -> NomPhysique ; ImprimanteLot2, SED-006). Un nom que le greffe
 ///     ne declare pas ne sort pas : le groupe passe en erreur avec ce motif.
 ///   - PAPERCUT (SED-007) : quand le greffe a PaperCut (reglage PAPERCUT_ACTIF) et que l'agent du groupe RETIENT ses impressions sur cette
 ///     imprimante (sa preference IMPRIMANTE_PAPERCUT_&lt;IMPRIMANTE&gt; = 1), le travail ne sort pas : il est garde dans commun.PAPERCUT jusqu'a ce
@@ -191,7 +191,7 @@ internal static class ImprimeurGroupes
     {
         if (logique.Length == 0) return ("", "", "Aucune imprimante n'est choisie pour ce groupe : rien n'est envoyé.");
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) IMPED_NOM_LOGIQUE, ISNULL(IMPED_NOM_PHYSIQUE, '') FROM v2.IMPRIMANTE_EDITION WHERE UPPER(IMPED_NOM_LOGIQUE) = UPPER(@n)
+            SELECT TOP (1) Nom, ISNULL(NomPhysique, '') FROM edi.Imprimante WHERE Genre = N'Edition' AND UPPER(Nom) = UPPER(@n)
             """, ct, new SqlParameter("@n", logique));
         if (!await r.ReadAsync(ct))
             return (logique, "", $"L'imprimante « {logique} » n'est pas déclarée dans le greffe (Impressions › Imprimantes) : rien n'est envoyé.");

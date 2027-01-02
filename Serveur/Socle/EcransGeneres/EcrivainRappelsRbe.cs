@@ -173,7 +173,7 @@ internal sealed class EcrivainRappelsRbe : IEcrivainEcran
     private static async Task<string> XmlListeAsync(GesteEnCours geste, IReadOnlyList<(Dossier Dossier, string Courrier)> listees, string numero,
         CancellationToken ct)
     {
-        var ville = await RelancesRsurv.ParamEditionAsync(geste, "PRMED_DE_VILLE_MAJ", ct);
+        var ville = await RelancesRsurv.ParamEditionAsync(geste, "DeVilleMajuscule", ct);
         var titre = "Surveillance des dépôts relatifs au bénéficiaire effectif\r\nRelance 1 en date du " + FormeLigne.Date(geste.Maintenant)
                   + $"\r\nNombre de dossiers : {listees.Count}\r\nNuméro de la demande : {numero}";
         var lignes = new List<IReadOnlyList<(string Nom, string Valeur)>>();

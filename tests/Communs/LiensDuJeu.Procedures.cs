@@ -20,7 +20,9 @@ internal static partial class LiensDuJeu
     /// </summary>
     public static async Task<(string Sql, string Table)> EnTableNeuveAsync(string sql, Microsoft.Data.SqlClient.SqlConnection cible, string table)
     {
-        if (DesProcedures.Concat(InscriptionsDesCreanciers.Tables).Concat([Editions.Edition, Editions.Ligne, Editions.Destinataire]).FirstOrDefault(t => t.Cible == table) is not { } neuve) return (sql, table);
+        if (DesProcedures.Concat(InscriptionsDesCreanciers.Tables).Concat([Editions.Edition, Editions.Ligne, Editions.Destinataire])
+                .Concat([Maquettes.Maquette, Maquettes.Section, Maquettes.Element, Maquettes.Variable]).FirstOrDefault(t => t.Cible == table) is not { } neuve
+            || sql.Contains($" FROM {table}", StringComparison.Ordinal)) return (sql, table);   // lue dans une base V3 : deja sous ses noms
         await using (var schema = new Microsoft.Data.SqlClient.SqlCommand($"IF SCHEMA_ID('{neuve.Schema}') IS NULL EXEC ('CREATE SCHEMA {neuve.Schema}')", cible)) await schema.ExecuteNonQueryAsync();
         // L'import vise la ligne du dossier ; ici, sans dossiers importes, le non-inscrit porte son numero en negatif, comme dans la base V3.
         // Une recopie qui nomme ses colonnes n'a que celles-la.
@@ -30,6 +32,9 @@ internal static partial class LiensDuJeu
         if (EstAnnonce(neuve)) colonnes = colonnes.Concat(((Recommandes.Table)neuve).Complements.Select(c => $"{c.Conversion!.Sql(c.V2)} AS {c.V3}"));
         return ($"SELECT {string.Join(", ", colonnes)} FROM ({sql}) AS x {(toutes ? neuve.Jointure : "")}", neuve.Cible);
     }
+
+    /// <summary>Le nom du greffe que RIG v2 ecrit sur ses documents, sous les noms de ref.InformationGreffe : pour une base jetable sans migrations.</summary>
+    public static string NomDuGreffeDeV2 => $"SELECT 1 AS Id, {string.Join(", ", Maquettes.DuGreffe.Select(c => $"{c.V2} AS {c.V3}"))} FROM dbo.PARAM_EDITIONS";
 
     private static IEnumerable<string> ProceduresSousNomsV2() => DesProcedures.SelectMany(t => new[] { VueDe(t), Pose(t), Correction(t),
         $"IF OBJECT_ID(N'jeu.{Nom(t)}V2') IS NOT NULL AND OBJECT_ID(N'jeu.Retirer{Nom(t)}V2') IS NULL EXEC (N'CREATE TRIGGER jeu.Retirer{Nom(t)}V2 ON jeu.{Nom(t)}V2 INSTEAD OF DELETE AS SET NOCOUNT ON; DELETE d FROM {Ecrite(t)} AS d JOIN deleted AS i ON {Echappe(EstLaLigne(t, "d", "i." + t.CleV2))};');" }).Concat(CodesDesDecisions).Concat(LesCreanciers);

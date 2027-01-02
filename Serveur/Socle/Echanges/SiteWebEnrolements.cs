@@ -408,7 +408,7 @@ public static class EnrolementsSiteWeb
     internal static async Task<CourrielCompose?> ConfirmationAsync(SqlConnection baseGreffe, int id, string expediteur, CancellationToken ct)
     {
         await using var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT w.Courriel AS Mail, w.RecuLe AS Le, i.NumeroRole AS Role, i.NomCourant AS Nom, (SELECT TOP (1) SiteLocal FROM ref.InformationGreffe) AS Site, (SELECT TOP (1) PRMED_DE_NOM_MIN FROM v2.PARAM_EDITIONS) AS DeNom
+            SELECT w.Courriel AS Mail, w.RecuLe AS Le, i.NumeroRole AS Role, i.NomCourant AS Nom, (SELECT TOP (1) SiteLocal FROM ref.InformationGreffe) AS Site, (SELECT TOP (1) DeNom FROM ref.InformationGreffe) AS DeNom
             FROM edi.EnrolementRecu AS e JOIN pcol.Instance AS i ON i.Id = e.IdInstance JOIN edi.DemandeSiteWeb AS w ON CONVERT(varchar(12), w.NumeroExterne) = e.NumeroExterne AND w.IdInstance = i.Id
             WHERE e.Id = @id AND e.Suite = 'A' AND e.NomFichier LIKE '%-ETAW-%'
             """, ct, new SqlParameter("@id", SqlDbType.Int) { Value = id });

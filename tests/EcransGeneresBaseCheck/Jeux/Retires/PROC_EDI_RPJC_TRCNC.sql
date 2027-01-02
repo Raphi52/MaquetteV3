@@ -7,9 +7,6 @@
 -- avant) : MANDATAIRE recoit les deux colonnes qui lui manquent (nullables : la table a deja des lignes), et ses lignes
 -- passent par sp_executesql -- une colonne ajoutee dans ce meme lot d'instructions n'existe pas encore quand SQL Server
 -- le compile (meme raison que PROC_TRAITEMENTNPAI.sql).
-IF OBJECT_ID(N'v2.EXPERIAN_CORRESP_EDI') IS NULL
-    CREATE TABLE v2.EXPERIAN_CORRESP_EDI (EXPCE_TYPE varchar(20) NOT NULL, EXPCE_CODE varchar(20) NOT NULL,
-        EXPCE_LIBELLE varchar(100) NOT NULL, EXPCE_UTILISABLE_SAISIE bit NOT NULL);
 
 -- Les mandataires par CNBF : 130001 actif avec abrege (retenu) ; 130002 inactif et 130003 sans abrege (ecartes des listes
 -- a traiter / en cours) ; 130004 en a deux actifs avec abrege, le plus recent est affiche (ORDER BY MNDTR_ID_MNDTR DESC).
@@ -29,7 +26,7 @@ INSERT INTO jeu.InstanceV2 (INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT) V
     (1300303, '2026F13003', 'ZETA CONSEIL SAS');
 
 -- Les types de document connus ; INC13 n'y est pas.
-INSERT INTO v2.EXPERIAN_CORRESP_EDI (EXPCE_TYPE, EXPCE_CODE, EXPCE_LIBELLE, EXPCE_UTILISABLE_SAISIE) VALUES
+INSERT INTO jeu.EquivalencePortailV2 (EXPCE_TYPE, EXPCE_CODE, EXPCE_LIBELLE, EXPCE_UTILISABLE_SAISIE) VALUES
     ('RPJCC', 'CCL13', 'Conclusions', 1),
     ('RPJCC', 'PIE13', 'Pièces', 1);
 

@@ -9,7 +9,6 @@ internal static class BancEnveloppes
     // Colonnes du circuit réel de validation. BaseDocuments.cs:119-190 et ReglesRec001.cs:29 (c0cf8be3).
     private const string Jeu = """
         INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_CODE_PROCESSUS, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_TYPE_PAPIER) VALUES ('LOT2_ETAT_END_RSM','Etat',1,'ETAT_ENDETTEMENT','LOT2_ETAT_END_RSM','FUSION_RIG','SECURISE');
-        CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35));
         -- BaseDocuments.cs:158-163,193-195. Aucune relève de la file sur cette base jetable.
         INSERT soc.ModeleMessage (Type,Sujet,Corps,CorpsHtml,Lot1,UtilisableEnSaisie)
             VALUES ('RCS','Etat','Test',0,1,1), ('RCS_LETTRE','Lettre','Test',0,1,1);

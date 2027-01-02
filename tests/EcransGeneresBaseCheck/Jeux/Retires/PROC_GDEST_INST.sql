@@ -2,11 +2,6 @@
 -- retrouves branches sur la base ». Codes B3xxx (lot 3). Ce qui est retenu ou ecarte, et pourquoi : PROC_GDEST_INST.attendu.
 -- Les tables V2 que le lecteur lit, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026),
 -- seulement les colonnes lues.
-IF OBJECT_ID(N'v2.DESTINATAIRE_INSTITUTIONNEL') IS NULL
-    CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY, DTINS_LIBELLE varchar(100) NOT NULL,
-        DTINS_BLOC_ADRESSE varchar(150) NULL, DTINS_TYPE varchar(10) NOT NULL, DTINS_CIVILITE_DEVELOPPEE varchar(500) NULL,
-        DTINS_FORMULE_POLITESSE varchar(1000) NULL, DTINS_ADRESSE_MAIL varchar(1000) NULL, DTINS_NOM_COFFRE varchar(100) NULL,
-        DTINS_DATE_DEMARRAGE_COFFRE datetime NULL, DTINS_ACTIF bit NOT NULL);
 
 -- Les types (ENTITE INST_<type>, libelles de RIG_DEV) ; le type ZZB3 n'en a pas : son code tient lieu de libelle.
 INSERT INTO ref.Entite (Code, Libelle)
@@ -14,7 +9,7 @@ SELECT c, l FROM (VALUES ('INST_PROC', 'Procureur'), ('INST_DDFP', 'Directeur d�
                          ('INST_DESTPR', 'Enquête prévention'), ('INST_CC', 'Chambre de Commerce'), ('INST_BOD', 'Bodacc')) AS t(c, l)
 WHERE NOT EXISTS (SELECT 1 FROM ref.Entite AS e WHERE e.Code = t.c);
 
-INSERT INTO v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE, DTINS_LIBELLE, DTINS_BLOC_ADRESSE, DTINS_TYPE, DTINS_CIVILITE_DEVELOPPEE,
+INSERT INTO jeu.InstitutionV2 (DTINS_CODE, DTINS_LIBELLE, DTINS_BLOC_ADRESSE, DTINS_TYPE, DTINS_CIVILITE_DEVELOPPEE,
     DTINS_FORMULE_POLITESSE, DTINS_ADRESSE_MAIL, DTINS_NOM_COFFRE, DTINS_DATE_DEMARRAGE_COFFRE, DTINS_ACTIF) VALUES
     -- procureur complet : courrier et coffre-fort : Validee [0,1,2], « Parquet et juridictions »
     ('B3PARQ', 'Parquet du tribunal judiciaire', '1 place du Palais 38000 Grenoble', 'PROC', 'Monsieur le Procureur', NULL, NULL,

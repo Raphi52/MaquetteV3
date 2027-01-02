@@ -164,10 +164,10 @@ internal static partial class Programme
     {
         foreach (var schema in new[] { "v2", "ref", "rcs", "soc", "rec", "edi", "fac" }) await SqlAsync(cn, $"CREATE SCHEMA {schema}");
         foreach (var table in new[] { "ref.Civilite", "ref.TypeVoie", "ref.Pays", "ref.FormeJuridique", "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe", "soc.Reglage", "soc.Compte", "rcs.TypeActe",
-                                      "rcs.TypeEvenementRegistre", "v2.PARAM_EDITIONS", "v2.ELEMENT_FUSION" })
+                                      "rcs.TypeEvenementRegistre", "edi.ElementFusion" })
             await RecopierAsync(v3, $"SELECT * FROM {table}", cn, table);
         await RecopierAsync(v2, ModeleNeuf.DeV2("CATEGORIE")!.SourceV2, cn, "rcs.TypeDemande");
-        await RecopierAsync(v3, "SELECT * FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT IN (SELECT ELMFS_NUM_DOCUMENT FROM v2.ELEMENT_FUSION)", cn, "v2.GED_RIG");
+        await RecopierAsync(v3, "SELECT * FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT IN (SELECT NumeroDocument FROM edi.ElementFusion)", cn, "v2.GED_RIG");
 
         // Les cles, resolues une fois : le dossier d'une demande est le sien, a defaut celui de son action.
         async Task<string> Cles(string sql)
@@ -192,7 +192,7 @@ internal static partial class Programme
             ("BODACC", $"BDCCR_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
             ("BODACC_RCS_XML", $"BDCRCX_ID_BDCRC IN (SELECT ACTRC_ID_BDCRC FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({dossiers}))"),
         })
-            await RecopierAsync(v2, $"SELECT * FROM dbo.{table} WHERE {filtre}", cn, table switch { "JOURNAL_ANNONCES" => "edi.JournalAnnonces", "BODACC" => "edi.Annonce", "BODACC_RCS_XML" => "edi.AnnonceContenu", "DEMANDE_EDITION" => "edi.Edition", "LIGNE_EDITION" => "edi.LigneEdition", "INFO_DESTINATAIRE" => "edi.DestinataireEdition", _ => "v2." + table });
+            await RecopierAsync(v2, $"SELECT * FROM dbo.{table} WHERE {filtre}", cn, table switch { "JOURNAL_ANNONCES" => "edi.JournalAnnonces", "BODACC" => "edi.Annonce", "BODACC_RCS_XML" => "edi.AnnonceContenu", "DEMANDE_EDITION" => "edi.Edition", "LIGNE_EDITION" => "edi.LigneEdition", "INFO_DESTINATAIRE" => "edi.DestinataireEdition", "PSEUDO_VARIABLE" => "edi.VariableEdition", _ => "v2." + table });
         await RecopierAsync(v2, "SELECT FACTU_NUMERO_FACTURE AS NumeroFacture, FACTU_NUM_DEMANDE AS NumeroDemande, FACTU_ID_CLIEN AS IdClient, FACTU_REFERENCES_CLIENT AS ReferenceClient FROM dbo.FACTURE "
                               + $"WHERE FACTU_NUM_DEMANDE IN (SELECT DMND_NUM_DEMANDE FROM dbo.DEMANDE WHERE DMND_ID_DMND IN ({demandes}))", cn, "fac.Facture");
         await RecopierDemandesAsync(v2, cn, $"DMND_ID_DMND IN ({demandes})");

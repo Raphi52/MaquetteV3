@@ -176,9 +176,9 @@ internal static partial class FluxEditionsRcs
         return true;
     }
 
-    /// <summary>La derniere valeur d'une pseudo-variable de la demande (v2.PSEUDO_VARIABLE), que la commande a ecrite (EcritureDocumentsRequi).</summary>
+    /// <summary>La derniere valeur d'une pseudo-variable de la demande (edi.VariableEdition), que la commande a ecrite (EcritureDocumentsRequi).</summary>
     private static Task<string> VariableDeLaDemandeAsync(SqlConnection cn, int idDemande, string nom, CancellationToken ct)
-        => ScalaireAsync(cn, $"SELECT TOP (1) PSDVR_VALEUR_VARIABLE FROM v2.PSEUDO_VARIABLE WHERE PSDVR_ID_DEMANDE = @p AND PSDVR_NOM_VARIABLE = '{nom}' ORDER BY PSDVR_CPT DESC", idDemande, ct);
+        => ScalaireAsync(cn, $"SELECT TOP (1) Valeur FROM edi.VariableEdition WHERE IdDemande = @p AND Nom = '{nom}' ORDER BY Id DESC", idDemande, ct);
 
     /// <summary>LDAS : le dossier, puis chaque depot d'actes (categorie A), le plus ancien d'abord, avec ses pieces et ses evenements.</summary>
     private static async Task ListeDesDepotsAsync(FluxXml flux, SqlConnection cn, Dossier dossier, CancellationToken ct)

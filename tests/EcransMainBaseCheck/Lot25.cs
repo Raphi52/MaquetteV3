@@ -110,24 +110,11 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
         // Les colonnes que la base du banc ne porte pas encore (RIG v2 les a : CODE_EVE_PRO.R_CODEEVEPRO_TYPE_EVE_PRO, INSTANCE.INSTN_NUM_REP_GENERAL,
         // DECISION_JUDICIAIRE.DCJDC_NUM_ORDRE). Dans un lot A PART : SQL Server compile un lot entier avant son ALTER (comme Lot20.cs).
         await Sql("""
-            IF OBJECT_ID(N'v2.CEP_EDITION') IS NULL
-                CREATE TABLE v2.CEP_EDITION (CEPED_ID_CEPED int NOT NULL PRIMARY KEY, CEPED_CODE_EVE_PRO varchar(40) NOT NULL,
-                    CEPED_TYPE_EP varchar(1) NOT NULL, CEPED_CODE_EDITION varchar(40) NOT NULL, CEPED_DESTI_MODE_ENVOI varchar(10) NULL,
-                    CEPED_CONDITION varchar(255) NULL);
             -- Les tables que la lecture de l'onglet « Enrôlement / requête » interroge (RequeteEnrolements) : parties, appels, audiences, actes.
             -- Presentes ou non dans la base du banc, elles portent chacune les colonnes lues (ALTER gardes, comme Lot20.cs).
             -- La demande, ses liens (2J instance, 2P PC, 2V évènement) et les éditions d'un évènement : les colonnes qu'ecrivent CreationV2 / EditionsV2 /
             -- EvenementsProcedureV2 / EditionsEvenement (celles du parcours de clôture, Sondes/Cloture.cs).
-            IF COL_LENGTH('v2.CEP_EDITION', 'CEPED_AUTRE_PARAMETRE') IS NULL ALTER TABLE v2.CEP_EDITION ADD CEPED_AUTRE_PARAMETRE varchar(100) NULL;
             -- Les destinataires institutionnels des éditions d'évènement (EditionsEvenementV2, « RMPC »), vides dans le banc.
-            IF OBJECT_ID(N'v2.DESTINATAIRE_INSTITUTIONNEL') IS NULL CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY);
-            IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_TYPE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_TYPE varchar(5) NULL;
-            IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_LIBELLE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_LIBELLE varchar(255) NULL;
-            IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_ACTIF') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_ACTIF bit NULL;
-            IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_ADRESSE_MAIL') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_ADRESSE_MAIL varchar(255) NULL;
-            IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_BLOC_ADRESSE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_BLOC_ADRESSE varchar(255) NULL;
-            IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_DATE_DEMARRAGE_COFFRE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_DATE_DEMARRAGE_COFFRE datetime NULL;
-            IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_NOM_COFFRE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_NOM_COFFRE varchar(255) NULL;
             -- Les parties de l'instance (demandeur « D », défendeur « F ») et leur civilité, que lisent les éditions de la convocation.
             -- La requête numérisée (OPE_RESULTATS.cs:676-716) : le code affaire (ses évènements de création), l'acte et son lien d'entité PC,
             -- la pièce VIDIGED de l'évènement (VGIDX_ID_EVNPR) et sa ligne GED. Les colonnes que la base du banc n'a pas encore sont ajoutées.
@@ -176,8 +163,8 @@ internal sealed record BancLot25(Func<string, (string Nom, object? Valeur)[], Ta
             -- La convocation d'une instance : une édition de type I (comme ED_CLOTLJ du parcours de clôture), au document interne (DI). Sans
             -- liste de paramètres (PRMED_LISTE), l'édition n'est pas écrite : EditionsEvenementV2.cs:365 reprend la règle de l'ancien RIG,
             -- EvenementProcedure.cs:2818 (ListeParametre.Parametres.Count > 0 avant de poser l'édition ; citation vérifiée le 04/12/2026).
-            IF NOT EXISTS (SELECT 1 FROM v2.CEP_EDITION WHERE CEPED_CODE_EVE_PRO = 'CLOTCONV3')
-                INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, CEPED_CONDITION)
+            IF NOT EXISTS (SELECT 1 FROM jeu.EditionParEvenementV2 WHERE CEPED_CODE_EVE_PRO = 'CLOTCONV3')
+                INSERT INTO jeu.EditionParEvenementV2 (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, CEPED_CONDITION)
                 VALUES (4500131, 'CLOTCONV3', 'I', 'CONV_REQ_CLOT', 'DI', '');
             IF NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = 'CONV_REQ_CLOT')
                 INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_LISTE, PRMED_CODE_MAQUETTE, PRMED_LIBELLE_DOCUMENT,
