@@ -105,6 +105,16 @@ public static class Migrateur
                                                                CancellationToken ct = default)
     {
         var migrations = Lire(dossier);
+        // La base vide d'un banc repart d'une sauvegarde deja migree (ModeleDeBanc.cs) ; toute autre base joue ses migrations ici.
+        RapportMigrations? rapport = null;
+        if (await ModeleDeBanc.PoserAsync(connexion, migrations, async () => rapport = await JouerAsync(connexion, migrations, journal, ct), ct))
+            return rapport ?? new RapportMigrations([.. migrations.Select(m => m.Id)], [], []);
+        return await JouerAsync(connexion, migrations, journal, ct);
+    }
+
+    private static async Task<RapportMigrations> JouerAsync(string connexion, IReadOnlyList<Migration> migrations,
+                                                            Action<string>? journal, CancellationToken ct)
+    {
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync(ct);
 
