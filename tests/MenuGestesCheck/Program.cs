@@ -393,8 +393,8 @@ sansFiche = [.. sansFiche, "PROC_PARAPH", "PROC_DCOFFRE"];
 sansFiche = [.. sansFiche, "PROC_REGR", "PROC_BODCP", "PROC_TRCJNRET"];
 // De même le registre des procédures collectives et l'avis préalable (LISTEPC, BOAP, lot 39).
 sansFiche = [.. sansFiche, "PROC_LISTEPC", "PROC_BOAP"];
-// Et les échéances des procédures collectives (SURVPC, lot 32 du plan-30d57fd7).
-sansFiche = [.. sansFiche, "PROC_SURVPC"];
+// Et les échéances des procédures collectives, et la notification à un autre greffe (SURVPC, NOTIF, lot 32 du plan-30d57fd7).
+sansFiche = [.. sansFiche, "PROC_SURVPC", "PROC_NOTIF"];
 // Les envois au BODACC (lot 26 du plan-30d57fd7, 01/01/2027, Pont/EcransGeneres/EnvoisBodacc.cs) : BORENV, BORCOR, TRANSBOD et XXBORENV en un écran.
 sansFiche = [.. sansFiche, "PROC_BORENV"];
 // « Rôles et droits » (lot 26, Pont/EcransGeneres/ComptesEtRoles.cs) : Outils\Exe\Processus\PROC_ROLE de RIG v2, menu GESTROLE.

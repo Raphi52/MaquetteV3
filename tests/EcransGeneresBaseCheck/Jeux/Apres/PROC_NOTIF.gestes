@@ -1,0 +1,50 @@
+# Les refus, puis les gestes de « Notification à un autre greffe » (EcrivainNotificationManuelle ; données : Apres/PROC_NOTIF.sql). Ici, après les autres jeux : chaque notification écrit une facture.
+geste: Creer
+resultat: refuse
+erreur: Notification › Greffe à prévenir = « Greffe à prévenir » est obligatoire.
+erreur: Notification › Qualité de ce greffe = « Qualité de ce greffe » est obligatoire.
+erreur: Notification › Type de notification = « Type de notification » est obligatoire.
+erreur: Dossier RCS › Numéro de gestion = « Numéro de gestion » est obligatoire.
+---
+# La formalité qui ne se notifie pas (CAPI) ; un greffe inconnu. Jumeau accepté : le bloc suivant.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2020 B 97931
+valeur: Dossier RCS › Formalité à notifier = F99/979302
+valeur: Notification › Greffe à prévenir = Z999
+valeur: Notification › Qualité de ce greffe = SEC
+valeur: Notification › Type de notification = MM1
+resultat: refuse
+erreur: Notification › Greffe à prévenir = Le greffe « Z999 » n'existe pas.
+erreur: Dossier RCS › Formalité à notifier = Aucun évènement de la formalité F99/979302 ne se notifie à un autre greffe.
+---
+# Le transfert de siège annoncé au greffe d'un secondaire, sans échange par fichier : comme la demande 6698081 de RIG_DEV (MM1, SEC, TRS). L'évènement est proposé ; titre, émolument et débours ; trois éditions.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2020 B 97931
+valeur: Dossier RCS › Formalité à notifier = F99/979301
+valeur: Notification › Greffe à prévenir = N242
+valeur: Notification › Qualité de ce greffe = SEC
+valeur: Notification › Type de notification = MM1
+valeur: Facturation › Client à facturer = NOTIFCPT
+resultat: fait
+contient: NOTIFIEE ALPHA notifié au greffe de TC DE BANC SUD (Transfert de siège (personne morale), formalité F99/979301)
+contient: ce greffe n'échange pas par fichier, la lettre est à lui envoyer
+controle: SELECT CONCAT(d.Etat, '|', d.IdDossier, '|', d.IdAction, '|', d.NumeroIndicatif, '|', d.ModeArrivee, '|', CAST(d.EstFacturee AS int)) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'NOTIF') => V|9793001|9793001|2020B97931|PTT|1
+controle: SELECT CONCAT(n.TypeNotification, '|', n.CodeGreffe, '|', n.TypeDestinataire, '|', ISNULL(n.Etat, '-'), '|', n.Reglement, '|', n.DestinatairePaiement, '|', n.Mandataire, '|', n.CiviliteMandataire, '|', n.IdAction, '|', o.Evenement, '|', CONVERT(varchar(10), o.DateEffet, 120)) FROM edi.NotificationGreffe AS n JOIN edi.NotificationObjet AS o ON o.IdNotificationGreffe = n.Id WHERE n.IdDemande = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'NOTIF') => MM1|N242|SEC|-|ARegler|G|CONSEIL NOTIFICATION|PM|9793001|TRS|1998-12-20
+controle: SELECT STRING_AGG(CONCAT(a.CodeArticle, ' ', a.Quantite, ' ' + a.Commentaire), ' / ') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'NOTIF') => 26-NOTIFRCS 1 NOTIFIEE ALPHA / 26-47 1 / 26-49 1
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', i.INFDS_BLOC_ADRESSE), ' / ') WITHIN GROUP (ORDER BY l.LGEDT_ID_LGEDT) FROM jeu.LigneEditionV2 AS l JOIN jeu.InfoDestinataireV2 AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE l.LGEDT_ID_DMND = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'NOTIF') => FACT_3_IMP CONSEIL NOTIFICATION|5 R du Conseil|38100 GRENOBLE / KBISXML_1_PDF CONSEIL NOTIFICATION|5 R du Conseil|38100 GRENOBLE / ANOTIF_1_IMP Document interne|Ne pas imprimer|   | - |
+---
+# L'ancien siège, qui échange par fichier, réglé par le chèque du client : comme 6532205 (MTS, ASI, TSS), le débours seul ; la notification attend l'échange (2), rien ne part.
+geste: Creer
+valeur: Dossier RCS › Numéro de gestion = 2020B97931
+valeur: Dossier RCS › Formalité à notifier = F99/979301
+valeur: Notification › Greffe à prévenir = E243
+valeur: Notification › Qualité de ce greffe = ASI
+valeur: Notification › Type de notification = MTS
+valeur: Notification › Évènement annoncé = TSS
+valeur: Notification › Chèque du client à l'ordre du greffe prévenu = true
+valeur: Facturation › Client à facturer = NOTIFCPT
+resultat: fait
+contient: la notification attend l'échange entre greffes
+controle: SELECT CONCAT(d.Etat, '|', d.IdDossier, '|', d.IdAction, '|', d.NumeroIndicatif, '|', d.ModeArrivee, '|', CAST(d.EstFacturee AS int)) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'NOTIF') => V|9793001|9793001|2020B97931|PTT|1
+controle: SELECT CONCAT(n.TypeNotification, '|', n.CodeGreffe, '|', n.TypeDestinataire, '|', ISNULL(n.Etat, '-'), '|', n.Reglement, '|', n.DestinatairePaiement, '|', n.Mandataire, '|', n.CiviliteMandataire, '|', n.IdAction, '|', o.Evenement, '|', CONVERT(varchar(10), o.DateEffet, 120)) FROM edi.NotificationGreffe AS n JOIN edi.NotificationObjet AS o ON o.IdNotificationGreffe = n.Id WHERE n.IdDemande = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'NOTIF') => MTS|E243|ASI|2|AReglerEdi|M|CONSEIL NOTIFICATION|PM|9793001|TSS|1998-12-20
+controle: SELECT STRING_AGG(CONCAT(a.CodeArticle, ' ', a.Quantite, ' ' + a.Commentaire), ' / ') WITHIN GROUP (ORDER BY a.Id) FROM fac.LigneFacture AS a JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = a.NumeroDemande WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'NOTIF') => 26-NOTIFRCS 1 NOTIFIEE ALPHA / 26-49 1

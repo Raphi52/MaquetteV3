@@ -347,6 +347,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   // Suivis
   PROC_SDEMATJUD: 'journal',
   PROC_VNOTIF: 'echange',
+  PROC_NOTIF: 'megaphone',
   PROC_FNIG: 'interdit',
   PROC_RETOURLRAR: 'enveloppe-cochee',
   // Lot 8 du plan-78e3a1ea : saisir une lettre recommandee, le bordereau, les retours, les NPAI.

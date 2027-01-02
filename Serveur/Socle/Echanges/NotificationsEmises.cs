@@ -188,9 +188,9 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
 
     private static async Task<(int Demande, int? Dossier, bool Refusee)> DemandeAsync(SqlConnection greffe, int id, bool reponse, CancellationToken ct)
     {
-        // La demande de l'inscription (_GetDemandeFromNotif) ; celle que la notification recue a ouverte.
+        // La demande qui a fait la notification (la saisie à la main vise une formalité ancienne), à défaut la première de l'inscription (_GetDemandeFromNotif) ; celle que la notification recue a ouverte.
         await using var cmd = new SqlCommand(reponse ? "SELECT d.Id AS DMND_ID_DMND, d.IdDossier AS DMND_ID_DSRCS, RTRIM(d.Etat) FROM edi.NotificationRecue n JOIN rcs.DemandeLiee d ON d.Id = n.IdDemande WHERE n.Id = @id"
-            : "SELECT TOP (1) d.Id AS DMND_ID_DMND, d.IdDossier AS DMND_ID_DSRCS, RTRIM(d.Etat) FROM edi.NotificationGreffe n JOIN rcs.DemandeLiee d ON d.IdAction = n.IdAction WHERE n.Domaine = N'Rcs' AND n.Identifiant = @id ORDER BY d.NumeroDemande", greffe);
+            : "SELECT TOP (1) d.Id AS DMND_ID_DMND, d.IdDossier AS DMND_ID_DSRCS, RTRIM(d.Etat) FROM edi.NotificationGreffe n JOIN rcs.DemandeLiee d ON d.IdAction = n.IdAction WHERE n.Domaine = N'Rcs' AND n.Identifiant = @id ORDER BY CASE WHEN d.Id = n.IdDemande THEN 0 ELSE 1 END, d.NumeroDemande", greffe);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) throw new InvalidDataException("la demande correspondante est introuvable.");

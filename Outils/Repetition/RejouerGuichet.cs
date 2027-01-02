@@ -93,6 +93,7 @@ internal static partial class RejouerFormalite
     private static readonly Dictionary<string, (string[] Droits, Table[] Tables)> Guichets = new()
     {
         ["AVOIR"] = (["GCOM", "EXPAVOIR"], TablesAvoir), ["LRAR"] = (["LRAR"], TablesLettre), ["PARAPH"] = (["PARAPH"], TablesParaphe), ["DCOFFRE"] = (["DCOFFRE"], TablesCoffre),
+        ["NOTIF"] = (["NOTIF"], TablesNotification),
     };
 
     private static string Liens(string s) => $"d.DMND_ID_CTGR AS CATEGORIE, CASE WHEN d.DMND_ID_ARRV = o.DMND_ID_ARRV THEN 1 ELSE 0 END AS MEME_ARRIVEE FROM {(s == "v2" ? "{DEMANDE}" : s + ".DEMANDE")} AS d " +
@@ -152,6 +153,7 @@ internal static partial class RejouerFormalite
             {
                 "LRAR" => await JouerLettreAsync(v2, v3, http, J("greffe"), d, sortie),
                 "PARAPH" => await JouerParapheAsync(v2, v3, http, J("greffe"), d, sortie),
+                "NOTIF" => await JouerNotificationAsync(v2, v3, http, J("greffe"), d, sortie),
                 "DCOFFRE" => await JouerCoffreAsync(v2, v3, http, J("greffe"), d, sortie),
                 _ => await JouerAvoirAsync(v2, v3, http, J("greffe"), d, sortie),
             };
@@ -493,7 +495,7 @@ internal static partial class RejouerFormalite
             else if (table == "FACTURE")
             {
                 var ttc = tarif.Sum(x => x.Ttc);
-                // 20 % : le seul taux des articles d'un paraphe.
+                // 20 % : le seul taux des articles d'un paraphe, et d'une notification.
                 (l["FACTU_MONTANT_TTC"], l["FACTU_MONTANT_TVA"]) = (ttc, tarif.Sum(x => decimal.Round(x.Ttc - x.Ttc / 1.2m, 2, MidpointRounding.AwayFromZero)));
             }
     }
@@ -508,7 +510,7 @@ internal static partial class RejouerFormalite
         // Le jour du geste : celui de la demande, ou de sa validation quand elle attendait l'agent (un document recu).
         DateTime Jour(Dictionary<string, object?> x) => ((DateTime)(T(d, "DMND_CODE_PROSS") == "DCOFFRE" ? x["DMND_DATE_VALIDATION"] : x["DMND_DATE_CREATION"])!).Date;
         var (jourV2, jourV3) = (Jour(d), Jour(ecrite));
-        var tarif = T(d, "DMND_CODE_PROSS") == "PARAPH" ? await TarifDuJourAsync(v2, d, sortie) : [];
+        var tarif = T(d, "DMND_CODE_PROSS") is "PARAPH" or "NOTIF" ? await TarifDuJourAsync(v2, d, sortie) : [];
         foreach (var t in tables)
         {
             var (avant, apres) = (await LignesAsync(v2, t.V2, t.Ordre, d), await LignesAsync(v3, t.V3, t.Ordre, ecrite));

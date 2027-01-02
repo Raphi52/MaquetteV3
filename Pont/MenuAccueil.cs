@@ -80,7 +80,9 @@ public static class MenuAccueil
                 new("Immatriculation d'un commerçant", "un commerçant naît au registre", "PROC_IMMATPP"),
                 new("Commandes web",          "traiter les commandes reçues",       "PROC_COMMANDES_WEB"),
                 new("Ouvrir un dossier",     "une société arrive au registre",     "OUVERTURE_DOSSIER"),
-                new("Édition interne d'un Kbis", "extrait Kbis à usage interne",     "PROC_XEX")
+                new("Édition interne d'un Kbis", "extrait Kbis à usage interne",     "PROC_XEX"),
+                // NOTIF de RIG v2 (lot 32 du plan-30d57fd7) ; « Suivis », où se lisent les notifications, a ses huit écrans.
+                new("Notification à un autre greffe", "à la main : lettre, Kbis, facture", "PROC_NOTIF")
             ])
         ]),
         // MB1 (lot 32 du plan-0b5d53ce, 07/12/2026) : « Formalités » etait a huit ecrans, le maximum de MenuGestesCheck, et une operation n'a

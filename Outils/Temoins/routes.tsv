@@ -468,6 +468,7 @@ GET /ecrans-generes/{greffe}/PROC_MPC/lignes	couverte	11	11	11
 GET /ecrans-generes/{greffe}/PROC_MPCS/fiches/{id}	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_MPCS/lignes	couverte	7	7	3	
 GET /ecrans-generes/{greffe}/PROC_NONUTIL/lignes	couverte	8	8	2	
+GET /ecrans-generes/{greffe}/PROC_NOTIF/lignes	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_NPC/lignes	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_OPE/lignes	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_ORDOJC/lignes	couverte	6	6	4	
@@ -531,6 +532,7 @@ GET /ecrans-generes/{greffe}/PROC_STATS/lignes	couverte	6	6	3
 GET /ecrans-generes/{greffe}/PROC_SUIVIENCAISS/lignes	couverte	4	4	2	
 GET /ecrans-generes/{greffe}/PROC_SURV/lignes	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_SURVIP/lignes	couverte	1	1	1	
+GET /ecrans-generes/{greffe}/PROC_SURVPC/lignes	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_TRANSDOC/lignes	toujours vide	1	1	0	aucune donnée dans la base figée
 GET /ecrans-generes/{greffe}/PROC_TRA_INS/fiches/{id}	couverte	1	1	1	
 GET /ecrans-generes/{greffe}/PROC_TRA_INS/lignes	couverte	12	12	3	
