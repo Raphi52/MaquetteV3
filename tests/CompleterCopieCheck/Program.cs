@@ -1,4 +1,5 @@
 extern alias copie;
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using RecopieTransfertCheck;
 using RigV3.Base;
@@ -71,8 +72,15 @@ async Task<int> Cloner(string chaine, string table, string cle, int modele, int?
 // ====================================================================================================
 var regles = ReglesTransfert.Decouvrir().Regles;
 // Les listes de codes du modele neuf, en entier comme dans un vrai jeu : tronquees, une ligne qui porte un code absent serait un ecart de l'import (4 bis).
-var listes = ModeleNeuf.Tables.Where(t => t.EstListe || t.Schema == "ref").Select(t => t.V2).ToList();
+var listes = ModeleNeuf.Tables.Where(t => t.EstListe || t.Schema == "ref").Select(t => t.V2)
+    // fix-ok: cause mesuree le 02/01/2027 -- les types d'annonce sont des codes, mais deux tables de RIG v2 en font une (EstUneSource, ReglesAnnonces.cs) : hors des listes, TYPE_BODACC (173 codes)
+    // etait coupee a 100 et 111 annonces sur 352 rejetees. La vraie preparation la prend en entier (PreparationDonneesDev.TablesDesTarifs).
+    .Append("TYPE_BODACC").Append("TYPE_JAL").ToList();
 var entieres = regles.Where(r => r.Sorte == SorteRegle.Reprise).Select(r => r.Table).Append("CATEGORIE").Append("REGISTRE_AUTHENTIQUE").Concat(listes).ToList();   // le registre : une inscription le vise sans cle dans RIG v2, l'extrait et la copie reduite ne le suivent pas
+// Les tables que l'import lit sans les reprendre ligne a ligne, jointes a une autre : le transfert ne les nomme plus, l'extrait les oubliait (PARAM_EDITIONS, le nom du greffe sur ses documents,
+// joint a INFO_GREFFE : ReglesReferentiels.cs ; import interrompu, 02/01/2027).
+var deRigDev = (await Lignes(rigDev, "SELECT name FROM sys.tables WHERE schema_id = SCHEMA_ID('dbo')")).ToHashSet(StringComparer.OrdinalIgnoreCase);
+var luesParLImport = DomainesImport.Lire(DomainesImport.Decouvrir()).Regles.SelectMany(r => Regex.Matches(r.Table.Source, @"\bdbo\.\[?(\w+)").Select(m => m.Groups[1].Value)).Where(deRigDev.Contains);
 const string Dossiers = "SELECT TOP (60) ACTRC_ID_DSRCS FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IS NOT NULL AND ACTRC_ID_DPTRC IS NOT NULL GROUP BY ACTRC_ID_DSRCS " +
                         "HAVING COUNT(*) BETWEEN 12 AND 20 ORDER BY ACTRC_ID_DSRCS";
 var extraits = ExtraitRigDev.Completer(new Dictionary<string, string>
@@ -80,7 +88,9 @@ var extraits = ExtraitRigDev.Completer(new Dictionary<string, string>
     ["DOSSIER_RCS"] = $"SELECT * FROM dbo.DOSSIER_RCS WHERE DSSRC_ID_DSRCS IN ({Dossiers})",
     ["ACTION_RCS"] = $"SELECT * FROM dbo.ACTION_RCS WHERE ACTRC_ID_DSRCS IN ({Dossiers})",
     ["DEMANDE"] = "SELECT TOP (300) * FROM dbo.DEMANDE WHERE DMND_ID_AFFRE IS NOT NULL ORDER BY DMND_ID_DMND DESC",
-}, entieres, regles.Select(r => r.Table));
+    // Le depot qui porte chaque demande de renvoi (12 dans RIG_DEV) : la V3 n'en a pas sans depot, la vraie preparation le suit aussi (Elargissement.Enfants).
+    ["DEMAT_TRIBUNAL_DIGITAL_CREFO"] = "SELECT * FROM dbo.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ID_DTDREN IS NOT NULL",
+}, entieres, regles.Select(r => r.Table).Concat(luesParLImport));
 // Les liens que RIG v2 ne declare pas et que la V3 verifie (l'adresse d'un creancier, lot 28 du plan-ed72ac5b) : ceux de la vraie preparation. Sans eux, l'extrait
 // n'a pas l'adresse et l'import refuse le registre (18 creanciers du repertoire sur 20, 26/12/2026).
 var liensSansCle = PreparationDonneesDev.Elargissement.LiensNonDeclares;
@@ -130,7 +140,7 @@ try
     }
     var premierImport = await Importer();
     Exiger(premierImport is null, $"le jeu du banc est importe dans les tables neuves ({premierImport ?? suivi.LastOrDefault()})");
-    if (premierImport is not null) foreach (var l in suivi.Where(l => l.Contains("rejet : ")).Take(12).Concat(suivi.Where(l => l.Contains("ecart : ")).DistinctBy(l => l.Split(" — ")[0])).Concat(suivi.Where(l => l.Contains("pile")))) Info(l);   // les rejets d'abord : ils disent la cause des ecarts ; puis un ecart par table
+    if (premierImport is not null) foreach (var l in suivi.Where(l => l.Contains("rejet : ")).Concat(suivi.Where(l => l.Contains("ecart : ")).DistinctBy(l => l.Split(" — ")[0])).Concat(suivi.Where(l => l.Contains("pile")))) Info(l);   // les rejets d'abord : ils disent la cause des ecarts ; puis un ecart par table
 
     // ====================================================================================================
     // La vie apres la photo

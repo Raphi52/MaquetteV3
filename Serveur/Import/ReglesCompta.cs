@@ -18,10 +18,10 @@ public static class Comptabilite
         ("CCPTE_BLOC_NOTES", "BlocNotes"), ("CCPTE_SOLDE_EN_BANQUE", "SoldeEnBanque"), ("CCPTE_REPORT_AUTO", "EstReportAuto"), ("CCPTE_PRIVE", "EstPrive"),
     ])
     {
-        EstListe = true, Filtre = "f.EstActif = 1", Liens = ["IdTauxTva", "IdCompte"], Sommes = ["SoldeEnBanque"],
+        EstListe = true, Filtre = "f.EstActif = 1", Liens = ["IdTauxTva", "IdCompte"], Sommes = ["SoldeEnBanque"], Jointure = Clients.AgentConnu("CCPTE_ID_UTILISATEUR"),
         HorsListe = new([new("COMPTA_LIGNE_ECRITURE", "CLECR_NUMERO_COMPTE"), new("COMPTA_LIGNE_MODELE", "CLMOD_NUMERO_COMPTE"), new("COMPTA_FOURNISSEUR", "CFOUR_NUMERO_COMPTE_ASSOCIE", "CFOUR_NUMERO_COMPTE_ASSOCIE <> ''"),
             new("COMPTA_JOURNAL", "CJOUR_COMPTE_CONTREPARTIE", "CJOUR_COMPTE_CONTREPARTIE <> ''")]),
-        Conversions = new() { ["CCPTE_ID_TVA"] = ZeroEnNull, ["CCPTE_ID_UTILISATEUR"] = ZeroEnNull, ["CCPTE_REPORT_AUTO"] = Non, ["CCPTE_PRIVE"] = Non },
+        Conversions = new() { ["CCPTE_ID_TVA"] = ZeroEnNull, ["CCPTE_ID_UTILISATEUR"] = LAgent, ["CCPTE_REPORT_AUTO"] = Non, ["CCPTE_PRIVE"] = Non },
     };
 
     public static readonly Table Journal = new("COMPTA_JOURNAL", "JournalComptable", "CJOUR_CODE_JOURNAL",
@@ -31,9 +31,9 @@ public static class Comptabilite
         ("CJOUR_ID_UTILISATEUR", "IdCompte"),
     ])
     {
-        EstListe = true, Filtre = "f.EstActif = 1", Liens = ["NumeroCompteContrepartie", "IdCompte"],
+        EstListe = true, Filtre = "f.EstActif = 1", Liens = ["NumeroCompteContrepartie", "IdCompte"], Jointure = Clients.AgentConnu("CJOUR_ID_UTILISATEUR"),
         HorsListe = new([new("COMPTA_LIGNE_ECRITURE", "CLECR_CODE_JOURNAL"), new("COMPTA_LIGNE_MODELE", "CLMOD_CODE_JOURNAL")]),
-        Conversions = new() { ["CJOUR_COMPTE_CONTREPARTIE"] = SansBlanc, ["CJOUR_ID_UTILISATEUR"] = ZeroEnNull },
+        Conversions = new() { ["CJOUR_COMPTE_CONTREPARTIE"] = SansBlanc, ["CJOUR_ID_UTILISATEUR"] = LAgent },
     };
 
     /// <summary>RIG v2 range la cloture au soir (23:59:59) depuis 2024, a minuit avant : le dernier jour de l'exercice, compris, dans les deux cas.</summary>
@@ -68,12 +68,12 @@ public static class Comptabilite
         ("CLECR_ID_UTILISATEUR", "IdCompte"),
     ])
     {
-        Liens = ["CodeExercice", "CodeJournal", "NumeroCompte", "IdFournisseur", "IdCompte"], Sommes = ["Debit", "Credit"],
+        Liens = ["CodeExercice", "CodeJournal", "NumeroCompte", "IdFournisseur", "IdCompte"], Sommes = ["Debit", "Credit"], Jointure = Clients.AgentConnu("CLECR_ID_UTILISATEUR"),
         Ecartees = EcartsDeListe.Ecarter("CLECR_", ("texte d'une ancienne declaration de TVA, qu'aucun ecran ni etat de la V3 ne lit", "TEXTE_VALIDATION_TVA")),
         Conversions = new()
         {
             ["CLECR_DATE_COMPTABLE"] = Conversion.JourSeul, ["CLECR_DATE_ORIGINE"] = Conversion.JourSeul, ["CLECR_DEBIT"] = Zero, ["CLECR_CREDIT"] = Zero, ["CLECR_ID_CFOUR_LC"] = ZeroEnNull,
-            ["CLECR_ID_UTILISATEUR"] = ZeroEnNull,
+            ["CLECR_ID_UTILISATEUR"] = LAgent,
         },
     };
 
@@ -95,6 +95,9 @@ public static class Comptabilite
 
     // Proprietes, pas des champs : une carte se construit avant les champs declares sous elle.
     private static Conversion ZeroEnNull => new("0 veut dire aucun", "NULLIF({0}, 0)") { Vides = "{0} = 0" };
+    /// <summary>L'agent qui a touche la ligne, sans cle etrangere dans RIG v2 : 0, ou un agent retire depuis, ne designe personne. Mesure le 02/01/2027 : le compte 88000000 de RIG_DEV nomme
+    /// l'agent 2, disparu, et l'import entier etait refuse.</summary>
+    private static Conversion LAgent => Clients.SiConnu("agt", "l'agent, si RIG v2 l'a encore ; 0 veut dire aucun");
     private static Conversion SansBlanc => new("sans blanc autour ; vide : aucun", "NULLIF(LTRIM(RTRIM({0})), '')") { Vides = "LTRIM(RTRIM({0})) = ''" };
     private static Conversion Non => new("non quand RIG v2 ne le dit pas", "ISNULL({0}, 0)");
     private static Conversion Zero => new("0 quand RIG v2 ne le dit pas", "ISNULL({0}, 0)");
