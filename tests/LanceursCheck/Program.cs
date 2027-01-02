@@ -552,7 +552,7 @@ Exiger(partage.IndexOf("Remove-Item (Join-Path $reglages 'sql-allumee.txt')", St
 
 // Une fenetre SQL attend que le poste ait de quoi la porter ; seule, seul le disque compte, et moitie moins. Le 02/01/2027, le disque de Docker
 // est tombe a 0 trois fois, et avec lui tous les essais en cours (conv-3115). Le script entier est joue dans un dossier a lui avec un
-// faux docker (sur un disque de moins de 10 Go libres, il attend, et ce banc rougit) ; ses seuils le sont par la fonction seule.
+// faux docker et un faux wsl, reserve posee (sur un disque de moins de 5 Go libres, il attend, et ce banc rougit) ; ses seuils le sont par la fonction seule.
 var fenetre = Path.Combine(Path.GetTempPath(), "rigv3-banc-fenetre-" + Guid.NewGuid().ToString("N")[..8]);
 Directory.CreateDirectory(Path.Combine(fenetre, "RigV3", "sql-places"));
 try
@@ -562,6 +562,13 @@ try
         if "%1"=="info" echo 6
         if not "%1"=="inspect" exit /b 0
         echo %* | findstr Health >nul && echo healthy || echo true
+        """);
+    // Ce que la machine de Docker repond, tel que lu le 02/01/2027.
+    File.WriteAllText(Path.Combine(fenetre, "wsl.cmd"), """
+        @echo off
+        echo Filesystem           1024-blocks    Used Available Capacity Mounted on
+        echo /dev/sdd             1055762868 939306428 111196984  89%% /mnt/docker-desktop-disk
+        echo 782343072	/mnt/docker-desktop-disk/lest-disque-c
         """);
     Task<(int Code, string Sortie)> Fenetre() => LancerAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
         Path.Combine(racine, "fenetre-sql.ps1"), "Write-Host JOUE"], TimeSpan.FromSeconds(120),
@@ -588,11 +595,14 @@ try
         param([string]$Script, [string]$derniere)
         $arbre = [System.Management.Automation.Language.Parser]::ParseFile($Script, [ref]$null, [ref]$null)
         foreach ($f in $arbre.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) {
-            if ($f.Name -eq 'Lire-Manque') { . ([scriptblock]::Create($f.Extent.Text)) }
+            if ($f.Name -in 'Lire-Manque', 'Lire-DisqueDocker') { . ([scriptblock]::Create($f.Extent.Text)) }
         }
         function Get-CimInstance { param($Classe) [pscustomobject]@{ FreePhysicalMemory = $script:memoire * 1MB } }
         function Get-PSDrive { param($Nom) [pscustomobject]@{ Free = $script:disque * 1GB } }
-        function Lire($cas, $seule, $m, $d, $age) {
+        function wsl { $script:dedans }
+        function Lire($cas, $seule, $m, $d, $age, $docker) {
+            # Docker : rien s'il ne repond pas ; sans reserve, du ne trouve pas son dossier et n'ecrit rien.
+            $script:dedans = if ($docker) { "/dev/sdd 1055762868 939306428 $([long]($docker[0] * 1MB)) 89% /mnt/docker-desktop-disk"; if ($docker[1]) { "782343072`t/mnt/docker-desktop-disk/lest-disque-c" } }
             $script:memoire = $m; $script:disque = $d; (Get-Item $derniere).LastWriteTime = (Get-Date).AddSeconds(-$age)
             "$cas=$(Lire-Manque $seule)"
         }
@@ -602,12 +612,22 @@ try
         Lire 'recente' $false 8 50 20
         Lire 'seule' $true 1.9 10.5 20
         Lire 'seule, disque' $true 8 9.5 61
+        Lire 'sans reserve' $false 8 19.5 61 @(100, $false)
+        Lire 'reserve' $false 8 8.5 61 @(20.5, $true)
+        Lire 'reserve, docker' $false 8 50 61 @(19.5, $true)
+        Lire 'reserve, windows' $false 8 7.5 61 @(100, $true)
+        Lire 'reserve, seule' $true 1.9 5.5 20 @(10.5, $true)
+        Lire 'reserve, seule, docker' $true 8 50 61 @(9.5, $true)
+        Lire 'reserve, seule, windows' $true 8 4.5 61 @(100, $true)
         """);
     var (codeManque, luManque) = await LancerAsync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", harnaisFenetre,
         "-Script", Path.Combine(racine, "fenetre-sql.ps1"), "-derniere", derniere], TimeSpan.FromSeconds(60));
     var manques = luManque.Split('\n', StringSplitOptions.TrimEntries).Where(l => l.Contains('=')).Select(l => l.Split('=', 2)).ToLookup(x => x[0], x => x[1]);
     foreach (var (cas, attendu) in new[] { ("large", ""), ("memoire", "moins de 2 Go de memoire libre"), ("disque", "moins de 20 Go libres sur le disque de Docker"),
-                 ("recente", "une autre vient d'ouvrir"), ("seule", ""), ("seule, disque", "moins de 10 Go libres sur le disque de Docker") })
+                 ("recente", "une autre vient d'ouvrir"), ("seule", ""), ("seule, disque", "moins de 10 Go libres sur le disque de Docker"),
+                 ("sans reserve", "moins de 20 Go libres sur le disque de Docker"), ("reserve", ""), ("reserve, docker", "moins de 20 Go libres dans Docker"),
+                 ("reserve, windows", "moins de 8 Go libres pour Windows"), ("reserve, seule", ""), ("reserve, seule, docker", "moins de 10 Go libres dans Docker"),
+                 ("reserve, seule, windows", "moins de 5 Go libres pour Windows") })
         Exiger(manques[cas].FirstOrDefault() == attendu,
             $"fenetre-sql.ps1, ce qui manque au poste, cas « {cas} » : « {attendu} » (lu : « {manques[cas].FirstOrDefault() ?? $"rien, code {codeManque} : {Debut(luManque)}"} »)");
 }

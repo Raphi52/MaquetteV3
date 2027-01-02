@@ -12,10 +12,11 @@
 #     une bonne part de son temps hors du serveur (compilation, Word, calcul). Chaque
 #     banc a sa base jetable et verifier-copie.ps1 son port reserve : rien ne les oblige a s'attendre. Une seule place, jusqu'au
 #     30/12/2026 : cinq lots ont attendu plus de deux heures des essais de quatre minutes (conv-3309). La derniere fermee eteint.
-#   - Une fenetre attend aussi que le poste ait de quoi la porter : 20 Go libres sur le disque de Docker, 2 Go de memoire, une minute depuis la
-#     derniere ouverte (le temps que sa charge se voie) ; seule, 10 Go libres lui suffisent. Le fichier de Docker grossit d'une dizaine de Go par jeu
-#     de donnees et ne rend jamais rien a Windows, meme vide dedans ; la memoire d'echange de Windows vit sur le meme disque. Le 02/01/2027,
-#     il est tombe a 0 trois fois, Docker avec lui, et tous les essais en cours ont ete perdus, une fois avec 9 Go libres au depart (conv-3115).
+#   - Une fenetre attend aussi que le poste ait de quoi la porter : 2 Go de memoire, une minute depuis la derniere ouverte (le temps que sa charge se
+#     voie), et de la place pour un jeu de donnees d'une dizaine de Go. Outils\reserver-disque-docker.py --poser pose, cette place se compte DANS Docker
+#     (20 Go, 10 pour une fenetre seule) et C: ne garde que de quoi laisser grandir la memoire d'echange de Windows (8 Go, 5 seule). Sans cette
+#     reserve, le fichier de Docker grossit a chaque jeu : les 20 et 10 Go se comptent sur C:. Le 02/01/2027, C: est tombe a 0 trois fois, Docker
+#     avec lui, et tous les essais en cours ont ete perdus (conv-3115).
 #   - Chaque commande laisse sa duree dans sql-durees.jsonl, avec les places et le nombre de fenetres ouvertes a son depart et a sa
 #     fin (la plus grande) : de quoi comparer deux reglages.
 #   - Une fenetre qui attend tient un ticket dans sql-attente\ : Windows l'efface avec elle, un ticket que personne ne tient est
@@ -53,9 +54,21 @@ New-Item -ItemType Directory -Force $file, $places | Out-Null
 function Compter-Places { @(Get-ChildItem $places -File | Where-Object { $f = Ouvrir $_.FullName; if ($f) { $f.Dispose() }; -not $f }).Count }
 # Ce qui manque au poste pour ouvrir cette fenetre ; rien si tout y est.
 $derniere = Join-Path $dossier 'sql-derniere.txt'
+# Vu de dedans : les Go que la base peut ecrire, et si la reserve est posee ; rien si Docker ne repond pas.
+function Lire-DisqueDocker {
+    $lu = & wsl -d docker-desktop -e sh -c 'df -Pk /mnt/docker-desktop-disk; du -sk /mnt/docker-desktop-disk/lest-disque-c' 2>$null | Out-String
+    if ($lu -match '\s(\d+)\s+\d+%\s+/mnt/docker-desktop-disk\s') { [pscustomobject]@{ Libre = [long]$Matches[1] / 1MB; Reserve = $lu -match '(?m)^[1-9]\d+\s+/mnt/docker-desktop-disk/lest-disque-c' } }
+}
 function Lire-Manque([bool]$seule) {
     $plancher = if ($seule) { 10 } else { 20 }
-    if ((Get-PSDrive $env:LOCALAPPDATA.Substring(0, 1)).Free / 1GB -lt $plancher) { return "moins de $plancher Go libres sur le disque de Docker" }
+    $libre = (Get-PSDrive $env:LOCALAPPDATA.Substring(0, 1)).Free / 1GB
+    $docker = Lire-DisqueDocker
+    if (-not $docker.Reserve) { if ($libre -lt $plancher) { return "moins de $plancher Go libres sur le disque de Docker" } }
+    else {
+        if ($docker.Libre -lt $plancher) { return "moins de $plancher Go libres dans Docker" }
+        $windows = if ($seule) { 5 } else { 8 }
+        if ($libre -lt $windows) { return "moins de $windows Go libres pour Windows" }
+    }
     if ($seule) { return }
     if ((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB -lt 2) { return 'moins de 2 Go de memoire libre' }
     if ((Test-Path $derniere) -and ((Get-Date) - (Get-Item $derniere).LastWriteTime).TotalSeconds -lt 60) { return 'une autre vient d''ouvrir' }

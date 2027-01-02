@@ -49,15 +49,6 @@ internal static partial class BancDemat
 
         await ExtraireExperianAsync(source, v2, sourcesV2, greffe, graine, nombre);
         var rapport = await MoteurImport.ImporterAsync(new OptionsImport(v2, cn));
-        // D'autres colonnes de RIG_RECETTE sans règle d'import sortent selon le tirage : vidées, nommées, et l'import rejoué (lot 44, comme celles d'ExtraireExperianAsync).
-        for (var essai = 0; essai < 3 && source != RigDev && rapport.Etat != "Fini"; essai++)
-        {
-            var inconnues = rapport.Ecarts.Select(e => Regex.Match(e.Texte, @"(\w+)\.(\w+) porte \d+ valeur\(s\) et n'est ni reprise")).ToList();
-            if (inconnues.Count == 0 || inconnues.Any(m => !m.Success)) break;
-            foreach (var m in inconnues) await Jouer(v2, $"UPDATE dbo.[{m.Groups[1].Value}] SET [{m.Groups[2].Value}] = NULL");
-            Console.WriteLine($"  colonnes sans règle d'import, vidées : {string.Join(", ", inconnues.Select(m => m.Value.Split(' ')[0]).Distinct())}");
-            rapport = await MoteurImport.ImporterAsync(new OptionsImport(v2, cn) { Refaire = true });
-        }
         Exiger(rapport.Etat == "Fini", "la base V3 remplie par l'import" + (rapport.Etat == "Fini" ? $" ({rapport.Tables.Sum(t => t.Ecrites)} lignes)" : " : " + rapport.Motif?[..Math.Min(1500, rapport.Motif.Length)] + "\n" + string.Join("\n", rapport.Ecarts.Take(15).Select(e => "    " + e.Texte).Concat(rapport.Rejets.Take(15).Select(r => "    " + r)))));
         if (rapport.Etat != "Fini") return;
 
@@ -293,11 +284,6 @@ internal static partial class BancDemat
         foreach (var liste in DomainesImport.Decouvrir().SelectMany(d => d.Tables).Where(t => t.Cible.StartsWith("ref.", StringComparison.Ordinal) || t.Origine!.Colonnes.Any(c => c.V3 == "Code") && t.Liens.Count == 0).Select(t => t.Origine!.Table).Where(connues.Contains).Distinct(StringComparer.OrdinalIgnoreCase))
             await Copier(liste, "1 = 1");
 
-        // Pansement d'essai : 14 colonnes (et ENTRP_CODE_APE plus bas) remplies dans RIG_RECETTE seule, que Serpent ne lit pas et que l'import refuse faute de règle. Le lot 44 les reprend ou les écarte à l'import ; retirer alors ces lignes.
-        foreach (var (t, c) in new[] { ("CALENDRIER", "R_CALENDRIER_EXHAUSTIF_EDIT"), ("CIVILITE", "R_CIVILITE_VALEUR_NFEAI_RECEP"), ("CODE_SITUATION", "R_CODESITUAT_VALEUR_NFEAI_EMIS"), ("CODE_SITUATION", "R_CODESITUAT_VALEUR_NFEAI_RECEP"),
-            ("MONNAIE", "R_MONNAIE_ABREGE_FRANCAIS"), ("QUALIF_PROFESSION", "R_QUALIFPROF_EXHAUSTIF_EDIT"), ("SENS_DATE_ENTOURAGE", "R_SENSDATEEN_EXHAUSTIF_EDIT"),
-            ("CATEGORIE_DEPOT", "R_CATEGORIED_TEXTES_LEGAUX"), ("CODE_CABINET", "R_CODECABINE_EXHAUSTIF_EDIT"), ("SECTION", "R_SECTION_EXHAUSTIF_EDIT"), ("TYPE_AUD_CAB", "R_TYPEAUDCAB_EXHAUSTIF_EDIT"),
-            ("JOURNAL_ANNONCES", "R_JOURNALANN_AGORA"), ("JOURNAL_ANNONCES", "R_JOURNALANN_EXHAUSTIF_EDIT"), ("JOURNAL_ANNONCES", "R_JOURNALANN_GAGI") }) await Jouer(v2, $"ALTER TABLE dbo.{t} DROP COLUMN IF EXISTS {c}");
 
         async Task<string> Ids(string cx, string sql) => string.Join(",", (await Lignes(cx, sql)).Select(l => l.Values.First()).Where(v => v is not null).Append(0).Distinct());
         // Le tirage : surtout des débiteurs dont une inscription court encore, une part de tous, une part qui a des mentions en marge.
@@ -352,7 +338,6 @@ internal static partial class BancDemat
             UPDATE dbo.MENTION_MARGINALE SET MNMRG_TEXTE_MENTION = REPLICATE('MAINLEVEE PARTIELLE DES BIENS DE LA LISTE ', 110) WHERE MNMRG_ID_MNMRG IN (SELECT TOP (2) m.MNMRG_ID_MNMRG FROM dbo.MENTION_MARGINALE m JOIN dbo.INSCRIPTION i ON i.INEDT_ID_INSCR = m.MNMRG_ID_INSCR
                 WHERE i.INEDT_DATE_PEREMPTION > GETDATE() AND EXISTS (SELECT 1 FROM dbo.MENTION_MARGINALE a WHERE a.MNMRG_ID_INSCR = m.MNMRG_ID_INSCR AND a.MNMRG_ID_MNMRG <> m.MNMRG_ID_MNMRG) AND NOT EXISTS (SELECT 1 FROM dbo.RADIATION_TOTALE r WHERE r.RDTTL_ID_INSCR = i.INEDT_ID_INSCR) ORDER BY HASHBYTES('SHA1', CONCAT('{graine}l', m.MNMRG_ID_MNMRG)));
             UPDATE dbo.EDI_IS_LOT SET ISLOT_ETAT_TRAITEMENT = 'V', ISLOT_DATE_CLOTURE = NULL;
-            UPDATE dbo.ENTREPRISE SET ENTRP_CODE_APE = NULL;
             -- Écart voulu : l'import écrit un code comme sa liste (« Av » devient « AV », environ 160 adresses de RIG_DEV). La base témoin aussi.
             UPDATE a SET ADRBS_TYPE_VOIE = v.R_TYPEVOIE_VALEUR FROM dbo.ADRESSE_BASE a JOIN dbo.TYPE_VOIE v ON v.R_TYPEVOIE_VALEUR = a.ADRBS_TYPE_VOIE;
             UPDATE dbo.info_greffe SET code_greffe = '{greffe}';

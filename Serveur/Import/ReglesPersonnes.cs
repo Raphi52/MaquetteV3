@@ -158,6 +158,7 @@ public sealed class ReglesPersonnes : IReglesImport
                 [
                     new("ENTRP_ETAT_INFO", "etat de la saisie dans RIG v2, qu'aucun ecran de la V3 ne lit", ColonneEcartee.Toutes),
                     new("ENTRP_FICHE_SOMMAIRE", "fiche sommaire des reprises d'anciens logiciels, qu'aucun ecran de la V3 ne lit", ColonneEcartee.Toutes),
+                    new("ENTRP_CODE_APE", "code APE des reprises d'anciens logiciels : aucun ecran, etat ni envoi de RIG v2 2026.6.6 ne le lit, CodeNaf porte l'activite", ColonneEcartee.Toutes),
                     SousAdresse("ENTRP_ID_SSADR_X", "ENTRP_ID_ADRBS"),
                 ],
             };

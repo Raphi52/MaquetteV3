@@ -69,7 +69,7 @@ public static class Annonces
         JournalHabilite = new("JOURNAL_ANNONCES", "JournalAnnonces", "R_JOURNALANN_VALEUR", Sous("R_JOURNALANN_",
             [("VALEUR", "Code"), ("LIBELLE_ECRAN", "Libelle"), ("SIMPLIFIE_EDIT", "LibelleEdition"), ("DEVELOPPE_EDIT", "LibelleDeveloppe"), ("UTILISABLE_SAISIE", "EstActif")]))
         {
-            EstListe = true, Ecartees = DeListe("R_JOURNALANN_", "ISO SYNONYME AMITEL PARIS DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF ETAT"),
+            EstListe = true, Ecartees = DeListe("R_JOURNALANN_", "ISO SYNONYME AMITEL AGORA GAGI PARIS DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF ETAT", (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT")),
             HorsListe = new([new("INSCRIT_PM", "INSPM_JOURNAL_ANNONCES", "INSPM_JOURNAL_ANNONCES <> ''"), new("MUTATION_FONDS", "MTFND_JOURNAL_ANNONCES", "MTFND_JOURNAL_ANNONCES <> ''"),
                 new("LOI_1956", "LOI56_JOURNAL_ANNONCES", "LOI56_JOURNAL_ANNONCES <> ''"), new("ETABLISSEMENT", "ETBLS_JOURNAL_ANNONCES", "ETBLS_JOURNAL_ANNONCES <> ''")]),
         },

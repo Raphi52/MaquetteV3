@@ -70,6 +70,7 @@ public static class Referentiels
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS NIGD DEDAL"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNES ORIENTATION"),
+                ("code recu dans une liasse du CFE : seul l'outil qui tient les listes de RIG v2 le lit", "VALEUR_NFEAI_RECEP"),
                 (EcartsDeListe.FormeEdition, "TITRE_CIVILITE EXHAUSTIF_EDIT POLITESSE_EVOLUEE GENRE NOMBRE POLITESSE_DISTINGUEE")),
         },
         new("TYPE_GREFFE", "TypeGreffe", "R_TYPEGREFFE_VALEUR",
@@ -131,7 +132,7 @@ public static class Referentiels
             Ecartees = EcartsDeListe.Ecarter("R_MONNAIE_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS DEDAL"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP"),
-                ("subdivision de la monnaie (centimes), qu'aucun ecran ne lit", "SUBDIVISION_1 DIVISEUR_1")),
+                ("subdivision de la monnaie (centimes) : la demande au Tresor de RIG v2 ecrit « cts » pour l'euro, rien d'autre ne la lit", "SUBDIVISION_1 DIVISEUR_1 ABREGE_FRANCAIS")),
         },
         new("CODE_GREFFE", "Greffe", "R_CODEGREFFE_VALEUR",
         [
@@ -284,7 +285,7 @@ public static class Referentiels
                 (EcartsDeListe.Partenaire, "DATE_EXPERIAN TOP_EXPERIAN"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
-                (EcartsDeListe.FormeEdition, "GENRE NOMBRE"),
+                (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),
                 ("etapes du calendrier en listes separees par des points-virgules : la V3 lit LISTE_CODE_ETAPE_CALENDRIER, une ligne par etape", "CALENDRIER DELAI TYPE_AUD_CAB TYPE_CLASSEMENT CODE_EVE_PRO LIBELLE PAS_RECHERCHE")),
         },
         new("CODE_NAF", "CodeNaf", "R_CODENAF_VALEUR",
@@ -329,6 +330,7 @@ public static class Referentiels
             Ecartees = EcartsDeListe.Ecarter("R_CODESITUAT_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
                 (EcartsDeListe.Partenaire, "CODE_NFEAI CODE_INPI VALEUR_INPI"),
+                ("code de la situation dans une liasse du CFE, que la V3 n'envoie pas", "VALEUR_NFEAI_EMIS VALEUR_NFEAI_RECEP"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATIO ETAT"),
                 (EcartsDeListe.AideSaisie,
                     """
@@ -393,7 +395,7 @@ public static class Referentiels
                 (EcartsDeListe.AncienCode, "ISO SYNONYME SYNO_AMITEL SYNO_AGORA SYNO_GAGI SYNO_PARIS"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATIO ETAT"),
                 (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
-                (EcartsDeListe.FormeEdition, "GENRE NOMBRE")),
+                (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE")),
         },
         new("PIECE_IDENTITE", "PieceIdentite", "R_PIECEIDENT_VALEUR",
         [
@@ -421,7 +423,7 @@ public static class Referentiels
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "REC_FREQEXPERT REC_AUTH REC_STOP REC_NIV EMI_FREQEXPERT EMI_AUTH EMI_STOP AIDE_LIGNE CONSIGNE TEXTES_LEGAUX"),
-                (EcartsDeListe.FormeEdition, "GENRE NOMBRE")),
+                (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE")),
         },
         // Les motifs d'une reclamation ou d'un refus : le registre, les comptes, les actes, les suretes et le judiciaire s'en servent (RCS-016, lot 29).
         new("CODE_MOTIF", "Motif", "R_CODEMOTIF_VALEUR",
