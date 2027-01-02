@@ -60,6 +60,7 @@ using RigV3.Serveur.Socle.EcransGeneres;
 //      Une carte deja la, dont l'enveloppe qui la porte arrive ensuite (la mention et sa formalite) : une seule ligne, ce que l'agent y a ecrit reste, ce qui etait vide se remplit.
 //   U. Un import refuse apres des centaines de milliers de lignes : l'annulation depasse le delai de connexion, le rapport dit quand meme ses ecarts (lot 32). Un domaine
 //      qui vise une table nouvelle d'un domaine deja importe : refuse en nommant ce domaine, au lieu de rejeter chaque ligne ; ce domaine complete, tout entre.
+//   V. Un --refaire de 200 000 lignes tient sa table entiere, pas ses lignes une a une (VerrousRefaire.cs ; lot 44 du plan-30d57fd7).
 //   P. CONTRE-EPREUVE des textes longs : 5 000 caracteres coupes a 4 000, la largeur ou le controle cesse de borner les textes (ControleValeurs.Texte).
 // Il lui faut le SQL Server de developpement : docker compose up -d (racine du depot).
 // ============================================================
@@ -81,6 +82,14 @@ if (racine is null)
     return 1;
 }
 var migrations = Path.Combine(racine.FullName, "Base", "migrations");
+
+// « ImportCheck.exe --verrous » : la section V seule (VerrousRefaire.cs).
+if (args.Contains("--verrous"))
+{
+    await VerrousRefaire.JouerAsync(migrations, Exiger);
+    Console.WriteLine($"ImportCheck --verrous : {controles} controles, {echecs.Count} echec(s).");
+    return echecs.Count == 0 ? 0 : 1;
+}
 
 // --- La decouverte des domaines --------------------------------------------------------------------------------------------------------
 var trouves = DomainesImport.Decouvrir(typeof(DomaineEssai).Assembly);
@@ -1274,6 +1283,8 @@ Exiger(sansVisee.SequenceEqual(["gui"]) && neufVise.SequenceEqual(["gui", "neu"]
        $"U. un domaine jamais importe s'importe avec celui qui le vise, jamais sinon ({string.Join(",", sansVisee)} ; {string.Join(",", neufVise)} ; {string.Join(",", deProche)})");
 await Executer(v3.Connexion, "ALTER TABLE gui.LigneU DROP CONSTRAINT FK_LigneU_CaseU; ALTER TABLE gui.LigneU DROP COLUMN CodeCase; DROP TABLE neu.CaseU;");
 await Executer(v3.Connexion, "DROP SCHEMA neu;");
+
+await VerrousRefaire.JouerAsync(migrations, Exiger);
 
 Exiger(await Valeur(v2.Connexion, "SELECT COUNT(*) FROM sys.databases WHERE source_database_id = DB_ID();") is 0 && await Etat() == etatBon
        && (await Outil(Bases("--controle-seul"))).Code == 0,

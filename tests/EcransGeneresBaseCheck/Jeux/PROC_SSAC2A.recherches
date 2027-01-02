@@ -1,0 +1,20 @@
+# « Relances des sociétés sans activité » (LecteurRelancesSansActivite ; données : PROC_SSAC2A.sql).
+# Bloc 1 : les huit sociétés de 1988, trois à relancer. Ni GAMMA (une activité), ni DELTA (dissoute), ni EPSILON (en cessation), ni ZETA (une activité encore), ni ETA (établissement secondaire).
+critere: Numéros de gestion (du | au) = 1988B97941|1988B97948
+lignes:
+SOMMEIL ALPHA · 1988 B 97941 | immatriculée le 05/01/1988 · deux ans le 05/01/1990 | Jamais relancées | AFaire | []
+SOMMEIL BETA · 1988 B 97942 | immatriculée le 05/02/1988 · deux ans le 05/02/1990 | Jamais relancées | AFaire | []
+SOMMEIL THETA · 1988 B 97948 | immatriculée le 05/01/1988 · deux ans le 05/01/1990 | Jamais relancées | AFaire | []
+---
+# Bloc 2 : les deux ans atteints en février 1990 : BETA seule ; un mois de délai en plus (bloc 3), elle sort et ALPHA et THETA entrent.
+critere: Numéros de gestion (du | au) = 1988B97941|1988B97948
+critere: Deux ans atteints entre (jusqu'à aujourd'hui par défaut) = 1990-02-01|1990-02-28
+lignes:
+SOMMEIL BETA · 1988 B 97942 | immatriculée le 05/02/1988 · deux ans le 05/02/1990 | Jamais relancées | AFaire | []
+---
+critere: Numéros de gestion (du | au) = 1988B97941|1988B97948
+critere: Deux ans atteints entre (jusqu'à aujourd'hui par défaut) = 1990-02-01|1990-02-28
+critere: Délai supplémentaire (mois) = 1
+lignes:
+SOMMEIL ALPHA · 1988 B 97941 | immatriculée le 05/01/1988 · deux ans le 05/01/1990 | Jamais relancées | AFaire | []
+SOMMEIL THETA · 1988 B 97948 | immatriculée le 05/01/1988 · deux ans le 05/01/1990 | Jamais relancées | AFaire | []

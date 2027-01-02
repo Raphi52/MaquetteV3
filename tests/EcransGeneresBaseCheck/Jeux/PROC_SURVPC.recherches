@@ -1,0 +1,52 @@
+# Les trois listes de SURVPC (LecteurSurveillancePc ; données : PROC_SURVPC.sql).
+# Bloc 1 : les fins de période d'observation de mars 2090. ALPHA porte la plus grande de ses dates, et sa dernière instance au rôle « F » ; ni AILLEURS, ni DELTA (survenue), ni EPSILON (avril).
+critere: Évènement attendu = Fin de période d'observation
+critere: Période (trente jours par défaut) = 2090-03-01|2090-03-31
+lignes:
+ECHEANCE BETA | 2089RJ9202 · 1RJFINPO | Procédures collectives | AFaire | []
+ECHEANCE ALPHA | 2089RJ9201 · 1RJFINPO | Procédures collectives | AFaire | []
+---
+# Bloc 2 : un évènement, l'examen de la clôture : ZETA, même clôturée ; BETA a expiré.
+critere: Évènement attendu = Examen de la clôture
+critere: Période (trente jours par défaut) = 2090-03-01|2090-03-31
+lignes:
+ECHEANCE ZETA | 2089RJ9206 · 4CLO | Procédures collectives | AFaire | []
+---
+# Bloc 3 : tous les évènements, sans les procédures clôturées. ALPHA, AILLEURS, BETA et l'instance ; jumeau : le bloc suivant.
+critere: Évènement attendu = Tous les évènements
+critere: Période (trente jours par défaut) = 2090-03-01|2090-03-31
+lignes:
+ECHEANCE ALPHA | 2089RJ9201 · 1RJFINPO | Procédures collectives | AFaire | []
+ECHEANCE AILLEURS | 2089RJ9203 · 1RJFINPO | Procédures collectives | AFaire | []
+ECHEANCE BETA | 2089RJ9202 · 1RJFINPO | Procédures collectives | AFaire | []
+ECHEANCE INSTANCE | 1989I92013 · IPOPOS | Instances | AFaire | []
+---
+critere: Évènement attendu = Tous les évènements
+critere: Période (trente jours par défaut) = 2090-03-16|2090-03-31
+critere: Procédures clôturées aussi = Oui
+lignes:
+ECHEANCE ZETA | 2089RJ9206 · 4CLO | Procédures collectives | AFaire | []
+ECHEANCE INSTANCE | 1989I92013 · IPOPOS | Instances | AFaire | []
+---
+# Une date de fin avant le début : RIG v2 refuse, rien.
+critere: Période (trente jours par défaut) = 2090-03-31|2090-03-01
+lignes:
+---
+# Un seul jour : le début sans fin.
+critere: Autre évènement (code ou libellé) = 1RJFINPO
+critere: Période (trente jours par défaut) = 2090-04-10|
+lignes:
+ECHEANCE EPSILON | 2089RJ9205 · 1RJFINPO | Procédures collectives | AFaire | []
+---
+# Le mandataire, en mission seulement : ALPHA, pas BETA, dont il n'a plus la charge. Le bloc 1, sans mandataire, rend les deux.
+critere: Période (trente jours par défaut) = 2090-03-01|2090-03-31
+critere: Mandataire désigné comme = Représentant, mandataire ou liquidateur
+critere: Mandataire (abrégé ou nom) = BANCECH
+lignes:
+ECHEANCE ALPHA | 2089RJ9201 · 1RJFINPO | Procédures collectives | AFaire | []
+---
+# Une autre fonction : aucune.
+critere: Période (trente jours par défaut) = 2090-03-01|2090-03-31
+critere: Mandataire désigné comme = Administrateur judiciaire
+critere: Mandataire (abrégé ou nom) = BANCECH
+lignes:

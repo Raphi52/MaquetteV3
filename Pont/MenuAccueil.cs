@@ -80,7 +80,9 @@ public static class MenuAccueil
                 new("Immatriculation d'un commerçant", "un commerçant naît au registre", "PROC_IMMATPP"),
                 new("Commandes web",          "traiter les commandes reçues",       "PROC_COMMANDES_WEB"),
                 new("Ouvrir un dossier",     "une société arrive au registre",     "OUVERTURE_DOSSIER"),
-                new("Édition interne d'un Kbis", "extrait Kbis à usage interne",     "PROC_XEX")
+                new("Édition interne d'un Kbis", "extrait Kbis à usage interne",     "PROC_XEX"),
+                // NOTIF de RIG v2 (lot 32 du plan-30d57fd7) ; « Suivis », où se lisent les notifications, a ses huit écrans.
+                new("Notification à un autre greffe", "à la main : lettre, Kbis, facture", "PROC_NOTIF")
             ])
         ]),
         // MB1 (lot 32 du plan-0b5d53ce, 07/12/2026) : « Formalités » etait a huit ecrans, le maximum de MenuGestesCheck, et une operation n'a
@@ -185,12 +187,15 @@ public static class MenuAccueil
                 new("Registres du RCS",       "chronologique, dépôts, certifié",    "PROC_REGR"),
                 // LISTEPC, lot 39 : « Procédures collectives » a déjà ses huit écrans, le maximum.
                 new("Registre des procédures collectives", "ouvertes, jugées ou closes entre deux dates", "PROC_LISTEPC"),
+                // Lot 32 du plan-30d57fd7 : SURVPC de RIG v2 ; « Procédures collectives » et « Surveillances » ont leurs huit écrans.
+                new("Échéances des procédures collectives", "fins de période d'observation, évènements attendus", "PROC_SURVPC"),
                 new("Retours du casier judiciaire", "les listes des bulletins revenus", "PROC_TRCJNRET"),
                 // Lot 4 du plan-30d57fd7 : XDCA de RIG v2 ; « DCA » a déjà ses huit écrans, le maximum.
                 new("Correction d'un dépôt de comptes", "exercice, chiffres, confidentialité", "PROC_XDCA"),
                 // TRA-014 (lot 37 du plan-78e3a1ea, Pont/EcranEtiquettes.cs) : RETIQ1 de RIG v2, menu RCS. Une édition sans dossier ouvert, donc ici depuis que « Dossiers RCS » a ses huit écrans avec MA1.
                 new("Étiquettes des déclarations", "une étiquette par inscription du jour", "PROC_RETIQ1"),
                 // Lot 23 du plan-30d57fd7 : SURV_PARAM de RIG v2 ; « Surveillances » a déjà ses huit écrans, le maximum.
+                new("Relances des sociétés sans activité", "sans activité depuis deux ans", "PROC_SSAC2A"),
                 new("Réglages des surveillances", "console, relances, radiations d'office", "PROC_SURV_PARAM")
             ])
         ]),

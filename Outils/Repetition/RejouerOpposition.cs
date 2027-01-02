@@ -98,6 +98,14 @@ internal static partial class RejouerFormalite
         {
             Saisir("Facturation", "Client à facturer", await ClientDuJeuAsync(v3, facture["FACTU_ID_CLIEN"], sortie));
         }
+        await AvantOppositionAsync(v2, v3, d, ip, sortie);
+        // Le titre a 0 % : l'agent a ouvert le tableau de facturation, qui relit les articles (ArticlesDataGridView.cs:513-517) -- ses articles sont alors saisis, tels qu'il les a laisses.
+        var articles = await LireAsync(v2, "SELECT * FROM dbo.ARTICLE_UTILISE WHERE ARTUT_NUM_DEMANDE = @n ORDER BY ARTUT_ID_ARTUT", ("@n", d["DMND_NUM_DEMANDE"]));
+        if (facture is not null && articles.Any(a => a["ARTUT_ID_TITRE_LIE"] is null or 0 && a["ARTUT_PRIX_UHT"] is null or 0m && a["ARTUT_TAUX_TVA"] is null or 0m or 0f or 0d))
+        {
+            Saisir("Facturation", "Articles", await ArticlesASaisirAsync(v3, articles, sortie));
+            sortie.WriteLine("  saisi : les articles du tableau de facturation, que l'agent avait ouvert (titre a 0 %)");
+        }
         var borne = (await LireAsync(v3, "SELECT ISNULL(MAX(DMND_ID_DMND), 0) AS d FROM {DEMANDE}")).Single()["d"];
 
         using var http = new HttpClient { BaseAddress = new Uri(adresse), Timeout = TimeSpan.FromMinutes(5) };
@@ -111,7 +119,8 @@ internal static partial class RejouerFormalite
         if (neuves.FirstOrDefault(n => T(n, "DMND_CODE_PROSS") == "OIPE") is not { } neuve) { sortie.WriteLine($"  OIPE {idDemande} : aucune opposition enrolee par la V3"); return 1; }
 
         using var excuses = await ExcuserAffaireAsync(v2, v3, d, jour, Convert.ToInt32(j["j"], CultureInfo.InvariantCulture));
-        var ecarts = await ComparerTablesAsync(v2, v3, d, neuve, TablesOpposition, jour, sortie);
+        await ExcuserAuFondAsync(d, Convert.ToInt32(j["j"], CultureInfo.InvariantCulture));
+        var ecarts = await ComparerTablesAsync(v2, v3, d, neuve, await TablesDuJourAsync(v2, d, Convert.ToInt32(j["j"], CultureInfo.InvariantCulture), jour, sortie), jour, sortie);
         // L'appel vise la meme audience ; l'instance est jointe a la meme injonction ; les evenements de l'enrolement (ceux du jour) ont les memes codes.
         var nee = (await LireAsync(v3, "SELECT i.Id AS j, i.IdInstancePrincipale AS ip, a.IdAudience AS n FROM pcol.Instance AS i LEFT JOIN pcol.AppelAffaire AS a ON a.IdInstance = i.Id AND a.NumeroOrdre = 1 WHERE i.IdAffaire = @a", ("@a", neuve["DMND_ID_AFFRE"]))).Single();
         void Meme2(string quoi, object? p, object? q) { if (T(new() { ["x"] = p }, "x") != T(new() { ["x"] = q }, "x")) { ecarts++; sortie.WriteLine($"  ECART {quoi} : V2 « {p} », V3 « {q} »"); } }
