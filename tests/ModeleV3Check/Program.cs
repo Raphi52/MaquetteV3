@@ -626,6 +626,7 @@ static class Refonte
         ("edi.TarifDepot", "les montants annoncés avec un dépôt : pièce comptable gardée, aucun écran ne les montre", "Id IdDepotDemat Nomenclature Rubrique MontantHt MontantTva MontantTtc"),
         ("edi.PieceDepot", "le nom du déposant tel que reçu avec la pièce : aucun écran ne le montre", "NomDeposant"),
         ("edi.StructureAvocat", "le cabinet de chaque avocat selon le CNB : aucun écran ne le lit, gardé comme l'annuaire reçu", "Id NumeroCnbf NumeroCnbfStructure Siren IdDepotDemat"),
+        ("edi.TypeDepotMandataire", "lue et tenue par la fenêtre des références (ReferencesCommunes, TenueReferences), qui compose le nom de la table", "EstActif"),
         ("edi.TypePieceDepot", "réglage du type de pièce de RIG v2, repris pour l'écran de paramétrage : aucun calcul n'en dépend", "EstVisualisable TypeAcis LibelleInfogreffe"),
     ];
 

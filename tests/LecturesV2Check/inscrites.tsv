@@ -1,7 +1,4 @@
 Fichier	Table	Nombre	Commit	Note
-Serveur/Socle/Arrivees/PlisArrivee.cs	DEMAT_DAS	1	2c9928e2	
-Serveur/Socle/Arrivees/PlisArrivee.cs	DEMAT_LIASSE_CFE	1	2c9928e2	
-Contrats/Socle/EnvoiDocuments.cs	DEMANDE_EDITION_EMAIL	1	97ef877f	
 Serveur/Socle/Arrivees/RegistreArrivees.cs	GED_RIG	1	2c9928e2	
 Serveur/Socle/Arrivees/RegistreArrivees.cs	MAQUETTE	1	2c9928e2	
 Serveur/Socle/Chronologique/RegistreChronologique.cs	GED_RIG	1	c6eb09d9	
@@ -10,12 +7,6 @@ Serveur/Socle/Comptes/PostesAgents.cs	SCANNER	1	0188c0fe
 Serveur/Socle/Comptes/ScannersGreffe.cs	SCANNER	1	0188c0fe	
 Serveur/Socle/Courriers/CourriersDuDossier.cs	GED_RIG	1	a89bb706	
 Serveur/Socle/Courriers/CourriersDuDossier.cs	MAQUETTE	1	a89bb706	
-Serveur/Socle/Demandes/LectureDemande.cs	DEMAT_CFEC_AJMJ	1	cfbaa5d3	
-Serveur/Socle/Demandes/LectureDemande.cs	DEMAT_DAS	1	cfbaa5d3	
-Serveur/Socle/Demandes/LectureDemande.cs	DEMAT_DCA	1	cfbaa5d3	
-Serveur/Socle/Demandes/LectureDemande.cs	DEMAT_LIASSE_CFE	1	cfbaa5d3	
-Serveur/Socle/Demandes/LectureDemande.cs	DEMAT_TRIBUNAL_DIGITAL_CREFO	1	cfbaa5d3	
-Serveur/Socle/Courriers/CourriersDuDossier.cs	PARAMETRE_EDITION	1	a89bb706	
 Serveur/Socle/Echanges/InterJuridictionsExtractions.cs	OODRIVE_DOCUMENT_SIGNE	1	lot 18	plan-30d57fd7, lot 18 : interconnexion des juridictions
 Serveur/Socle/EcransGeneres/PiecesNumerisees.cs	GED_RIG	1	d00eac77	
 Serveur/Socle/EcransMain/LectureDossierJudiciaire.cs	GED_RIG	1	conv-3072	courriers et éditions d’une affaire ou d’une procédure collective dans son « Historique des pièces »
@@ -33,16 +24,6 @@ Serveur/Socle/Editions/ProductionV3.cs	GED_RIG	1	58059fb3
 Serveur/Socle/Editions/Suivi/GestesDocumentsProduits.cs	GED_RIG	1	d6989d61	
 Serveur/Socle/Editions/Suivi/LectureDocumentsProduits.cs	GED_RIG	1	d6989d61	
 Serveur/Socle/EnvoiDocuments/EnvoiDesDocuments.cs	GED_RIG	1	97ef877f	
-Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_CFEC_AJMJ	1	e67579a7	
-Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_CFEC_AJMJ_VIDIGED	1	e67579a7	
-Serveur/Socle/EnvoiDocuments/FileCourriels.cs	DEMANDE_EDITION	1	97ef877f	
-Serveur/Socle/EnvoiDocuments/FileCourriels.cs	DEMANDE_EDITION_EMAIL	1	97ef877f	
-Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EDITION	1	e67579a7	
-Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EDITION_EMAIL	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
-Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EDITION_EMAIL_HISTO	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
-Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EDITION_HISTO	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
-Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EDITION_SUPPRIMEE	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
-Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMANDE_EMAIL	1	e67579a7	
 Serveur/Socle/Exploitation/PurgeDemandes.cs	DEMAT_CFEC_DMNED	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	DOCUMENT_DOSSIER	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
 Serveur/Socle/Exploitation/PurgeDemandes.cs	ELEMENT_FUSION	1	e67579a7	lot 41 (plan-78e3a1ea) : lecture dynamique ecrite en clair, commit de la lecture d'origine
@@ -66,49 +47,15 @@ Serveur/Socle/Impression/FilesDifferees.cs	IMPRIMANTE_EDITION	1	3fb8b385
 Serveur/Socle/Impression/ImprimeurGroupes.cs	GED_RIG	1	3fb8b385	
 Serveur/Socle/Impression/ImprimeurGroupes.cs	IMPRIMANTE_EDITION	1	3fb8b385	
 Serveur/Socle/Impression/RetenuesPaperCut.cs	IMPRIMANTE_EDITION	1	3fb8b385	
-Serveur/Socle/References/CatalogueReferences.cs	DEMAT_CFEC_AJMJ_TYPE_DEPOT	1	ffdb7776	lot 40 (plan-78e3a1ea) : table sans table neuve, lue jusque-la par v2.{table}
 Serveur/Socle/Reglages/DescriptionGreffe.cs	PARAM_EDITIONS	1	24255910	
 Serveur/Socle/Reglages/DescriptionGreffe.cs	WEB_PARAMETRAGE	1	24255910	
-Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DEMAT_TRIBUNAL_DIGITAL_CREFO	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
 Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs	PSEUDO_VARIABLE	1	plan-9ec7f16d lot 1	
-Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMAT_LIASSE_CFE	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
-Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMAT_DAS	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
-Serveur/Socle/Demandes/CorrectionDemandeV2.cs	DEMAT_DCA	1	plan-9ec7f16d lot 4	correction d'une demande et modification d'une société civile
 Serveur/Socle/Editions/FluxInscriptions.cs	MAQUETTE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
 Serveur/Socle/Editions/FluxInscriptions.cs	PARAM_EDITIONS	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxReclamations.cs	DEMAT_DCA	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
-Serveur/Socle/EcransGeneres/EcrivainRetourAudience.Suites.cs	DEMAT_RPJC_REN	1	f1c0fc91	
-Serveur/Socle/EcransGeneres/EcrivainRetourAudience.Suites.cs	DEMAT_RPJC_REN_HISTO	1	f1c0fc91	
-Serveur/Socle/Recommandes/BordereauxRecommandes.cs	DEMANDE_EDITION	1	f1f92e18	
-Serveur/Socle/Recommandes/CourriersRevenus.cs	DEMANDE_EDITION	1	f1f92e18	
-Serveur/Socle/Recommandes/LettresRecommandees.cs	DEMANDE_EDITION	1	f1f92e18	
-Serveur/Socle/Reglages/DescriptionGreffe.cs	PARAM_EDITIONS	1	24255910	
-Serveur/Socle/Reglages/DescriptionGreffe.cs	WEB_PARAMETRAGE	1	24255910	
-Serveur/Socle/EcransGeneres/EcrivainOrdonnancePresident.cs	DEMANDE_EDITION	1	5c403ebc	plan-9ec7f16d, lot 2 : ordonnance présidentielle, résultat d’audience
-Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs	INFO_DESTINATAIRE	1	plan-9ec7f16d lot 1	
-Serveur/Socle/EcransMain/EcritureDocumentsRequi.cs	PSEUDO_VARIABLE	1	plan-9ec7f16d lot 1	
-Serveur/Socle/Editions/EtatsCommande.cs	DEMANDE_EDITION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.cs	DEMANDE_EDITION	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.cs	MAQUETTE	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxInscriptions.cs	PARAM_EDITIONS	1	c87420cf	plan-9ec7f16d, lot 5 : inscriptions et endettement
-Serveur/Socle/Editions/FluxReclamations.cs	INFO_DESTINATAIRE	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
-Serveur/Socle/Editions/ModelesLotUn.cs	(dynamique)	2	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
-Serveur/Socle/Editions/ModelesLotUn.cs	DEMANDE_EDITION	1	81db3314	plan-9ec7f16d, lot 6 : réclamations, retours et bordereau d'inscription
-Serveur/Socle/Echanges/InfogreffeCommandes.cs	DEMANDE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
-Serveur/Socle/Echanges/InfogreffeCommandes.cs	INFO_DESTINATAIRE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
-Serveur/Socle/Echanges/InfogreffeCommandes.cs	LIGNE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
-Serveur/Socle/Echanges/InfogreffePlis.cs	INFO_DESTINATAIRE	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
-Serveur/Socle/Echanges/InfogreffePlis.cs	LIGNE_EDITION	1	3fcc96ec	plan-9ec7f16d, lot 20 : commandes d'Infogreffe
-Serveur/Socle/EcransGeneres/EcrivainRetourAudience.cs	DEMANDE_EDITION	1	cfc70ba1	
-Serveur/Socle/EcransGeneres/EditionsLegalesV2.cs	DEMANDE_EDITION	1	f1c0fc91	
 Serveur/Socle/EcransGeneres/EditionsLegalesV2.cs	DOCUMENT_DOSSIER	1	f1c0fc91	
 Serveur/Socle/EcransMain/PiecesRequi.cs	CODE_DOCUMENT	1	2383d6a9	
 Serveur/Socle/EcransGeneres/EcrivainCorrectionFormalite.cs	(dynamique)	1	plan-30d57fd7 lot 2	une valeur saisie se cherche dans la liste de codes de son champ
 Serveur/Socle/Demandes/CorrectionDemandeV2.cs	SYNONYME_AVISIR	1	plan-30d57fd7 lot 2	évènement attendu et liasse d'une demande, correction d'une formalité
-Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	DEMAT_CFEC_AJMJ	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
-Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	DEMAT_CFEC_AJMJ_TYPE_DEPOT	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
-Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	DEMAT_CFEC_AJMJ_VIDIGED	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
-Serveur/Socle/EcransGeneres/AvoirV2.cs	LIGNE_EDITION	1	plan-9ec7f16d lot 7	l’avoir reprend l’en-tête, le client et l’édition de sa facture
 Serveur/Socle/EcransGeneres/EcrivainDepotsCoffre.cs	VIDIGED_PARAMETRAGE	1	plan-9ec7f16d lot 7	les dépôts reçus au coffre-fort
 Serveur/Socle/EcransGeneres/EcrivainParaphes.cs	LISTE_PARAPHES	1	plan-9ec7f16d lot 7	le paraphe des livres
 Serveur/Socle/EcransGeneres/EcrivainParaphes.cs	PARAPHE	1	plan-9ec7f16d lot 7	le paraphe des livres
@@ -128,110 +75,33 @@ Serveur/Socle/Echanges/InfogreffeTransmissions.cs	OODRIVE_DOCUMENT_SIGNE	1	plan-
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	VIDIGED_DJ	1	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	VIDIGED_INDEX	4	plan-9ec7f16d lot 16	
 Serveur/Socle/Echanges/InfogreffeTransmissions.cs	VIDIGED_PARAMETRAGE	3	plan-9ec7f16d lot 16	
-Serveur/Socle/Echanges/TribunalDigital.cs	DEMAT_TRIBUNAL_DIGITAL_CREFO	8	plan-9ec7f16d lot 17	
-Serveur/Socle/Echanges/InterditsDeGerer.cs	LIGNE_EDITION	1	plan-9ec7f16d lot 17	
 Serveur/Socle/Echanges/TribunalDigital.cs	GED_RIG	1	plan-9ec7f16d lot 17	
 Serveur/Socle/Editions/FluxEtapesExpertise.cs	VIDIGED_PARAMETRAGE	1	plan-9ec7f16d lot 13	
 Serveur/Socle/Editions/ActeNumerise.cs	GED_RIG	1	plan-9ec7f16d lot 12	
 Serveur/Socle/Editions/DocumentsRequisition.cs	PSEUDO_VARIABLE	2	plan-9ec7f16d lot 12	
-Serveur/Socle/Echanges/DematActes.cs	DEMAT_DAS	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/DematActes.cs	DEMAT_MAJFO	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/DematActes.cs	TYPE_PJ_CREFO	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/DematComptesAnnuels.cs	DEMAT_MAJFO_DCA	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/DematMandataires.cs	DEMAT_CFEC_AJMJ	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/InpiReponses.cs	CODE_MODELE_DOC	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/InpiReponses.cs	DEMAT_DAS	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/InpiReponses.cs	DEMAT_DCA	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/InpiReponses.cs	DEMAT_LIASSE_CFE	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/InpiReponses.cs	DEMAT_MAJFO	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/InpiReponses.cs	DEMAT_MAJFO_DCA	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/NotificationsEmises.cs	DEMAT_NOTIF	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/NotificationsGreffes.cs	DEMAT_NOTIF	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/NotificationsGreffes.cs	DEMAT_NOTIF_FICHIERS	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/NotificationsReponses.cs	DEMAT_NOTIF_CT	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/NotificationsReponses.cs	DEMAT_NOTIF_CT_FICHIERS	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/NotificationsReponses.cs	DEMAT_NOTIF_FICHIERS	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Editions/ListeCreancesContestees.cs	DEMANDE_EDITION	2	plan-9ec7f16d lot 12	
-Serveur/Socle/Editions/ListeCreancesContestees.cs	PARAMETRE_EDITION	1	plan-9ec7f16d lot 12	
-Serveur/Socle/Editions/ListeDepotsPc.cs	DEMANDE_EDITION	1	plan-9ec7f16d lot 12	
-Serveur/Socle/Echanges/InpiReponses.cs	CODE_MODELE_DOC	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/InpiReponses.cs	DEMANDE_EDITION	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/NotificationsEmises.cs	DEMANDE_EDITION	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/NotificationsReponses.cs	GED_RIG	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/NotificationsReponses.cs	VIDIGED_INDEX	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/Echanges/InfogreffeRetours.cs	DEMAT_GEIDE_DDE_EDITION	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
 Serveur/Socle/Echanges/InfogreffeRetours.cs	VIDIGED_INDEX	1	plan-9ec7f16d lot 26	les Kbis et les non-inscrits envoyés à Infogreffe
-Serveur/Socle/EcransMain/FichesJuge.cs	DEMAT_CFEC_AJMJ_VIDIGED	1	8247b9dd	lot 25 (plan-9ec7f16d)
-Serveur/Socle/EcransGeneres/TamponCopieConforme.cs	DEMANDE_EDITION	1	d8b361ae	lot 25 (plan-9ec7f16d)
-Serveur/Socle/Editions/LettreEnvoiReda.cs	DEMANDE_EDITION	1	18c16842	lot 25 (plan-9ec7f16d)
 Serveur/Socle/EcransMain/FichesJuge.cs	DOCUMENT_DOSSIER	1	8247b9dd	lot 25 (plan-9ec7f16d)
 Serveur/Socle/Editions/LettreEnvoiReda.cs	PARAM_EDITIONS	1	18c16842	lot 25 (plan-9ec7f16d)
 Serveur/Socle/EcransGeneres/EtatsEndettementLiberes.cs	PSEUDO_VARIABLE	1	6bf28d3a	lot 25 (plan-9ec7f16d)
 Serveur/Socle/EcransMain/FichesJuge.cs	VIDIGED_INDEX	1	8247b9dd	lot 25 (plan-9ec7f16d)
 Serveur/Socle/EcransGeneres/TamponCopieConforme.cs	VIDIGED_PARAMETRAGE	1	d8b361ae	lot 25 (plan-9ec7f16d)
 Serveur/Socle/EcransGeneres/TamponCopieConforme.cs	VIDIGED_PARAMETRAGE_COPIE_CONFORME	1	d8b361ae	lot 25 (plan-9ec7f16d)
-Serveur/Socle/Echanges/LiassesRegent.cs	DEMAT_LIASSE_CFE	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/DivergencesPortail.cs	DIVERGENCE_DEMAT	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/DivergencesBeneficiaires.cs	DIVERGENCE_DEMAT	1	lot 15 du plan-9ec7f16d	
 Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	PARAM_EDITIONS	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMAT_DCA	1	74c17712	plan-9ec7f16d lot 35
 Serveur/Socle/EcransMain/EcritureFactures.cs	GED_RIG	1	2f502cce	plan-9ec7f16d lot 35
-Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	DEMAT_NOTIF	1	lot 31	plan-9ec7f16d lot 31
-Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMAT_CREFO_PJ	1	lot 31	plan-9ec7f16d lot 31
-Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMAT_LIASSE_CFE	1	lot 31	plan-9ec7f16d lot 31
-Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMAT_MAJFO	1	lot 31	plan-9ec7f16d lot 31
-Serveur/Socle/Echanges/DemandesControlePieces.cs	DEMAT_PJ_CONTROLE	1	lot 31	plan-9ec7f16d lot 31
-Serveur/Socle/Echanges/CoffreMandataires.cs	DEMAT_CFEC_AJMJ	1	lot 31	plan-9ec7f16d lot 31
-Serveur/Socle/Echanges/DivergencesPortail.cs	DEMANDE_EDITION	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Echanges/DivergencesPortail.cs	PARAMETRE_EDITION	1	lot 15 du plan-9ec7f16d	
-Serveur/Socle/Editions/FluxEditionsALaDemande.cs	DEMANDE_EDITION	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/Editions/FluxEditionsALaDemande.cs	INFO_DESTINATAIRE	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/Editions/FluxEditionsALaDemande.cs	LIGNE_EDITION	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	DEMANDE_EDITION	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	FILE_EDITION	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	INFO_DESTINATAIRE	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	LIGNE_EDITION	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	PARAM_EDITIONS	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/EcransGeneres/EditionsALaDemande.cs	TRAITEMENT_EDITION	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/EcransGeneres/LecteurRegistresRcs.cs	LIGNE_EDITION	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/EcransGeneres/LecteurRetoursCasier.cs	DEMANDE_EDITION	1	4985556a	plan-9ec7f16d lot 24
-Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMANDE_EDITION	1	74c17712	plan-9ec7f16d lot 35
-Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMANDE_EDITION_EMAIL	1	74c17712	plan-9ec7f16d lot 35
-Serveur/Socle/EcransGeneres/ContestationsCreancesV2.cs	DEMANDE_EDITION	1	a0bc6de4	plan-9ec7f16d lot 37
-Serveur/Socle/EcransMain/EcritureFactures.cs	GED_RIG	1	2f502cce	plan-9ec7f16d lot 35
-Serveur/Socle/Echanges/NotificationsEmisesJudiciaires.cs	DEMANDE_EDITION	1	lot 31	plan-9ec7f16d lot 31
 Serveur/Socle/Echanges/AvocatsAcceptation.cs	GED_RIG	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/Echanges/AvocatsAcceptation.cs	VIDIGED_INDEX	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/Echanges/AvocatsAcceptation.cs	VIDIGED_PARAMETRAGE	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	GED_RIG	1	lot 29	plan-9ec7f16d lot 29
 Serveur/Socle/Echanges/TribunalDigitalDocuments.cs	VIDIGED_INDEX	1	lot 29	plan-9ec7f16d lot 29
-Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_CREFO_PJ	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
-Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_DAS	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
-Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_DCA	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
-Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMAT_LIASSE_CFE	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
-Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	DEMANDE_EDITION	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	GED_RIG	1	plan-30d57fd7 lot 6	dépôts reçus rangés en GED
 Serveur/Socle/Echanges/ArchivageDepotsRecus.cs	PASSAGE_CFE_GED_ANNEXES	1	plan-30d57fd7 lot 6	dépôts et surveillances reçus
-Serveur/Socle/EcransGeneres/DecisionsSignalementV2.cs	DIVERGENCE_DEMAT	1	lot 32 du plan-9ec7f16d	
-Serveur/Socle/EcransGeneres/LecteurDivergencesBen.cs	DIVERGENCE_DEMAT	1	lot 32 du plan-9ec7f16d	
-Serveur/Socle/EcransGeneres/DecisionsSignalementV2.cs	DEMANDE_EDITION	1	lot 32 du plan-9ec7f16d	
-Serveur/Socle/EcransGeneres/DecisionsSignalementV2.cs	PARAMETRE_EDITION	1	lot 32 du plan-9ec7f16d	
-Serveur/Socle/Exploitation/EditionsEnLot.cs	DEMANDE_EDITION	4	plan-30d57fd7 lot 7	traitements de nuit
-Serveur/Socle/Exploitation/EditionsEnLot.cs	FILE_EDITION	3	plan-30d57fd7 lot 7	traitements de nuit
-Serveur/Socle/Exploitation/EditionsEnLot.cs	GROUPE_IMPRESSION	3	plan-30d57fd7 lot 7	traitements de nuit
-Serveur/Socle/Exploitation/EditionsEnLot.cs	INFO_DESTINATAIRE	2	plan-30d57fd7 lot 7	traitements de nuit
-Serveur/Socle/Exploitation/EditionsEnLot.cs	LIGNE_EDITION	2	plan-30d57fd7 lot 7	traitements de nuit
-Serveur/Socle/Exploitation/EditionsEnLot.cs	LOT	2	plan-30d57fd7 lot 7	traitements de nuit
-Serveur/Socle/Exploitation/EditionsEnLot.cs	PARAMETRE_EDITION	1	plan-30d57fd7 lot 7	traitements de nuit
-Serveur/Socle/Exploitation/EditionsEnLot.cs	TRAITEMENT_EDITION	6	plan-30d57fd7 lot 7	traitements de nuit
-Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs	DEMANDE_EDITION	1	lot 38	plan-9ec7f16d lot 38
 Serveur/Socle/EcransGeneres/PiecesAffaireV2.cs	VIDIGED_INDEX	4	lot 38	plan-9ec7f16d lot 38
 Serveur/Socle/EcransGeneres/EcrivainRegistreDesPc.cs	PARAM_EDITIONS	2	lot 39	plan-9ec7f16d lot 39
 Serveur/Socle/Echanges/InseeRejetsLiasses.cs	PASSAGE_CFE_COR	1	lot 30 du plan-9ec7f16d	liasses rejetées par l INSEE
-Serveur/Socle/Echanges/SiteWebEnrolements.cs	DEMAT_RPJC_ENR	1	lot 30 du plan-9ec7f16d	enrolement par le site web
-Serveur/Socle/Echanges/SiteWebListes.cs	DEMANDE_EDITION	1	lot 30 du plan-9ec7f16d	listes et dates rendues au site web
-Serveur/Socle/Echanges/InfogreffeAlertes.cs	LIGNE_EDITION	1	lot 30 du plan-9ec7f16d	courriels d alerte des commandes web
-Serveur/Socle/Echanges/SiteWebListes.cs	LIGNE_EDITION	1	lot 30 du plan-9ec7f16d	listes et dates rendues au site web
 Serveur/Socle/Echanges/SiteWebEnrolements.cs	PARAM_EDITIONS	1	lot 30 du plan-9ec7f16d	enrolement par le site web
 Serveur/Socle/Echanges/CasierDossierNumerique.cs	PASSAGE_CFE_GED_ANNEXES	1	lot 40 du plan-9ec7f16d	reponse du casier classee au dossier numerique
 Serveur/Socle/EcransMain/SortiePieces.cs	IMPRIMANTE_EDITION	1	70c88e95	conv-3132
@@ -255,14 +125,6 @@ Serveur/Socle/EcransMain/TransmissionCoffreFort.cs	DESTINATAIRE_INSTITUTIONNEL	1
 Serveur/Socle/EcransMain/TransmissionCoffreFort.cs	VIDIGED_INDEX	1	plan-30d57fd7 lot 20	coffre-fort : documents à transmettre
 Serveur/Socle/EcransMain/TransmissionCoffreFort.cs	VIDIGED_PARAMETRAGE	1	plan-30d57fd7 lot 20	coffre-fort : documents à transmettre
 Serveur/Socle/Editions/FluxEtapesExpertise.cs	VIDIGED_INDEX	1	plan-30d57fd7 lot 21	éditions tirées au sort
-Serveur/Socle/EcransGeneres/DemandeRsmV2.cs	DEMAT_CREFO_PJ	1	f47dcb74	règle de RIG v2 portée (lot 23, plan-30d57fd7)
-Serveur/Socle/EcransGeneres/DemandeRsmV2.cs	DEMAT_RSM	1	f47dcb74	règle de RIG v2 portée (lot 23, plan-30d57fd7)
-Serveur/Socle/EcransGeneres/DemandeRsmV2.cs	TYPE_PJ_CREFO	1	f47dcb74	règle de RIG v2 portée (lot 23, plan-30d57fd7)
-Serveur/Socle/EcransGeneres/EcrivainDepotsActes.cs	DEMAT_CREFO_PJ	1	f47dcb74	règle de RIG v2 portée (lot 23, plan-30d57fd7)
-Serveur/Socle/EcransGeneres/ValidationRapideDca.cs	DEMAT_MAJFO_DCA	1	f47dcb74	règle de RIG v2 portée (lot 23, plan-30d57fd7)
-Serveur/Socle/EcransGeneres/FluxDepotDcaV2.cs	DEMAT_DAS	1	plan-30d57fd7 lot 23	règle de RIG v2 portée (lot 23, plan-30d57fd7)
-Serveur/Socle/EcransMain/LectureDocDemat.cs	DEMAT_RSM	1	plan-30d57fd7 lot 23	règle de RIG v2 portée (lot 23, plan-30d57fd7)
-Serveur/Socle/Editions/FluxEditionsRcs.cs	DEMANDE_EDITION	1	plan-30d57fd7 lot 21	éditions tirées au sort
 Serveur/Socle/EcransMain/LecturePiecesDossier.cs	DEPOT_RCS_GED_ANNEXES	1	f47dcb74	règle de RIG v2 portée (lot 23, plan-30d57fd7)
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DEMEURE_RCS	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DESTINATAIRES_EDITIONS_LOT2	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
@@ -270,8 +132,6 @@ Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	DOCUMENT_DOSSIER	2	plan-30d57
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	OODRIVE_DOCUMENT_SIGNE	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	VIDIGED_DJ	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	VIDIGED_INDEX	3	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
-Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	WEB_DEMANDE	1	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
-Serveur/Socle/EcransGeneres/RelanceSupprimable.cs	DEMANDE_EDITION	3	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurCorrections.cs	PARAPHE	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/EcrivainCorrections.cs	PARAPHE	2	plan-30d57fd7 lot 10	gestes rares : ce qui empêche ou suit une suppression, un paraphe
 Serveur/Socle/EcransGeneres/LecteurSuppressions.cs	(dynamique)	2	plan-30d57fd7 lot 10	liste des tables v2 encore presentes (sys.tables), pour ne pas effacer une table retiree

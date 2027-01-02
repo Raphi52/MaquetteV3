@@ -284,8 +284,8 @@ partial class Program
         ["dossiers RCS"] = 0,
         ["procédures collectives et audiences"] = 0,
         ["facturation"] = 0,
-        ["éditions et échanges"] = 116,
-        ["documents"] = 81,
+        ["éditions et échanges"] = 67,
+        ["documents"] = 69,
         [NonReprise] = 0,
     };
 
