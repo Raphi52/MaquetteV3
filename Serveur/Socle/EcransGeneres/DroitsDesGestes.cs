@@ -170,6 +170,7 @@ public static class DroitsDesGestes
         ["PROC_LISTEPC"] = new(["LISTEPC"], @"menu"),
         ["PROC_SURVPC"] = new(["SURVPC"], @"menu"),
         ["PROC_NOTIF"] = new(["NOTIF"], @"menu"),
+        ["PROC_SSAC2A"] = new(["SSAC2A"], @"menu"),
         ["PROC_BODCP"] = new(["BODCP"], @"menu"),
         ["PROC_TRCJNRET"] = new(["TRCJNRET"], @"menu"),
         ["PROC_DCOFFRE"] = new(["DCOFFRE"], @"RIG\DLL\Processus\PROC_TRANSDOC\PROC_TRANSDOC\PROC_DCOFFRE\PROC_DCOFFRE_GED.Designer.cs:107"),

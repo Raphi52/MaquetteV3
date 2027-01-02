@@ -2,6 +2,7 @@
 -- écran. L'écran s'ouvre sur les trente jours à venir : aucune ligne ici (.attendu) ; les listes sont dans .recherches.
 -- ALPHA : deux fins de période, l'une survenue et plus tardive : c'est elle qui donne la date (le MAX de RIG v2, sur tous ses 1RJFINPO), la non survenue seule la fait entrer.
 -- BETA : sa date maximale est dans la période. GAMMA : d'un autre greffe, jamais. DELTA : sa fin de période est survenue, jamais. EPSILON : en avril. ZETA : clôturée, une échéance 4CLO.
+-- Le mandataire BANCECH est en mission sur ALPHA ; sur BETA, sa mission est finie (ULT_SFP_CHRG.cls:187, 195).
 EXEC sp_executesql N'
 INSERT INTO pcol.TypeEvenement (Code, EstActif) SELECT t.c, 1 FROM (VALUES (''1RJFINPO''), (''4CLO''), (''IPOPOS''), (''S32DIVERS'')) AS t (c) WHERE NOT EXISTS (SELECT 1 FROM pcol.TypeEvenement AS x WHERE x.Code = t.c);
 INSERT INTO jeu.ProcedureCollectiveV2 (PRCLL_ID_PRCLL, PRCLL_NUM_PC, PRCLL_NOM_AFFAIRE, PRCLL_EXTERIEUR, PRCLL_TYPE_PC, PRCLL_DATE_OUVERTURE, PRCLL_CODE_SOLUTION, PRCLL_DATE_SOLUTION, PRCLL_CODE_CLOTURE, PRCLL_DATE_CLOTURE) VALUES
@@ -18,4 +19,6 @@ INSERT INTO jeu.EvenementV2 (EVNPR_ID_EVNPR, EVNPR_ID_INSTN, EVNPR_ID_PRCLL, EVN
     (9792043, NULL, 9792002, 1, ''1RJFINPO'', NULL, NULL, ''20900315'', 0, 0, ''97920430-0000-0000-0000-000000000000''), (9792044, NULL, 9792003, 1, ''1RJFINPO'', NULL, ''20900310'', NULL, 0, 0, ''97920440-0000-0000-0000-000000000000''),
     (9792045, NULL, 9792004, 1, ''1RJFINPO'', NULL, ''20900310'', NULL, 1, 0, ''97920450-0000-0000-0000-000000000000''), (9792046, NULL, 9792005, 1, ''1RJFINPO'', NULL, ''20900410'', NULL, 0, 0, ''97920460-0000-0000-0000-000000000000''),
     (9792047, NULL, 9792006, 1, ''4CLO'', NULL, ''20900320'', NULL, 0, 0, ''97920470-0000-0000-0000-000000000000''), (9792048, NULL, 9792002, 2, ''4CLO'', NULL, ''20900322'', NULL, 0, 1, ''97920480-0000-0000-0000-000000000000''),
-    (9792049, 9792013, NULL, 1, ''IPOPOS'', NULL, NULL, ''20900325'', 0, 0, ''97920490-0000-0000-0000-000000000000'');';
+    (9792049, 9792013, NULL, 1, ''IPOPOS'', NULL, NULL, ''20900325'', 0, 0, ''97920490-0000-0000-0000-000000000000'');
+INSERT INTO jeu.MandataireNommeV2 (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_ABREGE, MNDPC_ACTIF) VALUES (9792501, ''ND'', ''ETUDE ECHEANCE'', ''BANCECH'', 1);
+INSERT INTO jeu.MandataireDesigneV2 (GRRPC_ID_GRRPC, GRRPC_ID_MNDPC, GRRPC_ID_PRCLL, GRRPC_NUM_ORDRE, GRRPC_FONCTION_PC, GRRPC_FIN_MISSION) VALUES (9792601, 9792501, 9792001, 1, ''MDJ'', 0), (9792602, 9792501, 9792002, 1, ''MDJ'', 1);';

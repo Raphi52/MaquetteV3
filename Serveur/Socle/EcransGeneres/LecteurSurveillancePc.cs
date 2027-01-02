@@ -10,7 +10,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// SOURCE : le processus VB6 SURVPC (modèle 1603), ses scripts (ADAPTATEUR_ULT) et les classes ULT_STHEVENON_JUD\{ULT_SFP_CHRG,ULT_SEP_CHRG,ULT_SEPD_CHRG}.cls. Ses trois listes :
 ///   - « Fin de période d'observation » (opérations 9334, 9337, affichage 9331) : les procédures du greffe (PRCLL_EXTERIEUR = 0) dont un 1RJFINPO non survenu a sa date fixe ou maximale dans la
-///     période, une ligne par procédure, et au choix celles d'un mandataire (GERER_PC : fonction et abrégé, que sa mission soit finie ou non). La date est la plus grande de tous ses 1RJFINPO
+///     période, une ligne par procédure, et au choix celles d'un mandataire EN MISSION (GERER_PC : fonction, abrégé, GRRPC_FIN_MISSION = 0 : ULT_SFP_CHRG.cls:187 et 195 ; le seul comptage et l'état imprimé de RIG v2
+///     oublient ce dernier filtre et rendent plus de procédures que l'écran : ici le document est la liste affichée). La date est la plus grande de tous ses 1RJFINPO
 ///     (COALESCE de la date, la date fixe, la minimale, la maximale) ; l'instance, la dernière enrôlée dont le rôle porte un « F », avec sa dernière audience ;
 ///   - « Evènement pour édition liste » (9363, 9364, 9362) : les évènements d'un code, ni survenus ni expirés, dont une des trois dates est dans la période, portés par une procédure, une mesure, ou
 ///     une instance qui n'est pas celle d'une prévention ;
@@ -125,7 +126,7 @@ internal sealed class LecteurSurveillancePc : IRechercheEcran
                 conditions += " AND EXISTS (SELECT 1 FROM pcol.MandataireNomme AS n WHERE n.Id = o.IdMandataireJudiciaire AND (n.Abrege = @mandataire OR n.Denomination LIKE @nomMandataire))";
                 valeurs.AddRange([("@mandataire", mandataire), ("@nomMandataire", FormeLigne.Contient(mandataire))]);
             }
-            filtres.Ajouter($"EXISTS (SELECT 1 FROM pcol.MandataireDesigne AS o WHERE o.IdProcedure = l.IdProcedure{conditions})", [.. valeurs]);
+            filtres.Ajouter($"EXISTS (SELECT 1 FROM pcol.MandataireDesigne AS o WHERE o.IdProcedure = l.IdProcedure AND o.EstMissionTerminee = 0{conditions})", [.. valeurs]);
         }
         if (!string.IsNullOrWhiteSpace(texte)) filtres.Ajouter("l.Numero LIKE @texte OR l.Nom LIKE @texte", ("@texte", FormeLigne.Contient(texte)));
 

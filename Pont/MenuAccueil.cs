@@ -116,6 +116,7 @@ public static class MenuAccueil
                 new("Injonctions comptes annuels", "passer à l'injonction",         "PROC_DCA_INJ"),
                 // Lot 10 du plan-9ec7f16d (23/12/2026) : RSURV et ISURV de RIG v2, dossier par dossier, ici avec les relances ; « Surveillances » a déjà ses huit écrans (MenuGestesCheck).
                 new("Relances des surveillances", "choisir les dossiers à relancer", "PROC_RSURV"),
+                new("Relances des sociétés sans activité", "sans activité depuis deux ans", "PROC_SSAC2A"),
                 new("Injonctions des surveillances", "choisir les dossiers à enjoindre", "PROC_ISURV"),
                 new("Bilans en rejet",        "comptes annuels refusés",            "PROC_REJETS_BILANS"),
                 new("Chiffres d'un dossier",  "données financières RCS",            "PROC_VCHIFFRES"),

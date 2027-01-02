@@ -37,3 +37,16 @@ critere: Autre évènement (code ou libellé) = 1RJFINPO
 critere: Période (trente jours par défaut) = 2090-04-10|
 lignes:
 ECHEANCE EPSILON | 2089RJ9205 · 1RJFINPO | Procédures collectives | AFaire | []
+---
+# Le mandataire, en mission seulement : ALPHA, pas BETA, dont il n'a plus la charge. Le bloc 1, sans mandataire, rend les deux.
+critere: Période (trente jours par défaut) = 2090-03-01|2090-03-31
+critere: Mandataire désigné comme = Représentant, mandataire ou liquidateur
+critere: Mandataire (abrégé ou nom) = BANCECH
+lignes:
+ECHEANCE ALPHA | 2089RJ9201 · 1RJFINPO | Procédures collectives | AFaire | []
+---
+# Une autre fonction : aucune.
+critere: Période (trente jours par défaut) = 2090-03-01|2090-03-31
+critere: Mandataire désigné comme = Administrateur judiciaire
+critere: Mandataire (abrégé ou nom) = BANCECH
+lignes:

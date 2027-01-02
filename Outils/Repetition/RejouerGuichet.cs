@@ -93,7 +93,7 @@ internal static partial class RejouerFormalite
     private static readonly Dictionary<string, (string[] Droits, Table[] Tables)> Guichets = new()
     {
         ["AVOIR"] = (["GCOM", "EXPAVOIR"], TablesAvoir), ["LRAR"] = (["LRAR"], TablesLettre), ["PARAPH"] = (["PARAPH"], TablesParaphe), ["DCOFFRE"] = (["DCOFFRE"], TablesCoffre),
-        ["NOTIF"] = (["NOTIF"], TablesNotification),
+        ["NOTIF"] = (["NOTIF"], TablesNotification), ["SSAC2A"] = (["SSAC2A"], TablesSansActivite),
     };
 
     private static string Liens(string s) => $"d.DMND_ID_CTGR AS CATEGORIE, CASE WHEN d.DMND_ID_ARRV = o.DMND_ID_ARRV THEN 1 ELSE 0 END AS MEME_ARRIVEE FROM {(s == "v2" ? "{DEMANDE}" : s + ".DEMANDE")} AS d " +
@@ -154,6 +154,7 @@ internal static partial class RejouerFormalite
                 "LRAR" => await JouerLettreAsync(v2, v3, http, J("greffe"), d, sortie),
                 "PARAPH" => await JouerParapheAsync(v2, v3, http, J("greffe"), d, sortie),
                 "NOTIF" => await JouerNotificationAsync(v2, v3, http, J("greffe"), d, sortie),
+                "SSAC2A" => await JouerSansActiviteAsync(v2, v3, http, J("greffe"), d, sortie),
                 "DCOFFRE" => await JouerCoffreAsync(v2, v3, http, J("greffe"), d, sortie),
                 _ => await JouerAvoirAsync(v2, v3, http, J("greffe"), d, sortie),
             };
@@ -527,6 +528,9 @@ internal static partial class RejouerFormalite
                     // Un document recu garde SES dates (depot, evenement) : seules celles que le geste pose sont « le jour ».
                     var duGeste = T(d, "DMND_CODE_PROSS") != "DCOFFRE" || PoseesParLeGeste.Contains(colonne);
                     var (x, y) = (await NormaliserAsync(v2, "dbo", colonne, avant[i][colonne], duGeste ? jourV2 : DateTime.MinValue), await NormaliserAsync(v3, "v3", colonne, apres[i][colonne], duGeste ? jourV3 : DateTime.MinValue));
+                    // Une relance : le lot et l'agent qu'elle cite sont des identifiants ; sa limite est a trois mois, jamais au meme nombre de jours.
+                    if (colonne == "DMND_TEXTE_PARAMETRE") (x, y) = (Regex.Replace(x, @"(IDDemandeSDCA|IDUtilisateur)=\d+", "$1"), Regex.Replace(y, @"(IDDemandeSDCA|IDUtilisateur)=\d+", "$1"));
+                    if (colonne == "RLCRC_DATE_LIMITE" && avant[i][colonne] is DateTime l2 && apres[i][colonne] is DateTime l3 && l2.Date == jourV2.AddMonths(3)) (x, y) = ("JOUR+3 mois", l3.Date == jourV3.AddMonths(3) ? "JOUR+3 mois" : y);
                     if (string.Equals(x, y, StringComparison.OrdinalIgnoreCase)) continue;
                     juste = false;
                     sortie.WriteLine($"  ECART {t.Nom}[{i + 1}].{colonne} : V2 « {x} », V3 « {y} »");
