@@ -105,7 +105,7 @@ export function Etapes({ etapes, pagination, defilement, defilementJoue, plan, o
  */
 function Numeros({ etapes, plan }: { etapes: EtapesVue, plan: GestePlan }) {
   return (
-    <nav className="rig-accordeon__numeros" aria-label="Aller a une etape">
+    <nav className="rig-accordeon__numeros" aria-label="Aller à une étape">
       {etapes.pages.map((_, index) => {
         const pas = etapes.pas[index]
         if (!pas) return null
@@ -141,7 +141,7 @@ function Etape({ pas, page, index, teinte, choisie, choisir, plan }:
         <span className="rig-accordeon__resume">
           {pas.fiches > 0 && <span className="rig-accordeon__fiches">{pas.fiches}{' '}{pas.unite}{'s'}</span>}
           {pas.refuses > 0
-            ? <span className="rig-accordeon__defaut">{pas.refuses}{' valeur(s) refusee(s)'}</span>
+            ? <span className="rig-accordeon__defaut">{pas.refuses}{' valeur(s) refusée(s)'}</span>
             : pas.manquants > 0
               ? <span className="rig-accordeon__requis">{pas.manquants}{' requis manquant(s)'}</span>
               : page.ouverte ? <span className="rig-accordeon__source">{page.source}</span> : null}
@@ -219,7 +219,7 @@ function Pied({ etapes, plan, onValider, enFrappe, interruption }:
             <IconeMenu dessin="oeil" classe="" />
           </button>
         )}
-        <button className="rig-guide__fermer" title="Fermer les etapes"
+        <button className="rig-guide__fermer" title="Fermer les étapes"
                 onClick={() => plan('fermerEtapes')}>{'×'}</button>
       </div>
     </div>
@@ -285,7 +285,7 @@ export function Bilan({ recap, total, plan }: { recap: RecapVue, total: number, 
       <div className="rig-bilan rig-bilan--valide">
         <span className="rig-recap__pastille rig-recap__pastille--ok">OK</span>{' '}
         <span className="rig-bilan__texte"><span className="rig-bilan__titre">Dossier valide</span>{' '}
-          <span className="rig-bilan__detail">{' Les etapes et le controle sont complets et acceptes. '}</span></span>
+          <span className="rig-bilan__detail">{' Les étapes et le contrôle sont complets et acceptés. '}</span></span>
       </div>
     )
   }
@@ -297,7 +297,7 @@ export function Bilan({ recap, total, plan }: { recap: RecapVue, total: number, 
       {/* Deux morceaux insecables : en colonne etroite, la ligne se coupe au
           « · », jamais au milieu de « 1 valeur(s) refusee(s) ». */}
       <span className="rig-bilan__detail">
-        <span>{recap.aManquer}{' a renseigner'}</span>{' · '}<span>{recap.refusees}{' valeur(s) refusee(s)'}</span>
+        <span>{recap.aManquer}{' à renseigner'}</span>{' · '}<span>{recap.refusees}{' valeur(s) refusée(s)'}</span>
       </span>
     </>
   )
@@ -307,7 +307,7 @@ export function Bilan({ recap, total, plan }: { recap: RecapVue, total: number, 
         {n === 0 ? 'OK' : String(n)}
       </span>{' '}
       {premier
-        ? <button className="rig-bilan__texte rig-bilan__texte--lien" title={'Aller a ' + premier.etape}
+        ? <button className="rig-bilan__texte rig-bilan__texte--lien" title={'Aller à ' + premier.etape}
                   onClick={() => plan('allerAuDefaut', { etape: premier.indexEtape, fiche: premier.fiche })}>{texte}</button>
         : <span className="rig-bilan__texte">{texte}</span>}
     </div>
@@ -350,7 +350,7 @@ function Champs({ code, fiche, champs, plan }: { code: string, fiche: number, ch
                 )}
               {c.refus !== null
                 ? <span className="rig-saisie-champ__refus">{c.refus}</span>
-                : c.manque ? <span className="rig-saisie-champ__manque">a renseigner</span> : null}
+                : c.manque ? <span className="rig-saisie-champ__manque">à renseigner</span> : null}
               <span className="rig-saisie-champ__colonne">{c.colonne}</span>
             </label>
           </Fragment>

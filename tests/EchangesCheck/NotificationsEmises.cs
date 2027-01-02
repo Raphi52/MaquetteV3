@@ -133,6 +133,9 @@ internal static partial class BancDemat
             INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_EXTENSION, GDRG_FICHIER, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE) VALUES ('lettre', 'l.pdf', 'pdf', @pdf, 'essai', '20260209');
             INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMND, DMNED_CODE_MAQUETTE, DMNED_NUM_DOCUMENT_EDITION, DMNED_MEDIA, DMNED_ETAT_EMISSION, DMNED_PHASE_TRAITEMENT, DMNED_UTILISATEUR, DMNED_TYPE_GENERATION, DMNED_INTERLOCUTEUR, DMNED_LIBELLE_DOCUMENT)
                 SELECT DMND_ID_DMND, 'ANOTIF_1_IMP', 'lettre', '', '', 'E', '', '', '', 'Notification' FROM jeu.DemandeV2 WHERE DMND_ID_ACTRC = 990001;
+            -- Une notification saisie à la main vise une formalité ancienne : la première demande de l'inscription n'a pas la lettre, celle que la notification nomme l'a (lot 32 du plan-30d57fd7).
+            INSERT INTO jeu.Demande (Id, NumeroDemande, Etat, CodeFonction, CreeLe, EstEnCours, IdAction) VALUES (990032, 'D0000000032', 'V', 'MB1', '20260101', 0, 990001);
+            UPDATE edi.NotificationGreffe SET IdDemande = (SELECT TOP (1) DMND_ID_DMND FROM jeu.DemandeV2 WHERE DMND_CODE_PROSS = 'RY' AND DMND_ID_ACTRC = 990001) WHERE Identifiant = 990001;
             """, ("@pdf", Pdf("lettre")));
         var erreur = await Preparer();
         var zips = Directory.GetFiles(sortie);

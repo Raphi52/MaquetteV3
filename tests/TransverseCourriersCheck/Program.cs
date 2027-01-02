@@ -430,7 +430,7 @@ internal static class Banc
         exiger(Motif("DEM_PROVI") is null && Motif("COU_LIBRE") is null && Motif("FICHE_INST") is null,
                "TRA-013 CA02 : les modèles à maquette Word sont produisibles (aucun motif)");
         exiger(Motif("CRYSTAL")?.Contains("FUSION_CRYSTAL") == true && Motif("SANSDOCX")?.Contains("pas de document Word") == true
-               && Motif("SANSPARAM")?.Contains("n'a pas de Code de Paramètre Edition") == true
+               && Motif("SANSPARAM")?.Contains("n'a pas de Code de Paramètre Édition") == true
                && Motif("ABSENT")?.Contains("Le paramètre d'édition PARAM_ABSENT n'existe pas dans ce greffe") == true,
                $"TRA-013 CA02 : chaque modèle non produit dit pourquoi ({Motif("CRYSTAL")} | {Motif("SANSDOCX")} | {Motif("SANSPARAM")} | {Motif("ABSENT")})");
         var avant = await CompterAsync(b, "jeu.DemandeEditionV2");

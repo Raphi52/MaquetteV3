@@ -44,7 +44,7 @@ import { etapesSelon, regleChoisie, saisiesMontrees } from './etapesSelon'
 import { ChoixDuDossier, caseDeLigne, casesDeTrop, useChoixDuDossier } from './choixDuDossier'
 import { EnteteListe, ListeModerne, PiedListe } from '../../composants/ListeModerne'
 import type { DescripteurEcranVue } from '../../plan/types'
-import {
+import { auSingulier,
   SAISIES,
   Annonce, Provenance, Sections, TableLignes, aCorriger, cleChamp, controlerSaisies, controlerSections, envoyerGeste, erreursDeChamps, etatDeSection,
   partiesDe, refus, sansFichiers, sectionEnErreur, sectionFaite, useAnnonce, useErreurs, useGeste, useLignes, useSaisiesDeDepart, versLaBase, type EditionGesteVue, type Erreurs,
@@ -313,7 +313,7 @@ export function FormeSaisie({ d }: { d: DescripteurEcranVue }) {
       </ListeModerne>
 
       <ListeModerne etiquette={`Saisies du greffe — ${d.titre}`}>
-        <EnteteListe titre="Saisies du greffe" synthese={<><b>{lignes.length}</b> {d.sujet}</>} />
+        <EnteteListe titre="Saisies du greffe" synthese={<><b>{lignes.length}</b> {auSingulier(d.sujet, lignes.length)}</>} />
         {vue && <Provenance vue={vue} />}
         {/* Une ligne de la base rouvre le tableau des editions de sa demande, en lecture seule (lot 5 du plan-0b5d53ce) ; le
             recapitulatif le montre a la place de la saisie, jusqu'a « Nouvelle saisie ». */}

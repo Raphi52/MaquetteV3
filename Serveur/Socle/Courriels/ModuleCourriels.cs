@@ -41,7 +41,7 @@ internal sealed class ModuleCourriels : IModuleServeur
         {
             if (await SansLaFonction(http, droits, commune, greffe, ct) is { } refus) return refus;
             if (!string.IsNullOrWhiteSpace(etat) && !EtatsCourriel.Tous.Contains(etat.Trim()))
-                return Refus(StatusCodes.Status400BadRequest, $"Etat « {etat} » inconnu : {string.Join(", ", EtatsCourriel.Tous)}.");
+                return Refus(StatusCodes.Status400BadRequest, $"État « {etat} » inconnu : {string.Join(", ", EtatsCourriel.Tous)}.");
             return await SurBaseDuGreffe(c, greffe, ct, async cn =>
                 Results.Ok(await TracesCourriels.ListerAsync(cn, du, au, destinataire, modele, etat, max, ct, demande)));
         });
@@ -53,7 +53,7 @@ internal sealed class ModuleCourriels : IModuleServeur
             return await SurBaseDuGreffe(c, greffe, ct, async cn =>
                 await TracesCourriels.DetailAsync(cn, suivi, ct) is { } detail
                     ? Results.Ok(detail)
-                    : Refus(StatusCodes.Status404NotFound, $"Aucun courriel de numero de suivi {suivi} dans le greffe {greffe}."));
+                    : Refus(StatusCodes.Status404NotFound, $"Aucun courriel de numéro de suivi {suivi} dans le greffe {greffe}."));
         });
 
         // CA05 : un agent du greffe ne voit pas un modele reserve a Amitel ; un agent d'Amitel les voit tous.
@@ -137,7 +137,7 @@ internal sealed class ModuleCourriels : IModuleServeur
             catch (RefusGestionCourriels e) { return Refus(e.Statut, e.Message); }
         });
 
-    private static IResult NonAdmis() => Refus(StatusCodes.Status403Forbidden, "Refuse : l'agent n'est pas admis dans ce greffe.");
+    private static IResult NonAdmis() => Refus(StatusCodes.Status403Forbidden, "Refusé : l'agent n'est pas admis dans ce greffe.");
 
     /// <summary>403 si l'agent n'a pas la fonction MAIL_LOT1 dans la base de CE greffe ; null s'il l'a. Une panne de la
     /// verification est un refus (SOC-002 CA06, trace par ServiceDroits).</summary>
@@ -147,7 +147,7 @@ internal sealed class ModuleCourriels : IModuleServeur
         var droit = moi is null ? null : await droits.VerifierAsync(http, commune, moi, RoutesCourriels.FonctionCourrielsEnvoyes, ct);
         if (droit is { Autorise: true }) return null;
         return Refus(StatusCodes.Status403Forbidden,
-            $"Refuse : le compte {moi?.CompteWindows ?? http.User.Identity?.Name} n'a pas la fonction {RoutesCourriels.FonctionCourrielsEnvoyes} " +
+            $"Refusé : le compte {moi?.CompteWindows ?? http.User.Identity?.Name} n'a pas la fonction {RoutesCourriels.FonctionCourrielsEnvoyes} " +
             $"(« Mails envoyés ») dans le greffe {greffe}.");
     }
 

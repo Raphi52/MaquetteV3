@@ -161,7 +161,7 @@ public static class FluxSortants
             // La planification (sans transaction) doit programmer la construction pour
             // que le refus soit journalise. Controler meme un XML illisible avant integration.
             if (bodacc && tx is not null && r.GetInt32(4) != 1)
-                throw new InvalidDataException($"Flux BODACC manquant ou modifie depuis son extraction (flux {r.GetInt32(0)}).");
+                throw new InvalidDataException($"Flux BODACC manquant ou modifié depuis son extraction (flux {r.GetInt32(0)}).");
             lus.Add(new FluxAReunir(r.GetInt32(0), r.GetString(1), r.IsDBNull(2) ? null : r.GetInt32(2), r.IsDBNull(3) ? [] : (byte[])r[3]));
         }
         return lus;

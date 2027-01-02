@@ -36,11 +36,11 @@ try
         ["DIRIGEANTS"] =
         [
             new() { ["DRGNT_FONCTION_DIRIGEANT"] = "President", ["DRGNT_NUM_ORDRE"] = "1" },
-            new() { ["DRGNT_FONCTION_DIRIGEANT"] = "Directeur general", ["DRGNT_NUM_ORDRE"] = "2" }
+            new() { ["DRGNT_FONCTION_DIRIGEANT"] = "Directeur général", ["DRGNT_NUM_ORDRE"] = "2" }
         ],
         ["SIEGE"] =
         [
-            new() { ["ETBLS_TYPE_ADRESSE"] = "Siege social" },
+            new() { ["ETBLS_TYPE_ADRESSE"] = "Siège social" },
             new() { ["ETBLS_TYPE_ADRESSE"] = "Etablissement secondaire" }
         ],
         ["IDENTITE"] =
@@ -61,7 +61,7 @@ try
     Exiger(dirigeants.Count == 2, "l'etape Dirigeants garde bien 2 fiches");
     Exiger(dirigeants[0]["DRGNT_FONCTION_DIRIGEANT"] == "President",
         "la 1re fiche dirigeant a conserve sa fonction");
-    Exiger(dirigeants[1]["DRGNT_FONCTION_DIRIGEANT"] == "Directeur general",
+    Exiger(dirigeants[1]["DRGNT_FONCTION_DIRIGEANT"] == "Directeur général",
         "la 2e fiche dirigeant a conserve la sienne, distincte");
 
     var sieges = relu.Saisies["0000"]["SIEGE"];
@@ -90,7 +90,7 @@ try
     var calculVue = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "../../../../../Pont/PlanTravailVue.cs"));
     Exiger(Regex.IsMatch(vue, @"Multiple:\s*true,\s*Unite:\s*""Dirigeant"""),
         "l'etape Dirigeants est declaree multiple dans la vue");
-    Exiger(Regex.IsMatch(vue, @"Multiple:\s*true,\s*Unite:\s*""Etablissement"""),
+    Exiger(Regex.IsMatch(vue, @"Multiple:\s*true,\s*Unite:\s*""Établissement"""),
         "l'etape Etablissements est declaree multiple dans la vue");
     // Assertion CIBLEE : Etat.Enregistrer() apparait ailleurs dans la vue,
     // le chercher seul laissait passer une methode Ecrire qui n enregistre rien.
@@ -105,9 +105,9 @@ try
     // droite les porte (son Fil reprend cette trace).
     var h = new AccueilEtat();
     h.NoterModification("0000", new ModificationChamp(DateTime.Now, "jean.dupont",
-        "Informations des Formalites > Annonce Bodacc", "N° parution", "BODACC.NUM_PARUTION", "12", "13"));
+        "Informations des Formalités > Annonce Bodacc", "N° parution", "BODACC.NUM_PARUTION", "12", "13"));
     h.NoterModification("0000", new ModificationChamp(DateTime.Now, "jean.dupont",
-        "Informations des Formalites > Annonce Bodacc", "N° parution", "BODACC.NUM_PARUTION", "13", "13"));
+        "Informations des Formalités > Annonce Bodacc", "N° parution", "BODACC.NUM_PARUTION", "13", "13"));
     var hl = AccueilEtat.Charger().Modifications["0000"];
     Exiger(hl.Count == 1 && hl[0] is { Auteur: "jean.dupont", Avant: "12", Apres: "13" },
         "une modification est ecrite sur disque avec auteur, avant et apres ; une valeur inchangee n est pas notee");
@@ -245,8 +245,8 @@ RigV3Desktop.Pont.CriteresDemandes CritDemandes(string[] etats, bool enCours = f
 var demandeEnCours = JeuDemo.Demandes.First(d => d.EnCours);
 var grilleValide = RigV3Desktop.Pont.EcranDemandes.Exemple(CritDemandes([]), [demandeEnCours.Dossier]);
 
-Exiger(Regex.IsMatch(pontDemandes, @"valide \? ""Validee""")
-       && grilleValide.Lignes.Where(l => l.Dossier == demandeEnCours.Dossier).All(l => l.Etat == "Validee" && l.Statut == "ok"),
+Exiger(Regex.IsMatch(pontDemandes, @"valide \? ""Validée""")
+       && grilleValide.Lignes.Where(l => l.Dossier == demandeEnCours.Dossier).All(l => l.Etat == "Validée" && l.Statut == "ok"),
     "la grille de resultats affiche Validee pour un dossier valide");
 Exiger(Regex.IsMatch(pontDemandes, @"!valide && dem\.EnCours")
        && grilleValide.Lignes.Where(l => l.Dossier == demandeEnCours.Dossier).All(l => !l.EnCours)
@@ -257,7 +257,7 @@ Exiger(Regex.IsMatch(pontDemandes, @"!valide && dem\.EnCours")
 // l utilisateur : l assertion qui gardait son appel a EstValide n a plus d objet.
 // Le meme invariant reste garde ci-dessus sur la grille de resultats.
 Exiger(pontDemandes.Contains("CritEtats.Contains(EtatReel(d))")
-       && RigV3Desktop.Pont.EcranDemandes.Exemple(CritDemandes(["Validee"]), [demandeEnCours.Dossier])
+       && RigV3Desktop.Pont.EcranDemandes.Exemple(CritDemandes(["Validée"]), [demandeEnCours.Dossier])
               .Lignes.Any(l => l.Dossier == demandeEnCours.Dossier),
     "le filtre par etat suit la validation, sinon il raterait les dossiers valides");
 
@@ -288,20 +288,20 @@ Exiger(Regex.IsMatch(tsxArrivee, @"function ouvrir\(a: LigneArrivee\) \{\s*if \(
     "une arrivee sans demande ne mene nulle part");
 Exiger(vue2.Contains("rig-table__ligne--inerte"),
     "une ligne sans demande se distingue visuellement");
-Exiger(vue2.Contains("non rattachee"),
+Exiger(vue2.Contains("non rattachée"),
     "la colonne N Demande dit clairement qu il n y a pas de demande");
 
 // --- 8. L ecran Actes numerises : criteres et colonnes de RIG v2
 Exiger(aiguillage.Contains("case 'PROC_ACTES_NUM':") && aiguillage.Contains("<EcranActes"),
     "la procedure Actes numerises ouvre son propre ecran");
-foreach (var libelle in new[] { "N Dossier / N Depot", "Abrege piece", "Type de depot",
-                                "Lister actes non numerisables", "Date de cloture", "Anomalies" })
+foreach (var libelle in new[] { "N Dossier / N Depot", "Abrégé pièce", "Type de dépôt",
+                                "Lister actes non numérisables", "Date de clôture", "Anomalies" })
 {
     Exiger(sources.Contains(libelle), $"le libelle « {libelle} » vient des ecrans de PROC_ACTES_NUM");
 }
-foreach (var cat in new[] { "Depots actes", "Depots des comptes annuels", "Beneficiaire effectif", "Proces-Verbal" })
+foreach (var cat in new[] { "Dépôts actes", "Dépôts des comptes annuels", "Bénéficiaire effectif", "Proces-Verbal" })
 {
-    Exiger(sources.Contains(cat), $"la categorie « {cat} » est celle de dbo.CATEGORIE_DEPOT");
+    Exiger(sources.Contains(cat), $"la catégorie « {cat} » est celle de dbo.CATEGORIE_DEPOT");
 }
 // Les actes non numerisables sont MASQUES par defaut : la case les ajoute.
 RigV3Desktop.Pont.CriteresActes CritActes(bool nonNumerisables)
@@ -411,9 +411,9 @@ var nonMaq = nonMaqTsx is null ? "" : File.ReadAllText(nonMaqTsx);
 // Depuis le lot 7 du plan-3f307c79 (30/12/2026), ce titre est celui du bloc commun.
 Exiger(Regex.IsMatch(nonMaq, @"<Bloc titre=\{libelle\}"),
     "l ecran non maquette affiche le libelle de la procedure ouverte");
-Exiger(Regex.IsMatch(nonMaq, @"<p className=""rig-nonmaq__texte"">\{motif\?\.trim\(\) \? motif : ""Cet ecran n'est pas encore disponible\.""\}</p>"),
+Exiger(Regex.IsMatch(nonMaq, @"<p className=""rig-nonmaq__texte"">\{motif\?\.trim\(\) \? motif : ""Cet écran n'est pas encore disponible\.""\}</p>"),
     "le motif etabli de l absence d ecran est affiche tel quel quand il est connu");
-Exiger(nonMaq.Contains("Cet ecran n'est pas encore disponible."),
+Exiger(nonMaq.Contains("Cet écran n'est pas encore disponible."),
     "sans motif connu, l ecran dit qu il n est pas encore disponible");
 Exiger(aiguillage.Contains("<EcranNonMaquette code={proc.code} libelle={proc.libelle} motif={ecran.motif} />")
        && Regex.IsMatch(File.ReadAllText(fichiersPlan[1]), @"\bMotif\b"),

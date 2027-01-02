@@ -77,7 +77,7 @@ export function PiecesDeLaCommande({ pieces, choix, geste }: { pieces: PieceComm
             <div className="rig-criteres__paire">
               <label className="rig-saisie-champ">
                 <span className="rig-saisie-champ__libelle">Comptes non déposés à la clôture du</span>
-                <Saisie className="rig-saisie-champ__saisie" type="date" quand="change" valeur={choix.cloture} changer={(valeur) => geste('DateNonDepot', { champ: 'Cloture', valeur })} />
+                <Saisie className="rig-saisie-champ__saisie" type="date" quand="change" valeur={choix.cloture} changer={(valeur) => geste('DateNonDepot', { champ: 'Clôture', valeur })} />
               </label>
               <label className="rig-saisie-champ">
                 <span className="rig-saisie-champ__libelle">Date du courrier</span>

@@ -69,11 +69,11 @@ export interface VueDocDemat {
 
 const Pieces: Piece[] = [
   { dossier: '2026B00811', abrege: 'STAT', libelle: 'Statuts constitutifs', date: '2026-08-28', etat: 'En vigueur', controle: 'Conforme' },
-  { dossier: '2026B00811', abrege: 'CNI', libelle: 'Carte d\'identite du gerant', date: '2026-08-28', etat: 'En vigueur', controle: 'A verifier' },
+  { dossier: '2026B00811', abrege: 'CNI', libelle: 'Carte d\'identité du gérant', date: '2026-08-28', etat: 'En vigueur', controle: 'À vérifier' },
   { dossier: '2026B00811', abrege: 'DOM', libelle: 'Justificatif de domiciliation', date: '2026-08-29', etat: 'En vigueur', controle: 'Conforme' },
-  { dossier: '2019B00233', abrege: 'PVAG', libelle: 'PV d\'assemblee generale', date: '2026-09-01', etat: 'En vigueur', controle: 'Conforme' },
-  { dossier: '2019B00233', abrege: 'STAT', libelle: 'Statuts mis a jour', date: '2026-09-01', etat: 'Remplace', controle: 'Conforme' },
-  { dossier: '2011B00512', abrege: 'CPT', libelle: 'Comptes annuels 2025', date: '2026-08-14', etat: 'En vigueur', controle: 'Non controle' },
+  { dossier: '2019B00233', abrege: 'PVAG', libelle: 'PV d\'assemblée générale', date: '2026-09-01', etat: 'En vigueur', controle: 'Conforme' },
+  { dossier: '2019B00233', abrege: 'STAT', libelle: 'Statuts mis à jour', date: '2026-09-01', etat: 'Remplacé', controle: 'Conforme' },
+  { dossier: '2011B00512', abrege: 'CPT', libelle: 'Comptes annuels 2025', date: '2026-08-14', etat: 'En vigueur', controle: 'Non contrôle' },
 ]
 
 /** `pieces.GroupBy(p => p.Dossier)` : les dossiers dans l'ordre de leur premiere piece. */
@@ -166,7 +166,7 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
                   filtre={{ valeur: recherche, changer: setRecherche, indication: 'Rechercher une pièce, un dossier…' }} />
 
       <aside className="rig-criteres rig-panneau">
-        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Dossiers dematerialises</Intitule>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Dossiers dématérialisés</Intitule>
         {vue ? <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Pièces" /> : <ProvenanceEcran mode="demo" quoi="Pièces" />}
 
         {groupes.map(([groupe, piecesDuGroupe]) => {
@@ -198,29 +198,29 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
 
       <section className="rig-resultats-proc rig-panneau rig-zone--defile">
         <div className="rig-resultats-proc__entete">
-          <Intitule className="rig-kicker">Piece dematerialisee</Intitule>
-          <span className="rig-resultats-proc__compte">{selection?.libelle ?? 'aucune piece selectionnee'}</span>
+          <Intitule className="rig-kicker">Pièce dématérialisée</Intitule>
+          <span className="rig-resultats-proc__compte">{selection?.libelle ?? 'aucune pièce sélectionnée'}</span>
         </div>
 
         {s ? (
           <div className="rig-cadre-blocs"><Mosaique>
-            <Bloc titre={s.libelle} sujet="Piece dematerialisee" teinte="orange" compte={s.etat} large>
-            <ZoneLire titre="Piece dematerialisee">
-              <TuileLue libelle="Abrege de la piece" valeur={s.abrege} />
-              <TuileLue libelle="Date de la piece" valeur={s.date ? dateCourte(s.date) : ''} />
-              <TuileLue libelle="Libelle affiche" valeur={s.libelle} />
-              <TuileLue libelle="Etat" valeur={s.etat} />
-              {s.id === undefined ? <TuileLue libelle="Controle de la piece" valeur={s.controle} /> : (
+            <Bloc titre={s.libelle} sujet="Pièce dématérialisée" teinte="orange" compte={s.etat} large>
+            <ZoneLire titre="Pièce dématérialisée">
+              <TuileLue libelle="Abrégé de la pièce" valeur={s.abrege} />
+              <TuileLue libelle="Date de la pièce" valeur={s.date ? dateCourte(s.date) : ''} />
+              <TuileLue libelle="Libellé affiché" valeur={s.libelle} />
+              <TuileLue libelle="État" valeur={s.etat} />
+              {s.id === undefined ? <TuileLue libelle="Contrôle de la pièce" valeur={s.controle} /> : (
                 <>
-                  <TuileLue libelle="Etat Infogreffe" valeur={s.infogreffe ?? ''} />
-                  <TuileLue libelle="Demat" valeur={s.demat ?? ''} />
+                  <TuileLue libelle="État Infogreffe" valeur={s.infogreffe ?? ''} />
+                  <TuileLue libelle="Démat" valeur={s.demat ?? ''} />
                   <TuileLue libelle="Nom du fichier" valeur={s.fichier ?? ''} />
                 </>
               )}
             </ZoneLire>
             </Bloc>
 
-            <Bloc titre="Gestes sur la piece" teinte="bleu" large>
+            <Bloc titre="Gestes sur la pièce" teinte="bleu" large>
             <div className="rig-criteres__actions">
               <button className="rig-bouton" onClick={() => ouvrirDossier(s.dossier)}>Voir</button>{' '}
               <button className="rig-bouton rig-bouton--plat" onClick={() => setAction(refus('Modifier'))}>Modifier</button>{' '}
@@ -229,9 +229,9 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
               <button className="rig-bouton rig-bouton--plat" onClick={() => setAction(refus('Imprimer'))}>Imprimer</button>
             </div>
             <div className="rig-criteres__actions">
-              <button className="rig-bouton rig-bouton--plat" onClick={() => setAction(refus('Demander le controle'))}>Demander le controle</button>{' '}
-              <button className="rig-bouton rig-bouton--plat" onClick={() => setAction(refus('Verifier le justificatif'))}>Verifier le justificatif</button>{' '}
-              <button className="rig-bouton rig-bouton--plat" onClick={() => setAction(refus("Verifier la carte d'identite"))}>Verifier la carte d'identite</button>{' '}
+              <button className="rig-bouton rig-bouton--plat" onClick={() => setAction(refus('Demander le contrôle'))}>Demander le contrôle</button>{' '}
+              <button className="rig-bouton rig-bouton--plat" onClick={() => setAction(refus('Vérifier le justificatif'))}>Vérifier le justificatif</button>{' '}
+              <button className="rig-bouton rig-bouton--plat" onClick={() => setAction(refus("Vérifier la carte d'identité"))}>Vérifier la carte d'identité</button>{' '}
               {s.id === undefined
                 ? <button className="rig-bouton rig-bouton--plat" onClick={() => setAction(refus('Supprimer'))}>Supprimer</button>
                 : s.etat === 'Supprimée'
@@ -259,7 +259,7 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
           </Mosaique></div>
         ) : (
           <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-4)' }}>
-            Choisissez une piece dans l'arbre de gauche.
+            Choisissez une pièce dans l'arbre de gauche.
           </div>
         )}
       </section>

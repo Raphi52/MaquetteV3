@@ -40,7 +40,7 @@ const societes: FicheNationale[] = [
     numero: '2020B07437', ville: 'LYON', correspondance: 'exact', regroupe: [{ type: 'etablissement', nombre: 1 }],
     detail: [{ ...sousFiche('RECETTE-ETABLISSEMENT-1078147', 'etablissement', 'SERVISSIMMO Drôme Ardèche', null, 'ROIFFIEUX'), greffe: 'RECETTE' }] },
   { id: 'RECETTE-PARTIE-9', greffe: 'RECETTE', type: 'partie', libelle: 'SERVISSIMMO', siren: null, numero: '2021IP00001', ville: null,
-    correspondance: 'debut', regroupe: [], detail: [] },
+    correspondance: 'début', regroupe: [], detail: [] },
 ]
 
 const tousLesGreffes = [{ code: 'DEV', coche: true }, { code: 'RECETTE', coche: true }, { code: 'ST_ETIENNE_QUALIF', coche: true }]
@@ -70,7 +70,7 @@ function rendre(v: Partial<PaletteVue> = {}) {
 
 describe('Recherche de l accueil : un clic n ouvre rien', () => {
   // 30/12/2026 (conv-3304) : au clic, une liste haute comme la fenetre cachait l'accueil avant la moindre frappe.
-  it('sans texte, la barre seule : ni liste ni bouton ; la premiere lettre ouvre la liste, l effacer la referme', () => {
+  it('sans texte, la barre seule : ni liste ni bouton ; la première lettre ouvre la liste, l effacer la referme', () => {
     const p = rendre({ texte: '', nationale: null })
     const liste = () => p.container.querySelector('.rig-palette')
     expect(liste()).toBeNull()
@@ -96,7 +96,7 @@ describe('Recherche de l accueil : un clic n ouvre rien', () => {
 })
 
 describe('Recherche de l accueil : « Dans tous les greffes »', () => {
-  it('une ligne par fiche : son greffe, son type, son libelle, son SIREN et le genre de correspondance, la plus exacte d abord', () => {
+  it('une ligne par fiche : son greffe, son type, son libellé, son SIREN et le genre de correspondance, la plus exacte d\'abord', () => {
     const p = rendre()
     expect(p.section()?.querySelector('.rig-palette__titre')?.textContent).toMatch(/^Dans tous les greffes3/)
     const lignes = p.lignes()
@@ -110,10 +110,10 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
     expect(lignes[1]!.querySelector('.rig-palette__t2')?.textContent).toBe('Partie')
     expect(lignes[2]!.querySelector('.rig-nationale__genre')?.textContent).toBe('exact')
     // Des fiches trouvees : la palette ne dit pas « aucun resultat ».
-    expect(p.container.textContent).not.toContain('Aucun resultat')
+    expect(p.container.textContent).not.toContain('Aucun résultat')
   })
 
-  it('la frappe ne part pas a chaque touche : une seule recherche quand elle se pose 250 ms, et rien sous deux caracteres', () => {
+  it('la frappe ne part pas à chaque touche : une seule recherche quand elle se pose 250 ms, et rien sous deux caractères', () => {
     vi.useFakeTimers()
     const p = rendre({ texte: '', nationale: null })
     const taper = (t: string) => fireEvent.change(p.champ(), { target: { value: t } })
@@ -145,27 +145,27 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
     const p = rendre({
       nationale: nationale({
         etat: 'indisponible', fiches: [],
-        motif: 'Recherche dans les greffes indisponible : l index ne repond pas',
+        motif: 'Recherche dans les greffes indisponible : l index ne répond pas',
         cause: 'Recherche nationale indisponible : le moteur de recherche http://127.0.0.1:9200 est injoignable (refus).',
       }),
     })
     const section = p.section()!
     expect(section.querySelector('.rig-palette__titre')?.textContent).toMatch(/^Dans tous les greffes/)
     expect(section.querySelector('.rig-nationale__etat--panne')?.textContent)
-      .toContain('Recherche dans les greffes indisponible : l index ne repond pas')
+      .toContain('Recherche dans les greffes indisponible : l index ne répond pas')
     expect(section.querySelector('.rig-nationale__etat--panne')?.textContent).toContain('127.0.0.1:9200 est injoignable')
     expect(p.lignes()).toHaveLength(0)
     // Pas de compte « 0 » au titre, ni « aucun resultat », ni « verifie l orthographe » : ce n'est pas zero fiche.
     expect(section.querySelector('.rig-palette__titre b')).toBeNull()
-    expect(p.container.textContent).not.toContain('Aucun resultat')
-    expect(p.container.querySelector('.rig-palette__apercu')?.textContent).toContain('l index ne repond pas')
+    expect(p.container.textContent).not.toContain('Aucun résultat')
+    expect(p.container.querySelector('.rig-palette__apercu')?.textContent).toContain('l index ne répond pas')
     expect(p.container.querySelector('.rig-palette__apercu')?.textContent).not.toContain('orthographe')
   })
 
-  it('reponse pas encore arrivee : « recherche en cours », pas « aucun resultat »', () => {
+  it('réponse pas encore arrivée : « recherche en cours », pas « aucun résultat »', () => {
     const p = rendre({ nationale: nationale({ etat: 'attente', fiches: [] }) })
     expect(p.section()?.textContent).toContain('Recherche en cours')
-    expect(p.container.textContent).not.toContain('Aucun resultat')
+    expect(p.container.textContent).not.toContain('Aucun résultat')
     expect(p.container.querySelector('.rig-palette__apercu')?.textContent).toContain('Recherche en cours dans les greffes')
   })
 
@@ -180,7 +180,7 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
     expect(p.container.querySelector('.rig-nationale__greffes')).toBeNull()
   })
 
-  it('une ligne par societe et par greffe : ce qu elle regroupe en chiffres, son detail a deplier sous la ligne et dans l apercu', () => {
+  it('une ligne par société et par greffe : ce qu elle regroupe en chiffres, son détail à déplier sous la ligne et dans l aperçu', () => {
     const p = rendre({ texte: 'servissimmo drome ardeche', nationale: nationale({ fiches: societes }) })
     // n compte des lignes : trois (deux societes, une fiche seule), pas les 21 fiches regroupees.
     expect(p.section()?.querySelector('.rig-palette__titre')?.textContent).toMatch(/^Dans tous les greffes3/)
@@ -202,10 +202,10 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
     const detail = p.section()!.querySelector('.rig-nationale__detail')!
     const sous = [...detail.querySelectorAll('.rig-nationale__sous-ligne')].map((l) => l.textContent)
     expect(sous).toEqual([
-      'EtablissementSERVISSIMMO Drôme ArdècheSAINT-ETIENNE',
+      'ÉtablissementSERVISSIMMO Drôme ArdècheSAINT-ETIENNE',
       'PartieLa SARL SERVISSIMMO Drôme Ardèchen° 2024IP01120 · LYON',
       'PartieLa SARL SERVISSIMMO Drôme Ardèchen° 2024IP01188 · SAINT-ETIENNE',
-      '… et 12 autres fiches, non listees',
+      '… et 12 autres fiches, non listées',
     ])
     // Un seul detail deplie : celui de la ligne cliquee. Replier le retire.
     expect(p.section()!.querySelectorAll('.rig-nationale__detail')).toHaveLength(1)
@@ -215,12 +215,12 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
     // L'apercu de la ligne choisie (la premiere) dit ce qu'elle regroupe et en liste le detail.
     const apercu = p.container.querySelector('.rig-palette__apercu')!
     // L'apercu du Verre liquide (conv-2723) : « Apercu » seul en titre, la sorte et le greffe dans sa premiere phrase.
-    expect(apercu.textContent).toContain('Societe du greffe ST_ETIENNE_QUALIF')
+    expect(apercu.textContent).toContain('Société du greffe ST_ETIENNE_QUALIF')
     expect(apercu.textContent).toContain('Regroupe · 4 établissements · 11 dossiers')
     expect(apercu.querySelectorAll('.rig-nationale__sous-ligne')).toHaveLength(4)
   })
 
-  it('un clic sur une ligne ouvre son dossier (son greffe, son numero, son SIREN, son nom) ; Entree aussi ; sans numero, rien a ouvrir', () => {
+  it('un clic sur une ligne ouvre son dossier (son greffe, son numéro, son SIREN, son nom) ; Entrée aussi ; sans numéro, rien à ouvrir', () => {
     const p = rendre()
     // Defaut du 10/12/2026 : chercher « martin » puis cliquer le premier resultat copiait son SIREN, rien ne s'ouvrait.
     fireEvent.click(p.lignes()[0]!)
@@ -238,10 +238,10 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
     const q = rendre()
     fireEvent.click(q.lignes()[1]!)
     expect(q.appels('paletteFiche')).toEqual([])
-    expect(q.container.querySelector('.rig-palette__copie')?.textContent).toBe('nom copie')
+    expect(q.container.querySelector('.rig-palette__copie')?.textContent).toBe('nom copié')
   })
 
-  it('une ligne sans numero mais avec un SIREN : son clic recentre la recherche sur ce SIREN, comme s il etait tape', () => {
+  it('une ligne sans numéro mais avec un SIREN : son clic recentre la recherche sur ce SIREN, comme s il était tapé', () => {
     const p = rendre()
     // ROGNARD SARL (ST_ETIENNE_QUALIF) n'a pas de numero : rien a ouvrir, mais son SIREN mene a ses dossiers.
     fireEvent.click(p.lignes()[2]!)
@@ -258,13 +258,13 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
     expect(q.container.querySelector('.rig-palette__liste .rig-palette__t1')?.textContent).toBe('Chercher ce SIREN')
   })
 
-  it('une partie ou un dossier judiciaire s ouvre en affaire ; une sous-ligne depliee ouvre son dossier, ou cherche son SIREN', () => {
+  it('une partie ou un dossier judiciaire s ouvre en affaire ; une sous-ligne dépliée ouvre son dossier, ou cherche son SIREN', () => {
     const p = rendre({ texte: 'servissimmo', nationale: nationale({ fiches: societes, total: 3 }) })
     // La partie SERVISSIMMO (n° de role 2021IP00001) : son geste dit « affaire », son type part avec le numero.
     fireEvent.keyDown(p.champ(), { key: 'ArrowDown' })
     fireEvent.keyDown(p.champ(), { key: 'ArrowDown' })
     fireEvent.keyDown(p.champ(), { key: 'ArrowRight' })
-    expect(p.container.querySelector('.rig-palette__liste .rig-palette__t1')?.textContent).toBe('Ouvrir l affaire')
+    expect(p.container.querySelector('.rig-palette__liste .rig-palette__t1')?.textContent).toBe('Ouvrir l\'affaire')
     fireEvent.keyDown(p.champ(), { key: 'Enter' })
     expect(p.appels('paletteFiche')).toEqual([{ greffe: 'RECETTE', numero: '2021IP00001', siren: null, libelle: 'SERVISSIMMO', type: 'partie' }])
 
@@ -342,9 +342,9 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
       cleanup()
 
       // En panne : la raison, « Reessayer », et pas de nouvelle demande toute seule.
-      const panne = rendre({ nationale: nationale({ total: 1234, suite: true, motifSuite: 'Recherche dans les greffes indisponible : le serveur ne repond pas' }) })
+      const panne = rendre({ nationale: nationale({ total: 1234, suite: true, motifSuite: 'Recherche dans les greffes indisponible : le serveur ne répond pas' }) })
       const lignePanne = panne.section()!.querySelector('.rig-nationale__suite')!
-      expect(lignePanne.textContent).toBe('Recherche dans les greffes indisponible : le serveur ne repond pasReessayer')
+      expect(lignePanne.textContent).toBe('Recherche dans les greffes indisponible : le serveur ne répond pasRéessayer')
       expect(observes).toHaveLength(0)
       fireEvent.click(lignePanne.querySelector('button')!)
       expect(panne.appels('paletteNationaleSuite')).toHaveLength(1)
@@ -354,7 +354,7 @@ describe('Recherche de l accueil : « Dans tous les greffes »', () => {
       const bout = rendre({ nationale: nationale({ total: 935628, totalEstime: true, suite: false }) })
       expect(bout.section()?.querySelector('.rig-palette__titre b')?.textContent).toBe(`≈ ${(935628).toLocaleString('fr-FR')}`)
       expect(bout.section()!.querySelector('.rig-nationale__suite')?.textContent)
-        .toBe(`Les 3 premieres lignes sur ≈ ${(935628).toLocaleString('fr-FR')} : precise la recherche pour voir les autres.`)
+        .toBe(`Les 3 premières lignes sur ≈ ${(935628).toLocaleString('fr-FR')} : précise la recherche pour voir les autres.`)
       cleanup()
 
       // Tout est la : pas de bas.

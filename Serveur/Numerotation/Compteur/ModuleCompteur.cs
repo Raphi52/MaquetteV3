@@ -107,7 +107,7 @@ internal sealed class ModuleCompteur : IModuleServeur
         if (droit is { Autorise: true }) return null;
         var libelle = fonction == RoutesCompteur.FonctionReattribution ? "Reattribution de numero metier" : "Liste des numeros chrono manquants";
         return Results.Json(new ResultatRestitution(CodesNumerotation.NonJouee, null, null,
-            $"Refuse : le compte {moi?.CompteWindows ?? http.User.Identity?.Name} n'a pas la fonction {fonction} ({libelle}) dans le greffe {greffe}."),
+            $"Refusé : le compte {moi?.CompteWindows ?? http.User.Identity?.Name} n'a pas la fonction {fonction} ({libelle}) dans le greffe {greffe}."),
             statusCode: StatusCodes.Status403Forbidden);
     }
 

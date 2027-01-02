@@ -371,7 +371,7 @@ public static class JeuDemo
         => [SimulationEdi.Arrivee, .. ArriveesBase];
 
     public static readonly string[] EtatsDemande =
-        ["En saisie", "En controle", "Validee", "Rejetee"];
+        ["En saisie", "En contrôle", "Validée", "Rejetée"];
 
     /// <summary>Modes LUS dans dbo.MODE_ARRIVEE (RIG_AMIENS, 09/09/2026).</summary>
     public static readonly (string Code, string Libelle)[] ModesArrivee =
@@ -392,42 +392,42 @@ public static class JeuDemo
     /// </summary>
     public static readonly (string Code, string Libelle)[] CategoriesDepot =
     [
-        ("A",   "Depots actes"),
-        ("D",   "Depots actes PP"),
-        ("E",   "Depots actes EIRL"),
-        ("F",   "Depots actes AC"),
-        ("B",   "Depots des comptes annuels"),
-        ("G",   "Depots comptes AC"),
-        ("K",   "Depots comptes PP"),
-        ("N",   "Beneficiaire effectif"),
+        ("A",   "Dépôts actes"),
+        ("D",   "Dépôts actes PP"),
+        ("E",   "Dépôts actes EIRL"),
+        ("F",   "Dépôts actes AC"),
+        ("B",   "Dépôts des comptes annuels"),
+        ("G",   "Dépôts comptes AC"),
+        ("K",   "Dépôts comptes PP"),
+        ("N",   "Bénéficiaire effectif"),
         ("P",   "Ordonnance de prorogation"),
         ("PV",  "Proces-Verbal"),
-        ("DIV", "Depot divers")
+        ("DIV", "Dépôt divers")
     ];
 
     public static readonly DemandeRcs[] DemandesBase =
     [
         new("2026B01067",   "Immatriculation - AMIENS BILLARDS",      "2026B01067",   "109 678 235", "AMIENS BILL.",      "PROC_DEMANDE",   "En saisie",   true,  Aujourdhui.AddDays(-1),  "",           "R. VILAIN", false, "action"),
-        new("004176", "Modification - SCI DU PARC",        "004176", "812 445 906", "SCI DU PARC", "PROC_DEMANDE",   "En controle", true,  Aujourdhui.AddDays(-9),  "",           "M. DURAND", true,  "alerte"),
-        new("004179", "Radiation - MARTIN EURL",           "004179", "521 004 332", "MARTIN EURL", "PROC_ARCHIRAD",  "En controle", true,  Aujourdhui.AddDays(-4),  "",           "R. VILAIN", false, "attente"),
+        new("004176", "Modification - SCI DU PARC",        "004176", "812 445 906", "SCI DU PARC", "PROC_DEMANDE",   "En contrôle", true,  Aujourdhui.AddDays(-9),  "",           "M. DURAND", true,  "alerte"),
+        new("004179", "Radiation - MARTIN EURL",           "004179", "521 004 332", "MARTIN EURL", "PROC_ARCHIRAD",  "En contrôle", true,  Aujourdhui.AddDays(-4),  "",           "R. VILAIN", false, "attente"),
         new("004182", "Immatriculation - AMIENS BILLARDS",      "004182", "109 678 235", "AMIENS BILL.",      "PROC_DEMANDE",   "En saisie",   true,  Aujourdhui.AddDays(-2),  "",           "R. VILAIN", false, "action"),
-        new("004168", "Immatriculation - BATIPRO SARL",    "004168", "440 927 115", "BATIPRO",     "PROC_DEMANDE",   "Validee",     false, Aujourdhui.AddDays(-14), "29/08/2026", "M. DURAND", false, "ok"),
-        new("004155", "Depot d actes - TRANSNORD SA",      "004155", "318 552 007", "TRANSNORD",   "PROC_ACTES_NUM", "Validee",     false, Aujourdhui.AddDays(-21), "22/08/2026", "C. BENIER", false, "ok"),
-        new("004151", "Depot de bilan - TRANSNORD SA",     "004151", "318 552 007", "TRANSNORD",   "PROC_DEPOTJUD",  "En controle", true,  Aujourdhui.AddDays(-11), "",           "C. BENIER", true,  "alerte"),
-        new("004144", "Cloture - LES TROIS CHENES SARL",   "004144", "789 221 460", "LES 3 CHENES","PROC_CLOT",      "Rejetee",     false, Aujourdhui.AddDays(-25), "",           "M. DURAND", false, "attente"),
-        new("004138", "Arrivee du courrier - lot 2026-36", "004138", "",            "",            "PROC_ARRIVEE",   "Validee",     false, Aujourdhui.AddDays(-30), "12/08/2026", "C. BENIER", false, "ok"),
-        new("004131", "BODACC - envoi hebdomadaire",       "004131", "",            "",            "PROC_BODACC",    "Validee",     false, Aujourdhui.AddDays(-33), "09/08/2026", "R. VILAIN", false, "ok")
+        new("004168", "Immatriculation - BATIPRO SARL",    "004168", "440 927 115", "BATIPRO",     "PROC_DEMANDE",   "Validée",     false, Aujourdhui.AddDays(-14), "29/08/2026", "M. DURAND", false, "ok"),
+        new("004155", "Dépôt d'actes - TRANSNORD SA",      "004155", "318 552 007", "TRANSNORD",   "PROC_ACTES_NUM", "Validée",     false, Aujourdhui.AddDays(-21), "22/08/2026", "C. BENIER", false, "ok"),
+        new("004151", "Dépôt de bilan - TRANSNORD SA",     "004151", "318 552 007", "TRANSNORD",   "PROC_DEPOTJUD",  "En contrôle", true,  Aujourdhui.AddDays(-11), "",           "C. BENIER", true,  "alerte"),
+        new("004144", "Clôture - LES TROIS CHENES SARL",   "004144", "789 221 460", "LES 3 CHENES","PROC_CLOT",      "Rejetée",     false, Aujourdhui.AddDays(-25), "",           "M. DURAND", false, "attente"),
+        new("004138", "Arrivée du courrier - lot 2026-36", "004138", "",            "",            "PROC_ARRIVEE",   "Validée",     false, Aujourdhui.AddDays(-30), "12/08/2026", "C. BENIER", false, "ok"),
+        new("004131", "BODACC - envoi hebdomadaire",       "004131", "",            "",            "PROC_BODACC",    "Validée",     false, Aujourdhui.AddDays(-33), "09/08/2026", "R. VILAIN", false, "ok")
     ];
 
     public static readonly Arrivee[] ArriveesBase =
     [
         new("A-2026-0912", new(2026, 9, 9, 8, 41, 0),  "PTT", "SCI DU PARC",          "LR 4A 118 992 7",  "C-12", false, "004176", "Modification",    "M. DURAND", true,  true),
-        new("A-2026-0911", new(2026, 9, 9, 8, 22, 0),  "ACC", "AMIENS BILLARDS",           "depot guichet",    "C-01", true,  "2026B01067",   "Immatriculation", "R. VILAIN", true,  true),
+        new("A-2026-0911", new(2026, 9, 9, 8, 22, 0),  "ACC", "AMIENS BILLARDS",           "dépôt guichet",    "C-01", true,  "2026B01067",   "Immatriculation", "R. VILAIN", true,  true),
         new("A-2026-0910", new(2026, 9, 8, 16, 55, 0), "EDI", "BATIPRO SARL",         "EDI-2026-44012",   "",     false, "004168", "Immatriculation", "M. DURAND", true,  false),
-        new("A-2026-0909", new(2026, 9, 8, 15, 10, 0), "REC", "TRANSNORD SA",         "1A 220 447 118 3", "C-07", false, "004151", "Depot de bilan",  "C. BENIER", false, true),
+        new("A-2026-0909", new(2026, 9, 8, 15, 10, 0), "REC", "TRANSNORD SA",         "1A 220 447 118 3", "C-07", false, "004151", "Dépôt de bilan",  "C. BENIER", false, true),
         new("A-2026-0908", new(2026, 9, 8, 11, 30, 0), "MAL", "MARTIN EURL",          "greffe@… 08/09",   "",     false, "004179", "Radiation",       "R. VILAIN", true,  false),
-        new("A-2026-0907", new(2026, 9, 7, 14, 5, 0),  "FAX", "LES TROIS CHENES",     "fax 03 22 xx",     "C-04", false, "004144", "Cloture",         "M. DURAND", false, false),
-        new("A-2026-0906", new(2026, 9, 7, 9, 48, 0),  "TAX", "CABINET LEROY",        "colis 8821",       "C-09", true,  "",       "Depot d actes",   "",          false, false),
+        new("A-2026-0907", new(2026, 9, 7, 14, 5, 0),  "FAX", "LES TROIS CHENES",     "fax 03 22 xx",     "C-04", false, "004144", "Clôture",         "M. DURAND", false, false),
+        new("A-2026-0906", new(2026, 9, 7, 9, 48, 0),  "TAX", "CABINET LEROY",        "colis 8821",       "C-09", true,  "",       "Dépôt d'actes",   "",          false, false),
         new("A-2026-0905", new(2026, 9, 4, 17, 2, 0),  "AUT", "TRIBUNAL DE COMMERCE", "navette interne",  "",     false, "",       "Judiciaire",      "C. BENIER", true,  false)
     ];
 
@@ -435,13 +435,13 @@ public static class JeuDemo
     [
         new(1,  "2026B01067",   "D-2026-1188", "AMIENS BILLARDS",       "A",   "STAT",  "Statuts constitutifs",             new(2026, 9, 8),  new(2026, 3, 12),  null,              false, true,  "",                       true),
         new(2,  "2026B01067",   "D-2026-1188", "AMIENS BILLARDS",       "A",   "LSOUS", "Liste des souscripteurs",          new(2026, 9, 8),  new(2026, 3, 12),  null,              false, true,  "",                       true),
-        new(3,  "004176", "D-2026-1181", "SCI DU PARC",      "A",   "PVAG",  "PV assemblee generale",            new(2026, 9, 2),  new(2026, 8, 28),  null,              false, true,  "page 3 illisible",       true),
+        new(3,  "004176", "D-2026-1181", "SCI DU PARC",      "A",   "PVAG",  "PV assemblée générale",            new(2026, 9, 2),  new(2026, 8, 28),  null,              false, true,  "page 3 illisible",       true),
         new(4,  "004151", "D-2026-1170", "TRANSNORD SA",     "B",   "BILAN", "Comptes annuels 2025",             new(2026, 8, 29), new(2025, 12, 31), new(2025, 12, 31), true,  true,  "",                       true),
-        new(5,  "004151", "D-2026-1170", "TRANSNORD SA",     "B",   "RESUL", "Compte de resultat 2025",          new(2026, 8, 29), new(2025, 12, 31), new(2025, 12, 31), true,  false, "attente numerisation",   true),
-        new(6,  "004168", "D-2026-1152", "BATIPRO SARL",     "N",   "BEN",   "Declaration beneficiaire effectif", new(2026, 8, 26), new(2026, 8, 20), null,              true,  true,  "",                       true),
-        new(7,  "004144", "D-2026-1140", "LES TROIS CHENES", "PV",  "PVCLO", "PV de cloture",                    new(2026, 8, 15), new(2026, 8, 10),  null,              false, false, "",                       true),
+        new(5,  "004151", "D-2026-1170", "TRANSNORD SA",     "B",   "RESUL", "Compte de résultat 2025",          new(2026, 8, 29), new(2025, 12, 31), new(2025, 12, 31), true,  false, "attente numérisation",   true),
+        new(6,  "004168", "D-2026-1152", "BATIPRO SARL",     "N",   "BEN",   "Déclaration bénéficiaire effectif", new(2026, 8, 26), new(2026, 8, 20), null,              true,  true,  "",                       true),
+        new(7,  "004144", "D-2026-1140", "LES TROIS CHENES", "PV",  "PVCLO", "PV de clôture",                    new(2026, 8, 15), new(2026, 8, 10),  null,              false, false, "",                       true),
         new(8,  "004179", "D-2026-1131", "MARTIN EURL",      "DIV", "DIV",   "Courrier de radiation",            new(2026, 8, 12), new(2026, 8, 11),  null,              false, true,  "",                       true),
-        new(9,  "004155", "D-2026-1119", "TRANSNORD SA",     "A",   "BAIL",  "Bail commercial (original papier)", new(2026, 8, 4),  new(2026, 7, 30), null,              false, false, "format non numerisable", false),
+        new(9,  "004155", "D-2026-1119", "TRANSNORD SA",     "A",   "BAIL",  "Bail commercial (original papier)", new(2026, 8, 4),  new(2026, 7, 30), null,              false, false, "format non numérisable", false),
         new(10, "004155", "D-2026-1119", "TRANSNORD SA",     "P",   "ORDPR", "Ordonnance de prorogation",        new(2026, 8, 4),  new(2026, 7, 28),  null,              false, false, "reliure cousue",         false)
     ];
 
@@ -477,16 +477,16 @@ public static class JeuDemo
     /// aucune base n est branchee dans la maquette.</summary>
     public static readonly EntrepriseRequi[] EntreprisesRequi =
     [
-        new("1",  "402 118 447", "2026B01067", "AMIENS BILLARDS",            "Siège",           "12 rue des Trois Cailloux, 80000 AMIENS",   "PM", false, 14, false, false, "80000", "AMIENS",   "DUPONT Jean",      "Commerce de detail"),
-        new("2",  "402 118 447", "2026B01067", "AMIENS BILLARDS",            "Établissement",   "4 avenue du General Leclerc, 80090 AMIENS",  "PM", false,  3, false, false, "80090", "AMIENS",   "DUPONT Jean",      "Commerce de detail"),
-        new("3",  "812 445 906", "004176",     "SCI DU PARC",                "Siège",           "18 rue du Parc, 80480 DURY",                 "PM", false,  6, false, false, "80480", "DURY",     "LEROY Anne",       "Location immobiliere"),
+        new("1",  "402 118 447", "2026B01067", "AMIENS BILLARDS",            "Siège",           "12 rue des Trois Cailloux, 80000 AMIENS",   "PM", false, 14, false, false, "80000", "AMIENS",   "DUPONT Jean",      "Commerce de détail"),
+        new("2",  "402 118 447", "2026B01067", "AMIENS BILLARDS",            "Établissement",   "4 avenue du Général Leclerc, 80090 AMIENS",  "PM", false,  3, false, false, "80090", "AMIENS",   "DUPONT Jean",      "Commerce de détail"),
+        new("3",  "812 445 906", "004176",     "SCI DU PARC",                "Siège",           "18 rue du Parc, 80480 DURY",                 "PM", false,  6, false, false, "80480", "DURY",     "LEROY Anne",       "Location immobilière"),
         new("4",  "318 552 007", "004151",     "TRANSNORD SA",               "Siège",           "ZI Nord, 80440 BOVES",                       "PM", false, 21, false, true,  "80440", "BOVES",    "MARCHAND Paul",    "Transport routier"),
         new("5",  "318 552 007", "004155",     "TRANSNORD SA",               "Établissement",   "Quai de Somme, 80100 ABBEVILLE",             "PM", false,  2, false, true,  "80100", "ABBEVILLE","MARCHAND Paul",    "Transport routier"),
         new("6",  "790 220 114", "004168",     "BATIPRO SARL",               "Siège",           "7 rue de la Briqueterie, 80000 AMIENS",      "PM", false,  9, false, false, "80000", "AMIENS",   "BERTIN Sophie",    "Travaux de maconnerie"),
         new("7",  "",            "004179",     "MARTIN Eric (EURL)",         "Siège",           "2 place Gambetta, 80200 PERONNE",            "PP", false,  4, true,  false, "80200", "PERONNE",  "MARTIN Eric",      "Conseil de gestion"),
         new("8",  "823 445 902", "004144",     "LES TROIS CHENES",           "Siège",           "31 route de Doullens, 80260 VILLERS",        "PM", false, 11, true,  false, "80260", "VILLERS",  "CARON Luc",        "Restauration"),
-        new("9",  "",            "",           "CABINET LEROY (non inscrit)", "Correspondance", "9 rue Saint-Leu, 80000 AMIENS",              "PP", true,   0, false, false, "80000", "AMIENS",   "LEROY Anne",       "Activite juridique"),
-        new("10", "901 553 226", "004188",     "NORD MARINE SAS",            "Siège",           "Bassin a flot, 80230 SAINT-VALERY",          "PM", false,  5, false, false, "80230", "SAINT-VALERY", "VASSEUR Marc", "Reparation navale")
+        new("9",  "",            "",           "CABINET LEROY (non inscrit)", "Correspondance", "9 rue Saint-Leu, 80000 AMIENS",              "PP", true,   0, false, false, "80000", "AMIENS",   "LEROY Anne",       "Activité juridique"),
+        new("10", "901 553 226", "004188",     "NORD MARINE SAS",            "Siège",           "Bassin a flot, 80230 SAINT-VALERY",          "PM", false,  5, false, false, "80230", "SAINT-VALERY", "VASSEUR Marc", "Réparation navale")
     ];
 
     /// <summary>Les commandes web arrivees par EDI et pas encore traitees.

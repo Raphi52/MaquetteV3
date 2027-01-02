@@ -42,7 +42,7 @@ export function Impression({ vue, plan }: { vue: ImpressionVue, plan: GestePlan 
           </label>{' '}
 
           <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">File differee</span>{' '}
+            <span className="rig-saisie-champ__libelle">File différée</span>{' '}
             <Liste className="rig-saisie-champ__saisie" valeur={vue.file} changer={(v) => plan('fileDifferee', v)}>
               {vue.files.map((f) => <option key={f} value={f}>{f}</option>)}
             </Liste>
@@ -250,7 +250,7 @@ export function Nouveau({ vue, plan }: { vue: NouveauVue, plan: GestePlan }) {
   return (
     <div className="rig-voile rig-voile--haut" onClick={() => plan('fermerNouveau')}>
       <div className="rig-impression rig-impression--large rig-panneau" onClick={retenir}>
-        <Intitule className="rig-kicker">{'Nouvel element dans « '}{vue.cible}{' »'}</Intitule>{' '}
+        <Intitule className="rig-kicker">{'Nouvel élément dans « '}{vue.cible}{' »'}</Intitule>{' '}
         <div className="rig-natures">
           {vue.natures.map((n) => (
             <button key={n.code} type="button" className="rig-tuile-nature" title={n.titre}

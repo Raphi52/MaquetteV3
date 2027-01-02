@@ -1,0 +1,19 @@
+# « Éditer la liste » d'« Échéances des procédures collectives » (EcrivainSurveillancePc ; données : PROC_SURVPC.sql). Une période sans échéance : rien à éditer. Jumeau accepté : le dernier bloc.
+geste: Agir Éditer la liste
+valeur: Évènement attendu = Fin de période d'observation
+valeur: Période (trente jours par défaut) = 2090-06-01|2090-06-30
+resultat: refuse
+message: Aucune échéance dans cette période : rien à éditer.
+---
+geste: Agir Éditer la liste
+valeur: Période (trente jours par défaut) = |2090-03-31
+resultat: refuse
+erreur: Période (trente jours par défaut) = Saisissez la date de début avec la date de fin.
+---
+# Les deux fins de période de mars 2090 : la demande SURVPC, validée et sans nom, et son document.
+geste: Agir Éditer la liste
+valeur: Évènement attendu = Fin de période d'observation
+valeur: Période (trente jours par défaut) = 2090-03-01|2090-03-31
+resultat: fait
+contient: Liste de 2 échéances éditée, demande 
+controle: SELECT CONCAT(d.Etat, '|', ISNULL(d.Nom, 'sans nom'), '|', e.DMNED_LIBELLE_DOCUMENT) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeEditionV2 AS e ON e.DMNED_ID_DMND = d.Id WHERE d.Id = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'SURVPC') => V|sans nom|Échéances des procédures collectives du 01/03/2090 au 31/03/2090 - Fin de période d'observation

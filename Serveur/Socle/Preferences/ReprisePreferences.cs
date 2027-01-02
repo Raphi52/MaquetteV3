@@ -69,29 +69,29 @@ public static class ReprisePreferences
         if (nomV2.Equals("ConsoleAccueil_Theme", StringComparison.OrdinalIgnoreCase))
             return ThemesV2.TryGetValue(valeur, out var theme)
                 ? (NomsPreferences.Theme, theme, null)
-                : (null, null, $"theme de l'ancien accueil « {valeur} » sans pendant parmi les themes de la V3");
+                : (null, null, $"thème de l'ancien accueil « {valeur} » sans pendant parmi les thèmes de la V3");
 
         if (nomV2.StartsWith(PrefixeFavori, StringComparison.OrdinalIgnoreCase))
         {
             if (valeur.Equals("SEP", StringComparison.OrdinalIgnoreCase))
-                return (null, null, "separateur de la barre des favoris : la V3 range ses favoris sans separateur");
+                return (null, null, "séparateur de la barre des favoris : la V3 range ses favoris sans séparateur");
             var code = EcranV3(valeur.Split(';') is [_, var processus, ..] ? processus : valeur, ecransV3, procedures);
             return code is null
-                ? (null, null, "favori vers un ecran de l'ancien RIG qui n'est pas au menu de la V3")
+                ? (null, null, "favori vers un écran de l'ancien RIG qui n'est pas au menu de la V3")
                 : (NomsPreferences.VuesFavorites, code, null);
         }
 
         if (nomV2.StartsWith(PrefixeFavoriRequete, StringComparison.OrdinalIgnoreCase))
             return valeur.Split(';', 2) is [var id, _] && int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out _)
                 ? (NomsPreferences.FavorisRequetes, valeur, null)
-                : (null, null, "requete favorite illisible (« id;libelle » attendu)");
+                : (null, null, "requête favorite illisible (« id;libellé » attendu)");
 
         if (nomV2.Equals("ConsoleAccueil_StartProcessus", StringComparison.OrdinalIgnoreCase))
         {
             if (valeur.Length == 0) return (NomsPreferences.OngletActif, "", null);   // l'accueil, comme dans la V2
             var code = EcranV3(valeur, ecransV3, procedures);
             return code is null
-                ? (null, null, "ecran de demarrage de l'ancien RIG qui n'est pas au menu de la V3")
+                ? (null, null, "écran de démarrage de l'ancien RIG qui n'est pas au menu de la V3")
                 : (NomsPreferences.OngletActif, code, null);
         }
 
@@ -125,14 +125,14 @@ public static class ReprisePreferences
     public static string RaisonSansEquivalent(string nomV2)
     {
         if (nomV2.StartsWith("AmiConstantes", StringComparison.OrdinalIgnoreCase))
-            return "aspect de l'ancienne interface (polices, couleurs, grilles) : la V3 a ses themes";
+            return "aspect de l'ancienne interface (polices, couleurs, grilles) : la V3 a ses thèmes";
         if (System.Text.RegularExpressions.Regex.IsMatch(nomV2, @"^Proc[A-Z0-9_]*(Loc[XYWH]|Screen)$"))
-            return "place d'une fenetre de l'ancien RIG : la V3 ouvre l'ecran dans un onglet et retient elle-meme la place d'une fenetre sortie";
+            return "place d'une fenêtre de l'ancien RIG : la V3 ouvre l'écran dans un onglet et retient elle-même la place d'une fenêtre sortie";
         if (System.Text.RegularExpressions.Regex.IsMatch(nomV2, @"(^ctr|_Col|_col|ColWidth|^GCOM\.|Dmd_|Demandes_|IaDca_)"))
             return "colonnes d'une liste de l'ancien RIG : les listes de la V3 ont leurs propres colonnes";
         if (nomV2.StartsWith("ConsoleAccueil_", StringComparison.OrdinalIgnoreCase))
-            return "disposition de l'ancien accueil (panneaux, defilement des alertes, onglet du menu) : l'accueil de la V3 est en tuiles";
-        return "reglage d'un ecran de l'ancien RIG sans pendant dans la V3";
+            return "disposition de l'ancien accueil (panneaux, défilement des alertes, onglet du menu) : l'accueil de la V3 est en tuiles";
+        return "réglage d'un écran de l'ancien RIG sans pendant dans la V3";
     }
 
     /// <summary>

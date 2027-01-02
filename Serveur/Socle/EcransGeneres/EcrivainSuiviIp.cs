@@ -362,11 +362,15 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         var (idDemande, numeroDemande, refusDemande) = await EcrivainSurveillanceIp.DemandeInstanceAsync(geste, "IPSUIVI", n, etat.Affaire,
                                                                                                           etat.NomCourant ?? etat.Role, etat.Role, ct);
         if (idDemande is null) return IssueGeste.Refuser(refusDemande!);
+        // Ses numeros : « role repertoire » (Instance.Demande_LesNumeros, Instance.cs:425-437, pose par OPE_IPSUIVI.cs:840) -- RIG_DEV : les 2 305 demandes IPSUIVI validees depuis 2025.
+        await geste.EcrireAsync("UPDATE rcs.Demande SET Numeros = LEFT(@n, 128) WHERE Id = @d", ct,
+            new SqlParameter("@n", await EditionsEvenement.RoleEtRepertoireAsync(geste, n, etat.Role, ct)), new SqlParameter("@d", idDemande.Value));
         var faits = new List<string>();
         var bilans = new List<EditionsEvenement.Bilan>();
         var avertissements = new List<string>();
         CreationV2.DemandeCreee? demandeFacturee = null;
         string? roleJ = null, roleOp = null;
+        (int Id, string NomCourant)? auFond = null;
         var apres = new Dictionary<string, string?> { ["Demande"] = numeroDemande };
         var note = etat.Note ?? "";
         void Noter(string texte) { if (!note.Contains(texte, StringComparison.Ordinal)) note = (note + " " + texte).Trim(); }
@@ -458,8 +462,9 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             string? enrolee = null;
             if (codeJ is not null)
             {
-                var (role, demandeJ, refusJ) = await EnrolerAuFondAsync(geste, n, etat, codeJ, appelJ!, bilans, traces, ct);
+                var (role, demandeJ, instanceJ, refusJ) = await EnrolerAuFondAsync(geste, n, etat, codeJ, appelJ!, bilans, traces, ct);
                 if (role is null) return IssueGeste.Refuser(refusJ!);
+                auFond = instanceJ;
                 enrolee = roleJ = role;
                 demandeFacturee = demandeJ;
                 apres["InstanceAuFond"] = role;
@@ -547,7 +552,13 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
             var (facture, idClientCree, refusFacture) = await FacturationV2.EcrireAsync(geste, facturation,
                 new FacturationV2.DemandeAFacturer(cible.Id, cible.Numero, cible.IdAffaire), ct);
             if (facture is null) return IssueGeste.Refuser(refusFacture!);
-            factureTexte = facture.Message();
+            // La facture est editee (GenererEditionFacture, OPE_FACTU_GESTCOM.cs:1555-1577) sur la demande facturee : celle de l'opposition, adressee a la partie demandeuse
+            // (71 factures sur 71 depuis 2025, RIG_DEV), ou l'IPSUIVI du certificat, adressee au client.
+            var edition = await FacturationV2.EditionFactureInstanceAsync(geste, auFond?.Id ?? n, cible.Id, cible.Numero, facture.Facture.Numero, facture.Facture.Client,
+                facturation.Client, ct, auFond?.NomCourant, aUnePartie: auFond is not null);
+            factureTexte = $"{facture.Message()}, {edition}";
+            // La demande IPSUIVI est facturee avec celle de l'opposition (RIG_DEV : 70 sur 70 depuis 2025).
+            if (cible.Id != idDemande.Value) await EcritureFactures.MarquerFactureeAsync(geste, idDemande.Value, ct);
             traces.AddRange(facture.Traces(idClientCree));
             apres["Facture"] = facture.Facture.Numero;
         }
@@ -705,19 +716,19 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
     /// numerotee a la validation :1556-1561, sa demande validee :2497-2504 et :2606-2608), en tete du fichier. Rend son role, ou le
     /// refus de la numerotation.
     /// </summary>
-    private static async Task<(string? Role, CreationV2.DemandeCreee? Demande, string? Refus)> EnrolerAuFondAsync(GesteEnCours geste,
+    private static async Task<(string? Role, CreationV2.DemandeCreee? Demande, (int Id, string NomCourant)? Instance, string? Refus)> EnrolerAuFondAsync(GesteEnCours geste,
         int idIp, EtatIp ip, CodeTip1 code, AppelAuFond appel, List<EditionsEvenement.Bilan> bilans, List<TraceGeste> traces, CancellationToken ct)
     {
         var jour = geste.Maintenant.Date;
         var (role, refusRole) = await CreationV2.NumeroAsync(geste, code.TypeNumRole, geste.Maintenant.Year, ct);
-        if (role is null) return (null, null, refusRole);
+        if (role is null) return (null, null, null, refusRole);
         string? repertoire = null;
         if (code.Repertoire)
         {
             // RIG v2 demande JGAFF sans annee (Numerotation.Generer(.., "JGAFF", 0, ..), :1559) ; la numerotation de la V3 tient ses
             // series par annee : l'annee en cours, comme l'OP (EcrivainSurveillanceIp.CreerOpAsync).
             var (rep, refusRep) = await CreationV2.NumeroAsync(geste, "JGAFF", geste.Maintenant.Year, ct);
-            if (rep is null) return (null, null, refusRep);
+            if (rep is null) return (null, null, null, refusRep);
             repertoire = rep;
         }
         var nature = await RelancesRsurv.Scalaire(geste, "SELECT NatureAffaire FROM pcol.Instance WHERE Id = @i", ct, new SqlParameter("@i", idIp)) as string;
@@ -730,12 +741,16 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         // La demande OIPE et son affaire (Affaire.CreateAffaire puis Demande.CreateDemande(false, affaire de la J, ..., "OIPE", "2J"),
         // :3110-3111, :2037-2039), validee a la fin.
         var (demande, refusDemande) = await CreationV2.CreerDemandeAvecArriveeAsync(geste, "OIPE", "V", ct); // fix-ok: lot 18 (plan-0b5d53ce) -- cause mesuree par grep : la demande OIPE creee ici n'avait ni arrivee ni ligne du rapport (CreationV2.cs:386)
-        if (demande is null) return (null, null, refusDemande);
+        if (demande is null) return (null, null, null, refusDemande);
+        // L'acte est l'opposition ; plusieurs oppositions survenues : RIG v2 n'en affiche aucune et date l'acte du jour (OPE_IPSUIVI.cs:902-904 et :3188-3193). RIG_DEV, depuis 2024 : 4 fois le
+        // jour sur 4 avec deux oppositions, 135 fois l'opposition sur 135 avec une seule.
+        var oppositions = Convert.ToInt32(await RelancesRsurv.Scalaire(geste, "SELECT COUNT(*) FROM pcol.Evenement WHERE IdInstance = @i AND EstSurvenu = 1 AND TypeEvenement IN ('IPOPOS', 'IOIP')", ct,
+            new SqlParameter("@i", idIp)), CultureInfo.InvariantCulture);
         var instance = new Dictionary<string, object?>
         {
             ["IdAffaire"] = demande.IdAffaire, ["TypeAffaire"] = "TIP1", ["NatureAffaire"] = nature,
             ["NatureParticuliere"] = code.NatAffPart, ["TypeActeProcedure"] = code.Acte, ["Etat"] = "0",
-            ["DateSaisine"] = jour, ["DateEnrolement"] = jour, ["DateActe"] = ip.Opposition?.Date ?? jour,
+            ["DateSaisine"] = jour, ["DateEnrolement"] = jour, ["DateActe"] = oppositions > 1 ? jour : ip.Opposition?.Date ?? jour,
             ["TypeInstance"] = code.TypeInstance, ["NumeroSource"] = Guid.NewGuid().ToString().ToUpperInvariant(),
             ["NumeroRole"] = role, ["NumeroRepertoire"] = repertoire, ["NomCourant"] = nomCourant,
             ["IdInstancePrincipale"] = idIp, ["DateJonction"] = jour,
@@ -761,19 +776,23 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         traces.Add(await InsererAppelAsync(geste, idJ, role, appel, ct));
 
         // Les evenements de creation du code affaire, survenus du jour, et leurs editions sur la demande OIPE (:2040-2050).
+        // La demande porte aussi le premier (« 2V ») : 140 demandes OIPE sur 140 de 2024 a 2026 (RIG_DEV, 02/01/2027).
+        int? premierEve = null;
         foreach (var eve in (code.Creation ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var idEve = (await EvenementsProcedureV2.SurvenuAsync(geste, idJ, eve, jour, avecFutur: false, ct)).IdSurvenu;
+            premierEve ??= idEve;
             bilans.Add(await EditionsEvenement.CreerAsync(geste, demande.Id, demande.Numero, idEve, ct));
         }
 
         // La demande validee : nom, indicatif, numeros « role J role IP », lien 2J (MajListeDemande, :2497-2504).
         await CreationV2.RattacherAsync(geste, demande, nomCourant, role, $"{role} {ip.Role}", DemandesRcs.Instance,
                                         idJ.ToString(CultureInfo.InvariantCulture), ct);
+        if (premierEve is { } eveCreation) await DemandesRcs.AjouterObjetAsync(geste, demande.Id, DemandesRcs.Evenement, eveCreation, ct);
         await geste.EcrireAsync("UPDATE rcs.Demande SET ValideeLe = @m WHERE Id = @d", ct,
             new SqlParameter("@m", geste.Maintenant), new SqlParameter("@d", demande.Id));
 
-        return (role, demande, null);
+        return (role, demande, (idJ, nomCourant), null);
     }
 
     // ------------------------------------------------------------------ LA FACTURE DE L'OPPOSITION OU DU CERTIFICAT
@@ -816,6 +835,10 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         async Task<(FacturationV2.Preparation?, string?, IssueGeste?)> Preparer(List<FacturationV2.ArticleDemande> liste)
         {
             var (client, saisine) = await DemandeurAsync(geste, idIp, ct);
+            // Le premier article porte le commentaire de facturation de l'instance (OPE_FACTU_JUD.cs:772, Instance.cs:380-387) : « role nom courant » ; celle au fond n'a son role qu'a la
+            // validation (OPE_IPSUIVI.cs:1556-1561), donc son nom courant seul. RIG_DEV : toutes les factures depuis 2025.
+            if (liste.Count > 0)
+                liste[0] = liste[0] with { Commentaire = type == "OIPE" ? await NomCourantAuFondAsync(geste, idIp, ct) : FacturationV2.CommentaireInstance(etat.Role, etat.NomCourant ?? "") };
             // La correspondance des articles de l'opposition se fait a la date de saisine de l'IP (Instance.cs:5585-5596), ceux du
             // certificat au jour (CreateArticles sans date, EvenementProcedure.cs:2443-2445).
             var (prep, refus) = await FacturationV2.PreparerAsync(geste, null, "IPSUIVI", liste,
@@ -832,13 +855,23 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
         }
     }
 
+    /// <summary>Le nom courant qu'aura l'instance au fond : celui de ses parties dupliquees (EnrolerAuFondAsync).</summary>
+    private static async Task<string> NomCourantAuFondAsync(GesteEnCours geste, int idIp, CancellationToken ct)
+    {
+        var parties = await Parties.ACopierAsync(geste, idIp, "QualitePartie LIKE 'D%' OR QualitePartie LIKE 'F%'", ct);
+        string? Premier(char q) => parties.FirstOrDefault(p => p.Qualite[0] == q).Valeurs?["Denomination"] as string;
+        return CreationV2.NomCourant(Premier('D'), Premier('F'));
+    }
+
     /// <summary>Instance.ListeOppositionIPGreffe (Instance.cs:5568-5605) : 16-IPOPPDR, 16-IPOPPSUP x (demandeurs - 1), 16-IPOPPREP x
     /// demandeurs representes (un mandataire postulant) ; avec une juridiction exterieure (IsIPOppositionGreffeExterieur, la voie de
     /// recours de la decision), 16-IPOPPHR seul. Les quantites nulles sautent (DoGenererLesArticlesOppositionValidee, :2344-2348).</summary>
     private static async Task<(List<FacturationV2.ArticleDemande> Liste, string? Refus)> ArticlesOppositionAsync(GesteEnCours geste, int idIp, EtatIp etat,
                                                                                                                  CancellationToken ct)
     {
-        if (etat.Exterieure) return ([new FacturationV2.ArticleDemande("16-IPOPPHR", 1)], null);
+        // Le titre garde son taux de 20 % quand la facture part sans passer par le tableau ; repasse par le tableau, il vaut 0 (ArticlesDataGridView.cs:513-517) -- RIG_DEV : 54 factures
+        // directes sur 54, 17 passees par le tableau sur 17 (FacturationV2.PreparerAsync ne rend pas la garde aux articles saisis d'une IP).
+        if (etat.Exterieure) return ([new FacturationV2.ArticleDemande("16-IPOPPHR", 1) { TauxGarde = true }], null);
         int demandeurs = 0, representes = 0;
         await using (var r = await geste.LireAsync("""
             SELECT COUNT(*), SUM(CASE WHEN IdPostulant IS NULL THEN 0 ELSE 1 END)
@@ -849,9 +882,9 @@ internal sealed class EcrivainSuiviIp : IEcrivainEcran
                 demandeurs = r.GetInt32(0);
                 representes = r.IsDBNull(1) ? 0 : Convert.ToInt32(r.GetValue(1), CultureInfo.InvariantCulture);
             }
-        var liste = new List<FacturationV2.ArticleDemande> { new("16-IPOPPDR", 1) };
-        if (demandeurs > 1) liste.Add(new("16-IPOPPSUP", demandeurs - 1));
-        if (representes > 0) liste.Add(new("16-IPOPPREP", representes));
+        var liste = new List<FacturationV2.ArticleDemande> { new("16-IPOPPDR", 1) { TauxGarde = true } };
+        if (demandeurs > 1) liste.Add(new("16-IPOPPSUP", demandeurs - 1) { TauxGarde = true });
+        if (representes > 0) liste.Add(new("16-IPOPPREP", representes) { TauxGarde = true });
         return (liste, null);
     }
 

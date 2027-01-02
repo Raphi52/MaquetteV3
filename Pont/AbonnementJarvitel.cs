@@ -90,7 +90,7 @@ public sealed class AbonnementJarvitel : IAsyncDisposable
         }
         catch (Exception e) when (e is ErreurServeur or HttpRequestException or TaskCanceledException)
         {
-            Debug.WriteLine($"[jarvitel] resultat de l'appel {appel.Appel} non rendu : {e.Message}");
+            Debug.WriteLine($"[jarvitel] résultat de l'appel {appel.Appel} non rendu : {e.Message}");
         }
     }
 

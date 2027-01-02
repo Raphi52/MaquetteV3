@@ -29,7 +29,7 @@ describe('Visionneuse : le numero et le SIREN se copient', () => {
     // Sans mise en page, chaque groupe n'a qu'un grand bouton : le SIREN est sous « Suivre +3 ».
     fireEvent.click(screen.getByRole('menuitem', { name: 'Copier le SIREN S', hidden: true }))
     expect(ecrireDansPressePapiers).toHaveBeenCalledWith('812 445 901')
-    expect((await screen.findByRole('status')).textContent).toBe('SIREN copie')
+    expect((await screen.findByRole('status')).textContent).toBe('SIREN copié')
     expect(container.querySelector('.rig-vged__puces > .rig-vged__copie')).not.toBeNull()
     // « etapeVisible » part des que la zone des etapes est montee (Visionneuse.test.tsx) : rien d'autre.
     expect(plan.mock.calls.filter(([nom]) => nom !== 'etapeVisible')).toEqual([])
@@ -39,7 +39,7 @@ describe('Visionneuse : le numero et le SIREN se copient', () => {
     const { container } = rendreVisionneuse(dossier())
     fireEvent.click(container.querySelector('.rig-vged__titre > .rig-vged__numero')!)
     expect(ecrireDansPressePapiers).toHaveBeenLastCalledWith('004176')
-    expect((await screen.findByRole('status')).textContent).toBe('n° copie')
+    expect((await screen.findByRole('status')).textContent).toBe('n° copié')
     const puces = container.querySelectorAll('.rig-vged__puces > .rig-vged__puce')
     expect(puces[0]!.tagName).toBe('BUTTON')
     expect(puces[0]!.getAttribute('title')).toBe('Copier le SIREN')

@@ -28,8 +28,8 @@ controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_DESTINA
 geste: Agir Faire un avoir total
 ids: FACT26-GC22-06
 resultat: refuse
-message: Cette facture est deja entierement annulee par un ou plusieurs avoirs.
-erreur: ligne FACT26-GC22-06 = Cette facture est deja entierement annulee par un ou plusieurs avoirs.
+message: Cette facture est déjà entièrement annulée par un ou plusieurs avoirs.
+erreur: ligne FACT26-GC22-06 = Cette facture est déjà entièrement annulée par un ou plusieurs avoirs.
 ---
 # 49. Refacturer une facture sans avoir (MnuRefact_Click :4832-4839). Jumeau accepté : bloc 50.
 geste: Agir Refacturer

@@ -435,8 +435,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         if (champs.Length > 0) return "Renseigner d'abord : " + NommerTrous(champs);
         var effets = EffetsRestants();
         if (effets.Length > 0)
-            return "Reste a traiter : " + string.Join(", ", effets.Select(e => e.Libelle));
-        return "Terminer la tache et retirer son alerte";
+            return "Reste à traiter : " + string.Join(", ", effets.Select(e => e.Libelle));
+        return "Terminer la tâche et retirer son alerte";
     }
 
     /// <summary>
@@ -477,7 +477,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         ClicsToutAfficher++;
         if (DossierOuvert is not null && RecetteActive is not null)
             Etat.Journaliser(DossierOuvert.Numero,
-                $"Tache {RecetteActive.Code} : vue entiere rouverte ({ClicsToutAfficher} fois)");
+                $"Tache {RecetteActive.Code} : vue entière rouverte ({ClicsToutAfficher} fois)");
     }
 
     /// <summary>Les dossiers que la tache replie, et les pieces qu'ils portent.</summary>
@@ -732,7 +732,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     private List<NoeudGed> PiecesDe(NoeudGed dossier)
         => AccesGed.PiecesSous(dossier, Domaines, AjoutsArbre, MasquesArbre).ToList();
 
-    private static string NombreDePieces(int n) => n + (n == 1 ? " piece" : " pieces");
+    private static string NombreDePieces(int n) => n + (n == 1 ? " pièce" : " pièces");
 
     /// <summary>Ce que la modale annonce pour ce noeud : le libelle d'une piece, ou celui d'un
     /// dossier suivi du nombre de pieces qu'il range (« Pieces jointes (5 pieces) »).</summary>
@@ -1042,7 +1042,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         var ou = $"{ImprImprimante} — {ImprExemplaires} ex., papier {ImprTypePapier}"
                + (ImprRectoVerso ? ", recto-verso" : "")
                + $", file {ImprFileDifferee}.";
-        ApercuMessage = ImpressionDe is { } quoi ? $"« {quoi} » envoye a {ou}" : $"Envoye a {ou}";
+        ApercuMessage = ImpressionDe is { } quoi ? $"« {quoi} » envoyé à {ou}" : $"Envoyé à {ou}";
     }
 
     private void Sauvegarder()
@@ -1081,7 +1081,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         EnvoiMailOuvert = false;
         SaisieTenue.Garder<MailGarde>(SaisieTenue.Mail, ContexteMail, null, toutDeSuite: true);
         // Comme l'impression : le dossier entier se nomme sous la piece ouverte.
-        var mail = $"« {MailMessagesDemo[MailMessageIndex].Titre} » envoye a {MailDestinataire.Trim()} (maquette : aucun envoi reel).";
+        var mail = $"« {MailMessagesDemo[MailMessageIndex].Titre} » envoyé à {MailDestinataire.Trim()} (maquette : aucun envoi réel).";
         ApercuMessage = EnvoiDe is { } quoi ? $"« {quoi} » : mail {mail}" : $"Mail {mail}";
     }
 
@@ -1271,22 +1271,22 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     // Fiche sommaire du jeu de demonstration, par numero d affaire.
     private static readonly Dictionary<string, Sommaire> SommairesDemo = new()
     {
-        ["2026B01067"] = new("Societe a responsabilite limitee", "AMB", "AMIENS BILLARDS",
+        ["2026B01067"] = new("Société à responsabilité limitée", "AMB", "AMIENS BILLARDS",
             "PM", "AMIENS BILLARDS", "14 Rue des Jacobins\n80000 AMIENS",
             "", "01/09/2026", "", "01/09/2026", ""),
-        ["004176"] = new("Societe civile immobiliere", "", "SCI DU PARC",
+        ["004176"] = new("Société civile immobilière", "", "SCI DU PARC",
             "PM", "SCI DU PARC", "8 Avenue du Parc\n80000 AMIENS",
             "2014B00412", "12/03/2014", "", "24/08/2026", ""),
-        ["004182"] = new("Societe a responsabilite limitee", "AMB", "AMIENS BILLARDS",
+        ["004182"] = new("Société à responsabilité limitée", "AMB", "AMIENS BILLARDS",
             "PM", "AMIENS BILLARDS", "14 Rue des Jacobins\n80000 AMIENS",
             "", "28/08/2026", "", "28/08/2026", ""),
-        ["004179"] = new("Entreprise unipersonnelle a responsabilite limitee", "", "MARTIN EURL",
+        ["004179"] = new("Entreprise unipersonnelle à responsabilité limitée", "", "MARTIN EURL",
             "PM", "MARTIN EURL", "3 Rue Gambetta\n80100 ABBEVILLE",
             "2011B00187", "04/05/2011", "12/08/2026", "12/08/2026", "radiation du registre"),
-        ["004168"] = new("Societe par actions simplifiee", "BTP", "BATIPRO SARL",
+        ["004168"] = new("Société par actions simplifiée", "BTP", "BATIPRO SARL",
             "PM", "BATIPRO SARL", "27 Rue Maurice Flandrin\n69003 LYON",
             "", "30/07/2026", "", "30/07/2026", ""),
-        ["J-00931"] = new("Societe anonyme", "TND", "TRANSNORD SA",
+        ["J-00931"] = new("Société anonyme", "TND", "TRANSNORD SA",
             "PM", "TRANSNORD SA", "41 Route de Paris\n80000 AMIENS",
             "2008B00951", "18/02/2008", "", "18/06/2026", "redressement judiciaire"),
         ["2026P00031"] = new("Entrepreneur individuel", "", "MOREAU EI",
@@ -1344,25 +1344,25 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
 
     private static readonly Dossier[] FondsDemo =
     [
-        new("2026B01067",   "Affaire de demonstration - AMIENS BILLARDS", "109 678 235", "RCS", "action"),
+        new("2026B01067",   "Affaire de démonstration - AMIENS BILLARDS", "109 678 235", "RCS", "action"),
         new("004176", "Modification - SCI DU PARC",     "812 445 906", "RCS", "alerte"),
         new("004182", "Immatriculation - AMIENS BILLARDS",   "109 678 235", "RCS", "action"),
         new("004179", "Radiation - MARTIN EURL",        "521 004 332", "RCS", "attente"),
         new("004168", "Immatriculation - BATIPRO SARL", "440 927 115", "RCS", "neutre"),
-        new("J-00931", "Depot de bilan - TRANSNORD SA", "318 552 007", "JUD", "alerte"),
+        new("J-00931", "Dépôt de bilan - TRANSNORD SA", "318 552 007", "JUD", "alerte"),
         // Affaires PUREMENT judiciaires (demande du 16/09/2026) : pas de
         // dossier RCS, donc pas de Siren et une seule branche dans l arbre.
         new("2026J00087",  "Assignation en paiement - DUPONT Jean",   "", "JUD", "action",  true),
         new("2026P00031",  "Liquidation judiciaire - MOREAU EI",      "", "JUD", "alerte",  true),
         new("2026IP00214", "Injonction de payer - LEROY Michel",      "", "JUD", "attente", true),
-        new("2026M00045",  "Expertise avant proces - GARAGE CENTRAL", "", "JUD", "action",  true),
+        new("2026M00045",  "Expertise avant procès - GARAGE CENTRAL", "", "JUD", "action",  true),
         new("2026C00059",  "Conciliation - ATELIER DU MEUBLE",        "", "JUD", "neutre",  true),
         // Dossiers de test, un par TYPE_DOSSIER (demande du 18/09/2026) :
         // 01 = A, 02 = B, 03 = C, 04 = D.
         new("01", "Dossier test type A - personne physique",   "", "RCS", "neutre", TypeDossier: "A"),
-        new("02", "Dossier test type B - societe commerciale", "", "RCS", "neutre", TypeDossier: "B"),
+        new("02", "Dossier test type B - société commerciale", "", "RCS", "neutre", TypeDossier: "B"),
         new("03", "Dossier test type C - GIE",                 "", "RCS", "neutre", TypeDossier: "C"),
-        new("04", "Dossier test type D - societe civile",      "", "RCS", "neutre", TypeDossier: "D")
+        new("04", "Dossier test type D - société civile",      "", "RCS", "neutre", TypeDossier: "D")
     ];
 
     /// <summary>Les affaires de la DEMONSTRATION : les dossiers ouverts pendant la session par l'ecran « Ouvrir un dossier »
@@ -1606,7 +1606,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     private Etape EtapeDuNoeud(NoeudGed? noeud)
     {
         var code = "DEMANDE";
-        var texte = (noeud?.Libelle ?? "").ToLowerInvariant();
+        var texte = FiltreArbre.Normaliser(noeud?.Libelle);   // les libellés portent leurs accents, les mots cherchés non
 
         if (noeud is null) code = "DEMANDE";
         else if (texte.Contains("statut") || texte.Contains("souscripteur")
@@ -1765,16 +1765,16 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         // qui ne distingue pas les ecrans entre eux. Un ecran hors operation
         // (MenuAccueil.HorsOperations) dit son besoin, sans place au menu.
         string Motif(Pont.EntreeMenu entree, string place)
-            => $"Ce que cette entree doit servir : {entree.Detail}. {place} "
-             + $"(code {entree.Code}). L'ecran n'est pas encore porte depuis "
-             + "RIG v2 ; aucun ecran voisin n'est affiche a sa place, cela "
-             + "donnerait une fausse idee de ce que fait la maquette.";
+            => $"Ce que cette entrée doit servir : {entree.Detail}. {place} "
+             + $"(code {entree.Code}). L'écran n'est pas encore porté depuis "
+             + "RIG v2 ; aucun écran voisin n'est affiché à sa place, cela "
+             + "donnerait une fausse idée de ce que fait la maquette.";
         foreach (var moment in Moments)
             foreach (var sous in moment.Sous)
                 if (sous.Entrees.FirstOrDefault(e => e.Code == code) is { } entree)
                     return Motif(entree, $"Elle se range dans « {moment.Titre} »");
         return Pont.MenuAccueil.HorsOperations.FirstOrDefault(e => e.Code == code) is { } hors
-            ? Motif(hors, "Elle n'est rangee dans aucune operation du menu")
+            ? Motif(hors, "Elle n'est rangée dans aucune opération du menu")
             : null;
     }
 
@@ -2344,7 +2344,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         ["INSPM_DENOMINATION_STATUT"] = "AMIENS BILLARDS",
         ["DSSRC_NUM_GESTION"] = "2026B01067",
         ["ETBLS_ID_ADRBS"] = "12 rue des Trois Cailloux, 80000 AMIENS",
-        ["ACTVT_ACTIVITE_DECLAREE"] = "Commerce de detail",
+        ["ACTVT_ACTIVITE_DECLAREE"] = "Commerce de détail",
         ["CPTL_MONTANT"] = "10000",
         ["CPTL_TEXTE_CAPITAL"] = "Capital de 10 000 EUR divise en 1 000 actions de 10 EUR",
         ["DSSRC_DATE_IMMAT"] = JeuDemo.Aujourdhui.ToString("yyyy-MM-dd"),
@@ -2442,7 +2442,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         Etat.Enregistrer();
         // Journal au grain de l ETAPE, pas du champ : un evenement par frappe
         // rendrait l historique illisible.
-        Etat.Journaliser(CleAffaire, $"Saisie de l'etape {e.Titre}");
+        Etat.Journaliser(CleAffaire, $"Saisie de l'étape {e.Titre}");
     }
 
     // Avancement d'une etape : toutes fiches confondues, sinon une deuxieme
@@ -2532,7 +2532,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
         {
             fiche.TryGetValue("ETBLS_DATE_DEBUT", out var debut);
             fiche.TryGetValue("ETBLS_DATE_DOMICILIATION", out var domi);
-            return ValiditeSaisie.RefusOrdre(debut, domi, "la date de debut");
+            return ValiditeSaisie.RefusOrdre(debut, domi, "la date de début");
         }
         return null;
     }
@@ -2597,7 +2597,7 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
                     if (RequisManquant(etape, c))
                     {
                         liste.Add(new Defaut(e, etape.Titre, f, etape.Unite,
-                            c.Libelle, c.Colonne, "a renseigner", true));
+                            c.Libelle, c.Colonne, "à renseigner", true));
                     }
                     else if (RefusDe(etape, c) is { } motif)
                     {
@@ -2711,15 +2711,15 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
     [
         new("DEMANDE", "Demande", "table DEMANDE",
         [
-            new("Numero de demande", "DMND_NUM_DEMANDE", Exemple: "2026B01067", Obligatoire: true),
-            new("Numero indicatif", "DMND_NUM_INDICATIF", Exemple: "2024/0141"),
-            new("Libelle a l'ecran", "DMND_LIBELLE_ECRAN", Exemple: "Immatriculation - AMIENS BILLARDS", Largeur: "pleine"),
-            new("Etat de la demande", "DMND_ETAT_DEMANDE", Obligatoire: true,
+            new("Numéro de demande", "DMND_NUM_DEMANDE", Exemple: "2026B01067", Obligatoire: true),
+            new("Numéro indicatif", "DMND_NUM_INDICATIF", Exemple: "2024/0141"),
+            new("Libellé à l'écran", "DMND_LIBELLE_ECRAN", Exemple: "Immatriculation - AMIENS BILLARDS", Largeur: "pleine"),
+            new("État de la demande", "DMND_ETAT_DEMANDE", Obligatoire: true,
                 ChoixPossibles: JeuDemo.EtatsDemande, Defaut: "En saisie"),
-            new("Nom du deposant", "DMND_NOM", Exemple: "DUPONT Jean")
+            new("Nom du déposant", "DMND_NOM", Exemple: "DUPONT Jean")
         ]),
 
-        new("IDENTITE", "Identite", "tables DOSSIER_RCS et INSCRIT_PM",
+        new("IDENTITE", "Identité", "tables DOSSIER_RCS et INSCRIT_PM",
         [
             new("SIREN", "DSSRC_SIREN", Exemple: "109 678 235", Obligatoire: true, Controle: "siren"),
             // Kbis « Denomination ou raison sociale » : colonne v2
@@ -2728,12 +2728,12 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             // INSCRIT_PM : une personne PHYSIQUE n'a pas de denomination statutaire,
             // elle a un patronyme. Le champ disparait comme le font deja, en
             // miroir, les champs INSCRIT_PP pour une personne morale.
-            new("Denomination statutaire", "INSPM_DENOMINATION_STATUT", Largeur: "pleine",
+            new("Dénomination statutaire", "INSPM_DENOMINATION_STATUT", Largeur: "pleine",
                 Obligatoire: true, Exemple: "AMIENS BILLARDS",
                 VisibleSi: "DSSRC_TYPE_RCS=Personne morale|Etablissement principal"),
-            new("Numero de gestion", "DSSRC_NUM_GESTION", Exemple: "2024 B 00141", Obligatoire: true),
+            new("Numéro de gestion", "DSSRC_NUM_GESTION", Exemple: "2024 B 00141", Obligatoire: true),
             new("Type de dossier", "DSSRC_TYPE_RCS", Obligatoire: true,
-                ChoixPossibles: ["Personne morale", "Personne physique", "Etablissement principal"],
+                ChoixPossibles: ["Personne morale", "Personne physique", "Établissement principal"],
                 Defaut: "Personne morale"),
             new("Date d'immatriculation", "DSSRC_DATE_IMMAT", Type: "date", Obligatoire: true,
                 Controle: "date-passee", Defaut: DateDemo),
@@ -2742,21 +2742,21 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             new("Date de 1re immatriculation", "DSSRC_DATE_PREMIERE_IMMATRICULATION", Type: "date",
                 Controle: "date-passee", Defaut: DateDemo),
             new("Motif d'immatriculation", "DSSRC_MOTIF_IMMAT",
-                ChoixPossibles: ["Creation", "Transfert de siege", "Reprise", "Reactivation"],
-                Defaut: "Creation"),
+                ChoixPossibles: ["Création", "Transfert de siège", "Reprise", "Réactivation"],
+                Defaut: "Création"),
             // Un transfert vient d'un autre greffe : son numero de gestion
             // anterieur (DOSSIER_RCS.NUM_ANTERIEUR) n'a de sens que la.
-            new("N° de gestion anterieur", "DSSRC_NUM_ANTERIEUR", Exemple: "2019 B 00712",
+            new("N° de gestion antérieur", "DSSRC_NUM_ANTERIEUR", Exemple: "2019 B 00712",
                 VisibleSi: "DSSRC_MOTIF_IMMAT=Transfert de siege"),
             new("Date d'effet", "DSSRC_DATE_EFFET", Type: "date", Defaut: DateDemo),
-            new("Provisoirement sans activite", "DSSRC_PROVISOIREMENT_SANS",
+            new("Provisoirement sans activité", "DSSRC_PROVISOIREMENT_SANS",
                 ChoixPossibles: ["Non", "Oui"], Defaut: "Non"),
             // DOSSIER_RCS.AUTO_ENTREPRENEUR : n'existe que pour une personne physique.
             new("Micro-Entrepreneur", "DSSRC_AUTO_ENTREPRENEUR", ChoixPossibles: ["Non", "Oui"],
                 Defaut: "Non", VisibleSi: "DSSRC_TYPE_RCS=Personne physique"),
             // Identite de la personne physique (table INSCRIT_PP) : masquee
             // pour une personne morale, ou ces champs n'ont aucun sens.
-            new("Civilite", "INSPP_CIVILITE", ChoixPossibles: ["M.", "Mme"], Defaut: "M.",
+            new("Civilité", "INSPP_CIVILITE", ChoixPossibles: ["M.", "Mme"], Defaut: "M.",
                 VisibleSi: "DSSRC_TYPE_RCS=Personne physique"),
             new("Patronyme", "INSPP_PATRONYME", Exemple: "DUPONT",
                 VisibleSi: "DSSRC_TYPE_RCS=Personne physique"),
@@ -2775,18 +2775,18 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             // Le minimum statutaire ne se declare QUE pour un capital variable.
             new("Minimum statutaire", "CPTL_MINIMUM_STATUTAIRE", Type: "number", Controle: "montant",
                 VisibleSi: "CPTL_VARIABLE=Oui"),
-            new("Taux de liberation", "CPTL_TAUX_LIBERATION", Type: "number", Exemple: "100",
+            new("Taux de libération", "CPTL_TAUX_LIBERATION", Type: "number", Exemple: "100",
                 Controle: "taux", Defaut: "100"),
             new("Apports en nature", "CPTL_APPORTS_NATURE", ChoixPossibles: ["Non", "Oui"], Defaut: "Non"),
             new("Texte du capital", "CPTL_TEXTE_CAPITAL", Largeur: "pleine",
                 Exemple: "Capital de 10 000 EUR divise en 1 000 actions de 10 EUR")
         ]),
 
-        new("SIEGE", "Siege et etablissements", "tables SIEGER et ETABLISSEMENT",
+        new("SIEGE", "Siège et établissements", "tables SIEGER et ETABLISSEMENT",
         [
             new("Type d'adresse", "ETBLS_TYPE_ADRESSE", Obligatoire: true,
-                ChoixPossibles: ["Siege social", "Etablissement principal", "Etablissement secondaire"],
-                Defaut: "Siege social"),
+                ChoixPossibles: ["Siège social", "Établissement principal", "Établissement secondaire"],
+                Defaut: "Siège social"),
             // Kbis « Adresse du siege » : colonne v2 ETABLISSEMENT.ID_ADRBS.
             // L'apercu imprimait le TYPE d'adresse faute de ce champ.
             new("Adresse", "ETBLS_ID_ADRBS", Largeur: "pleine", Obligatoire: true,
@@ -2796,16 +2796,16 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             // ecrite en dur (« Amiens ») dans l'apercu.
             new("Code greffe", "ETBLS_CODE_GREFFE", Obligatoire: true,
                 ChoixPossibles: Greffes.Choix, Defaut: GreffeDefaut),
-            new("Date de debut", "ETBLS_DATE_DEBUT", Type: "date", Obligatoire: true,
+            new("Date de début", "ETBLS_DATE_DEBUT", Type: "date", Obligatoire: true,
                 Controle: "date-passee", Defaut: DateDemo),
             new("Statut du local", "ETBLS_STATUT_LOCAL",
-                ChoixPossibles: ["Proprietaire", "Locataire", "Domiciliataire", "Mise a disposition"],
+                ChoixPossibles: ["Propriétaire", "Locataire", "Domiciliataire", "Mise à disposition"],
                 Defaut: "Locataire"),
             new("Mode d'exploitation", "ETBLS_MODE_EXPLOITATION",
-                ChoixPossibles: ["Exploitation directe", "Location-gerance", "Gerance mandat"],
+                ChoixPossibles: ["Exploitation directe", "Location-gérance", "Gérance mandat"],
                 Defaut: "Exploitation directe"),
             new("Origine du fonds", "ETBLS_ORIGINE_FONDS",
-                ChoixPossibles: ["Creation", "Achat", "Apport", "Succession"], Defaut: "Creation"),
+                ChoixPossibles: ["Création", "Achat", "Apport", "Succession"], Defaut: "Création"),
             // Une date de domiciliation ne concerne qu'un local domicilie.
             new("Date de domiciliation", "ETBLS_DATE_DOMICILIATION", Type: "date", Defaut: DateDemo,
                 VisibleSi: "ETBLS_STATUT_LOCAL=Domiciliataire"),
@@ -2813,46 +2813,46 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             // Metier/InformationsDossier.cs : un fonds donne en location-gerance
             // porte un acte date, une expiration et une regle de reconduction.
             // Rien de tout cela n'existait dans la maquette.
-            new("Date de l'acte de location-gerance", "LOI56_DATE_ACTE", Type: "date",
+            new("Date de l'acte de location-gérance", "LOI56_DATE_ACTE", Type: "date",
                 Controle: "date-passee", Defaut: DateDemo,
                 VisibleSi: "ETBLS_MODE_EXPLOITATION=Location-gerance"),
-            new("Expiration de la location-gerance", "LOI56_DATE_EXPIRATION", Type: "date",
+            new("Expiration de la location-gérance", "LOI56_DATE_EXPIRATION", Type: "date",
                 VisibleSi: "ETBLS_MODE_EXPLOITATION=Location-gerance"),
             new("Avec tacite reconduction", "LOI56_TACITE_RECONDUC", ChoixPossibles: ["Oui", "Non"],
                 Defaut: "Oui", VisibleSi: "ETBLS_MODE_EXPLOITATION=Location-gerance")
-        ], Multiple: true, Unite: "Etablissement"),
+        ], Multiple: true, Unite: "Établissement"),
 
-        new("ACTIVITE", "Activite", "table ACTIVITE",
+        new("ACTIVITE", "Activité", "table ACTIVITE",
         [
-            new("Activite declaree", "ACTVT_ACTIVITE_DECLAREE", Largeur: "pleine", Obligatoire: true,
-                Exemple: "Prestation de services informatiques, conseil en systemes"),
+            new("Activité déclarée", "ACTVT_ACTIVITE_DECLAREE", Largeur: "pleine", Obligatoire: true,
+                Exemple: "Prestation de services informatiques, conseil en systèmes"),
             new("Code NAF", "ACTVT_CODE_NAF", Exemple: "6202A", Controle: "naf"),
             new("Code APE", "ACTVT_CODE_APE", Exemple: "6202A", Controle: "naf"),
-            new("Nature des activites", "ACTVT_NATURE_ACTIVITES",
-                ChoixPossibles: ["Commerciale", "Artisanale", "Liberale", "Agricole"],
+            new("Nature des activités", "ACTVT_NATURE_ACTIVITES",
+                ChoixPossibles: ["Commerciale", "Artisanale", "Libérale", "Agricole"],
                 Defaut: "Commerciale"),
-            new("Date de debut", "ACTVT_DATE_DEBUT", Type: "date", Obligatoire: true,
+            new("Date de début", "ACTVT_DATE_DEBUT", Type: "date", Obligatoire: true,
                 Controle: "date-passee", Defaut: DateDemo),
-            new("Activite reglementee", "ACTVT_ACTIVITE_REGLEMENTEE", ChoixPossibles: ["Non", "Oui"], Defaut: "Non"),
-            new("Activite ambulante", "ACTVT_ACTIVITE_AMBULANTE", ChoixPossibles: ["Non", "Oui"], Defaut: "Non"),
-            new("Activite permanente", "ACTVT_PERMANENTE", ChoixPossibles: ["Oui", "Non"], Defaut: "Oui"),
+            new("Activité réglementée", "ACTVT_ACTIVITE_REGLEMENTEE", ChoixPossibles: ["Non", "Oui"], Defaut: "Non"),
+            new("Activité ambulante", "ACTVT_ACTIVITE_AMBULANTE", ChoixPossibles: ["Non", "Oui"], Defaut: "Non"),
+            new("Activité permanente", "ACTVT_PERMANENTE", ChoixPossibles: ["Oui", "Non"], Defaut: "Oui"),
             // AJOUT - ACTIVITE.SAISONNIERE (Metier/InformationsDossier.cs, section
             // ACTIVITE) : v2 le demande, la maquette ne l'avait pas. Une activite
             // non permanente est saisonniere ou occasionnelle : la question ne se
             // pose que dans ce cas.
-            new("Activite saisonniere", "ACTVT_SAISONNIERE", ChoixPossibles: ["Oui", "Non"],
+            new("Activité saisonnière", "ACTVT_SAISONNIERE", ChoixPossibles: ["Oui", "Non"],
                 Defaut: "Oui", VisibleSi: "ACTVT_PERMANENTE=Non")
         ]),
 
         new("DIRIGEANTS", "Dirigeants", "table DIRIGEANT",
         [
             new("Fonction", "DRGNT_FONCTION_DIRIGEANT", Obligatoire: true,
-                ChoixPossibles: ["President", "Directeur general", "Gerant", "Commissaire aux comptes", "Administrateur"],
-                Defaut: "Gerant"),
+                ChoixPossibles: ["Président", "Directeur général", "Gérant", "Commissaire aux comptes", "Administrateur"],
+                Defaut: "Gérant"),
             new("Personne physique", "DRGNT_PERSONNE_PHYSIQUE", ChoixPossibles: ["Oui", "Non"],
                 Obligatoire: true, Defaut: "Oui"),
-            new("Numero d'ordre", "DRGNT_NUM_ORDRE", Type: "number", Exemple: "1", Defaut: "1"),
-            new("Date d'entree", "DRGNT_DATE_ENTREE", Type: "date", Obligatoire: true,
+            new("Numéro d'ordre", "DRGNT_NUM_ORDRE", Type: "number", Exemple: "1", Defaut: "1"),
+            new("Date d'entrée", "DRGNT_DATE_ENTREE", Type: "date", Obligatoire: true,
                 Controle: "date-passee", Defaut: DateDemo),
             // Un dirigeant personne PHYSIQUE n'a pas de SIREN : le champ dispraait
             // de l'ecran au lieu de rester vide et incomprehensible.
@@ -2861,17 +2861,17 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
             // AJOUT - section DIRIGEANT_PM de Metier/InformationsDossier.cs
             // (DENOMINATION_STATUT) : un dirigeant personne morale se nomme, la
             // maquette ne demandait que son SIREN.
-            new("Denomination du dirigeant", "DRGPM_DENOMINATION_STATUT", Largeur: "pleine",
+            new("Dénomination du dirigeant", "DRGPM_DENOMINATION_STATUT", Largeur: "pleine",
                 Exemple: "HOLDING DUPONT SAS",
                 VisibleSi: "DRGNT_PERSONNE_PHYSIQUE=Non"),
-            new("Organe collegial", "DRGNT_ORGANE_COLLEGIAL", ChoixPossibles: ["Non", "Oui"], Defaut: "Non"),
-            new("Associe indefiniment responsable", "DRGNT_ASSOCIE_ISR", ChoixPossibles: ["Non", "Oui"], Defaut: "Non")
+            new("Organe collégial", "DRGNT_ORGANE_COLLEGIAL", ChoixPossibles: ["Non", "Oui"], Defaut: "Non"),
+            new("Associé indéfiniment responsable", "DRGNT_ASSOCIE_ISR", ChoixPossibles: ["Non", "Oui"], Defaut: "Non")
         ], Multiple: true, Unite: "Dirigeant"),
 
-        new("CONTROLE", "Controle", "table OBSERVATION_RCS",
+        new("CONTROLE", "Contrôle", "table OBSERVATION_RCS",
         [
             new("Texte de la mention", "OBSRC_TEXTE_MENTION", Largeur: "pleine",
-                Exemple: "Observation portee au registre"),
+                Exemple: "Observation portée au registre"),
             // MENTION_OBSERVATION.DATE_MENTION et .DIFFUSABLE (Metier/InformationsDossier.cs) :
             // une mention sans date ni regle de diffusion n'est pas publiable.
             // Ils n'apparaissent que si une mention est effectivement redigee.
@@ -2881,8 +2881,8 @@ public sealed partial class SessionPlanTravail : IAsyncDisposable
                 VisibleSi: "OBSRC_TEXTE_MENTION=*"),
             // Seul un dossier « Conforme » se valide (ValiditeSaisie, controle
             // « conforme ») : le motif s'affiche sous le champ, dans le pied.
-            new("Etat du dossier", "DSSRC_ETAT_DOSSIER", Obligatoire: true,
-                ChoixPossibles: ["A controler", "Conforme", "En anomalie"], Defaut: "A controler",
+            new("État du dossier", "DSSRC_ETAT_DOSSIER", Obligatoire: true,
+                ChoixPossibles: ["À contrôler", "Conforme", "En anomalie"], Defaut: "À contrôler",
                 Controle: "conforme")
         ])
     ];

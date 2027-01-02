@@ -13,7 +13,7 @@ export function BoutonsFenetre({ geste }: { geste: (g: GesteIle) => void }) {
   const agir: GesteAccueil = (nom, valeur) => { geste({ nom, valeur: valeur ?? null }) }
   return (
     <div className="rig-fenetre">
-      <button className="rig-fenetre__bouton" title="Reduire"
+      <button className="rig-fenetre__bouton" title="Réduire"
               onClick={() => agir('reduire')} onMouseDown={arreter}>{'–'}</button>
       <button className="rig-fenetre__bouton" title="Agrandir"
               onClick={() => agir('agrandir')} onMouseDown={arreter}>{'□'}</button>

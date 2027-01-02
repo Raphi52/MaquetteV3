@@ -95,7 +95,7 @@ const heureLisible = (texte: string): string | null =>
   /^\d{2}:\d{2}(:\d{2})?$/.test(texte) ? texte.slice(0, 5) : null
 
 const TeinteType: Record<string, Teinte> = {
-  'Audience de procedure collective': 'orange', 'Audience de reference': 'ardoise', 'Audience de plaidoirie': 'bleu',
+  'Audience de procédure collective': 'orange', 'Audience de référence': 'ardoise', 'Audience de plaidoirie': 'bleu',
   'Audience de conciliation': 'vert', 'Audience du juge-commissaire': 'violet',
 }
 
@@ -274,15 +274,15 @@ export function EcranAudiences() {
 
       <aside className="rig-criteres rig-panneau">
         <Mosaique>
-          <Bloc titre={modifiee ? `Modification de l'audience du ${modifiee.nom}` : "Creation d'une audience"} teinte="bleu" large>
-            <ZoneSaisir titre="Creation d'une audience" nombre={7}>
+          <Bloc titre={modifiee ? `Modification de l'audience du ${modifiee.nom}` : "Création d'une audience"} teinte="bleu" large>
+            <ZoneSaisir titre="Création d'une audience" nombre={7}>
               <label className="rig-saisie-champ">
                 <span className="rig-saisie-champ__libelle">Date d'audience</span>
                 <input className="rig-saisie-champ__saisie" type="date" value={dateAudience}
                        onChange={(e) => changer({ date: e.target.value })} />
               </label>
               <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Heure de debut</span>
+                <span className="rig-saisie-champ__libelle">Heure de début</span>
                 <input className="rig-saisie-champ__saisie" type="time" value={heureTexte}
                        onChange={(e) => saisirHeure(e.target.value)} />
               </label>
@@ -345,7 +345,7 @@ export function EcranAudiences() {
 
         <div className="rig-criteres__actions">
           <button className="rig-bouton rig-bouton--fort" onClick={() => void creer()} disabled={envoi}>
-            {modifiee ? 'Enregistrer la modification' : "Creer l'audience"}
+            {modifiee ? 'Enregistrer la modification' : "Créer l'audience"}
           </button>
           {modifiee && <button className="rig-bouton" onClick={quitterModification} disabled={envoi}>Annuler</button>}
         </div>
@@ -359,7 +359,7 @@ export function EcranAudiences() {
         <EnteteListe titre="Audiences programmees"
                      synthese={<>{affichees.length}{affichees.length > 1 ? ' audiences · ' : ' audience · '}<b>{publiques}</b>
                        {publiques > 1 ? ' publiques · ' : ' publique · '}<b>{affaires}</b>{affaires > 1 ? ' affaires' : ' affaire'}</>}
-                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a une audience…' }} />
+                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller à une audience…' }} />
 
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Audiences" />}
 
@@ -373,9 +373,9 @@ export function EcranAudiences() {
             <thead>
               <tr>
                 <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affichees.length === 0} />
-                <th aria-label="Deplier"></th>
+                <th aria-label="Déplier"></th>
                 <th>Date d'audience</th>
-                <th>Heure de debut</th>
+                <th>Heure de début</th>
                 <th>Type d'audience</th>
                 <th>Chambre</th>
                 <th>Publique</th>
@@ -404,7 +404,7 @@ export function EcranAudiences() {
                     <LigneDetail nom={`Audience du ${dateCourte(a.date)}`} precisions={`${a.heure} · ${a.type}`} fermer={() => setOuverte(null)}
                                  colonnes={NbColonnes} champs={[
                       { libelle: 'Section', valeur: a.section },
-                      { libelle: 'Publiee sur le web', valeur: a.web ? 'oui' : '' },
+                      { libelle: 'Publiée sur le web', valeur: a.web ? 'oui' : '' },
                     ]}>
                       {vue?.mode === 'serveur' && a.id ? (
                         <div className="rig-criteres__actions">
@@ -432,13 +432,13 @@ export function EcranAudiences() {
         </div>
 
         <PiedListe>
-          <span><b>{affichees.length}</b>{affichees.length > 1 ? ' audiences affichees' : ' audience affichee'}</span>
+          <span><b>{affichees.length}</b>{affichees.length > 1 ? ' audiences affichées' : ' audience affichée'}</span>
           <span>Publiques <b>{publiques}</b></span>
           <span>Affaires <b>{affaires}</b></span>
         </PiedListe>
         <BarreSelection nombre={cochees.length} vider={selection.vider} actions={actionsExportCopie({
           fichier: 'audiences-selection.csv',
-          entetes: ["Date d'audience", 'Heure de debut', "Type d'audience", 'Chambre', 'Section', 'Publique', 'Publiee sur le web', 'Affaires'],
+          entetes: ["Date d'audience", 'Heure de début', "Type d'audience", 'Chambre', 'Section', 'Publique', 'Publiée sur le web', 'Affaires'],
           lignes: () => cochees.map((a) => [dateCourte(a.date), a.heure, a.type, a.chambre, a.section, a.publique ? 'oui' : 'non',
                                             a.web ? 'oui' : '', String(a.nbAffaires)]),
         })} />

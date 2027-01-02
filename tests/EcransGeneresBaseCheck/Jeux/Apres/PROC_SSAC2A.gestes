@@ -1,0 +1,28 @@
+# « Relancer » les sociétés sans activité (EcrivainRelancesSansActivite ; données : PROC_SSAC2A.sql).
+geste: Agir Relancer
+resultat: refuse
+message: Cochez au moins une société à relancer.
+---
+# Une seule fautive, rien n'est écrit : ZETA est déjà relancée, THETA n'a pas de siège. Jumeau accepté : le bloc suivant.
+geste: Agir Relancer
+ids: 9794001,9794006,9794008
+resultat: refuse
+erreur: 9794006 = Cette société n'est plus à relancer : déjà relancée, ou son dossier a changé. Rafraîchissez la liste.
+erreur: 9794008 = SOMMEIL THETA n'a pas d'adresse de siège : complétez son dossier.
+---
+# ALPHA et BETA : le lot et sa liste ; par société, l'action, la diligence, la relance à trois mois, la demande, la lettre recommandée, la lettre et l'imprimé (RIG_DEV, 6999624 et 6999625).
+geste: Agir Relancer
+ids: 9794001,9794002
+resultat: fait
+contient: 2 sociétés sans activité relancées par lettre recommandée : lot 
+controle: SELECT CONCAT(d.Etat, '|', d.Nom, '|', d.ModeArrivee, '|', (SELECT STRING_AGG(l.LGEDT_CODE_MODELE_DOC, ' ') FROM jeu.LigneEditionV2 AS l WHERE l.LGEDT_ID_DMND = d.Id)) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT MAX(Id) FROM rcs.DemandeLiee WHERE CodeFonction = 'SSAC2A' AND IdDossier IS NULL) => V|Surveillance créée sans activité + 2 ans - Relance 1 - Nombre d'occurrences : 2|PTT|LDIL_1_IMP
+controle: SELECT CONCAT(d.Etat, '|', d.Nom, '|', d.NumeroIndicatif, '|', d.ModeArrivee, '|', d.IdDossier, '|', LEFT(d.Parametre, 14)) FROM rcs.DemandeLiee AS d WHERE d.Id = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'SSAC2A' AND NumeroIndicatif = '1988B97941') => V|Relance 1 par LRAR au SS - SOMMEIL ALPHA|1988B97941|AUT|9794001|IDDemandeSDCA=
+controle: SELECT CONCAT(a.CodeProcessus, '|', a.EtatAction, '|', g.MotifDiligence, '|', g.EtatDiligence, '|', g.EtatRelance, '|', r.NumeroOrdre, '|', r.TypeRelance, '|', r.TypeDocument, '|', CASE WHEN r.DateLimite = DATEADD(month, 3, r.DateRelance) THEN '3 mois' END) FROM rcs.Action AS a JOIN rcs.Diligence AS g ON g.IdActionRcs = a.Id JOIN rcs.Relance AS r ON r.IdDiligence = g.Id WHERE a.IdDossier = 9794001 => SSAC2A|2|MULTI|1|2|1|R|LRSS|3 mois
+controle: SELECT CONCAT(l.Denomination, '|', l.Reference1, '|', l.Reference2, '|', l.IdAdresse, '|', l.TauxRecommandation) FROM edi.LettreRecommandee AS l WHERE l.IdDossier = 9794001 => SOMMEIL ALPHA|1988B97941|Surveillance|9794001|R1
+controle: SELECT STRING_AGG(CONCAT(l.LGEDT_CODE_MODELE_DOC, ' ', l.LGEDT_IMP_BAC, ' ', i.INFDS_BLOC_ADRESSE), ' / ') WITHIN GROUP (ORDER BY l.LGEDT_NUM_ORDRE) FROM jeu.LigneEditionV2 AS l JOIN jeu.InfoDestinataireV2 AS i ON i.INFDS_ID_INFDS = l.LGEDT_ID_INFDS WHERE l.LGEDT_ID_DMND = (SELECT MAX(Id) FROM rcs.Demande WHERE CodeFonction = 'SSAC2A' AND NumeroIndicatif = '1988B97941') => AMDRO_3_IMP NORMAL SOMMEIL ALPHA|7 R du Sommeil|38000 GRENOBLE / ILRAR_2_IMP LRAR SOMMEIL ALPHA|7 R du Sommeil|38000 GRENOBLE
+---
+# Relancée, ALPHA quitte la liste.
+geste: Agir Relancer
+ids: 9794001
+resultat: refuse
+erreur: 9794001 = Cette société n'est plus à relancer : déjà relancée, ou son dossier a changé. Rafraîchissez la liste.

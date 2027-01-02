@@ -853,8 +853,8 @@ Exiger(absent.Codes.All(c => c == 404) && absent.Corps.All(c => c.Contains(Greff
     $"Raccord (2) : un greffe absent du catalogue ({GreffeAbsent}) -> 404 sur les {RoutesDuGreffe(GreffeA).Length} routes, qui le nomment ; aucune base par defaut ({Codes(absent.Codes)})");
 var etatAvantMuet = await EtatDesTrois();
 var muet = await Jouer(GreffeMuet, AgentA);
-Exiger(muet.Codes.All(c => c == 503) && muet.Corps.All(c => c.Contains(baseMuette)) && await EtatDesTrois() == etatAvantMuet,
-    $"Raccord (2) : la base du greffe {GreffeMuet} ne repond pas -> 503 sur les {RoutesDuGreffe(GreffeA).Length} routes, la base nommee ; sans repli : ni la base commune, " +
+Exiger(muet.Codes.All(c => c == 503) && muet.Corps.All(c => c.Contains(GreffeMuet) && !c.Contains(baseMuette)) && await EtatDesTrois() == etatAvantMuet,
+    $"Raccord (2) : la base du greffe {GreffeMuet} ne repond pas -> 503 sur les {RoutesDuGreffe(GreffeA).Length} routes, le greffe nomme, jamais la base ; sans repli : ni la base commune, " +
     $"ni A, ni B ne bougent ({Codes(muet.Codes)})");
 var rgbA = (await Dernier("RGB", 2026))!.Value;
 var rgbB = await ValeurSur<int>(baseB.Connexion, "SELECT Chrono FROM num.Compteur WHERE Type = 'RGB' AND Annee = 2026;");

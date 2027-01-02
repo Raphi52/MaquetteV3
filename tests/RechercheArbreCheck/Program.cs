@@ -30,7 +30,7 @@ foreach (var frappe in new[] { "2024/0141", "2024 0141", "20240141" })
 
 // --- 2. Formalite et liasse sont trouvees elles aussi.
 var formalite = Cherche("2024/00218");
-Exiger(formalite is not null && formalite[^1].Contains("Formalite"),
+Exiger(formalite is not null && formalite[^1].Contains("Formalité"),
     "un numero de formalite trouve son sous-dossier");
 Exiger(Cherche("J00092709138") is not null,
     "un numero de formalite judiciaire est trouve");

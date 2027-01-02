@@ -15,7 +15,7 @@ const ouvert: LigneDossierOuvert = { numero: '2026B00001', siren: '512345678', d
 const synthese = () => document.querySelector('.rig-lm-synthese')!.textContent
 
 describe('EcranOuvertureDossier', () => {
-  it('pre-remplit le SIREN recu d\'une recherche restee vide, et la date du jour du pont', async () => {
+  it('pre-remplit le SIREN reçu d\'une recherche restée vide, et la date du jour du pont', async () => {
     installerFauxPont({ 'EcranOuvertureDossier.Vue': (): VueOuverture => ({ aujourdhui: '2026-09-09', ouverts: [] }) })
     render(<EcranOuvertureDossier sirenDemande=" 512345678 " />)
     expect((screen.getByLabelText('N° SIREN') as HTMLInputElement).value).toBe('512345678')
@@ -23,15 +23,15 @@ describe('EcranOuvertureDossier', () => {
     // « À saisir / À lire » (conv-2576).
     expect(['La demande', 'La société', 'Le siège', 'Le dirigeant'].map((bloc) => libellesZone(bloc, 'à saisir'))).toEqual([
       ['D\'ou vient la demande', 'N° SIREN', 'Date d\'immatriculation'],
-      ['Denomination', 'Forme juridique utilisee', 'Montant du capital', 'Code NAF', 'Monnaie', 'Activites (indiquees sur le Kbis)'],
-      ['Adresse du siege'], ['Dirigeant', 'Qualite']])
+      ['Dénomination', 'Forme juridique utilisée', 'Montant du capital', 'Code NAF', 'Monnaie', 'Activités (indiquées sur le Kbis)'],
+      ['Adresse du siège'], ['Dirigeant', 'Qualité']])
     expect(synthese()).toBe('0 dossier(s)')
     expect(screen.getByText('Aucun dossier ouvert pour l\'instant : remplissez la fiche.')).toBeTruthy()
   })
 
   it('ouvre le dossier par le pont, puis vide la fiche ; un refus la garde', async () => {
     const reponses: ResultatOuverture[] = [
-      { message: 'La denomination est obligatoire pour ouvrir un dossier.', bloquant: true, ouverts: [] },
+      { message: 'La dénomination est obligatoire pour ouvrir un dossier.', bloquant: true, ouverts: [] },
       { message: 'Dossier 2026B00001 ouvert pour SOCIETE Z', bloquant: false, ouverts: [ouvert] },
     ]
     const pont = installerFauxPont({
@@ -43,7 +43,7 @@ describe('EcranOuvertureDossier', () => {
     const bouton = screen.getByRole('button', { name: /Ouvrir le dossier/ })
 
     fireEvent.click(bouton)
-    await screen.findByText('La denomination est obligatoire pour ouvrir un dossier.')
+    await screen.findByText('La dénomination est obligatoire pour ouvrir un dossier.')
     expect((screen.getByLabelText('N° SIREN') as HTMLInputElement).value).toBe('512345678')
 
     fireEvent.click(bouton)
@@ -70,11 +70,11 @@ describe('EcranOuvertureDossier en liste moderne', () => {
   const autres: LigneDossierOuvert[] = [
     ouvert,
     { ...ouvert, numero: '2026B00002', siren: '612345678', denomination: 'BATIPRO SARL', forme: 'SARL', capital: '10 000',
-      origine: 'Depot au guichet' },
+      origine: 'Dépôt au guichet' },
     { ...ouvert, numero: '2026B00003', siren: '712345678', denomination: 'HELVETIA SA', forme: 'SA', capital: '50 000', monnaie: 'CHF' },
   ]
 
-  it('une ligne par dossier : denomination et numero, forme et origine en pastilles, capital et sa barre dans sa monnaie', async () => {
+  it('une ligne par dossier : dénomination et numéro, forme et origine en pastilles, capital et sa barre dans sa monnaie', async () => {
     installerFauxPont({ 'EcranOuvertureDossier.Vue': (): VueOuverture => ({ aujourdhui: '2026-09-09', ouverts: autres }) })
     const { container } = render(<EcranOuvertureDossier />)
     await screen.findByText('BATIPRO SARL')
@@ -91,11 +91,11 @@ describe('EcranOuvertureDossier en liste moderne', () => {
       .toBe('3 dossiers ouvertsCapital 11 000 EURCapital 50 000 CHF')
   })
 
-  it('« Aller a un dossier… » filtre la liste affichee', async () => {
+  it('« Aller à un dossier… » filtre la liste affichée', async () => {
     installerFauxPont({ 'EcranOuvertureDossier.Vue': (): VueOuverture => ({ aujourdhui: '2026-09-09', ouverts: autres }) })
     const { container } = render(<EcranOuvertureDossier />)
     await screen.findByText('BATIPRO SARL')
-    const champ = screen.getByRole('textbox', { name: 'Aller a un dossier…' })
+    const champ = screen.getByRole('textbox', { name: 'Aller à un dossier…' })
     fireEvent.change(champ, { target: { value: '612345678' } })
     expect([...container.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('.rig-lm-identite__nom')!.textContent))
       .toEqual(['BATIPRO SARL'])
@@ -108,7 +108,7 @@ describe('EcranOuvertureDossier en liste moderne', () => {
     expect(screen.getByText('Aucun des 3 dossiers ne contient « zzz ».')).toBeTruthy()
   })
 
-  it('le capital « N0 » du pont se lit quel que soit son separateur', () => {
+  it('le capital « N0 » du pont se lit quel que soit son séparateur', () => {
     expect([valeurCapital('1 000'), valeurCapital('1 000'), valeurCapital('1,000'), valeurCapital('0'), valeurCapital('')])
       .toEqual([1000, 1000, 1000, 0, 0])
   })
@@ -141,7 +141,7 @@ describe('EcranOuvertureDossier et la base du greffe', () => {
     expect((screen.getByLabelText('N° SIREN') as HTMLInputElement).value).toBe('512345678')
   })
 
-  it('la demonstration (sans serveur) porte la mention « exemple »', async () => {
+  it('la démonstration (sans serveur) porte la mention « exemple »', async () => {
     installerFauxPont({ 'EcranOuvertureDossier.Vue': (): VueOuverture => ({ aujourdhui: '2026-09-09', ouverts: [ouvert], mode: 'demo', message: null }) })
     render(<EcranOuvertureDossier />)
     await waitFor(() => expect(exemple()?.textContent).toBe('exemple'))
@@ -166,7 +166,7 @@ async function copierLaSelection(): Promise<string> {
 }
 
 describe('EcranOuvertureDossier — sélection multiple', () => {
-  it('« Tout cocher » sur les dossiers ouverts ; Copier ; le filtre resserre la selection', async () => {
+  it('« Tout cocher » sur les dossiers ouverts ; Copier ; le filtre resserre la sélection', async () => {
     const autre: LigneDossierOuvert = { ...ouvert, numero: '2026B00002', siren: '512345679', denomination: 'SOCIETE Y', capital: '', monnaie: 'EUR' }
     installerFauxPont({ 'EcranOuvertureDossier.Vue': (): VueOuverture => ({ aujourdhui: '2026-09-09', ouverts: [ouvert, autre] }) })
     const { container } = render(<EcranOuvertureDossier />)
@@ -174,11 +174,11 @@ describe('EcranOuvertureDossier — sélection multiple', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
     expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(2)
     expect((await copierLaSelection()).split('\r\n')).toEqual([
-      'Dossier\tSIREN\tDenomination\tForme\tOrigine\tImmatriculation\tCapital\tMonnaie',
+      'Dossier\tSIREN\tDénomination\tForme\tOrigine\tImmatriculation\tCapital\tMonnaie',
       '2026B00001\t512345678\tSOCIETE Z\tSAS\tGuichet unique (INPI)\t09/09/2026\t1 000\tEUR',
       '2026B00002\t512345679\tSOCIETE Y\tSAS\tGuichet unique (INPI)\t09/09/2026\t\tEUR',
     ])
-    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a un dossier…' }), { target: { value: 'societe y' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller à un dossier…' }), { target: { value: 'société y' } })
     expect(barreSelection().textContent).toContain('1sélectionnée')
   })
 })

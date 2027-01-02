@@ -4,8 +4,8 @@ geste: Creer
 valeur: Transfert › Banque de départ = CDC26
 valeur: Transfert › Banque de destination = CDC26
 resultat: refuse
-message: La banque de départ et la banque de destination sont identiques. Transfert impossible. Veuillez selectionner 2 banques différentes pour le transfert ; Le montant n'est pas rempli. Transfert impossible. Veuillez saisir un montant valide.
-erreur: Transfert › Banque de destination = La banque de départ et la banque de destination sont identiques. Transfert impossible. Veuillez selectionner 2 banques différentes pour le transfert.
+message: La banque de départ et la banque de destination sont identiques. Transfert impossible. Veuillez sélectionner 2 banques différentes pour le transfert ; Le montant n'est pas rempli. Transfert impossible. Veuillez saisir un montant valide.
+erreur: Transfert › Banque de destination = La banque de départ et la banque de destination sont identiques. Transfert impossible. Veuillez sélectionner 2 banques différentes pour le transfert.
 erreur: Transfert › Montant = Le montant n'est pas rempli. Transfert impossible. Veuillez saisir un montant valide.
 ---
 # 2. 500 de CDC26 vers CAT26 le 01/05/2001 : un DEBIT sur CDC26 et un CREDIT sur CAT26, sur la mesure EXPERTISE.

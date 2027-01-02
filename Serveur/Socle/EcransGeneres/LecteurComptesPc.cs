@@ -234,7 +234,7 @@ internal sealed class LecteurOrdonnancesTresor : IRechercheEcran
 
     internal const string CritereDu = "Du compte", CritereAu = "Au compte", CritereSeuil = "Seuil inférieur à", Groupe = "Procédures collectives";
     internal const string NonComptabilisees = "Une ou plusieurs écritures de cette procédure n'ont pas été comptabilisées.",
-                          Creditrice = "Cette procédure est créditrice pour le TPG. Il peut s'agir d'une anomalie. Edition bloquée.";
+                          Creditrice = "Cette procédure est créditrice pour le TPG. Il peut s'agir d'une anomalie. Édition bloquée.";
 
     public IReadOnlyCollection<string> Criteres { get; } = [CritereDu, CritereAu, CritereSeuil];
 

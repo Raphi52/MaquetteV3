@@ -36,12 +36,12 @@ public static partial class EcranDepotsJud
     public static VueDepotsJud Exemple() => new(
     [
         new("2026J00121", "SARL BOULANGERIE DUVAL", "Redressement judiciaire", "1re", "2026-03-04", "Jugement d'ouverture", "En cours", "action", true, "2024B00318"),
-        new("2026J00134", "SAS TRANSPORTS MARNE", "Liquidation judiciaire", "2e", "2026-05-19", "Designation d'expert", "En cours", "attente", false, "2024B00407"),
+        new("2026J00134", "SAS TRANSPORTS MARNE", "Liquidation judiciaire", "2e", "2026-05-19", "Désignation d'expert", "En cours", "attente", false, "2024B00407"),
         new("2025J00088", "EURL COIFFURE MARIE", "Sauvegarde", "1re", "2025-11-02", "Ordonnance", "Suspendue", "alerte", true, "2023B01120"),
-        new("2024J00507", "SCI DU MOULIN", "Redressement judiciaire", "3e", "2024-06-12", "Cloture", "Close", "ok", false, "2025B00044"),
+        new("2024J00507", "SCI DU MOULIN", "Redressement judiciaire", "3e", "2024-06-12", "Clôture", "Close", "ok", false, "2025B00044"),
     ], LectureEcransMain.Demo, null, 4);
 
     /// <summary>Les codes de la demonstration (ceux que l'ecran declarait), sans serveur.</summary>
     public static readonly VueCodesDepot CodesExemple = new(
-        [new("JUG", "Jugement"), new("ORD", "Ordonnance"), new("EXP", "Designation d'expert"), new("CLO", "Cloture")], LectureEcransMain.Demo);
+        [new("JUG", "Jugement"), new("ORD", "Ordonnance"), new("EXP", "Désignation d'expert"), new("CLO", "Clôture")], LectureEcransMain.Demo);
 }

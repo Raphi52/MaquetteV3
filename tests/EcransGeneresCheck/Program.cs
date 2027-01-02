@@ -379,9 +379,9 @@ try
 
     // La fiche des touches (Pont/EcranCorrespondances.cs, EcranV3De) : une touche s'essaie dans l'ecran de sa procedure, et
     // l'aide « ? » de cet ecran la montre.
-    var touchePreparation = EcranCorrespondances.Fiche.FirstOrDefault(l => l.EcranV2 == "Preparation d'audience");
+    var touchePreparation = EcranCorrespondances.Fiche.FirstOrDefault(l => l.EcranV2 == "Préparation d'audience");
     Exiger(touchePreparation is { EcranV3: "PROC_PREAUD" } && EcranCorrespondances.DeLEcran("PROC_PREAUD").Contains(touchePreparation),
-        $"la touche de « Preparation d'audience » s'essaie dans SON ecran, et l'aide « ? » de l'ecran la montre (ecran {touchePreparation?.EcranV3 ?? "aucun"})");
+        $"la touche de « Préparation d'audience » s'essaie dans SON ecran, et l'aide « ? » de l'ecran la montre (ecran {touchePreparation?.EcranV3 ?? "aucun"})");
     Agir("ouvrirCode", touchePreparation?.EcranV3);
     Exiger(Proc() is { Code: "PROC_PREAUD" }, $"« Essayer » la touche de la preparation d'audience ouvre son ecran ({Proc()?.Code})");
     Exiger(EcranCorrespondances.EcranV3De("PROC_FCLIENT") == "PROC_FCLIENT",

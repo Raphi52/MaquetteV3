@@ -45,7 +45,7 @@ import type { ChampEcranVue, DescripteurEcranVue } from '../../plan/types'
 import {
   SAISIES_QUI_RESTENT,
   Annonce, ChampSaisie, NoteRecherche, PanneauCriteres, Provenance, TableLignes, aCorriger, cleLigne, controlerChamps, enExemple,
-  erreursDeChamps, erreursDeLignes, gesteVaut, gestesDe, gestesParGroupe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot,
+  erreursDeChamps, erreursDeLignes, etatDe, auSingulier, gesteVaut, gestesDe, gestesParGroupe, refus, synthese, teinteEtat, useAnnonce, useErreurs, useGesteEnLot,
   useLignes, useRienPourLeDossier, useTexteDeDepart,
   type EditionGesteVue, type LigneTenue, type ResultatsParGroupe, type Saisies,
   actionsCopieLignes, clesDesLignes, partAuServeur, sansFichiersParmi, useSaisiesAVue, useCocheesVisibles, useOuvrirDossier,
@@ -321,23 +321,24 @@ export function FormeFile({ d, ouvrirLigne }: { d: DescripteurEcranVue; ouvrirLi
         <TableLignes d={d} vue={vue} lignes={visibles} total={lignes.length} erreurs={rouges.erreurs} rien={rien}
                      ouvrir={ouvrirLigne ?? dossier?.ouvrir} ouvrable={ouvrirLigne ? undefined : dossier?.peut} occupee={ouvrirLigne ? undefined : dossier?.cherche}
                      cases={cases} saisies={saisiesLignes}
-                     detail={(l) => {
-                       return (
-                         <div className="rig-eg-regles">
-                           {/* La ligne coupe ses précisions à la largeur de la colonne : ici, en entier (lot 32, le texte d'un signalement reçu). */}
-                           {l.precisions !== '' && <div className="rig-lm-champ">
-                             <span className="rig-lm-champ__libelle">{l.nom}</span>
-                             <div className="rig-lm-champ__valeur">{l.precisions}</div>
-                           </div>}
-                           {d.sections.map((s) => (
-                             <div key={s.titre} className="rig-lm-champ">
-                               <span className="rig-lm-champ__libelle">{s.titre}</span>
-                               <div className="rig-lm-champ__valeur">{s.consigne}</div>
-                             </div>
-                           ))}
-                         </div>
-                       )
-                     }}
+                     // La ligne dépliée montre SON contenu : ses colonnes et leurs valeurs, les précisions en entier (la
+                     // rangée les coupe à la largeur de la colonne).
+                     detail={(l) => (
+                       <div className="rig-eg-regles">
+                         {([
+                           [auSingulier(d.sujet, 1), l.nom],
+                           ...d.colonnes.map((c, k) => [c.libelle, l.valeurs?.[k] ?? '']),
+                           ['Précisions', l.precisions],
+                           ['Groupe', d.groupes.length > 1 ? l.groupe : ''],
+                           ['État', etatDe(d, l)?.libelle ?? l.etat],
+                         ] as [string, string][]).filter(([, valeur]) => valeur !== '').map(([libelle, valeur], k) => (
+                           <div key={k} className="rig-lm-champ">
+                             <span className="rig-lm-champ__libelle">{libelle.charAt(0).toUpperCase() + libelle.slice(1)}</span>
+                             <div className="rig-lm-champ__valeur">{valeur}</div>
+                           </div>
+                         ))}
+                       </div>
+                     )}
                      actions={(l) => {
                        const actions: ActionLigne[] = [
                          ...(ouvrirLigne ? [{ libelle: 'Ouvrir', agir: () => ouvrirLigne(l) }] : dossier?.peut(l) ? [{ libelle: 'Ouvrir le dossier', agir: () => dossier.ouvrir(l) }] : []),

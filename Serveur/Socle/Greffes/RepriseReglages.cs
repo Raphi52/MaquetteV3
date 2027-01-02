@@ -154,7 +154,7 @@ public static class RepriseReglages
     {
         var essai = Task.Run(() => File.Exists(chemin) || Directory.Exists(chemin));
         if (await Task.WhenAny(essai, Task.Delay(delai)) != essai)
-            return $"pas de reponse en {delai.TotalSeconds:0} s";
+            return $"pas de réponse en {delai.TotalSeconds:0} s";
         return await essai ? null : "introuvable depuis ce serveur";
     }
 
@@ -184,7 +184,7 @@ public static class RepriseReglages
         {
             if (++lignes > 1)
                 throw new InvalidOperationException(
-                    "GREFFE_PARAMETRE porte plus d'une ligne dans cette base V2 : reprise arretee, rien n'est copie (a trancher par le referent Socle).");
+                    "GREFFE_PARAMETRE porte plus d'une ligne dans cette base V2 : reprise arrêtée, rien n'est copié (à trancher par le référent Socle).");
             for (var i = 0; i < r.FieldCount; i++)
                 resultat[r.GetName(i)] = (r.IsDBNull(i) ? null : r.GetValue(i), TypeSql(schema[i]));
         }

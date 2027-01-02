@@ -199,7 +199,7 @@ public sealed partial class SessionPlanTravail
             default:
                 if (RefuserEcran(action.Ecran!)) break;
                 var proc = Groupes.SelectMany(g => g.Procs).FirstOrDefault(p => p.Code == action.Ecran)
-                    ?? throw new InvalidOperationException($"L'ecran {action.Ecran} de l'action « {code} » n'est pas au catalogue.");
+                    ?? throw new InvalidOperationException($"L'écran {action.Ecran} de l'action « {code} » n'est pas au catalogue.");
                 OuvrirProcDepuisAffaire(proc);
                 break;
         }

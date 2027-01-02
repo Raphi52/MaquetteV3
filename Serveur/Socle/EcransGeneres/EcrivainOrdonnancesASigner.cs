@@ -331,6 +331,8 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         var depotsInduits = new List<string>();
         foreach (var (o, c, induit, x, date) in aSigner)
         {
+            // La PC de l'affaire est enregistree avec elle (_DoSauver, OPE_LISTE_ORDONNANCES.cs:3320-3321) : elle repart le soir.
+            await RemiseAEnvoyer.ProcedureEnregistreeAsync(geste, o.IdInstance, ct, RemiseAEnvoyer.DeLAffaire);
             // 1. La decision : sa date, sa minute.
             await geste.EcrireAsync("UPDATE pcol.Decision SET DateDecision = @date WHERE Id = @id AND DateDecision IS NULL", ct,
                 new SqlParameter("@date", date), new SqlParameter("@id", o.Id));
@@ -1246,7 +1248,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         if (attentes.Count > 1) return (null, $"Il n'y a plusieurs changements de juges commissaires en attente pour la décision judiciaire {role}");
         var a = attentes[0];
         if (a.Signe is { } signe)
-            return (null, $"Le changement de juge commissaire en attente pour la décision judiciaire {role} à déjà été traité le {signe.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)}");
+            return (null, $"Le changement de juge commissaire en attente pour la décision judiciaire {role} a déjà été traité le {signe.ToString("dd/MM/yyyy HH:mm:ss", CultureInfo.InvariantCulture)}");
         string? rolePc = null;
         if (a.Pc is { } idPc)
             await using (var r = await geste.LireAsync("SELECT NumeroProcedure AS PRCLL_NUM_PC FROM pcol.ProcedureCollective WHERE Id = @p", ct, new SqlParameter("@p", idPc)))

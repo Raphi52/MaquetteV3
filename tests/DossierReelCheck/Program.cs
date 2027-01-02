@@ -82,7 +82,8 @@ internal static partial class Programme
             $"sans serveur : la page de démonstration, inchangée ({exemple.Pieces} pièces, {exemple.Editions.Length} éditions), rien n'est lu");
         Agir(sans, "ouvrirNumero", "2026B01067");
         var interdits = TextesDeLaDemonstration(exemple, D(sans));
-        Exiger(interdits.Count > 300 && interdits.Contains("Statuts signes") && interdits.Contains("AMIENS BILLARDS"),
+        // 304 textes avant le 02/01/2027, 293 depuis : onze libellés de branches et de champs, désormais écrits comme au greffe, sont passés dans MotsDuCadre.
+        Exiger(interdits.Count > 290 && interdits.Contains("Statuts signés") && interdits.Contains("AMIENS BILLARDS"),
             $"les textes de la démonstration sont relevés sur elle-même ({interdits.Count})");
         void RienDeLaDemonstration(DossierVue d, string quoi)
         {

@@ -269,6 +269,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_RRME: 'imprimante',
   PROC_STATNANTI: 'histogramme',
   PROC_LISTEPC: 'bouee', // celle de l'operation « Procédures collectives », dont il est le registre
+  PROC_SURVPC: 'sablier', // ce qui arrive a terme, comme « Délibérés »
   // Annonces au BODACC
   PROC_BORENV: 'avion-papier',
   PROC_BOAP: 'feuille-signee',
@@ -346,6 +347,8 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   // Suivis
   PROC_SDEMATJUD: 'journal',
   PROC_VNOTIF: 'echange',
+  PROC_NOTIF: 'megaphone',
+  PROC_SSAC2A: 'enveloppe',
   PROC_FNIG: 'interdit',
   PROC_RETOURLRAR: 'enveloppe-cochee',
   // Lot 8 du plan-78e3a1ea : saisir une lettre recommandee, le bordereau, les retours, les NPAI.

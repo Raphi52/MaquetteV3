@@ -118,7 +118,7 @@ public static class DocumentsRecus
             catch (Exception e)
             {
                 // Une fenetre ou un accuse en echec ne prive pas les pieces suivantes de leur tour.
-                Trace.WriteLine($"RigV3 SOC-013 : remise du document {d.Id} a reprendre ({e}).");
+                Trace.WriteLine($"RigV3 SOC-013 : remise du document {d.Id} à reprendre ({e}).");
             }
         }
     }
@@ -130,7 +130,7 @@ public static class DocumentsRecus
         try { return PiecesJointes.Refus(fichier, await File.ReadAllBytesAsync(fichier, ct)) is null; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            Trace.WriteLine($"RigV3 SOC-013 : copie locale a reprendre ({e.Message}).");
+            Trace.WriteLine($"RigV3 SOC-013 : copie locale à reprendre ({e.Message}).");
             return false;
         }
     }

@@ -31,8 +31,8 @@ public static partial class EcranConsultationJud
     public static VueConsultationJud Exemple() => new(
     [
         new("2026J00121", "SARL BOULANGERIE DUVAL", "Validé", "Accepté", "", "2026-03-04", "2026-03-06", 12, "", "", "<enrolement num=\"2026J00121\" />", "2024B00318"),
-        new("2026J00134", "SAS TRANSPORTS MARNE", "Intégré avec succès", "En attente", "", "2026-05-19", null, 5, "Piece 3 illisible", "", "<enrolement num=\"2026J00134\" />", "2024B00407"),
-        new("2026J00140", "EURL COIFFURE MARIE", "Envoyé", "Refusé", "Piece manquante", "2026-06-02", "2026-06-03", 3, "Acte de saisine absent du depot", "Dossier incomplet", "<enrolement num=\"2026J00140\" />", "2023B01120"),
-        new("2026J00155", "SCI DU MOULIN", "Intégré avec succès", "En attente", "", "2026-07-21", null, 0, "Aucun flux recu", "", "", "2025B00044"),
+        new("2026J00134", "SAS TRANSPORTS MARNE", "Intégré avec succès", "En attente", "", "2026-05-19", null, 5, "Pièce 3 illisible", "", "<enrolement num=\"2026J00134\" />", "2024B00407"),
+        new("2026J00140", "EURL COIFFURE MARIE", "Envoyé", "Refusé", "Pièce manquante", "2026-06-02", "2026-06-03", 3, "Acte de saisine absent du dépôt", "Dossier incomplet", "<enrolement num=\"2026J00140\" />", "2023B01120"),
+        new("2026J00155", "SCI DU MOULIN", "Intégré avec succès", "En attente", "", "2026-07-21", null, 0, "Aucun flux reçu", "", "", "2025B00044"),
     ], LectureEcransMain.Demo, null, 4);
 }

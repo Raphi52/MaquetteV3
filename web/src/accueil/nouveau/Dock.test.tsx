@@ -207,7 +207,7 @@ describe('le dock du nouvel accueil', () => {
     expect(gestes()).toEqual([['ouvrir', 'CODE_COMPTES']])
   })
 
-  it('au-dela de cinq types, les moins pressants se reunissent et ouvrent l\'ecran', () => {
+  it('au-delà de cinq types, les moins pressants se reunissent et ouvrent l\'ecran', () => {
     const attentes = Array.from({ length: 7 }, (_, i) => ({ id: `alerte-${i}`, nom: `Type ${i}`, nombre: 10 - i, gravite: i ? 1 : 3 }))
     const { tous, survoler, gestes } = rendre(nouvelAccueil({ operations: [{ nom: 'Formalités', domaine: 'rcs', ecrans: [{ code: 'CODE_F', nom: 'Demandes reçues', detail: 'ce qui arrive', favori: false, attentes }] }] }))
     survoler('Formalités')

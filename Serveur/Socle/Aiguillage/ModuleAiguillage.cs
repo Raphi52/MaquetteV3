@@ -36,7 +36,7 @@ internal sealed class ModuleAiguillage : IModuleServeur
                                                             CatalogueGreffes catalogue, CancellationToken ct) =>
         {
             if (question?.Affaires is not { } affaires || affaires.Any(a => a is null || a.Numero is null))
-                return Refus(StatusCodes.Status400BadRequest, "Question illisible : une liste d'affaires (numero, date de creation ou null) est attendue.");
+                return Refus(StatusCodes.Status400BadRequest, "Question illisible : une liste d'affaires (numéro, date de création ou null) est attendue.");
             if (affaires.Count > RoutesAiguillage.AffairesParQuestion)
                 return Refus(StatusCodes.Status400BadRequest,
                     $"{affaires.Count} affaires dans une seule question : {RoutesAiguillage.AffairesParQuestion} au plus.");

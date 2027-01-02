@@ -238,7 +238,7 @@ public sealed class JournalErreurs(BaseRig commune, ILogger<JournalErreurs> repl
         {
             // Chaque erreur garde sa ligne et son suivi ; la pile de la panne de la base, la meme a chaque fois, n'est dite qu'une fois.
             repli.LogCritical(panneBase.Echec(panne) ? panne : null,
-                "Journal technique injoignable ; erreur {Suivi} gardee ici : {Niveau} {Origine} {Greffe} {Programme} : {Message}",
+                "Journal technique injoignable ; erreur {Suivi} gardée ici : {Niveau} {Origine} {Greffe} {Programme} : {Message}",
                 e.Suivi, e.Niveau, e.Origine, e.CodeGreffe, e.Programme, message);
             return e.Suivi;
         }
@@ -358,7 +358,7 @@ public sealed class EcrivainJournal(FileJournal file, JournalErreurs journal, Re
                 await journal.EcrireAsync(e, CancellationToken.None);
                 if (file.PrendrePerdues() is > 0 and var n)
                     await journal.EcrireAsync(new ErreurAEcrire(Suivis.Nouveau(), NiveauxErreur.Erreur, OriginesErreur.Serveur, null, null,
-                        reglages.Site, nameof(EcrivainJournal), null, $"{n} ligne(s) du journal technique perdues : file en memoire pleine.",
+                        reglages.Site, nameof(EcrivainJournal), null, $"{n} ligne(s) du journal technique perdues : file en mémoire pleine.",
                         null, DateTime.UtcNow), CancellationToken.None);
             }
         }

@@ -159,7 +159,7 @@ public sealed class Repartiteur
         }
 
         if (!Methodes.TryGetValue(nom, out var methode))
-            throw new InvalidOperationException($"Aucune methode [JSInvokable(\"{nom}\")] dans le pont.");
+            throw new InvalidOperationException($"Aucune méthode [JSInvokable(\"{nom}\")] dans le pont.");
 
         var parametres = methode.GetParameters();
         Exiger(nom, args, parametres.Length);
@@ -188,7 +188,7 @@ public sealed class Repartiteur
     {
         // Meme regle que l'interop Blazor : le compte d'arguments est exact.
         if (args.Length != attendus)
-            throw new ArgumentException($"« {nom} » attend {attendus} argument(s), {args.Length} recu(s).");
+            throw new ArgumentException($"« {nom} » attend {attendus} argument(s), {args.Length} reçu(s).");
     }
 
     /// <summary>
@@ -240,7 +240,7 @@ public sealed class Repartiteur
                 if (methode.GetCustomAttribute<JSInvokableAttribute>() is not { } marque) continue;
                 if (!methodes.TryAdd(marque.Identifiant, methode))
                     throw new InvalidOperationException(
-                        $"Deux methodes portent l'identifiant « {marque.Identifiant} » : {methodes[marque.Identifiant].DeclaringType}.{methodes[marque.Identifiant].Name} et {type}.{methode.Name}.");
+                        $"Deux méthodes portent l'identifiant « {marque.Identifiant} » : {methodes[marque.Identifiant].DeclaringType}.{methodes[marque.Identifiant].Name} et {type}.{methode.Name}.");
             }
         }
         return methodes;

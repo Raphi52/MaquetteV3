@@ -209,8 +209,8 @@ function ListePieces({ sommaire, courante, choisir, replier }: {
     <aside className="rig-detache__pieces rig-panneau" aria-label="Pièces du dossier">
       <div className="rig-detache__pieces-entete">
         <Intitule balise="span" className="rig-kicker">Pièces du dossier &middot; {total}</Intitule>
-        <button type="button" className="rig-detache__bascule" title="Masquer la liste des pieces"
-                aria-label="Masquer la liste des pieces" onClick={replier}>&lsaquo;</button>
+        <button type="button" className="rig-detache__bascule" title="Masquer la liste des pièces"
+                aria-label="Masquer la liste des pièces" onClick={replier}>&lsaquo;</button>
       </div>
       <div className="rig-arbre__recherche">
         <input type="search" className="rig-arbre__filtre" placeholder="Filtrer les pièces..."
@@ -339,7 +339,7 @@ export function DocumentDetacheVue({ piece, sommaire = [], courante = null, choi
                          replier={() => setListeVisible(false)} />
           ) : (
             <button type="button" className="rig-detache__bascule rig-detache__deplier rig-panneau"
-                    title="Afficher la liste des pieces" aria-label="Afficher la liste des pieces"
+                    title="Afficher la liste des pièces" aria-label="Afficher la liste des pièces"
                     onClick={() => setListeVisible(true)}>&rsaquo;</button>
           )}
           <div className="rig-detache__document">{apercu}</div>

@@ -127,7 +127,7 @@ internal sealed class EcrivainGroupesArticles : IEcrivainEcran
     private static async Task<string> LibelleAsync(GesteEnCours geste, string saisi, int? sauf, List<ChampEnErreur> erreurs, CancellationToken ct)
     {
         if (saisi.Length == 0) { erreurs.Add(new(ColGroupe, LibelleVide)); return ""; }
-        if (saisi.Length > 50) { erreurs.Add(new(ColGroupe, $"« {ColGroupe} » : 50 caractères au plus (Libelle), la saisie en a {saisi.Length}.")); return ""; }
+        if (saisi.Length > 50) { erreurs.Add(new(ColGroupe, $"« {ColGroupe} » : 50 caractères au plus (Libellé), la saisie en a {saisi.Length}.")); return ""; }
         await using var r = await geste.LireAsync("""
             SELECT COUNT(*) FROM fac.GroupeArticle WHERE UPPER(LTRIM(RTRIM(Libelle))) = UPPER(@l) AND (@sauf IS NULL OR Id <> @sauf)
             """, ct, new SqlParameter("@l", saisi), new SqlParameter("@sauf", (object?)sauf ?? DBNull.Value));

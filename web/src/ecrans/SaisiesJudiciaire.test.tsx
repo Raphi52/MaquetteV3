@@ -39,7 +39,7 @@ describe('Redaction', () => {
     ...autres,
   })
 
-  it('deux decisions gardent chacune la leur ; la fiche relue garde la correction d\'un collegue ; ecrite, plus rien n\'est garde', async () => {
+  it('deux décisions gardent chacune la leur ; la fiche relue gardé la correction d\'un collègue ; écrite, plus rien n\'est gardé', async () => {
     const poste = programme(<EcranRedaction />)
     poste.ouvrir(reponses([decision(1, 'AMITEL'), decision(2, 'MARTIN')]))
     fireEvent.click(await screen.findByRole('button', { name: 'Modifier la décision' }))
@@ -68,7 +68,7 @@ describe('Redaction', () => {
     await waitFor(() => expect(poste.garde()).toBeNull())
   })
 
-  it('la decision a disparu : l\'agent le lit, aucune autre ne s\'ouvre a sa place ; en panne, rien n\'est dit perdu', async () => {
+  it('la décision a disparu : l\'agent le lit, aucune autre ne s\'ouvre a sa place ; en panne, rien n\'est dit perdu', async () => {
     const poste = programme(<EcranRedaction />)
     poste.ouvrir(reponses([decision(1, 'AMITEL'), decision(2, 'MARTIN')]))
     fireEvent.click(await screen.findByRole('button', { name: 'Modifier la décision' }))
@@ -91,25 +91,25 @@ describe('Acteurs', () => {
   const reponses = (acteurs: unknown[], autres = {}) => ({ 'EcranActeurs.Acteurs': () => ({ mode: 'serveur', message: null, acteurs, total: acteurs.length }), ...autres })
   const choisir = async (n: number) => fireEvent.click((await screen.findAllByText('MR NOM' + n))[0]!)
 
-  it('chaque acteur garde ses coordonnees changees, posees sur sa fiche relue ; refuse, elles restent ; ecrites, plus rien', async () => {
+  it('chaque acteur garde ses coordonnées changées, posées sur sa fiche relue ; refuse, elles restent ; écrites, plus rien', async () => {
     const poste = programme(<EcranActeurs />)
     poste.ouvrir(reponses([acteur(1), acteur(2)]))
     await choisir(1)
     poser('Fax', '0322000001')
     await choisir(2)
     poser('E-mail', 'deux@exemple.fr')
-    poser('Telephone', '9'); poser('Telephone', '0101010102')   // remis a sa valeur lue
+    poser('Téléphone', '9'); poser('Téléphone', '0101010102')   // remis a sa valeur lue
     expect(poste.garde()).not.toMatch(/NOM|010101010/)
     const enregistrer = geste()
     poste.ouvrir(reponses([acteur(1), acteur(2, { tel: '0199999999' })], { 'EcranActeurs.EnregistrerCoordonnees': enregistrer }))
     await waitFor(() => expect(champ('E-mail').value).toBe('deux@exemple.fr'))
-    expect(champ('Telephone').value).toBe('0199999999')
-    cliquer('Enregistrer les coordonnees')
+    expect(champ('Téléphone').value).toBe('0199999999')
+    cliquer('Enregistrer les coordonnées')
     await screen.findByText('Non.')
     expect(enregistrer).toHaveBeenCalledWith('Parquetier-2', '0199999999', '', 'deux@exemple.fr')
     expect(poste.garde()).toContain('deux@exemple.fr')
     enregistrer.mockReturnValue(fait)
-    cliquer('Enregistrer les coordonnees')
+    cliquer('Enregistrer les coordonnées')
     await waitFor(() => expect(poste.garde()).not.toContain('deux@exemple.fr'))
     await choisir(1)
     expect(champ('Fax').value).toBe('0322000001')
@@ -142,33 +142,33 @@ describe('Audiences', () => {
   const reponses = (options = toutes, autres = {}) => ({ 'EcranAudiences.DateProposee': () => '2026-12-29', 'EcranAudiences.Vue': vue(options), ...autres })
   const pret = () => waitFor(() => expect(champ('Chambre').options.length).toBeGreaterThan(0))
 
-  it('la creation revient remplie ; refusee elle reste, creee elle n\'est plus gardee', async () => {
+  it('la création revient remplie ; refusée elle reste, créée elle n\'est plus gardée', async () => {
     const poste = programme(<EcranAudiences />)
     poste.ouvrir(reponses())
     await pret()
     await waitFor(() => expect(champ('Date d\'audience').value).toBe('2026-12-29'))
     expect(poste.garde()).toBeNull()   // les valeurs proposees ne sont pas une saisie
     expect(bouton(/^Saisie/).getAttribute('aria-expanded')).toBe('false')
-    poser('Date d\'audience', '2027-02-03'); poser('Heure de debut', '14:30')
+    poser('Date d\'audience', '2027-02-03'); poser('Heure de début', '14:30')
     poser('Type d\'audience', 'RF'); poser('Chambre', 'PLD'); poser('Section', 'PLD.LU')
     cliquer('Audience publique'); cliquer('L RE'); cliquer('L RA')
     const creer = geste()
     poste.ouvrir(reponses(toutes, { 'EcranAudiences.Creer': creer }))
     await pret()
-    expect(['Date d\'audience', 'Heure de debut', 'Type d\'audience', 'Chambre', 'Section'].map((c) => champ(c).value))
+    expect(['Date d\'audience', 'Heure de début', 'Type d\'audience', 'Chambre', 'Section'].map((c) => champ(c).value))
       .toEqual(['2027-02-03', '14:30', 'RF', 'PLD', 'PLD.LU'])
     // Replie a chaque demarrage, le panneau cachait ce qui revenait.
     expect(bouton(/^Saisie/).getAttribute('aria-expanded')).toBe('true')
-    cliquer('Creer l\'audience')
+    cliquer('Créer l\'audience')
     await screen.findByText('Non.')
     expect(creer).toHaveBeenCalledWith({ date: '2027-02-03', heure: '14:30', type: 'RF', chambre: 'PLD', section: 'PLD.LU', classements: ['RA'], publique: false, nonDisponibleWeb: false })
     expect(poste.garde()).toContain('PLD.LU')
     creer.mockReturnValue(fait)
-    cliquer('Creer l\'audience')
+    cliquer('Créer l\'audience')
     await waitFor(() => expect(poste.garde()).toBeNull())
   })
 
-  it('une chambre qui n\'existe plus n\'est pas remplacee par la premiere : l\'agent le lit', async () => {
+  it('une chambre qui n\'existe plus n\'est pas remplacée par la première : l\'agent le lit', async () => {
     const poste = programme(<EcranAudiences />)
     poste.ouvrir(reponses())
     await pret()
@@ -177,14 +177,14 @@ describe('Audiences', () => {
     poste.ouvrir(reponses(toutes.filter(([, code]) => !code.startsWith('PLD')), { 'EcranAudiences.Creer': creer }))
     await screen.findByText(/n’est plus proposé.* : chambre, section/)
     expect([champ('Chambre').value, champ('Section').value]).toEqual(['', ''])
-    cliquer('Creer l\'audience')
+    cliquer('Créer l\'audience')
     await waitFor(() => expect(creer).toHaveBeenCalledWith(expect.objectContaining({ chambre: '', section: '' })))
     poser('Chambre', 'INT')
     expect(screen.queryByText(/n’est plus proposé/)).toBeNull()
   })
 })
 
-describe('Depots judiciaires', () => {
+describe('Dépôts judiciaires', () => {
   const instance = (numero: string) => ({ numero, denomination: 'SOC ' + numero, nature: '', chambre: '', ouverture: '', dernierEvenement: '', etat: 'En cours', statut: 'action',
     aFacturer: false, dossier: numero })
   const reponses = (numeros: string[], codes = ['DJ38', 'DJ39'], autres = {}) => ({
@@ -195,34 +195,34 @@ describe('Depots judiciaires', () => {
     const poste = programme(<EcranDepotsJud ouvrirDossier={vi.fn()} />)
     const { container } = poste.ouvrir(reponses(['J1', 'J2']))
     await screen.findByText('SOC J2')
-    cliquer('Nouvel evenement survenu')
+    cliquer('Nouvel évènement survenu')
     fireEvent.click(lignesDe(container)[1]!.querySelector('.rig-lm-chevron')!)
-    await waitFor(() => expect(champ('Evenement survenu').value).toBe('DJ38'))
+    await waitFor(() => expect(champ('Évènement survenu').value).toBe('DJ38'))
     expect(poste.garde()).toBeNull()
-    poser('Evenement survenu', 'DJ39'); poser('Date de l\'evenement', '2026-12-01')
-    fireEvent.click(champ('Editer un certificat de dépôt'))
+    poser('Évènement survenu', 'DJ39'); poser('Date de l\'évènement', '2026-12-01')
+    fireEvent.click(champ('Éditer un certificat de dépôt'))
     return poste
   }
 
-  it('l\'etape, l\'instance depliee et l\'evenement reviennent ; refuse il reste, depose il n\'est plus garde', async () => {
+  it('l\'étape, l\'instance dépliée et l\'évènement reviennent ; refuse il reste, dépose il n\'est plus gardé', async () => {
     const poste = await commencer()
     const deposer = geste()
     poste.ouvrir(reponses(['J1', 'J2'], undefined, { 'EcranDepotsJud.Deposer': deposer }))
-    await waitFor(() => expect(champ('Evenement survenu').value).toBe('DJ39'))
-    fireEvent.click(await screen.findByRole('button', { name: 'Enregistrer le depot sur J2' }))
+    await waitFor(() => expect(champ('Évènement survenu').value).toBe('DJ39'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Enregistrer le dépôt sur J2' }))
     await screen.findByText('Non.')
     expect(deposer).toHaveBeenCalledWith('J2', 'DJ39', '2026-12-01', true)
     expect(poste.garde()).toContain('DJ39')
     deposer.mockReturnValue(fait)
-    cliquer('Enregistrer le depot sur J2')
+    cliquer('Enregistrer le dépôt sur J2')
     await waitFor(() => expect(poste.garde()).toBeNull())
   })
 
-  it('instance disparue, ou evenement qui ne lui est plus propose : l\'agent le lit, rien ne part a la place', async () => {
+  it('instance disparue, ou évènement qui ne lui est plus proposé : l\'agent le lit, rien ne part a la place', async () => {
     const poste = await commencer()
     poste.ouvrir(reponses(['J1', 'J2'], ['DJ38']))
     await screen.findByText(/L’événement DJ39 n’est pas proposé pour J2/)
-    expect(bouton('Enregistrer le depot sur J2').disabled).toBe(true)
+    expect(bouton('Enregistrer le dépôt sur J2').disabled).toBe(true)
     poste.ouvrir(reponses(['J1']))
     await screen.findByText(/L’instance J2 n’est plus dans la liste/)
     expect(screen.queryByRole('button', { name: /^Enregistrer le depot/ })).toBeNull()
@@ -242,7 +242,7 @@ describe('Consultation judiciaire', () => {
     return poste
   }
 
-  it('l\'affaire choisie et le traitement saisi reviennent ; refuse il reste, ecrit il n\'est plus garde', async () => {
+  it('l\'affaire choisie et le traitement saisi reviennent ; refuse il reste, écrit il n\'est plus gardé', async () => {
     const poste = await commencer()
     expect(poste.garde()).not.toContain('SOC')
     const traiter = geste()
@@ -258,7 +258,7 @@ describe('Consultation judiciaire', () => {
     await waitFor(() => expect(poste.garde()).toBeNull())
   })
 
-  it('un lot ecrit en partie : la saisie reste gardee pour les affaires refusees', async () => {
+  it('un lot écrit en partie : la saisie reste gardée pour les affaires refusées', async () => {
     const poste = await commencer()
     const traiter = vi.fn((id: unknown) => (id === '1' ? fait : refuse))
     poste.ouvrir(reponses([affaire('1'), affaire('2')], { 'EcranConsultationJud.Traiter': traiter }))
@@ -270,7 +270,7 @@ describe('Consultation judiciaire', () => {
     expect(poste.garde()).toContain('chèque')
   })
 
-  it('traitee entre-temps, ou disparue : l\'agent le lit', async () => {
+  it('traitée entre-temps, ou disparue : l\'agent le lit', async () => {
     const poste = await commencer()
     poste.ouvrir(reponses([affaire('1'), affaire('2', 'Accepté')]))
     await screen.findByText(/R2 n’est plus en attente \(Accepté\)/)
@@ -283,7 +283,7 @@ describe('Consultation judiciaire', () => {
 
 describe('GED judiciaire', () => {
   const doc = (n: number, partiel: Record<string, unknown> = {}) => ({
-    id: 'v' + n, decision: 'Piece ' + n, minute: '', instance: '2026J' + n, typeEntite: 'Instance', codeTypeEntite: 'INS', idEntite: 70 + n, nature: 'Assignation', codeNature: 'AS',
+    id: 'v' + n, decision: 'Pièce ' + n, minute: '', instance: '2026J' + n, typeEntite: 'Instance', codeTypeEntite: 'INS', idEntite: 70 + n, nature: 'Assignation', codeNature: 'AS',
     dateDecision: null, datePrevue: '', nbLies: 0, etat: 'Validé', codeEtat: 'V', statut: 'ok', dossier: '', reception: null, commentaire: 'lu ' + n, motifRejet: '', historiques: [],
     document: 'G' + n, ...partiel,
   })
@@ -301,11 +301,11 @@ describe('GED judiciaire', () => {
   it('deux documents gardent chacun leur modification ; un geste refuse la garde, fait l\'efface', async () => {
     const poste = ecran()
     poste.ouvrir(reponses([doc(1), doc(2)]))
-    fireEvent.click(await screen.findByText('Piece 1'))
+    fireEvent.click(await screen.findByText('Pièce 1'))
     fireEvent.click(await screen.findByRole('button', { name: 'Modifier le document' }))
     expect(poste.garde()).toBeNull()
     fireEvent.change(libelleModif(), { target: { value: 'corrigé un' } })
-    fireEvent.click(screen.getByText('Piece 2'))
+    fireEvent.click(screen.getByText('Pièce 2'))
     cliquer('Modifier le document')
     fireEvent.change(libelleModif(), { target: { value: 'corrigé deux' } })
     expect(poste.garde()).not.toMatch(/Piece/)
@@ -319,7 +319,7 @@ describe('GED judiciaire', () => {
     modifier.mockReturnValue(fait)
     cliquer('Enregistrer')
     await waitFor(() => expect(poste.garde()).not.toContain('corrigé deux'))
-    fireEvent.click(screen.getByText('Piece 1'))
+    fireEvent.click(screen.getByText('Pièce 1'))
     expect(libelleModif().value).toBe('corrigé un')
     cliquer('Annuler')
     expect(poste.garde()).toBeNull()
@@ -331,7 +331,7 @@ describe('GED judiciaire', () => {
     const proposes = [{ groupe: 'Affaire', designation: 'M. JUGE', adresse: 'juge@b.example' }, { groupe: 'Listes de diffusion', designation: 'Liste', adresse: 'a@b.example;juge@b.example' }]
     const avec = { 'EcranGedJud.Destinataires': () => ({ destinataires: proposes }), 'EcranGedJud.Diffuser': envoyer }
     poste.ouvrir(reponses([doc(1)], avec))
-    fireEvent.click(await screen.findByText('Piece 1'))
+    fireEvent.click(await screen.findByText('Pièce 1'))
     cliquer('Envoyer par e-mail')
     const choix = await screen.findByLabelText('Ajouter un destinataire connu')
     fireEvent.change(choix, { target: { value: '0' } })
@@ -339,14 +339,14 @@ describe('GED judiciaire', () => {
     expect(poste.garde()).toContain('a@b.example')
     fireEvent.change(await screen.findByLabelText('Type de copie conforme'), { target: { value: 'COPIE_CONFORME' } })
     cliquer('Envoyer')
-    await waitFor(() => expect(envoyer).toHaveBeenCalledWith(['G1'], [{ designation: 'M. JUGE', adresse: 'juge@b.example' }, { designation: 'Liste', adresse: 'a@b.example' }], 'Piece 1', '', '', 'COPIE_CONFORME'))
+    await waitFor(() => expect(envoyer).toHaveBeenCalledWith(['G1'], [{ designation: 'M. JUGE', adresse: 'juge@b.example' }, { designation: 'Liste', adresse: 'a@b.example' }], 'Pièce 1', '', '', 'COPIE_CONFORME'))
   })
 
-  it('les decisions cochees se reposent sur la liste relue ; une decision disparue se dit et ne part pas', async () => {
+  it('les décisions cochées se reposent sur la liste relue ; une décision disparue se dit et ne part pas', async () => {
     const poste = ecran()
     const decisions = (liste: unknown[]) => ({ 'EcranGedJud.Decisions': () => ({ mode: 'serveur', decisions: { numero: 'G1', libelle: '', decisions: liste, motif: null } }) })
     poste.ouvrir(reponses([doc(1)], decisions([lien(5, 1), lien(6), lien(7)])))
-    fireEvent.click(await screen.findByText('Piece 1'))
+    fireEvent.click(await screen.findByText('Pièce 1'))
     fireEvent.click(screen.getAllByRole('button', { name: 'Lier à une décision' }).at(-1)!)   // celui du document ouvert ; le premier est la barre des critères
     fireEvent.click(await screen.findByLabelText('D6 — Jugement'))
     fireEvent.click(champ('D7 — Jugement'))
@@ -364,9 +364,9 @@ describe('GED judiciaire', () => {
   it('l\'envoi par e-mail revient avec ses documents ; un document disparu se dit et ne part pas', async () => {
     const poste = ecran()
     const { container } = poste.ouvrir(reponses([doc(1), doc(2)]))
-    await screen.findByText('Piece 2')
+    await screen.findByText('Pièce 2')
     fireEvent.click(within(lignesDe(container)[1]!).getByRole('checkbox'))
-    fireEvent.click(screen.getByText('Piece 1'))
+    fireEvent.click(screen.getByText('Pièce 1'))
     cliquer('Envoyer par e-mail')
     expect(poste.garde()).toBeNull()
     poser('Adresse mail 1', 'me@exemple.fr'); poser('Texte', 'Bonjour')
@@ -375,14 +375,14 @@ describe('GED judiciaire', () => {
     await waitFor(() => expect(champ('Adresse mail 1').value).toBe('me@exemple.fr'))
     await screen.findByText(/1 document à envoyer n’est plus dans la GED/)
     cliquer('Envoyer')
-    await waitFor(() => expect(diffuser).toHaveBeenCalledWith(['G1'], [{ designation: '', adresse: 'me@exemple.fr' }], 'Piece 1', 'Bonjour', '', ''))
+    await waitFor(() => expect(diffuser).toHaveBeenCalledWith(['G1'], [{ designation: '', adresse: 'me@exemple.fr' }], 'Pièce 1', 'Bonjour', '', ''))
     await waitFor(() => expect(poste.garde()).toBeNull())
   })
 
-  it('un fichier recu n\'est jamais garde, son libelle si ; le document disparu se dit', async () => {
+  it('un fichier reçu n\'est jamais gardé, son libellé si ; le document disparu se dit', async () => {
     const poste = ecran()
     poste.ouvrir(reponses([doc(1)]))
-    fireEvent.click(await screen.findByText('Piece 1'))
+    fireEvent.click(await screen.findByText('Pièce 1'))
     cliquer('Insérer un document')
     fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [new File(['octets'], 'recu.pdf')] } })
     await waitFor(() => expect(poste.garde()).toContain('"perdu":1'))
@@ -397,7 +397,7 @@ describe('GED judiciaire', () => {
   })
 })
 
-describe('Cloture', () => {
+describe('Clôture', () => {
   const pc = (n: number, partiel: Record<string, unknown> = {}) => ({
     role: 'P' + n, affaire: 'SOC ' + n, demandeur: '', defendeur: 'SOC ' + n, chambre: '', audience: '', heureAppel: '', classement: '', limiteExamen: '2026-01-01', aFacturer: false,
     dernierCourrier: '', dossier: 'P' + n, numPc: 'P' + n, heureDebut: '', dirigeants: '', liquidateurs: 'ME ' + n, forfait: '', huissier: '', codePostalVille: '', acteSaisine: '', depot: '',
@@ -409,7 +409,7 @@ describe('Cloture', () => {
   })
   const ecran = () => programme(<EcranCloture ouvrirDossier={vi.fn()} />)
 
-  it('la grille d\'enrolement revient ligne par ligne ; un liquidateur disparu se dit ; enrolee, elle n\'est plus gardee', async () => {
+  it('la grille d\'enrôlement revient ligne par ligne ; un liquidateur disparu se dit ; enrôlée, elle n\'est plus gardée', async () => {
     const poste = ecran()
     poste.ouvrir(reponses([pc(1), pc(2)]))
     await screen.findByLabelText('Heure de début — ME 1')
@@ -428,12 +428,12 @@ describe('Cloture', () => {
     enroler.mockReturnValue(fait)
     cliquer('Enrôler sur saisine d\'office')
     await waitFor(() => expect(poste.garde()).not.toContain('2027-01-10'))
-    cliquer('Selection PC')
+    cliquer('Sélection PC')
     cliquer('Retirer cette saisie')
     expect(poste.garde()).toBeNull()
   })
 
-  it('requetes jouees en partie : l\'ecrite ne revient ni ne repart, le reste revient saisi', async () => {
+  it('requêtes jouées en partie : l\'écrite ne revient ni ne repart, le reste revient saisi', async () => {
     const poste = ecran()
     const lot = (faites: number[]) => vi.fn((demandes: unknown) => ({ recapitulatif: null, lignes: (demandes as { idPc: number }[]).map((d) => ({ idPc: d.idPc,
       resultat: faites.includes(d.idPc) ? fait : { ...refuse, erreurs: [{ champ: 'Requête › Saisine tribunal', message: 'exigée' }] } })) }))
@@ -463,7 +463,7 @@ describe('Cloture', () => {
     await waitFor(() => expect(poste.garde()).toBeNull())
   })
 
-  it('programme coupe pendant l\'envoi : la requete partie sans reponse ne repart pas d\'elle-meme', async () => {
+  it('programme coupe pendant l\'envoi : la requête partie sans réponse ne repart pas d\'elle-même', async () => {
     const poste = ecran()
     poste.ouvrir(reponses([pc(1)], { 'EcranCloture.EnrolerSurRequete': () => new Promise(() => {}) }))
     fireEvent.click(await screen.findByRole('button', { name: 'Enrôler sur requête' }))
@@ -480,7 +480,7 @@ describe('Cloture', () => {
     await waitFor(() => expect(poste.garde()).toBeNull())
   })
 
-  it('une PC sortie de la selection se dit, ne part pas, et se retire', async () => {
+  it('une PC sortie de la sélection se dit, ne part pas, et se retire', async () => {
     const poste = ecran()
     poste.ouvrir(reponses([pc(1), pc(2)]))
     fireEvent.click(await screen.findByRole('button', { name: 'Enrôler sur requête' }))
@@ -499,11 +499,11 @@ describe('Cloture', () => {
 
 describe('Gestion des audiences', () => {
   // Cet ecran ne se remplit pas : que des criteres de recherche (PROC_GESTAUDS n'ecrit rien dans RIG v2). Retrouver n'est pas saisir.
-  it('ses criteres ne commencent aucune saisie, et la page n\'en suit aucun champ', async () => {
+  it('ses critères ne commencent aucune saisie, et la page n\'en suit aucun champ', async () => {
     const poste = programme(<EcranGestionAudiences />)
     poste.ouvrir({ 'EcranGestionAudiences.Vue': () => ({ mode: 'serveur', message: null, total: 0, lignes: [] }) })
     await screen.findByRole('button', { name: 'Rechercher' })
-    poser('Du', '2026-12-01'); poser('Nombre de resultats maximum', '20')
+    poser('Du', '2026-12-01'); poser('Nombre de résultats maximum', '20')
     cliquer('Recherche par cabinets')
     expect([poste.garde(), poste.entiere()]).toEqual([null, true])
   })

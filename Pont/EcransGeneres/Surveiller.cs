@@ -348,11 +348,11 @@ public sealed class DomaineSurveiller : IDomaineEcrans
             Colonnes = ["N° rôle", "N° joints", "Nom de l'affaire", Champ.Date("Date du délibéré"), "Code plumitif", "Durée du délibéré",
                         "Type de décision prévue", Champ.Date("Date prévue"), "Juge", "Localisation"],
             // La barre d'outils (frmListeDelibere.cs:55-61) : « Editer le résultat » (Word), « Délibérés repoussés non rendus » (Excel).
-            Gestes = ["Editer le résultat", "Délibérés repoussés non rendus"],
+            Gestes = ["Éditer le résultat", "Délibérés repoussés non rendus"],
             Recherche = "Rechercher un délibéré, une affaire, un numéro de rôle…",
             Criteres = ["Délibérés au", "Durée du délibéré en jours", "Contentieux", "Procédures Collectives", "Référés", "Juge de l'instance",
                         "Date d'enrôlement min"],
-            Valider = "Editer le résultat", // frmListeDelibere.cs:57 : TypeButtonRigToolBar.EDITER, texte « Editer le résultat ».
+            Valider = "Éditer le résultat", // frmListeDelibere.cs:57 : TypeButtonRigToolBar.EDITER, texte « Editer le résultat ».
             Rang = 5,
             Etats = EtatsEcran.Trois("À rendre", "En cours", "Rendu"),
             Groupes = ["Délibérés non rendus"],
@@ -361,7 +361,7 @@ public sealed class DomaineSurveiller : IDomaineEcrans
                 Marche("Recherche", "Les affaires en délibéré depuis au moins la durée (60 jours par défaut), à la date de référence (le dernier jour du mois précédent par défaut), sans décision depuis le délibéré. Sans type coché, le contentieux (la case cochée par défaut de RIG v2).", true,
                     "Délibérés au", "Durée du délibéré en jours", "Contentieux", "Procédures Collectives", "Référés"),
                 Marche("Édition", "Le résultat s'édite en Word, colonnes au choix ; les délibérés repoussés non rendus s'exportent en Excel.", false,
-                    "Editer le résultat", "Délibérés repoussés non rendus"),
+                    "Éditer le résultat", "Délibérés repoussés non rendus"),
             ],
             Lignes =
             [

@@ -105,22 +105,22 @@ const Exemples: DepotCoffre[] = [
   {
     code: 'CF-2026-0412', abrege: 'DUVAL', destinataire: 'Me LEROY', coffre: 'COFFRE_LEROY', typeDecision: 'ACAD', etat: 'Transmis', statut: 'ok',
     envoiInfogreffe: '2026-03-07', arInfogreffe: '2026-03-07', arDestinataire: '2026-03-08', lectureDestinataire: '2026-03-09', traitementRig: '2026-03-07', avisDepotCoffre: '2026-03-08',
-    codeDepot: 'DEP-77120', erreur: '', historique: ['07/03/2026 — depose', '08/03/2026 — accuse de reception', '09/03/2026 — lu'],
+    codeDepot: 'DEP-77120', erreur: '', historique: ['07/03/2026 — déposé', '08/03/2026 — accusé de réception', '09/03/2026 — lu'],
   },
   {
     code: 'CF-2026-0518', abrege: 'MARNE', destinataire: 'Me BLANC', coffre: 'COFFRE_BLANC', typeDecision: 'ACAD', etat: 'Transmis', statut: 'ok',
     envoiInfogreffe: '2026-06-03', arInfogreffe: '2026-06-03', arDestinataire: '2026-06-04', lectureDestinataire: null, traitementRig: '2026-06-03', avisDepotCoffre: '2026-06-04',
-    codeDepot: 'DEP-77455', erreur: '', historique: ['03/06/2026 — depose', '04/06/2026 — accuse de reception'],
+    codeDepot: 'DEP-77455', erreur: '', historique: ['03/06/2026 — déposé', '04/06/2026 — accusé de réception'],
   },
   {
-    code: 'CF-2026-0603', abrege: 'MARIE', destinataire: 'Me LEROY', coffre: 'COFFRE_LEROY', typeDecision: 'CD', etat: 'A envoyer', statut: 'attente',
+    code: 'CF-2026-0603', abrege: 'MARIE', destinataire: 'Me LEROY', coffre: 'COFFRE_LEROY', typeDecision: 'CD', etat: 'À envoyer', statut: 'attente',
     envoiInfogreffe: null, arInfogreffe: null, arDestinataire: null, lectureDestinataire: null, traitementRig: '2026-09-01', avisDepotCoffre: null,
-    codeDepot: '', erreur: '', historique: ['01/09/2026 — prepare'],
+    codeDepot: '', erreur: '', historique: ['01/09/2026 — prépare'],
   },
   {
     code: 'CF-2026-0610', abrege: 'MOULIN', destinataire: 'Me PETIT', coffre: 'COFFRE_PETIT', typeDecision: 'CD', etat: 'En erreur', statut: 'alerte',
     envoiInfogreffe: '2026-09-04', arInfogreffe: null, arDestinataire: null, lectureDestinataire: null, traitementRig: '2026-09-04', avisDepotCoffre: null,
-    codeDepot: '', erreur: 'Destinataire inconnu', historique: ['04/09/2026 — envoi refuse par le coffre'],
+    codeDepot: '', erreur: 'Destinataire inconnu', historique: ['04/09/2026 — envoi refusé par le coffre'],
   },
 ]
 
@@ -248,18 +248,18 @@ export function EcranCoffreFort() {
         </label>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Type de decision</span>
+          <span className="rig-saisie-champ__libelle">Type de décision</span>
           <select className="rig-saisie-champ__saisie" value={typeDecision} onChange={(e) => setTypeDecision(e.target.value)}>
             <option value="">Tous</option>
             {enBase ? distinctsTries(Depots.map((d) => d.typeDecision).filter((t) => t !== '')).map((t) => <option key={t} value={t}>{t}</option>) : <>
-              <option value="ACAD">Avec code de depot</option>
-              <option value="CD">Sans code de depot</option>
+              <option value="ACAD">Avec code de dépôt</option>
+              <option value="CD">Sans code de dépôt</option>
             </>}
           </select>
         </label>
 
         <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Periode</Intitule>
+          <Intitule className="rig-kicker">Période</Intitule>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Du</span>
@@ -295,27 +295,27 @@ export function EcranCoffreFort() {
         </div>
 
         <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Parametrage du coffre</Intitule>
+          <Intitule className="rig-kicker">Paramétrage du coffre</Intitule>
           <label className="rig-saisie-champ">
-            <span className="rig-saisie-champ__libelle">Coffre par defaut</span>
+            <span className="rig-saisie-champ__libelle">Coffre par défaut</span>
             <input className="rig-saisie-champ__saisie" value={saisie.coffreDefaut ?? CoffreParDefaut}
                    onChange={(e) => setSaisie((avant) => avecChamp(avant, 'coffreDefaut', e.target.value, CoffreParDefaut))} />
           </label>
         </div>
       </aside>
 
-      <ListeModerne etiquette="Depots">
-        <EnteteListe titre="Depots"
-                     synthese={<>{trouves.length}{trouves.length > 1 ? ' depots ' : ' depot '}
-                       {aTransmettre ? 'a transmettre' : 'deja transmis'}{' · '}<b>{enErreur}</b>{' en erreur'}</>}
-                     filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller a un depot…',
+      <ListeModerne etiquette="Dépôts">
+        <EnteteListe titre="Dépôts"
+                     synthese={<>{trouves.length}{trouves.length > 1 ? ' dépôts ' : ' dépôt '}
+                       {aTransmettre ? 'à transmettre' : 'déjà transmis'}{' · '}<b>{enErreur}</b>{' en erreur'}</>}
+                     filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller à un dépôt…',
                                valider: () => { if (trouves.length === 1) setMontre(trouves[0]!.code) } }} />
-        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Depots" />
+        <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Dépôts" />
         {enBase && aTransmettre && dues?.mode === 'erreur' && <ProvenanceEcran mode={dues.mode} message={dues.message} quoi="Documents" />}
         {enBase && aTransmettre && dues?.mode === 'serveur' && (
           <p className="rig-eg-note" role="note">
-            {dues.du === null ? 'Aucune transmission encore : choisissez la date « Du » pour voir les documents a transmettre.'
-              : `Documents du ${jour(dues.du)} au ${jour(dues.au)}${dues.total > dues.depots.length ? ` : ${dues.depots.length} affiches sur ${dues.total}, resserrez la periode` : ''}.`}
+            {dues.du === null ? 'Aucune transmission encore : choisissez la date « Du » pour voir les documents à transmettre.'
+              : `Documents du ${jour(dues.du)} au ${jour(dues.au)}${dues.total > dues.depots.length ? ` : ${dues.depots.length} affichés sur ${dues.total}, resserrez la période` : ''}.`}
           </p>
         )}
         {annonce !== null && <p className="rig-eg-note" role="status">{annonce}</p>}
@@ -323,7 +323,7 @@ export function EcranCoffreFort() {
         {/* Les deux onglets de l'ecran, en puces comptees (decision du lot 7 : onglets de listes differentes). */}
         <VuesListe vues={[
           { cle: 'a-transmettre', libelle: 'A transmettre', compte: filtrer(true).length },
-          { cle: 'deja-transmis', libelle: 'Deja transmis', compte: filtrer(false).length },
+          { cle: 'deja-transmis', libelle: 'Déjà transmis', compte: filtrer(false).length },
         ]} active={aTransmettre ? 'a-transmettre' : 'deja-transmis'} choisir={(cle) => setListe(cle === 'a-transmettre' ? cle : 'deja-transmis')} />
 
         <div className="rig-table-cadre">
@@ -335,11 +335,11 @@ export function EcranCoffreFort() {
             <thead>
               <tr>
                 <EnteteCase etat={selectionListe.etat} basculer={selectionListe.basculerToutes} desactive={trouves.length === 0} />
-                <th aria-label="Deplier"></th>
+                <th aria-label="Déplier"></th>
                 <th>Destinataire</th>
-                <th>Etat</th>
+                <th>État</th>
                 <th>Date envoi infogreffe</th>
-                <th>Code de depot</th>
+                <th>Code de dépôt</th>
                 <th>Erreur</th>
               </tr>
             </thead>
@@ -373,9 +373,9 @@ export function EcranCoffreFort() {
                       { libelle: 'Date AR destinataire', valeur: jour(dep.arDestinataire) },
                       { libelle: 'Date lecture destinataire', valeur: jour(dep.lectureDestinataire) },
                       { libelle: 'Date traitement RIG', valeur: jour(dep.traitementRig) },
-                      { libelle: 'Date avis de depot coffre', valeur: jour(dep.avisDepotCoffre) },
+                      { libelle: 'Date avis de dépôt coffre', valeur: jour(dep.avisDepotCoffre) },
                       { libelle: 'Coffre', valeur: dep.coffre },
-                      { libelle: 'Type de decision', valeur: dep.typeDecision },
+                      { libelle: 'Type de décision', valeur: dep.typeDecision },
                       ...(dep.nomDocument ? [{ libelle: 'Nom du document', valeur: dep.nomDocument }] : []),
                     ]} />
                   )}
@@ -383,7 +383,7 @@ export function EcranCoffreFort() {
                 )
               })}
               {trouves.length === 0 && (
-                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun depot ne repond a ces filtres.</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun dépôt ne répond à ces filtres.</td></tr>
               )}
             </tbody>
           </table>
@@ -396,7 +396,7 @@ export function EcranCoffreFort() {
             : []),
           ...actionsExportCopie({
             fichier: 'coffre-fort-selection.csv',
-            entetes: ['Code', 'Abrege', 'Destinataire', 'Coffre', 'Type de decision', 'Etat', 'Date envoi infogreffe', 'Code de depot', 'Erreur'],
+            entetes: ['Code', 'Abrégé', 'Destinataire', 'Coffre', 'Type de décision', 'État', 'Date envoi infogreffe', 'Code de dépôt', 'Erreur'],
             lignes: () => cochees.map((d) => [
               d.code, d.abrege, d.destinataire, d.coffre, d.typeDecision, d.etat, jour(d.envoiInfogreffe), d.codeDepot, d.erreur,
             ]),
@@ -407,7 +407,7 @@ export function EcranCoffreFort() {
           <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
             <Mosaique>
               <Bloc titre={`Historique de ${s.jour ? objetDe(s) : s.code} (${nbLignes.valeur} ligne(s) au plus)`} teinte="ardoise" sujet="Historique" large>
-                {s.historique.length === 0 ? <p className="rig-eg-note">Aucune ligne d'historique pour ce depot.</p> : (
+                {s.historique.length === 0 ? <p className="rig-eg-note">Aucune ligne d'historique pour ce dépôt.</p> : (
                   <ul className="rig-historique__liste">
                     {s.historique.slice(0, Math.max(nbLignes.valeur, 1)).map((h, i) => <li key={i}>{h}</li>)}
                   </ul>
@@ -417,8 +417,8 @@ export function EcranCoffreFort() {
           </div>
         )}
 
-        <PiedListe aide="Clic sur un depot pour voir son historique.">
-          <span><b>{trouves.length}</b>{trouves.length > 1 ? ' depots affiches' : ' depot affiche'}</span>
+        <PiedListe aide="Clic sur un dépôt pour voir son historique.">
+          <span><b>{trouves.length}</b>{trouves.length > 1 ? ' dépôts affichés' : ' dépôt affiché'}</span>
           <span>En erreur <b>{enErreur}</b></span>
         </PiedListe>
       </ListeModerne>

@@ -25,14 +25,14 @@ public sealed class OptionsSaisies
             HeureMenage = configuration.GetValue(CleHeure, defaut.HeureMenage),
         };
         if (options.ConservationJours <= 0)
-            throw new InvalidOperationException($"{CleConservation} vaut {options.ConservationJours} : une duree en jours, positive, est attendue.");
+            throw new InvalidOperationException($"{CleConservation} vaut {options.ConservationJours} : une durée en jours, positive, est attendue.");
         return options;
     }
 }
 
 /// <summary>Le menage quotidien des saisies sans changement depuis <see cref="OptionsSaisies.ConservationJours"/> jours (SOC-030).</summary>
 public sealed class MenageSaisies(OptionsSaisies options, CatalogueGreffes catalogue, ILogger<MenageSaisies> journal)
-    : MenageQuotidien("saisies commencees", options.HeureMenage, options.ConservationJours, EvenementMenageImpossible, catalogue, journal)
+    : MenageQuotidien("saisies commencées", options.HeureMenage, options.ConservationJours, EvenementMenageImpossible, catalogue, journal)
 {
     /// <summary>L'evenement de journal d'un greffe que le menage n'a pas pu nettoyer.</summary>
     public static readonly EventId EvenementMenageImpossible = new(51065, "MenageSaisiesImpossible");

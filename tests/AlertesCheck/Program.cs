@@ -45,9 +45,9 @@ var calculees = sonde.ReleverCalculees();
 var a = catalogue.Concat(calculees).ToArray();
 
 Exiger(catalogue.Length == CatalogueAlertes.Types.Length,
-    "la tuile « A traiter » montre exactement les types de la feuille metier");
+    "la tuile « À traiter » montre exactement les types de la feuille metier");
 Exiger(catalogue.All(x => x.Id.StartsWith("alerte-")),
-    "aucune alerte hors feuille metier dans la tuile « A traiter »");
+    "aucune alerte hors feuille metier dans la tuile « À traiter »");
 
 // LE COMBIEN remplace la barre de couleur a gauche (17/09/2026). Le chiffre
 // doit etre STABLE : deux affichages qui donnent deux nombres feraient douter
@@ -67,14 +67,14 @@ Exiger(reels.Length == sansCode + 2 && reels.Single(x => x.Id == "alerte-270") i
     $"avec les comptes du greffe, seules les alertes comptees sont relevees, a leur nombre ({reels.Length})");
 Exiger(reels.Sum(x => x.Nombre) == 182 && sonde.Relever(new Dictionary<int, int>()).All(x => x.Nombre == 0), "aucun chiffre de demonstration ne s'ajoute aux comptes du greffe");
 Exiger(!vue.Contains("rig-filet-v--@a.Statut") && !balisage.Contains("rig-alerte") && corpsAlertes.Length > 0 && !corpsAlertes.Contains("rig-filet-v"),
-    "la barre verticale a disparu des lignes de « A traiter »");
+    "la barre verticale a disparu des lignes de « À traiter »");
 // Depuis le 17/09/2026 la pastille est coloree par le PALIER de charge
 // (PanneauMetier.Palier) et non plus par la gravite : une seule grammaire de
 // couleur pour toutes les pastilles de l'accueil.
 Exiger(pont.Contains("new(a.Id, a.Nombre, PanneauMetier.Palier(a.Nombre),")
        && tuiles.Contains("className={'rig-alerte__compte rig-alerte__compte--' + a.palier}>{a.nombre}</span>")
        && corpsAlertes.Contains("<Compte a={a} />"),
-    "chaque ligne de « A traiter » montre son nombre d'elements a traiter, colore par palier");
+    "chaque ligne de « À traiter » montre son nombre d'elements a traiter, colore par palier");
 Exiger(PanneauMetier.Palier(0) == "vide" && PanneauMetier.Palier(10) == "bas"
     && PanneauMetier.Palier(11) == "moyen" && PanneauMetier.Palier(20) == "moyen"
     && PanneauMetier.Palier(21) == "haut",
@@ -464,7 +464,7 @@ Exiger(fluxEdi.Dernier == "dernier flux : " + fluxEdi.Flux[0].Horodatage,
     "l'etat du canal date le dernier flux recu");
 Exiger(RigV3Desktop.Pont.EcranTeletransmission.Exemple("TOUS").Flux.Length == JeuDemo.Arrivees.Length,
     "« Tous les modes » montre tout le courrier arrive");
-Exiger(RigV3Desktop.Pont.EcranTeletransmission.Exemple("MODE-ABSENT") is { Flux.Length: 0, Dernier: "verifier le connecteur du greffe" },
+Exiger(RigV3Desktop.Pont.EcranTeletransmission.Exemple("MODE-ABSENT") is { Flux.Length: 0, Dernier: "vérifier le connecteur du greffe" },
     "sans flux, l'ecran conseille de verifier le connecteur au lieu de rester muet");
 
 // La vue branche le clic, et ne garde plus de liste d'alertes en dur.
@@ -533,8 +533,8 @@ Exiger(sansDca.Length == a.Count(x => x.Categorie != CatalogueAlertes.Dca),
     "et n'en retire aucune autre");
 
 // --- 6. Le nom de la tuile
-Exiger(pont.Contains("\"alertes\",     \"A traiter\""),
-    "la tuile des alertes s'appelle « A traiter »");
+Exiger(pont.Contains("\"alertes\",     \"À traiter\""),
+    "la tuile des alertes s'appelle « À traiter »");
 // Depuis le lot 6 du plan-d19f5870 (commit 2ab39d6e), les bascules des reglages passent par la fonction Bascules de Tuiles.tsx
 // (« Tout / Aucun » et filtre au-dessus) : chaque bouton remonte geste(nom, c.id), et la liste des categories lui donne nom="categorie".
 Exiger(pont.Contains("AlertesParCategorie") && pont.Contains("BasculerCategorie")
@@ -552,9 +552,9 @@ foreach (var categorie in CatalogueAlertes.Categories)
     var idTuile = "metier-" + categorie.Split(' ')[0].ToLowerInvariant()
         .Replace("é", "e").Replace("è", "e");
     Exiger(pont.Contains($"new(\"{idTuile}\","),
-        $"la categorie « {categorie} » a son widget metier dans la grille ({idTuile})");
+        $"la catégorie « {categorie} » a son widget metier dans la grille ({idTuile})");
     Exiger(PanneauMetier.ActionsDe(categorie).Length > 0,
-        $"la categorie « {categorie} » propose au moins un geste metier");
+        $"la catégorie « {categorie} » propose au moins un geste metier");
 }
 Exiger(pont.Contains("corps.StartsWith(\"metier-\") ? Metier(def)")
        && grille.Contains("if (t.metier) return <Metier id={t.id} vue={t.metier}"),

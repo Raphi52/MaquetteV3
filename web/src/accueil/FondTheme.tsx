@@ -23,7 +23,7 @@ export function FondTheme({ theme, visible, fige = false }: { theme: string, vis
       if (parti) { cree.detruire(); return }
       dessine = cree
       retenir(cree)
-    }).catch((erreur: unknown) => console.error('[accueil] fond du theme non dessine', erreur))
+    }).catch((erreur: unknown) => console.error('[accueil] fond du thème non dessine', erreur))
     return () => {
       parti = true
       dessine?.detruire()

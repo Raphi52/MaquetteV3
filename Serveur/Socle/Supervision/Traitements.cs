@@ -240,7 +240,7 @@ public sealed class MoteurTraitements(IEnumerable<ITraitementDeFond> inscrits, B
             catch (SqlException e)
             {
                 // Le serveur demarre quand meme (sante, autres routes) ; la reprise de file se refera a la relance.
-                log.LogError(e, "Traitements : elements « en cours » non remis en attente au demarrage : {Cause}", e.Message);
+                log.LogError(e, "Traitements : éléments « en cours » non remis en attente au démarrage : {Cause}", e.Message);
             }
         }
         await base.StartAsync(ct);
@@ -289,7 +289,7 @@ public sealed class MoteurTraitements(IEnumerable<ITraitementDeFond> inscrits, B
             return false;
         }
         if (panne.Reussite() is { } fin)
-            log.LogWarning("Traitements de fond repris : base commune de nouveau joignable apres {Duree} et {Echecs} essai(s) en echec.", fin.Duree, fin.Echecs);
+            log.LogWarning("Traitements de fond repris : base commune de nouveau joignable après {Duree} et {Echecs} essai(s) en échec.", fin.Duree, fin.Echecs);
         return true;
     }
 

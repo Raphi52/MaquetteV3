@@ -41,20 +41,20 @@ describe('Archivage', () => {
     saisir('Type RCS', 'B')
     saisir('Date mini.', '2014-01-01')
     expect(enCours()).toBe(false)   // des criteres seuls ne sont pas une saisie
-    saisir('Libelle de la liste', 'Radiations 2014')
+    saisir('Libellé de la liste', 'Radiations 2014')
     saisir('Imprimante', 'PDF (fichier)')
 
     rouvrir()
-    expect([tenue(), screen.getByLabelText('Libelle de la liste').closest('.rig-criteres')]).toEqual([true, null])
+    expect([tenue(), screen.getByLabelText('Libellé de la liste').closest('.rig-criteres')]).toEqual([true, null])
     await screen.findByRole('option', { name: 'B' })
-    expect(['Type RCS', 'Date mini.', 'Libelle de la liste', 'Imprimante'].map(valeur)).toEqual(['B', '2014-01-01', 'Radiations 2014', 'PDF (fichier)'])
+    expect(['Type RCS', 'Date mini.', 'Libellé de la liste', 'Imprimante'].map(valeur)).toEqual(['B', '2014-01-01', 'Radiations 2014', 'PDF (fichier)'])
     expect(nombre(pont, 'EcranArchivage.Bordereau')).toBe(0)
 
-    cliquer('Preparer le bordereau')
+    cliquer('Préparer le bordereau')
     await screen.findByText(/Refus du greffe/)
     expect(garde()).toContain('Radiations 2014')
     repondre(fait)
-    cliquer('Preparer le bordereau')   // le meme geste, sans nouvelle frappe
+    cliquer('Préparer le bordereau')   // le meme geste, sans nouvelle frappe
     await screen.findByText('Enregistré.')
     expect(garde()).toBeNull()
   })
@@ -64,7 +64,7 @@ describe('Archivage', () => {
     await screen.findByRole('option', { name: 'B' })
     saisir('Imprimante', 'PDF (fichier)')
     expect(enCours()).toBe(true)
-    saisir('Imprimante', 'Greffe - Etage 1')
+    saisir('Imprimante', 'Greffe - Étage 1')
     expect(enCours()).toBe(false)
   })
 })

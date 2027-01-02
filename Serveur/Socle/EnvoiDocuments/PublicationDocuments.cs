@@ -66,7 +66,7 @@ internal static class PublicationDocuments
             cmd.Parameters.AddWithValue("@nom", Parametre);
             cmd.Parameters.AddWithValue("@g", greffe);
             await using var r = await cmd.ExecuteReaderAsync(ct);
-            if (!await r.ReadAsync(ct) || r.IsDBNull(0) || r.IsDBNull(1)) return (null, $"Le parametre ({Parametre}) n'existe pas");
+            if (!await r.ReadAsync(ct) || r.IsDBNull(0) || r.IsDBNull(1)) return (null, $"Le paramètre ({Parametre}) n'existe pas");
             dossier = r.GetString(0);
             baseHttp = r.GetString(1);
         }

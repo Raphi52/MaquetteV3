@@ -66,7 +66,7 @@ function session(reagir: (vue: VueRequisitions, geste: string, valeur: unknown) 
 }
 
 describe('EcranRequisitions', () => {
-  it('rien de faux avant la reponse du pont, puis la zone haute et le compteur', async () => {
+  it('rien de faux avant la réponse du pont, puis la zone haute et le compteur', async () => {
     let repondre: (v: VueRequisitions) => void = () => {}
     installerFauxPont({
       'EcranRequisitions.Ouvrir': () => new Promise<VueRequisitions>((r) => { repondre = r }),
@@ -93,7 +93,7 @@ describe('EcranRequisitions', () => {
   // Le REQUI de RIG v2 n'a pas de zone des commandes web (RCS\Exe\PROC_REQUI, branche 275) : branchee a la base, la session ne la
   // montre pas (zoneCommandesWeb: false), ni la note « exemple » de ses commandes de demonstration. L'ENTREE qui rend ce test rouge si
   // l'ecran etait faux : zoneCommandesWeb: false -- un ecran qui l'ignore afficherait la bande et sa note. Jumeau : le test d'avant.
-  it('branchee a la base, pas de zone des commandes web ni de note « exemple » : les criteres et les resultats seuls', async () => {
+  it('branchée a la base, pas de zone des commandes web ni de note « exemple » : les critères et les résultats seuls', async () => {
     installerFauxPont({
       'EcranRequisitions.Ouvrir': () => ({ ...vueDeBase(), commandesWeb: [], nbATraiter: 0, zoneCommandesWeb: false }),
       'EcranRequisitions.Fermer': () => undefined,
@@ -109,7 +109,7 @@ describe('EcranRequisitions', () => {
     expect(container.querySelectorAll('.rig-panneau')).toHaveLength(2)
   })
 
-  it('un clic sur l\'en-tete « Recue le » remonte le tri sur la cle Recue, la session rend le nouvel ordre', async () => {
+  it('un clic sur l\'en-tete « Reçue le » remonte le tri sur la clé Reçue, la session rend le nouvel ordre', async () => {
     const { gestes } = session((v, geste, cle) => {
       if (geste !== 'BasculerTri') return v
       v.cleTri = cle as string
@@ -122,10 +122,10 @@ describe('EcranRequisitions', () => {
     // L'en-tete de colonne (« Recue le » est aussi une option de « Trier »).
     fireEvent.click(within(container.querySelector('.rig-cmdweb thead') as HTMLElement).getByText('Reçue le'))
     await waitFor(() => expect(container.querySelector('.rig-cmdweb tbody tr td:nth-child(4)')!.textContent).toBe('IG-1'))
-    expect(gestes).toEqual([['BasculerTri', 'Recue']])
+    expect(gestes).toEqual([['BasculerTri', 'Reçue']])
   })
 
-  it('« Trier » remonte la meme bascule que l\'en-tete, pour une colonne passee dans la ligne depliee ; le sens la rejoue', async () => {
+  it('« Trier » remonte la même bascule que l\'en-tete, pour une colonne passée dans la ligne dépliée ; le sens la rejoue', async () => {
     const { gestes } = session((v, geste, cle) => {
       if (geste === 'BasculerTri') v.cleTri = cle as string
       return v
@@ -139,7 +139,7 @@ describe('EcranRequisitions', () => {
     expect(gestes).toEqual([['BasculerTri', 'Demandeur'], ['BasculerTri', 'Demandeur']])
   })
 
-  it('les vues « Toutes » et « A traiter » sont la bascule « Masquer les traitees » ; « Marquer traitee » est dans la barre', async () => {
+  it('les vues « Toutes » et « A traiter » sont la bascule « Masquer les traitées » ; « Marquer traitée » est dans la barre', async () => {
     const { gestes } = session((v, geste) => {
       if (geste === 'MasquerTraitees') v.masquerTraitees = !v.masquerTraitees
       if (geste === 'ChoisirCommandeWeb') v.commandeWebChoisie = true
@@ -161,14 +161,14 @@ describe('EcranRequisitions', () => {
     expect(gestes).toEqual([['MasquerTraitees', null], ['ChoisirCommandeWeb', 1], ['MarquerTraitee', null]])
   })
 
-  it('la ligne depliee d\'une commande web montre origine, demandeur, EDI et SIREN, et rapproche par son rang', async () => {
+  it('la ligne dépliée d\'une commande web montre origine, demandeur, EDI et SIREN, et rapproche par son rang', async () => {
     const { gestes } = session()
     const { container } = render(<EcranRequisitions />)
     const ligne = (await screen.findByText('IG-1')).closest('tr')!
     expect(ligne.querySelector('.rig-lm-pastille')!.className).toBe('rig-lm-pastille rig-lm-t-orange')
     expect(ligne.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
     expect(ligne.querySelector('.rig-lm-identite')!.textContent).toBe('TRANSNORD SA412 345 678')
-    fireEvent.click(within(ligne).getByRole('button', { name: 'Deplier la ligne' }))
+    fireEvent.click(within(ligne).getByRole('button', { name: 'Déplier la ligne' }))
     const detail = container.querySelector('.rig-cmdweb tr.rig-lm-detail')!
     expect(detail.textContent).toContain('OrigineInfogreffe')
     expect(detail.textContent).toContain('DemandeurETUDE MARTIN')
@@ -189,7 +189,7 @@ describe('EcranRequisitions', () => {
     expect(gestes).toEqual([['ChoisirCommandeWeb', 1], ['RapprocherCommandeWeb', 1]])
   })
 
-  it('une frappe dans un critere remonte a chaque touche ; Entree dans les criteres lance la recherche', async () => {
+  it('une frappe dans un critère remonte à chaque touche ; Entrée dans les critères lance la recherche', async () => {
     const { gestes } = session()
     render(<EcranRequisitions />)
     const raison = await screen.findByPlaceholderText('nom de la société')
@@ -199,7 +199,7 @@ describe('EcranRequisitions', () => {
     expect(gestes).toEqual([['Critere', { champ: 'CritRaisonSociale', valeur: 'TRANS' }], ['Rechercher', null]])
   })
 
-  it('F7 lance la recherche et F5 efface les criteres, comme dans l\'ancien RIG (frmREQUI.cs:421-425) ; la page ne les garde pas', async () => {
+  it('F7 lance la recherche et F5 efface les critères, comme dans l\'ancien RIG (frmREQUI.cs:421-425) ; la page ne les garde pas', async () => {
     const { gestes } = session()
     render(<EcranRequisitions />)
     const raison = await screen.findByPlaceholderText('nom de la société')
@@ -221,7 +221,7 @@ describe('EcranRequisitions', () => {
     expect(gestes).toEqual([['LimiteDossiers', '120']])
   })
 
-  it('les deux boutons de .rig-criteres__actions gardent le blanc qui les separait sous Razor', async () => {
+  it('les deux boutons de .rig-criteres__actions gardent le blanc qui les séparait sous Razor', async () => {
     session()
     const { container } = render(<EcranRequisitions />)
     await screen.findByText('Rechercher')
@@ -229,7 +229,7 @@ describe('EcranRequisitions', () => {
     expect(actions.textContent).toBe('Rechercher Réinitialiser')
   })
 
-  it('le resultat double-clique part au panier par son rang', async () => {
+  it('le résultat double-clique part au panier par son rang', async () => {
     const gestes: Array<[string, unknown]> = []
     installerFauxPont({
       'EcranRequisitions.Ouvrir': () => ({
@@ -254,7 +254,7 @@ describe('EcranRequisitions', () => {
     fireEvent.doubleClick(ligne)
     expect(gestes).toEqual([['AjouterAuPanier', 0]])
     // La ligne depliee : Id, gestion, adresse, et « Ajouter au panier », le geste du double-clic.
-    fireEvent.click(within(ligne).getByRole('button', { name: 'Deplier la ligne' }))
+    fireEvent.click(within(ligne).getByRole('button', { name: 'Déplier la ligne' }))
     const detail = document.querySelector('.rig-resultats-proc tr.rig-lm-detail')!
     expect(detail.textContent).toContain('Id7')
     expect(detail.textContent).toContain('Type AdresseSiège')
@@ -262,7 +262,7 @@ describe('EcranRequisitions', () => {
     expect(gestes).toEqual([['AjouterAuPanier', 0], ['AjouterAuPanier', 0]])
   })
 
-  it('« Aller à une société… » (Ctrl K) filtre les resultats affiches, sans geste ; les puces changent de volet', async () => {
+  it('« Aller à une société… » (Ctrl K) filtre les résultats affiches, sans geste ; les puces changent de volet', async () => {
     const gestes: Array<[string, unknown]> = []
     const societe = (rang: number, designation: string, gestion: string) => ({
       rang, radie: false, infobulle: designation, id: String(rang), siren: '412 345 678', gestion, designation,
@@ -293,7 +293,7 @@ describe('EcranRequisitions', () => {
     expect(gestes).toEqual([['Volet', 'panier']])
   })
 
-  it('volet Articles : refus KBIS, travail perime, et la quantite d\'une inscription cochee', async () => {
+  it('volet Articles : refus KBIS, travail périmé, et la quantité d\'une inscription cochée', async () => {
     const articles: ArticlesRequi = {
       numCommande: 1, designation: 'TRANSNORD SA', kBisPossible: false, nbKBis: 0, nbHistorique: 0, nbDAS: 0,
       cnfPossible: true, nbCertifNonFaillite: 0, dateCnf: '2026-11-18', nbCertifNonRcs: 0, dateCnRcs: '2026-11-18',
@@ -342,7 +342,7 @@ describe('EcranRequisitions', () => {
 
   // Demande du lot 22 (plan-9ec7f16d) : le nom tape dans la barre du haut puis Entree lance la recherche ; jumeau : quand des lignes y repondent, la barre
   // ne fait que filtrer.
-  it('la barre du haut puis Entree lance la recherche quand aucune ligne n\'y repond, et seulement alors', async () => {
+  it('la barre du haut puis Entrée lance la recherche quand aucune ligne n\'y répond, et seulement alors', async () => {
     const { gestes } = session((v, geste) => {
       if (geste === 'RechercheRapide') {
         v.aRecherche = true
@@ -525,7 +525,7 @@ describe('EcranRequisitions : filtres et sélection multiple', () => {
     expect(notes).toEqual([])
   })
 
-  it('articles : pendant le filtre, la grille des inscriptions garde sa hauteur entiere (la page ne saute plus sous le champ)', async () => {
+  it('articles : pendant le filtre, la grille des inscriptions garde sa hauteur entière (la page ne saute plus sous le champ)', async () => {
     // jsdom ne mesure rien : la grille entiere fait 150 px, puis 30 px une fois resserree.
     let hauteur = 150
     const mesure = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
@@ -575,7 +575,7 @@ describe('EcranRequisitions ouvert depuis une affaire', () => {
 })
 
 // Une societe non inscrite n'a pas de gestion : son objet gris ne garde pas de « · » orphelin (capture du lot 6).
-describe('EcranRequisitions, identite d\'une societe', () => {
+describe('EcranRequisitions, identité d\'une société', () => {
   it('sans gestion, le SIREN seul ; avec, « gestion · SIREN »', async () => {
     const societe = (rang: number, gestion: string, siren: string) => ({
       rang, radie: false, infobulle: '', id: String(rang), siren, gestion, designation: `SOCIETE ${rang}`,

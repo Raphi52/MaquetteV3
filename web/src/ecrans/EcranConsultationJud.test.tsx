@@ -31,9 +31,9 @@ const exemple = {
   mode: 'demo', message: null, total: 4,
   lignes: [
     { affaire: '2026J00121', denomination: 'SARL BOULANGERIE DUVAL', etatDemat: 'Validé', etatTraitement: 'Accepté', typeRejet: '', creation: '2026-03-04', traitement: '2026-03-06', nbPieces: 12, anomalies: '', motifRejet: '', xml: '<enrolement num="2026J00121" />', dossier: '2024B00318' },
-    { affaire: '2026J00134', denomination: 'SAS TRANSPORTS MARNE', etatDemat: 'Intégré avec succès', etatTraitement: 'En attente', typeRejet: '', creation: '2026-05-19', traitement: null, nbPieces: 5, anomalies: 'Piece 3 illisible', motifRejet: '', xml: '<enrolement num="2026J00134" />', dossier: '2024B00407' },
-    { affaire: '2026J00140', denomination: 'EURL COIFFURE MARIE', etatDemat: 'Envoyé', etatTraitement: 'Refusé', typeRejet: 'Pièce manquante', creation: '2026-06-02', traitement: '2026-06-03', nbPieces: 3, anomalies: 'Acte de saisine absent du depot', motifRejet: 'Dossier incomplet', xml: '<enrolement num="2026J00140" />', dossier: '2023B01120' },
-    { affaire: '2026J00155', denomination: 'SCI DU MOULIN', etatDemat: 'Intégré avec succès', etatTraitement: 'En attente', typeRejet: '', creation: '2026-07-21', traitement: null, nbPieces: 0, anomalies: 'Aucun flux recu', motifRejet: '', xml: '', dossier: '2025B00044' },
+    { affaire: '2026J00134', denomination: 'SAS TRANSPORTS MARNE', etatDemat: 'Intégré avec succès', etatTraitement: 'En attente', typeRejet: '', creation: '2026-05-19', traitement: null, nbPieces: 5, anomalies: 'Pièce 3 illisible', motifRejet: '', xml: '<enrolement num="2026J00134" />', dossier: '2024B00407' },
+    { affaire: '2026J00140', denomination: 'EURL COIFFURE MARIE', etatDemat: 'Envoyé', etatTraitement: 'Refusé', typeRejet: 'Pièce manquante', creation: '2026-06-02', traitement: '2026-06-03', nbPieces: 3, anomalies: 'Acte de saisine absent du dépôt', motifRejet: 'Dossier incomplet', xml: '<enrolement num="2026J00140" />', dossier: '2023B01120' },
+    { affaire: '2026J00155', denomination: 'SCI DU MOULIN', etatDemat: 'Intégré avec succès', etatTraitement: 'En attente', typeRejet: '', creation: '2026-07-21', traitement: null, nbPieces: 0, anomalies: 'Aucun flux reçu', motifRejet: '', xml: '', dossier: '2025B00044' },
   ],
 }
 
@@ -53,9 +53,9 @@ const synthese = (c: HTMLElement) => espaces(c.querySelector('.rig-lm-synthese')
 const rangees = (c: HTMLElement) => [...c.querySelectorAll<HTMLTableRowElement>('tbody tr:not(.rig-lm-detail)')]
 
 describe('EcranConsultationJud', () => {
-  it('liste les quatre enrolements, une ligne par affaire, le rejete surligne ; le reste dans la ligne depliee', async () => {
+  it('liste les quatre enrôlements, une ligne par affaire, le rejeté surligne ; le reste dans la ligne dépliée', async () => {
     const { container } = await ouvrir()
-    expect(container.querySelector('.rig-lm-titre')!.textContent).toBe('Enrolements')
+    expect(container.querySelector('.rig-lm-titre')!.textContent).toBe('Enrôlements')
     expect(synthese(container)).toBe('4 affaires · 2 en attente · 1 rejet')
     const lignes = rangees(container)
     expect(lignes).toHaveLength(4)
@@ -72,25 +72,25 @@ describe('EcranConsultationJud', () => {
     expect(lignes[0]!.className).toBe('')
 
     // Type de rejet et date de traitement passent dans la ligne depliee par le chevron.
-    fireEvent.click(within(rejetee).getByRole('button', { name: 'Deplier la ligne' }))
+    fireEvent.click(within(rejetee).getByRole('button', { name: 'Déplier la ligne' }))
     const detail = rejetee.nextElementSibling!
     expect(detail.className).toBe('rig-lm-detail')
     expect(detail.querySelector('td')!.getAttribute('colspan')).toBe('8')
     expect([...detail.querySelectorAll('.rig-lm-champ')].map((c) => [
       c.querySelector('.rig-lm-champ__libelle')!.textContent, c.querySelector('.rig-lm-champ__valeur')!.textContent]))
       .toEqual([['Type de rejet', 'Pièce manquante'], ['Date traitement', '03/06/2026'], ['Dossier', '2023B01120'],
-                ['Anomalies', 'Acte de saisine absent du depot']])
+                ['Anomalies', 'Acte de saisine absent du dépôt']])
     expect(rejetee.className).toBe('rig-table__ligne--alerte rig-lm-ouverte')
 
     // Une affaire non traitee n'a pas de date de traitement.
-    fireEvent.click(within(lignes[1]!).getByRole('button', { name: 'Deplier la ligne' }))
+    fireEvent.click(within(lignes[1]!).getByRole('button', { name: 'Déplier la ligne' }))
     const enAttente = lignes[1]!.nextElementSibling!
     expect(enAttente.querySelectorAll('.rig-lm-champ__valeur')[1]!.textContent).toBe('—')
     // Une ligne depliee a la fois.
     expect(container.querySelectorAll('.rig-lm-detail')).toHaveLength(1)
   })
 
-  it('filtre par texte sans casse, par etat et par « Rejets uniquement »', async () => {
+  it('filtre par texte sans casse, par état et par « Rejets uniquement »', async () => {
     const { container } = await ouvrir()
     fireEvent.change(screen.getByLabelText('Aller à une affaire…'), { target: { value: '  marne ' } })
     expect(synthese(container)).toBe('1 affaire · 1 en attente · 0 rejet')
@@ -104,20 +104,20 @@ describe('EcranConsultationJud', () => {
     expect(synthese(container)).toBe('1 affaire · 0 en attente · 1 rejet')
   })
 
-  it('« Traitement jusqu\'au » ecarte les affaires non traitees', async () => {
+  it('« Traitement jusqu\'au » écarte les affaires non traitées', async () => {
     const { container } = await ouvrir()
     fireEvent.change(screen.getByLabelText('Traitement jusqu\'au'), { target: { value: '2026-12-31' } })
     expect(synthese(container)).toBe('2 affaires · 0 en attente · 1 rejet')
   })
 
-  it('une ligne cliquee montre son detail ; la piece remonte le dossier, le XML se deplie', async () => {
+  it('une ligne cliquee montre son détail ; la pièce remonte le dossier, le XML se deplie', async () => {
     const ouvrirDossier = vi.fn()
     const { container } = await ouvrir(ouvrirDossier)
     expect(screen.queryByText(/Detail de/)).toBeNull()
 
     fireEvent.click(screen.getByText('2026J00140'))
     expect(screen.getByText('Détail de 2026J00140')).toBeTruthy()
-    expect(valeurAffichee('Anomalies')).toBe('Acte de saisine absent du depot')
+    expect(valeurAffichee('Anomalies')).toBe('Acte de saisine absent du dépôt')
     expect(valeurAffichee('Motif de rejet')).toBe('Dossier incomplet')
 
     // « À saisir / À lire » (conv-2576) : une demande traitee se lit ; une demande en attente se saisit d'abord, puis se lit.
@@ -139,11 +139,11 @@ describe('EcranConsultationJud', () => {
     expect(container.querySelector('pre.rig-code')!.textContent).toBe('<enrolement num="2026J00140" />')
   })
 
-  it('le chevron deplie sans choisir la ligne ; la ligne depliee et le menu « … » portent la piece et le XML', async () => {
+  it('le chevron deplie sans choisir la ligne ; la ligne dépliée et le menu « … » portent la pièce et le XML', async () => {
     const ouvrirDossier = vi.fn()
     const { container } = await ouvrir(ouvrirDossier)
     const rangee = screen.getByText('SAS TRANSPORTS MARNE').closest('tr')!
-    fireEvent.click(within(rangee).getByRole('button', { name: 'Deplier la ligne' }))
+    fireEvent.click(within(rangee).getByRole('button', { name: 'Déplier la ligne' }))
     expect(screen.queryByText(/Detail de/)).toBeNull()
     const detail = rangee.nextElementSibling as HTMLElement
     fireEvent.click(within(detail).getByRole('button', { name: 'Visualiser la pièce' }))
@@ -161,7 +161,7 @@ describe('EcranConsultationJud', () => {
   // Un seul champ pour un seul filtre (decision du plan des listes, lot 7) : « Aller a une affaire… » EST
   // l'ancien critere « Affaire / dossier ». S'il redevenait un second filtre pose sur la liste affichee, le
   // compte des vues (« Toutes 1 » ci-dessous) resterait a 4 et l'ancien champ de gauche reviendrait.
-  it('« Aller à une affaire… » (Ctrl K) est le critere de texte : numero ou denomination, vues comprises ; Entree choisit l\'affaire restee seule', async () => {
+  it('« Aller à une affaire… » (Ctrl K) est le critère de texte : numéro ou dénomination, vues comprises ; Entrée choisit l\'affaire restée seule', async () => {
     const { container } = await ouvrir()
     expect(screen.queryByLabelText('Affaire / dossier')).toBeNull()
     const champ = screen.getByLabelText('Aller à une affaire…')
@@ -183,7 +183,7 @@ describe('EcranConsultationJud', () => {
     expect(screen.getByText('Aucune affaire ne répond à ces filtres.')).toBeTruthy()
   })
 
-  it('les vues et les cartes posent les criteres d\'etat de gauche', async () => {
+  it('les vues et les cartes posent les critères d\'état de gauche', async () => {
     const { container } = await ouvrir()
     const vues = () => [...container.querySelectorAll('.rig-lm-vue')].map((v) => [espaces(v.textContent), v.getAttribute('aria-pressed')])
     expect(vues()).toEqual([['Toutes 4', 'true'], ['En attente 2', 'false'], ['Rejets 1', 'false']])
@@ -216,7 +216,7 @@ describe('EcranConsultationJud', () => {
     expect(screen.getByRole('button', { name: 'Rejets uniquement' }).className).toBe('rig-bascule rig-bascule--actif')
   })
 
-  it('le pied compte les affaires affichées, leurs pieces et les en attente', async () => {
+  it('le pied compte les affaires affichées, leurs pièces et les en attente', async () => {
     const { container } = await ouvrir()
     expect([...container.querySelectorAll('.rig-lm-pied > :not(.rig-lm-pied__source)')].map((e) => espaces(e.textContent)))
       .toEqual(['4 affaires affichées', 'Pièces 20', 'En attente 2'])
@@ -230,7 +230,7 @@ describe('EcranConsultationJud', () => {
   // pieces (flux entrant de la base EDI) : l'ecran le dit, il n'affiche ni 0 ni un champ vide. Le XML (RPJCE_FLUX) se lit A LA
   // DEMANDE, par l'id de l'enrolement, comme « Visualiser le XML » de la V2 ; avec lui, les ANOMALIES que le serveur y calcule comme la
   // V2 (lot 17 du plan « RIG v3 complet ») : choisir un enrolement les lit et les montre ; sans XML, le champ dit pourquoi.
-  it('branche sur la base : ses enrolements, sans bandeau « exemple » ; pieces non lues, anomalies et XML lus a la demande', async () => {
+  it('branche sur la base : ses enrôlements, sans bandeau « exemple » ; pièces non lues, anomalies et XML lus a la demande', async () => {
     const base = {
       mode: 'serveur', message: null, total: 2,
       lignes: [
@@ -263,7 +263,7 @@ describe('EcranConsultationJud', () => {
     expect(valeurAffichee('Anomalies')).toBe('Cet enrôlement n\'a pas de XML dans la base du greffe (RPJCE_FLUX vide).')
   })
 
-  it('base en panne : le motif et aucune ligne, jamais la demonstration', async () => {
+  it('base en panne : le motif et aucune ligne, jamais la démonstration', async () => {
     const pont = installerFauxPont({ 'EcranConsultationJud.Vue': () => ({ mode: 'erreur', message: 'La base du greffe 3801 ne répond pas.', total: 0, lignes: [] }) })
     const { container } = render(<EcranConsultationJud ouvrirDossier={vi.fn()} />)
     await vi.waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranConsultationJud.Vue'))
@@ -283,7 +283,7 @@ describe('EcranConsultationJud : sélection multiple', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
     expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('4sélectionnées')
     // Cocher ne choisit pas la ligne : pas de detail ouvert.
-    expect(container.textContent).not.toContain('Detail de')
+    expect(container.textContent).not.toContain('Détail de')
     fireEvent.click(screen.getByRole('button', { name: 'Rejets uniquement' }))
     await vi.waitFor(() => expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('1sélectionnée'))
     fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
@@ -350,7 +350,7 @@ describe('EcranConsultationJud : sélection multiple', () => {
 })
 
 describe('EcranConsultationJud ouvert depuis une affaire', () => {
-  it('ne montre qu\'elle, le critere deja rempli ; sans affaire, les quatre', async () => {
+  it('ne montre qu\'elle, le critère déjà rempli ; sans affaire, les quatre', async () => {
     const avec = await ouvrir(vi.fn(), exemple, contexteDossier({ numero: '2026J00134', type: 'JUD' }))
     expect(synthese(avec.container)).toBe('1 affaire · 1 en attente · 0 rejet')
     expect(screen.getByText('SAS TRANSPORTS MARNE')).toBeTruthy()

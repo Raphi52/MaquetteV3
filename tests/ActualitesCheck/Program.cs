@@ -154,7 +154,7 @@ Exiger(File.Exists(cheminTsx), "l'ecran React de saisie existe (web/src/ecrans/E
 var tsx = File.Exists(cheminTsx) ? File.ReadAllText(cheminTsx) : string.Empty;
 var pontActu = File.ReadAllText(Path.Combine(racine, "Pont/EcranActualites.cs"));
 Exiger(pontActu.Contains("DepotActualites"), "l'ecran de saisie ecrit dans le depot partage");
-Exiger(tsx.Contains("geste('Publier')") && tsx.Contains("Publier l'actualite"),
+Exiger(tsx.Contains("geste('Publier')") && tsx.Contains("Publier l'actualité"),
     "l'ecran de saisie porte un geste de publication");
 Exiger(tsx.Contains("'EcranActualites.Ouvrir'") && tsx.Contains("'EcranActualites.Agir'")
        && tsx.Contains("'EcranActualites.Fermer'"),
@@ -182,10 +182,10 @@ var ecrites = depotEcran.Tous();
 Exiger(ecrites.Length == 3 && ecrites[0].Titre == "Coupure INPI" && ecrites[0].Type == TypeActualite.Panne
        && ecrites[0].Statut == "alerte",
     "« Publier » ECRIT le fichier partage, en tete, avec le type et le statut choisis");
-Exiger(v3.CompteRendu.StartsWith("Actualite publiee") && v3.StatutRendu == "ok" && v3.Titre == "",
+Exiger(v3.CompteRendu.StartsWith("Actualité publiée") && v3.StatutRendu == "ok" && v3.Titre == "",
     "la publication est confirmee et le titre est vide pour la suivante");
 var v4 = RigV3Desktop.Pont.EcranActualites.Agir(s, "Retirer", Valeur(0));
-Exiger(v4.Liste.Length == 2 && depotEcran.Tous().Length == 2 && v4.CompteRendu == "Actualite retiree de l'accueil.",
+Exiger(v4.Liste.Length == 2 && depotEcran.Tous().Length == 2 && v4.CompteRendu == "Actualité retirée de l'accueil.",
     "« Retirer » enleve l'actualite du fichier partage");
 RigV3Desktop.Pont.EcranActualites.Fermer(s);
 

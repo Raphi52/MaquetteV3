@@ -15,7 +15,7 @@ import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
 afterEach(() => { cleanup(); retirerFauxPont() })
 
 const relances: DescripteurEcranVue = {
-  code: 'PROC_DBE_RELANCE', titre: 'Relances beneficiaires', forme: 'File', sujet: 'entreprises', recherche: 'Rechercher…', criteres: [],
+  code: 'PROC_DBE_RELANCE', titre: 'Relances bénéficiaires', forme: 'File', sujet: 'entreprises', recherche: 'Rechercher…', criteres: [],
   valider: 'Générer les courriers de relance', gestes: ['Générer les courriers de relance'], rang: 1,
   etats: [{ code: 'AFaire', libelle: 'À relancer', icone: 'a-traiter' }, { code: 'Validee', libelle: 'Relancée', icone: 'valide' }],
   groupes: ['DBE non déposée'], marches: [], parametres: [], colonnes: [], lignes: [],
@@ -38,7 +38,9 @@ describe('Un clic sur une ligne d’écran généré fait quelque chose', () => 
     fireEvent.click(within(ligne).getByText('AXE SAS'))
     expect(container.querySelectorAll('.rig-eg-detail')).toHaveLength(1)
     expect(ligne.nextElementSibling?.className).toBe('rig-eg-detail')
-    expect(ligne.nextElementSibling?.textContent).toContain('Le courrier part au représentant légal.')
+    // Le contenu de la ligne, pas le mode d'emploi des sections (le même pour toutes les lignes).
+    expect(ligne.nextElementSibling?.textContent).toContain('ÉtatÀ relancer')
+    expect(ligne.nextElementSibling?.textContent).not.toContain('Le courrier part au représentant légal.')
     // Les précisions, que la ligne coupe à la largeur de sa colonne, s'y lisent en entier.
     expect(ligne.nextElementSibling?.textContent).toContain('Relance 1 due')
 

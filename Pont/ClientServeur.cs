@@ -207,11 +207,11 @@ public sealed class ClientServeur
         try
         {
             return await reponse.Content.ReadFromJsonAsync<T>(Json, ct)
-                   ?? throw new ErreurServeur($"{verbe} {route} : reponse vide", (int)reponse.StatusCode);
+                   ?? throw new ErreurServeur($"{verbe} {route} : réponse vide", (int)reponse.StatusCode);
         }
         catch (JsonException e)
         {
-            throw new ErreurServeur($"{verbe} {route} : reponse illisible ({e.Message})", (int)reponse.StatusCode);
+            throw new ErreurServeur($"{verbe} {route} : réponse illisible ({e.Message})", (int)reponse.StatusCode);
         }
     }
 }

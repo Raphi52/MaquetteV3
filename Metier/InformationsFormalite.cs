@@ -20,7 +20,7 @@ namespace RigV3Desktop;
 public static class InformationsFormalite
 {
     /// <summary>Libelle du noeud de l'arbre qui ouvre ce formulaire.</summary>
-    public const string LibelleNoeud = "Informations des Formalites";
+    public const string LibelleNoeud = "Informations des Formalités";
 
     /// <summary>Le processus v2 lu pour construire la liste.</summary>
     public static readonly string[] ProcessusSources = ["XACTION"];
@@ -29,7 +29,7 @@ public static class InformationsFormalite
 
     public static readonly SectionInfoDossier[] Sections =
     [
-        new("ACTION_RCS", "Action RCS (formalite)",
+        new("ACTION_RCS", "Action RCS (formalité)",
         [
             new("date arrivée", "DATE_ARRIVEE", "XRACTIO"),
             new("N° d'arrivée RCS", "NUM_ARRIVEE", "XRACTIO"),
@@ -92,7 +92,7 @@ public static class InformationsFormalite
             new("Catégorie", "BODACC_CATEGORIE", "XBODPREC XBODRECT"),
         ]),
 
-        new("BODACC_RCS_XML_DET", "Bodacc RCS : detail",
+        new("BODACC_RCS_XML_DET", "Bodacc RCS : détail",
         [
             new("Type de détail", "TYPE_DETAIL", "XBODPREC XBODRECT"),
             new("Administration", "ADMINISTRATION", "XBODPREC XBODRECT"),

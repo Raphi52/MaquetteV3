@@ -113,7 +113,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
   const avisPieces = d.avisPieces ? { numero: d.numero, avis: d.avisPieces } : null
   // Le code de la tache ouverte, rappele dans la pastille quelle que soit sa teinte.
   const puceTache = d.tache && (
-    <span className="rig-vged__defauts-tache" title={'Tache ouverte : ' + d.tache.titre}>{d.tache.code}</span>
+    <span className="rig-vged__defauts-tache" title={'Tâche ouverte : ' + d.tache.titre}>{d.tache.code}</span>
   )
   const scellement = useScellementCire({
     numero: d.numero,
@@ -193,9 +193,9 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
               }}>
                 {d.bandeau
                   ? (
-                    <summary className="rig-vged__defauts-pastille" title="Voir les sections a corriger">
+                    <summary className="rig-vged__defauts-pastille" title="Voir les sections à corriger">
                       <IconeMenu dessin="triangle-alerte" classe="" />
-                      <b>{d.bandeau.nombre}</b>{' '}{d.bandeau.nombre === 1 ? 'point a corriger' : 'points a corriger'}
+                      <b>{d.bandeau.nombre}</b>{' '}{d.bandeau.nombre === 1 ? 'point à corriger' : 'points à corriger'}
                       {puceTache}
                     </summary>
                   )
@@ -208,9 +208,9 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
                       </summary>
                     )
                     : (
-                      <summary className="rig-vged__defauts-pastille rig-vged__defauts-pastille--encours" title="Voir la tache ouverte">
+                      <summary className="rig-vged__defauts-pastille rig-vged__defauts-pastille--encours" title="Voir la tâche ouverte">
                         <IconeMenu dessin="liste" classe="" />
-                        {'Tache'}
+                        {'Tâche'}
                         {puceTache}
                       </summary>
                     )}
@@ -279,7 +279,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
           {/* RECHERCHE : filtre les elements visibles de l'arbre. */}
           <div className="rig-arbre__recherche">
             <Saisie type="search" className="rig-arbre__filtre" placeholder="Filtrer l'arbre..."
-                    aria-label="Filtrer les elements de l'arbre"
+                    aria-label="Filtrer les éléments de l'arbre"
                     valeur={d.filtre} changer={(v) => plan('filtre', v)} />
             {d.filtre.length > 0 && (
               <button type="button" className="rig-arbre__filtre-effacer" title="Effacer le filtre"
@@ -317,7 +317,7 @@ export function Visionneuse({ dossier: d, pagination, defilement, defilementJoue
 
         {/* Seconde poignee : entre le document et les donnees, a sa droite. */}
         {d.poignee2 && (
-          <div className="rig-vged__poignee" title="Glisser pour ajuster les donnees"
+          <div className="rig-vged__poignee" title="Glisser pour ajuster les données"
                onPointerDown={(e) => { e.preventDefault(); plan('redimDebut', { colonne: 2, x: e.clientX }) }}></div>
         )}
 

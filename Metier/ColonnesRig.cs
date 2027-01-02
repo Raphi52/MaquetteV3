@@ -139,11 +139,11 @@ public static class ColonnesRig
             return new("", "", "table ou attribut vide");
 
         if (EstBlocEcran(table) || EstBlocEcran(attribut))
-            return new("", "", $"« {table}/{attribut} » est un bloc d'ecran, pas une colonne");
+            return new("", "", $"« {table}/{attribut} » est un bloc d'écran, pas une colonne");
 
         var reelle = TableReelle(table);
         if (!Prefixes.TryGetValue(reelle, out var prefixe))
-            return new("", "", $"table « {reelle} » inconnue : son prefixe de colonnes n'a pas ete lu en base");
+            return new("", "", $"table « {reelle} » inconnue : son préfixe de colonnes n'a pas été lu en base");
 
         // Un attribut DEJA prefixe ne se prefixe pas deux fois : le
         // referentiel est irregulier, mieux vaut l'absorber ici qu'ailleurs.

@@ -505,7 +505,7 @@ public static class SondeGels
             }
             catch (Exception erreur) when (erreur is IOException or UnauthorizedAccessException)
             {
-                Debug.WriteLine($"[gels] ecriture impossible : {erreur.Message}");
+                Debug.WriteLine($"[gels] écriture impossible : {erreur.Message}");
             }
         }
     }

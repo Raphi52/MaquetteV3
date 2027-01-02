@@ -73,7 +73,7 @@ export const Procedure = memo(function Procedure({ proc, plan, cachee = false, s
             <span className="rig-proc__dossier-retour rig-panneau">{'Dossier '}<b>{proc.ecran.dossier.numero}</b>{' '}<span>{proc.ecran.dossier.nom}</span></span>
           )}
           {proc.ecran.dossier && !proc.ecran.dossier.sortie && (
-            <button type="button" className="rig-proc__dossier-retour rig-panneau" title="Revenir a l'affaire"
+            <button type="button" className="rig-proc__dossier-retour rig-panneau" title="Revenir à l'affaire"
                     onClick={() => plan('retourDossier')}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"></path><path d="M12 19l-7-7 7-7"></path></svg>
               {'Dossier '}<b>{proc.ecran.dossier.numero}</b>{' '}<span>{proc.ecran.dossier.nom}</span>

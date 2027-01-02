@@ -133,7 +133,7 @@ public sealed class ServiceComptes
     /// <summary>SOC-004 : corriger le compte, le nom, le prenom, la civilite ou le service d'un compte.</summary>
     internal static async Task<ResultatCompte> ModifierAsync(SqlConnection cn, SqlTransaction tx, Appelant appelant, DemandeCompte d, CancellationToken ct)
     {
-        if (d.Id is not { } id) return Refus("Aucun compte designe.");
+        if (d.Id is not { } id) return Refus("Aucun compte désigné.");
         if (Valider(d) is { } invalide) return Refus(invalide);
         var login = d.CompteWindows.Trim();
         if (await CompteGerableAsync(cn, tx, appelant, id, ct) is not { } avant) return RefusIntrouvable();

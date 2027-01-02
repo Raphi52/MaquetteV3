@@ -27,7 +27,7 @@ describe('Interrompre depuis la saisie guidee (TRA-021)', () => {
     expect(numeroDemandeSaisie(vue([{ code: 'DEMANDE', champs: [champ('DMND_NUM_DEMANDE', '')] }]))).toBeNull()
   })
 
-  it('la saisie gardee : les champs renseignes des etapes depliees et du controle, par etape puis colonne', () => {
+  it('la saisie gardee : les champs renseignés des etapes depliees et du controle, par etape puis colonne', () => {
     const saisie = saisieAGarder(vue([
       { code: 'DEMANDE', champs: [champ('DMND_NUM_DEMANDE', 'D2600000010'), champ('DMND_LIBELLE_ECRAN', '')] },
       { code: 'CAPITAL', champs: [] },

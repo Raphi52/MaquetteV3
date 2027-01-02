@@ -24,7 +24,7 @@ public sealed record VueTeletransmission(LigneFlux[] Flux, string Dernier, strin
 public static partial class EcranTeletransmission
 {
     /// <summary>La phrase du canal quand aucun flux n'est arrive.</summary>
-    public const string SansFlux = "verifier le connecteur du greffe";
+    public const string SansFlux = "vérifier le connecteur du greffe";
 
     /// <summary>La demonstration : les arrivees de JeuDemo du mode <paramref name="mode"/> (« TOUS » : toutes).</summary>
     public static VueTeletransmission Exemple(string mode)

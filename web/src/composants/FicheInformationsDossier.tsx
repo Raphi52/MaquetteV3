@@ -176,7 +176,7 @@ type Geste = (geste: string, valeur?: unknown) => void
 type Frappe = (cle: string, valeur: string) => void
 
 function signaler(erreur: unknown): void {
-  console.error('[pont] appel en echec', erreur)
+  console.error('[pont] appel en échec', erreur)
 }
 
 /**

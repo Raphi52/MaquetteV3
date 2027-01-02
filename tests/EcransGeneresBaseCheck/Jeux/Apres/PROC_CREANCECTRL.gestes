@@ -27,7 +27,7 @@ controle: SELECT CASE WHEN CRTRA_DATE_INSERTION_RIG IS NULL THEN 'en attente' EL
 geste: Agir Valider le contrôle
 ids: 2202103
 valeur: N° de PC = L12PC0001
-valeur: Etat créance = 0 - inapplicable
+valeur: État créance = 0 - inapplicable
 resultat: fait
 contient: 1 créance contrôlée et intégrée : créance n°
 contient: de la PC L12PC0001 pour CREANCIER ERREUR C

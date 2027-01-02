@@ -295,6 +295,8 @@ internal static partial class RejouerFormalite
                     ("@n", d["DMND_NUM_DEMANDE"]), ("@m", ecrite[colonne]), ("@v", d["DMND_DATE_VALIDATION"]))).Count > 0) return "courriel du client ajoute depuis (fiche modifiee apres la demande)";
             if (colonne == "DMNED_IMPRESSION" && T(nee, "DMNED_CODE_ENTITE_SOURCE") == "VIDIGED_INDEX" && T(nee, "DMNED_NOM_COFFRE_FORT").Length > 0)
                 return "case « Imprimer » cochee par l'agent : au coffre, RIG v2 ne l'imprime pas (RIG_DEV, pieces de la GED au coffre)";
+            // Le numero d'un recommande vient d'une plage de La Poste : celui d'une autre lettre n'est jamais le meme, et sans plage dans le jeu la V3 n'en a pas (lot 32 du plan-30d57fd7).
+            if (colonne == "DMNED_NUM_LRAR" && T(d, "DMND_CODE_PROSS") == "OIPE") return "numero de recommande tire d'une plage de La Poste, ne se compare pas";
             return await ExcuserSignatureAsync(rigDev, colonne, nee, ecrite, T(d, "DMND_CODE_PROSS"));
         };
         var sansCivilite = (await LireAsync(v3, "SELECT c.Nom AS n FROM fac.Facture AS f JOIN fac.ClientNomme AS c ON c.Id = f.IdClient WHERE f.NumeroDemande = @n AND ISNULL(c.Civilite, '') = ''", ("@n", d["DMND_NUM_DEMANDE"]))).Count > 0;

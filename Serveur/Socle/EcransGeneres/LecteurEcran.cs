@@ -145,10 +145,10 @@ public sealed class LecteursEcrans(IReadOnlyDictionary<string, ILecteurEcran> pa
                      .OrderBy(t => t.FullName, StringComparer.Ordinal))
         {
             var lecteur = (ILecteurEcran)(Activator.CreateInstance(type, nonPublic: true)
-                ?? throw new InvalidOperationException($"Lecteur {type.FullName} : impossible de le creer."));
+                ?? throw new InvalidOperationException($"Lecteur {type.FullName} : impossible de le créer."));
             if (!parProcedure.TryAdd(lecteur.Procedure, lecteur))
                 throw new InvalidOperationException(
-                    $"Procedure {lecteur.Procedure} lue par deux lecteurs : {parProcedure[lecteur.Procedure].GetType().FullName} et {type.FullName}.");
+                    $"Procédure {lecteur.Procedure} lue par deux lecteurs : {parProcedure[lecteur.Procedure].GetType().FullName} et {type.FullName}.");
         }
         return new LecteursEcrans(parProcedure);
     }

@@ -167,7 +167,7 @@ internal static class Programme
                 new Dictionary<string, string> { ["PROC_FACTURE"] = "004151" });
             AccueilEtat.MemoriserFenetreVue("AFFAIRE:004151", pose);
             AccueilEtat.MemoriserTriClasseur(AccueilEtat.TriClasseurParDossier);
-            session.Consulter("004151", "Depot de bilan - TRANSNORD SA", "318552007", "RCS", "retard");
+            session.Consulter("004151", "Dépôt de bilan - TRANSNORD SA", "318552007", "RCS", "retard");
             var apresSession = AccueilEtat.Charger();
             Exiger(string.Join(",", apresSession.OngletsVue) == "AFFAIRE:004176,AFFAIRE:004151,PROC_FACTURE"
                    && apresSession.OngletActif == "AFFAIRE:004151",

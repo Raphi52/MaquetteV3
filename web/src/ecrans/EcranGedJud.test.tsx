@@ -31,9 +31,9 @@ const synthese = (c: HTMLElement) => espaces(c.querySelector('.rig-lm-synthese')
 const rangees = (c: HTMLElement) => [...c.querySelectorAll<HTMLTableRowElement>('tbody tr:not(.rig-lm-detail)')]
 
 describe('EcranGedJud', () => {
-  it('liste les quatre documents, une ligne par document, sans date de decision pour le brouillon', () => {
+  it('liste les quatre documents, une ligne par document, sans date de décision pour le brouillon', () => {
     const { container } = render(<EcranGedJud ouvrirDossier={vi.fn()} />)
-    expect(container.querySelector('.rig-lm-titre')!.textContent).toBe('Decisions judiciaires et documents lies')
+    expect(container.querySelector('.rig-lm-titre')!.textContent).toBe('Décisions judiciaires et documents liés')
     expect(synthese(container)).toBe('4 documents · 1 brouillon · 7 docs liés')
     const brouillon = rangees(container)[2]!
     // Une decision est un document : cellule simple, sans avatar d'initiales ; l'instance a sa colonne.
@@ -46,7 +46,7 @@ describe('EcranGedJud', () => {
     expect(rangees(container)[0]!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
 
     // Numero de minute, date prevue et dossier passent dans la ligne depliee.
-    fireEvent.click(within(brouillon).getByRole('button', { name: 'Deplier la ligne' }))
+    fireEvent.click(within(brouillon).getByRole('button', { name: 'Déplier la ligne' }))
     const detail = brouillon.nextElementSibling!
     expect(detail.querySelector('td')!.getAttribute('colspan')).toBe('9')
     expect([...detail.querySelectorAll('.rig-lm-champ')].map((c) => [
@@ -54,7 +54,7 @@ describe('EcranGedJud', () => {
       .toEqual([['Numéro minute', '—'], ['Date prévue de la décision', '20/09/2026'], ['Dossier', '2023B01120']])
   })
 
-  it('filtre par nature, par etat et par « Non liés à une décision »', () => {
+  it('filtre par nature, par état et par « Non liés à une décision »', () => {
     const { container } = render(<EcranGedJud ouvrirDossier={vi.fn()} />)
     expect([...(screen.getByLabelText('Nature du document') as HTMLSelectElement).options].map((o) => o.textContent))
       .toEqual(['Toutes', 'Copie', 'Jugement', 'Ordonnance'])
@@ -68,7 +68,7 @@ describe('EcranGedJud', () => {
     expect(synthese(container)).toBe('1 document · 1 brouillon · 0 docs liés')
   })
 
-  it('une action s\'inscrit a la suite de la synthese', () => {
+  it('une action s\'inscrit a la suite de la synthèse', () => {
     const { container } = render(<EcranGedJud ouvrirDossier={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Lier à une décision' }))
     expect(synthese(container)).toBe('4 documents · 1 brouillon · 7 docs liés — Lier à une décision judiciaire')
@@ -82,7 +82,7 @@ describe('EcranGedJud', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Historique' }))
     expect([...container.querySelectorAll('.rig-historique__liste li')].map((li) => li.textContent))
-      .toEqual(['06/03/2026 — signe par le president', '07/03/2026 — notifie au mandataire'])
+      .toEqual(['06/03/2026 — signé par le président', '07/03/2026 — notifié au mandataire'])
 
     fireEvent.click(screen.getByRole('button', { name: 'Imprimer' }))
     expect(synthese(container)).toBe('4 documents · 1 brouillon · 7 docs liés — Imprimer')
@@ -91,11 +91,11 @@ describe('EcranGedJud', () => {
     expect(ouvrirDossier).toHaveBeenCalledWith('2024B00318')
   })
 
-  it('la ligne depliee et le menu « … » portent les actions du document ; le chevron ne choisit pas la ligne', () => {
+  it('la ligne dépliée et le menu « … » portent les actions du document ; le chevron ne choisit pas la ligne', () => {
     const ouvrirDossier = vi.fn()
     const { container } = render(<EcranGedJud ouvrirDossier={ouvrirDossier} />)
     const rangee = screen.getByText('Ordonnance de désignation').closest('tr')!
-    fireEvent.click(within(rangee).getByRole('button', { name: 'Deplier la ligne' }))
+    fireEvent.click(within(rangee).getByRole('button', { name: 'Déplier la ligne' }))
     expect(container.querySelector('.rig-historique__liste')).toBeNull()
     expect(screen.queryByText(/— minute/)).toBeNull()
     const detail = rangee.nextElementSibling as HTMLElement
@@ -111,7 +111,7 @@ describe('EcranGedJud', () => {
     expect(screen.getByText('Ordonnance de désignation — minute 2026/0518')).toBeTruthy()
     fireEvent.click(within(detail).getByRole('button', { name: 'Historique' }))
     expect([...container.querySelectorAll('.rig-historique__liste li')].map((li) => li.textContent))
-      .toEqual(['02/06/2026 — signe par le juge-commissaire'])
+      .toEqual(['02/06/2026 — signé par le juge-commissaire'])
 
     fireEvent.click(screen.getByRole('button', { name: 'Actions du document 2024J00507' }))
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(
@@ -123,10 +123,10 @@ describe('EcranGedJud', () => {
   // Un seul champ pour un seul filtre (decision du plan des listes, lot 7) : « Aller a une decision… » EST l'ancien
   // critere « Instance / decision ». S'il redevenait un second filtre pose sur la liste affichee, le compte des vues
   // (« Tous 1 ») resterait a 4 ; s'il cherchait aussi la minute, « 2024/1188 » trouverait la copie conforme.
-  it('« Aller à une decision… » (Ctrl K) est le critere instance/decision ; les vues et les cartes posent les criteres', () => {
+  it('« Aller à une décision… » (Ctrl K) est le critère instance/décision ; les vues et les cartes posent les critères', () => {
     const { container } = render(<EcranGedJud ouvrirDossier={vi.fn()} />)
-    expect(screen.queryByLabelText('Instance / decision')).toBeNull()
-    const champ = screen.getByLabelText('Aller à une decision…')
+    expect(screen.queryByLabelText('Instance / décision')).toBeNull()
+    const champ = screen.getByLabelText('Aller à une décision…')
     const touche = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })
     window.dispatchEvent(touche)
     expect(touche.defaultPrevented).toBe(true)
@@ -184,16 +184,16 @@ describe('EcranGedJud : sélection multiple', () => {
 })
 
 describe('EcranGedJud ouvert depuis une affaire', () => {
-  it('ne montre que ses documents, le critere deja rempli ; sans affaire, les quatre', () => {
+  it('ne montre que ses documents, le critère déjà rempli ; sans affaire, les quatre', () => {
     const avec = render(<EcranGedJud ouvrirDossier={vi.fn()} dossier={contexteDossier({ numero: '2026J00134', type: 'JUD' })} />)
     expect(synthese(avec.container)).toBe('1 document · 0 brouillon · 2 docs liés')
     expect(screen.getByText('Ordonnance de désignation')).toBeTruthy()
-    expect((screen.getByLabelText('Aller à une decision…') as HTMLInputElement).value).toBe('2026J00134')
+    expect((screen.getByLabelText('Aller à une décision…') as HTMLInputElement).value).toBe('2026J00134')
     avec.unmount()
 
     const sans = render(<EcranGedJud ouvrirDossier={vi.fn()} dossier={null} />)
     expect(synthese(sans.container)).toBe('4 documents · 1 brouillon · 7 docs liés')
-    expect((screen.getByLabelText('Aller à une decision…') as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText('Aller à une décision…') as HTMLInputElement).value).toBe('')
   })
 
   // Lot 11 : branche, les documents de la GED judiciaire du greffe (Pont/EcranGedJud.cs), les criteres de RIG v2 appliques.
@@ -204,13 +204,13 @@ describe('EcranGedJud ouvert depuis une affaire', () => {
   })
   const base: VueGedJud = {
     mode: 'serveur', message: null, total: 3, lignes: [
-      doc('11', 'Assignation du 01/06', 'V', 'Validé', '2004-06-01', 1, 'piece originale'),
+      doc('11', 'Assignation du 01/06', 'V', 'Validé', '2004-06-01', 1, 'pièce originale'),
       doc('12', 'Conclusions', 'A', 'En attente', '2004-06-03', 0),
       doc('13', 'Scan illisible', 'R', 'Rejeté', '2004-06-03', 0),
     ],
   }
 
-  it('branche : les documents de la base, un rejete cache sauf « Afficher tout » (OPE_RECHERCHE_DOC.cs:376)', async () => {
+  it('branche : les documents de la base, un rejeté cache sauf « Afficher tout » (OPE_RECHERCHE_DOC.cs:376)', async () => {
     const pont = installerFauxPont({ 'EcranGedJud.Documents': () => base })
     const { container } = render(<EcranGedJud ouvrirDossier={vi.fn()} />)
     await waitFor(() => expect(rangees(container).map((r) => r.cells[2]!.textContent)).toEqual(['Assignation du 01/06', 'Conclusions']))
@@ -239,7 +239,7 @@ describe('EcranGedJud ouvert depuis une affaire', () => {
     expect(libellesZone('Modifier le document', 'à saisir')).toEqual(['État', 'Motif rejet', 'Libellé'])
   })
 
-  it('branche : la date de reception seule vaut pour ce jour, le commentaire est cherche (OPE_RECHERCHE_DOC.cs:342-373)', async () => {
+  it('branche : la date de réception seule vaut pour ce jour, le commentaire est cherché (OPE_RECHERCHE_DOC.cs:342-373)', async () => {
     installerFauxPont({ 'EcranGedJud.Documents': () => base })
     const { container } = render(<EcranGedJud ouvrirDossier={vi.fn()} />)
     await waitFor(() => expect(rangees(container)).toHaveLength(2))
@@ -252,7 +252,7 @@ describe('EcranGedJud ouvert depuis une affaire', () => {
     expect(rangees(container).map((r) => r.cells[2]!.textContent)).toEqual(['Assignation du 01/06'])
   })
 
-  it('sans serveur : la demonstration, marquee « exemple » ; en panne : le motif et aucun document', async () => {
+  it('sans serveur : la démonstration, marquée « exemple » ; en panne : le motif et aucun document', async () => {
     installerFauxPont({ 'EcranGedJud.Documents': () => ({ mode: 'demo', lignes: [], total: 0 }) })
     const demo = render(<EcranGedJud ouvrirDossier={vi.fn()} />)
     await waitFor(() => expect(screen.getByText(/Documents de démonstration/)).toBeTruthy())

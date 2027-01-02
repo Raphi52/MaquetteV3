@@ -42,7 +42,7 @@ describe('EcranFicheClient', () => {
     // ToString("N2") en fr-FR : milliers separes par U+202F, comme .NET.
     expect(valeur('Montant de provision')).toBe('1 500,00')
     expect(valeur('Nb factures')).toBe('412')
-    expect(screen.getByText('Releve de facture actif').className).toBe('rig-etat rig-etat--ok')
+    expect(screen.getByText('Relevé de facture actif').className).toBe('rig-etat rig-etat--ok')
     expect(synthese(container)).toBe('3 mouvements · solde actuel 812,40 €')
     // Debit, credit et solde avec leur mini-barre ; un montant nul reste une cellule vide.
     expect(lignes(container)).toEqual([
@@ -54,15 +54,15 @@ describe('EcranFicheClient', () => {
     expect([...container.querySelectorAll('.rig-lm-carte__valeur')].map((v) => v.textContent))
       .toEqual(['812,40 €', '1\u00a0007,25 € 2 mouvement(s)', '194,85 € 1 mouvement(s)'])
     expect(container.querySelector('.rig-lm-pied')!.textContent)
-      .toBe('3 mouvements affichesDebit 1\u00a0007,25 €Credit 194,85 €Solde 812,40 €')
+      .toBe('3 mouvements affichésDébit 1\u00a0007,25 €Crédit 194,85 €Solde 812,40 €')
   })
 
   it('changer de client change la fiche ; la puce Contacts liste ses contacts', async () => {
     const { container } = await ouvrir()
     fireEvent.change(screen.getByLabelText('Choisir un client'), { target: { value: 'DUPONT' } })
-    expect(valeur('Etat du compte')).toBe('Bloque')
+    expect(valeur('État du compte')).toBe('Bloqué')
     expect(valeur('Montant de provision')).toBe('0,00')
-    expect(screen.getByText('Pas de releve de facture').className).toBe('rig-etat rig-etat--attente')
+    expect(screen.getByText('Pas de relevé de facture').className).toBe('rig-etat rig-etat--attente')
     expect(synthese(container)).toBe('1 mouvement · solde actuel 145,00 €')
     const compte = container.querySelector('.rig-lm.rig-panneau--groupe')
     expect(compte?.querySelector('tbody')?.textContent).toContain('145,00')
@@ -84,7 +84,7 @@ describe('EcranFicheClient', () => {
     expect(container.querySelector('tbody .rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
   })
 
-  it('les cartes Debits et Credits filtrent les mouvements sans changer le solde ; « Aller a un mouvement… » aussi', async () => {
+  it('les cartes Débits et Credits filtrent les mouvements sans changer le solde ; « Aller à un mouvement… » aussi', async () => {
     const { container } = await ouvrir()
     const [, debits, credits] = [...container.querySelectorAll<HTMLElement>('.rig-lm-carte')]
     fireEvent.click(credits!)
@@ -95,20 +95,20 @@ describe('EcranFicheClient', () => {
     fireEvent.click(debits!)
     expect(lignes(container)).toHaveLength(3)
 
-    fireEvent.change(screen.getByLabelText('Aller a un mouvement…'), { target: { value: 'fa-45' } })
+    fireEvent.change(screen.getByLabelText('Aller à un mouvement…'), { target: { value: 'fa-45' } })
     expect(lignes(container).map((l) => l[1])).toEqual(['Facture FA-45120'])
-    fireEvent.change(screen.getByLabelText('Aller a un mouvement…'), { target: { value: 'zzz' } })
-    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucun mouvement ne repond a ce filtre.')
+    fireEvent.change(screen.getByLabelText('Aller à un mouvement…'), { target: { value: 'zzz' } })
+    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucun mouvement ne répond à ce filtre.')
   })
 
   // Branche sur la base (lot 14) : le choix vient de la liste des clients, la fiche du pont, par le NUMERO du client choisi.
-  it('en base, le premier client est choisi, sa fiche lue par son numero ; changer de client relit la fiche', async () => {
+  it('en base, le premier client est choisi, sa fiche lue par son numéro ; changer de client relit la fiche', async () => {
     const liste: VueClients = { mode: 'serveur', message: null, total: 2, clients: [
       { id: 7, compte: 'C7', abrege: 'CLA', nom: 'CLA SARL', groupe: 'Avocats', statut: 'Actif', type: 'En compte' },
-      { id: 8, compte: 'C8', abrege: 'CLB', nom: 'CLB SAS', groupe: 'Avocats', statut: 'Bloque', type: 'En compte' }] }
+      { id: 8, compte: 'C8', abrege: 'CLB', nom: 'CLB SAS', groupe: 'Avocats', statut: 'Bloqué', type: 'En compte' }] }
     const fiche = (id: unknown): VueFicheClient => {
       const vue = ficheServeur(id === 7 ? 'CLA SARL' : 'CLB SAS')
-      if (id === 8 && vue.fiche) Object.assign(vue.fiche, { abrege: 'CLB', compte: 'C8', etatCompte: 'Bloque' })
+      if (id === 8 && vue.fiche) Object.assign(vue.fiche, { abrege: 'CLB', compte: 'C8', etatCompte: 'Bloqué' })
       return vue
     }
     const { pont } = await ouvrir(liste, fiche)
@@ -116,7 +116,7 @@ describe('EcranFicheClient', () => {
     expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Fiche', 7)
     expect(screen.queryByText(/LEROY/)).toBeNull()
     fireEvent.change(screen.getByLabelText('Choisir un client'), { target: { value: '8' } })
-    await vi.waitFor(() => expect(valeur('Etat du compte')).toBe('Bloque'))
+    await vi.waitFor(() => expect(valeur('État du compte')).toBe('Bloqué'))
     expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Fiche', 8)
   })
 
@@ -148,23 +148,23 @@ describe('EcranFicheClient', () => {
     expect(valider().disabled).toBe(true)
     // « À saisir / À lire » (conv-2576) : les champs que RIG v2 laisse modifier d'un cote, les valeurs lues de l'autre, section par section.
     expect(libellesZone('Entreprise', 'à saisir')).toEqual(['Raison sociale', 'Prénom', 'E-mail du client'])
-    expect(libellesZone('Entreprise', 'à lire')).toEqual(['N de compte', 'Siren', 'Adresse', 'Abrege', 'Type de compte', 'Etat du compte',
-      'Groupe client', 'Date de naissance', 'N PC ou prevention'])
+    expect(libellesZone('Entreprise', 'à lire')).toEqual(['N° de compte', 'Siren', 'Adresse', 'Abrégé', 'Type de compte', 'État du compte',
+      'Groupe client', 'Date de naissance', 'N PC ou prévention'])
     expect([libellesZone('Telephones', 'à saisir'), libellesZone('Telephones', 'à lire')]).toEqual([['Principal', 'Portable'], null])
-    expect([libellesZone('Parametrage', 'à saisir'), libellesZone('Parametrage', 'à lire')]).toEqual([null, ['Mode de paiement', 'Montant de provision']])
+    expect([libellesZone('Paramétrage', 'à saisir'), libellesZone('Paramétrage', 'à lire')]).toEqual([null, ['Mode de paiement', 'Montant de provision']])
     expect(libellesZone('Informations', 'à saisir')).toEqual(['Notes client'])
     // « Replier » dans une section replie « À lire » dans toute la fiche, jamais « À saisir ».
     fireEvent.click(screen.getAllByRole('button', { name: /^Replier/ })[0]!)
     expect([...document.querySelectorAll<HTMLElement>('.rig-eg-lire')].map((z) => z.hidden)).toEqual([true, true, true])
     fireEvent.click(screen.getAllByRole('button', { name: /^Déplier/ })[0]!)
-    fireEvent.change(screen.getByLabelText('Raison sociale'), { target: { value: 'cla renommee' } })
+    fireEvent.change(screen.getByLabelText('Raison sociale'), { target: { value: 'cla renommée' } })
     fireEvent.change(screen.getByLabelText('E-mail du client'), { target: { value: 'cla@exemple.fr' } })
     expect(valider().disabled).toBe(false)
     fireEvent.click(valider())
     expect((await screen.findByRole('alert')).textContent).toBe('Refus L\'abrégé d\'un client transmis à Infogreffe ne se modifie pas.')
-    expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Enregistrer', 7, { nom: 'cla renommee', mail: 'cla@exemple.fr' })
+    expect(pont.appels).toHaveBeenCalledWith('EcranFicheClient.Enregistrer', 7, { nom: 'cla renommée', mail: 'cla@exemple.fr' })
     expect(pont.appels.mock.calls.filter(([n]) => n === 'EcranFicheClient.Fiche')).toHaveLength(1)
-    expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).value).toBe('cla renommee')
+    expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).value).toBe('cla renommée')
 
     refuser = false
     fireEvent.click(valider())
@@ -172,7 +172,7 @@ describe('EcranFicheClient', () => {
     // La valeur de la BASE (en majuscules) ne peut venir que de la relecture : la saisie est en minuscules.
     // fix-ok: mesuré le 29/11/2026 (tests.ps1 Vitest, 1 rouge à la ligne « valider().disabled ») -- l'attente portait sur des valeurs
     // que la SAISIE affichait déjà : elle passait avant le retour de la relecture, le bouton encore actif. Le test attend la valeur relue.
-    await vi.waitFor(() => expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).value).toBe('CLA RENOMMEE'))
+    await vi.waitFor(() => expect((screen.getByLabelText('Raison sociale') as HTMLInputElement).value).toBe('CLA RENOMMÉE'))
     expect(pont.appels.mock.calls.filter(([n]) => n === 'EcranFicheClient.Fiche')).toHaveLength(2)
     expect((screen.getByLabelText('E-mail du client') as HTMLInputElement).value).toBe('cla@exemple.fr')
     expect(valider().disabled).toBe(true)
@@ -271,8 +271,8 @@ describe('EcranFicheClient', () => {
     // « À saisir / À lire » (conv-2576) : rien a remplir, chaque valeur dans une tuile, aucun champ bloque.
     expect(document.querySelector('.rig-eg-zone--saisir')).toBeNull()
     expect(libellesZone('Telephones', 'à lire')).toEqual(['Principal', 'Portable'])
-    expect(libellesZone('Entreprise', 'à lire')).toEqual(['Raison sociale', 'N de compte', 'Siren', 'Adresse', 'Abrege', 'Type de compte',
-      'Etat du compte', 'Groupe client', 'Date de naissance', 'N PC ou prevention', 'E-mail du client'])
+    expect(libellesZone('Entreprise', 'à lire')).toEqual(['Raison sociale', 'N° de compte', 'Siren', 'Adresse', 'Abrégé', 'Type de compte',
+      'État du compte', 'Groupe client', 'Date de naissance', 'N PC ou prévention', 'E-mail du client'])
     expect(screen.queryByRole('button', { name: 'Valider la fiche' })).toBeNull()
   })
 })
@@ -295,12 +295,12 @@ async function copierLaSelection(): Promise<string> {
 }
 
 describe('EcranFicheClient — sélection multiple et filtre des contacts', () => {
-  it('Compte : « Tout cocher » sur les mouvements affiches, Copier ; la carte Debits resserre la selection', async () => {
+  it('Compte : « Tout cocher » sur les mouvements affichés, Copier ; la carte Débits resserre la sélection', async () => {
     const { container } = await ouvrir()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
     expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(3)
     expect((await copierLaSelection()).split('\r\n')).toEqual([
-      'Date\tMouvement\tDebit\tCredit\tSolde',
+      'Date\tMouvement\tDébit\tCrédit\tSolde',
       '04/07/2026\tFacture FA-44120\t194,85\t\t194,85',
       '28/07/2026\tEncaissement CH-4471\t\t194,85\t0,00',
       '19/08/2026\tFacture FA-45120\t812,40\t\t812,40',
@@ -310,10 +310,10 @@ describe('EcranFicheClient — sélection multiple et filtre des contacts', () =
     expect(barreSelection().textContent).toContain('2sélectionnées')
   })
 
-  it('Contacts : « Aller a un contact… » filtre nom, role, e-mail et telephone ; « Tout cocher », Copier', async () => {
+  it('Contacts : « Aller à un contact… » filtre nom, role, e-mail et téléphone ; « Tout cocher », Copier', async () => {
     const { container } = await ouvrir()
     fireEvent.click(puce(/^Contacts/))
-    const champ = screen.getByRole('textbox', { name: 'Aller a un contact…' })
+    const champ = screen.getByRole('textbox', { name: 'Aller à un contact…' })
     fireEvent.change(champ, { target: { value: 'assistante' } })
     expect(lignes(container).map((l) => l[0])).toEqual(['Sarah HUETAssistante'])
     fireEvent.change(champ, { target: { value: 'a.leroy@' } })
@@ -327,7 +327,7 @@ describe('EcranFicheClient — sélection multiple et filtre des contacts', () =
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
     expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(2)
     expect((await copierLaSelection()).split('\r\n')).toEqual([
-      'Contact\tRole\tTelephone\tE-mail\tPrincipal',
+      'Contact\tRôle\tTéléphone\tE-mail\tPrincipal',
       'Antoine LEROY\tMandataire\t03 26 40 11 22\ta.leroy@exemple.fr\toui',
       'Sarah HUET\tAssistante\t03 26 40 11 25\ts.huet@exemple.fr\t',
     ])

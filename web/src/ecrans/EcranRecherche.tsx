@@ -148,8 +148,8 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
   const total = vue.travailTrouve + vue.ecrans.length + vue.elements.length + pieces.length + annonces.length + vue.horsGreffe.length
     + dansLesGreffes
   const resume = [
-    `${vue.travailTrouve} a traiter`, horsDelai > 0 ? `${horsDelai} hors delai` : '',
-    pieces.length > 0 ? `${pieces.length} ${pieces.length > 1 ? 'pieces' : 'piece'}` : '',
+    `${vue.travailTrouve} à traiter`, horsDelai > 0 ? `${horsDelai} hors délai` : '',
+    pieces.length > 0 ? `${pieces.length} ${pieces.length > 1 ? 'pièces' : 'pièce'}` : '',
     annonces.length > 0 ? `${annonces.length} ${annonces.length > 1 ? 'annonces' : 'annonce'}` : '',
     dansLesGreffes > 0 ? `${nationale?.totalEstime ? '≈ ' : ''}${dansLesGreffes.toLocaleString('fr-FR')} dans les greffes` : '',
     vue.horsGreffe.length > 0 ? `${vue.horsGreffe.length} hors du greffe` : '',
@@ -165,25 +165,25 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
       {/* ---- La barre des listes ; Ctrl K y reste a la palette, dont cette page est la version etalee ---- */}
       <div className="rig-rp__tete rig-panneau">
         <BarreListe titre="Recherche" filtre={{
-          valeur: saisie, changer: chercher, ctrlK: false, infobulle: 'F3 : passage suivant dans la piece lue',
-          indication: 'Rechercher un SIREN, une societe, un n° de demande, un mot dans les pieces…',
+          valeur: saisie, changer: chercher, ctrlK: false, infobulle: 'F3 : passage suivant dans la pièce lue',
+          indication: 'Rechercher un SIREN, une société, un n° de demande, un mot dans les pièces…',
         }} />
         <div className="rig-rp__som">
           {texte.length === 0
-            ? <>Tape un nom, un numero ou un mot : la recherche fouille aussi le <b>texte des pieces</b>.</>
+            ? <>Tape un nom, un numéro ou un mot : la recherche fouille aussi le <b>texte des pièces</b>.</>
             : total === 0 && nationale && nationale.etat !== 'pret'
               ? <>{nationale.etat === 'indisponible' ? nationale.motif : 'Recherche en cours dans les greffes…'}</>
               : total === 0
-              ? <><b>Aucun resultat</b> pour « {texte} »</>
-              : <><b>{nationale?.totalEstime ? '≈ ' : ''}{total.toLocaleString('fr-FR')} resultats</b> pour « {texte} » · {resume}</>}
+              ? <><b>Aucun résultat</b> pour « {texte} »</>
+              : <><b>{nationale?.totalEstime ? '≈ ' : ''}{total.toLocaleString('fr-FR')} résultats</b> pour « {texte} » · {resume}</>}
         </div>
       </div>
 
       <div className="rig-rp__corps">
         {/* ---- A gauche : les resultats, le texte des pieces d'abord ---- */}
-        <div className="rig-rp__liste rig-panneau" ref={liste} role="listbox" aria-label="Resultats">
+        <div className="rig-rp__liste rig-panneau" ref={liste} role="listbox" aria-label="Résultats">
           {pieces.length > 0 && <>
-            {titre('Dans le texte des pieces', pieces.length)}
+            {titre('Dans le texte des pièces', pieces.length)}
             {pieces.map((p) => (
               <div key={cleDe(p)} role="option" aria-selected={p === piece}
                    className={'rig-palette__ligne' + (p === piece ? ' rig-palette__ligne--choisie' : '')}
@@ -199,10 +199,10 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
           </>}
 
           {vue.travail.length > 0 && <>
-            {titre(texte.length === 0 ? 'A traiter maintenant' : 'Le plus urgent d abord', vue.travailTrouve,
+            {titre(texte.length === 0 ? 'À traiter maintenant' : 'Le plus urgent d\'abord', vue.travailTrouve,
               vue.travail.length > 3 && (
                 <button type="button" className="rig-rp__voir" onClick={() => voirToutLeTravail(!toutLeTravail)}>
-                  {toutLeTravail ? 'n en voir que 3' : `voir les ${vue.travail.length}`}
+                  {toutLeTravail ? 'n\'en voir que 3' : `voir les ${vue.travail.length}`}
                 </button>))}
             {travail.map((t, i) => (
               <div key={t.numero + i} className="rig-palette__ligne"
@@ -226,13 +226,13 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
               <div key={e.code} className="rig-palette__ligne" onClick={() => aller('ecran', e.code)}>
                 <IconeMenu ecran={e.code} classe="rig-palette__vue" />
                 <span className="rig-palette__texte"><span className="rig-palette__t1"><Surligne texte={e.libelle} saisie={texte} /></span>
-                  <span className="rig-palette__t2">Ouvrir l ecran</span></span>
+                  <span className="rig-palette__t2">Ouvrir l'écran</span></span>
               </div>
             ))}
           </>}
 
           {vue.elements.length > 0 && <>
-            {titre('Dans l arbre du dossier', vue.elements.length)}
+            {titre('Dans l\'arbre du dossier', vue.elements.length)}
             {vue.elements.map((el) => (
               <div key={el.chemin.join('/')} className="rig-palette__ligne" onClick={() => plan('palettePiece', el.chemin)}>
                 <Picto nom={el.piece ? 'doc' : 'aff'} />
@@ -248,7 +248,7 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
               // Son dossier, comme un clic dans l'ecran BODACC (qui ne montre que la periode de RIG v2) ; sans dossier, l'ecran.
               <div key={`${a.numAnnonce}-${i}`} className="rig-palette__ligne"
                    onClick={() => (a.dossier ? aller('aff', a.dossier) : aller('ecran', 'BODACC'))}
-                   title={a.dossier ? `Ouvrir le dossier ${a.dossier}` : 'Ouvrir l ecran BODACC'}>
+                   title={a.dossier ? `Ouvrir le dossier ${a.dossier}` : 'Ouvrir l\'écran BODACC'}>
                 <Picto nom="annonce" />
                 <span className="rig-palette__texte"><span className="rig-palette__t1"><span className="rig-palette__num">{a.numAnnonce}</span><Surligne texte={a.texte} saisie={texte} /></span>
                   <span className="rig-palette__t2">{cherchees.exemple && <><Exemple />{' '}</>}{a.typeAnnonce} · dossier {a.dossier}</span></span>
@@ -287,7 +287,7 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
             <div className="rig-palette__ligne" onClick={() => aller('siren', vue.sirenInconnu!)}>
               <Picto nom="siren" />
               <span className="rig-palette__texte"><span className="rig-palette__t1">Ouvrir un dossier pour ce SIREN</span>
-                <span className="rig-palette__t2">le SIREN {vue.sirenInconnu} est deja rempli</span></span>
+                <span className="rig-palette__t2">le SIREN {vue.sirenInconnu} est déjà rempli</span></span>
             </div>
           </>}
 
@@ -300,7 +300,7 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
                 <Picto nom="hors" />
                 <span className="rig-palette__texte"><span className="rig-palette__t1">{h.source} · {h.sujet}</span>
                   <span className="rig-palette__t2">{h.objet}</span></span>
-                <span className="rig-palette__etat">a brancher</span>
+                <span className="rig-palette__etat">à brancher</span>
               </div>
             ))}
           </>}
@@ -314,24 +314,24 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
               <span className="rig-rp__pale">{piece.lieu} · {piece.date}</span>
               {(piece.nbPages > 1 || piece.fichier) && <span className="rig-rp__page">page <b>{page}</b> sur {piece.nbPages}</span>}
               {piece.fichier && (
-                <span className="rig-rp__vues" role="group" aria-label="Voir la piece">
+                <span className="rig-rp__vues" role="group" aria-label="Voir la pièce">
                   <button type="button" className={'rig-rp__vue' + (enPdf ? '' : ' rig-rp__vue--on')} onClick={() => voirEnPdf(false)}>Texte</button>
                   <button type="button" className={'rig-rp__vue' + (enPdf ? ' rig-rp__vue--on' : '')} onClick={() => voirEnPdf(true)}>PDF</button>
                 </span>
               )}
               <span className="rig-rp__nav">
                 passage <b>{passage + 1}</b> sur {nb}
-                <button type="button" className="rig-rp__fleche" title="Passage precedent (Maj N)" onClick={() => allerPassage(-1)}>‹</button>
+                <button type="button" className="rig-rp__fleche" title="Passage précédent (Maj N)" onClick={() => allerPassage(-1)}>‹</button>
                 <button type="button" className="rig-rp__fleche" title="Passage suivant (N)" onClick={() => allerPassage(1)}>›</button>
                 <Touche>N</Touche><Touche>Maj N</Touche>
               </span>
-              <button type="button" className="rig-rp__ouvrir" onClick={() => ouvrirPiece(piece)}>Ouvrir la piece <Touche>Entree</Touche></button>
+              <button type="button" className="rig-rp__ouvrir" onClick={() => ouvrirPiece(piece)}>Ouvrir la pièce <Touche>Entrée</Touche></button>
             </div>
             {enPdf && piece.fichier
               ? <iframe key={piece.fichier + '#' + page} className="rig-rp__pdf" title={piece.libelle + ', page ' + page}
                         src={piece.fichier + '#page=' + page + '&view=FitH'}></iframe>
               : (
-                <div className="rig-rp__feuille" ref={feuille} aria-label={'Texte de la piece ' + piece.libelle + ', page ' + page}>
+                <div className="rig-rp__feuille" ref={feuille} aria-label={'Texte de la pièce ' + piece.libelle + ', page ' + page}>
                   {morceauxDeLaPage(piece, page).map((m, i) =>
                     m.k === null
                       ? <span key={i}>{m.t}</span>
@@ -342,7 +342,7 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
             {depot && (
               <div className="rig-rp__joindre">
                 <span className="rig-rp__pale">Joindre a</span>
-                <select className="rig-rp__depots" aria-label="Depot ou joindre la piece" value={depot.chemin.join('/')}
+                <select className="rig-rp__depots" aria-label="Dépôt ou joindre la pièce" value={depot.chemin.join('/')}
                         onChange={(e) => vouloirDepot(e.target.value)}>
                   {vue.depots.map((d) => (
                     <option key={d.chemin.join('/')} value={d.chemin.join('/')}>{d.libelle} · {d.lieu}</option>
@@ -350,7 +350,7 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
                 </select>
                 <button type="button" className="rig-rp__bouton" disabled={dejaDedans}
                         onClick={() => plan('rechercheJoindre', { piece: piece.chemin, depot: depot.chemin })}>
-                  {dejaDedans ? 'Deja dans ce depot' : 'Joindre a ce depot'}
+                  {dejaDedans ? 'Déjà dans ce dépôt' : 'Joindre à ce dépôt'}
                 </button>
                 {vue.avis && <span className="rig-rp__avis" role="status">{vue.avis}</span>}
               </div>
@@ -359,8 +359,8 @@ export function EcranRecherche({ vue, plan }: ProprietesEcranRecherche) {
             <div className="rig-rp__vide">
               <Picto nom="piece" />
               <span>{texte.length < 3
-                ? <>Le texte des pieces se cherche a partir de trois lettres.</>
-                : <>Aucune piece ne contient « {texte} ».</>}</span>
+                ? <>Le texte des pièces se cherche à partir de trois lettres.</>
+                : <>Aucune pièce ne contient « {texte} ».</>}</span>
             </div>
           )}
         </div>

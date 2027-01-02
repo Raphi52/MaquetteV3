@@ -69,7 +69,7 @@ public sealed class DomaineConfigurer : IDomaineEcrans
             // Les questions de RIG v2 avant les favoris (ultAddFavori_ButtonClick, ultSuppFavoris_ButtonClick, OPE_REQUETE.cs:187, :196), au mot pres.
             Confirmations = new Dictionary<string, string>
             {
-                ["Ajouter aux favoris"] = "Ajouter la requete '{lignes}' à vos favoris ?",
+                ["Ajouter aux favoris"] = "Ajouter la requête '{lignes}' à vos favoris ?",
                 ["Retirer des favoris"] = "Supprimer la requête '{lignes}' de vos favoris ?",
             },
             Recherche = "Rechercher une requête par son nom…",

@@ -49,7 +49,7 @@ describe('Raccourcis d\'une lettre sur la page du dossier', () => {
     expect(gestes()).toEqual([])
   })
 
-  it('tapee dans le filtre de l\'arbre (ou tout champ), la lettre s\'ecrit et ne joue rien', () => {
+  it('tapée dans le filtre de l\'arbre (ou tout champ), la lettre s\'écrit et ne joue rien', () => {
     const { container, gestes } = rendre()
     const filtre = container.querySelector<HTMLInputElement>('.rig-arbre__filtre')!
     filtre.focus()
@@ -61,16 +61,16 @@ describe('Raccourcis d\'une lettre sur la page du dossier', () => {
     expect(gestes()).toEqual([['actionDossier', 'factures']])
   })
 
-  it('« N » copie le numero dans la page, avec l\'avis, sans remonter au C#', async () => {
+  it('« N » copie le numéro dans la page, avec l\'avis, sans remonter au C#', async () => {
     const { container, gestes } = rendre()
     fireEvent.keyDown(document.body, { key: 'n' })
     expect(ecrireDansPressePapiers).toHaveBeenCalledWith('004176')
     expect(gestes()).toEqual([])
-    expect((await screen.findByRole('status')).textContent).toBe('n° copie')
+    expect((await screen.findByRole('status')).textContent).toBe('n° copié')
     expect(container.querySelector('.rig-vged__copie')).not.toBeNull()
   })
 
-  it('une fenetre ouverte par-dessus (palette, impression) : les lettres ne jouent rien', () => {
+  it('une fenêtre ouverte par-dessus (palette, impression) : les lettres ne jouent rien', () => {
     const impression = { libelle: 'Kbis a jour', imprimantes: ['A'], files: ['B'], papiers: ['C'], imprimante: 'A',
                          file: 'B', papier: 'C', exemplaires: 1, rectoVerso: false }
     for (const autre of [{ palette: paletteVue() }, { impression }]) {
@@ -117,12 +117,12 @@ describe('L\'aide des raccourcis (« ? »)', () => {
       ['Écrire', ['M Envoyer le dossier par mail']],
       ['Suivre', ['N Copier le n°', 'S Copier le SIREN', 'V Dossiers verrouillés', 'T Télétransmissions (EDI)']],
       ['Toute la page', ['+ Toutes les actions du greffe, ce dossier d’abord', 'Ctrl K Rechercher partout, et agir sur ce dossier', '? Afficher ou fermer cette aide',
-                         'Echap Fermer : cette aide, un menu, la liste des points, puis l affaire']],
+                         'Échap Fermer : cette aide, un menu, la liste des points, puis l\'affaire']],
     ])
     expect(document.activeElement).toBe(boite)
   })
 
-  it('Echap ferme l\'aide SEULE, ou que soit le focus ; un second Echap ferme l\'affaire', () => {
+  it('Échap ferme l\'aide SEULE, ou que soit le focus ; un second Échap ferme l\'affaire', () => {
     const { aide, gestes } = rendre()
     fireEvent.keyDown(document.body, { key: '?' })
     expect(aide()).not.toBeNull()
@@ -152,7 +152,7 @@ describe('L\'aide des raccourcis (« ? »)', () => {
     expect(filtre).toBeTruthy()
   })
 
-  it('la palette qui s\'ouvre par-dessus ferme l\'aide (Echap ira a la palette)', () => {
+  it('la palette qui s\'ouvre par-dessus ferme l\'aide (Échap ira a la palette)', () => {
     const plan = vi.fn<(g: GestePlanIle) => Promise<unknown>>(() => Promise.resolve(null))
     const vue = vueApplication({ dossier: dossier({ actions: actionsRcs() }) })
     const { rerender } = render(<Application vue={vue} geste={vi.fn()} plan={plan} />)
@@ -185,7 +185,7 @@ describe('clavier.ts : ce qui est un raccourci', () => {
     expect(dansUneSaisie(document.createElement('button'))).toBe(false)
   })
 
-  it('une lettre seule, en capitale ; « ? » ; rien pour les autres touches ou une touche deja traitee', () => {
+  it('une lettre seule, en capitale ; « ? » ; rien pour les autres touches ou une touche déjà traitée', () => {
     const bouton = document.createElement('button')
     expect(toucheDeRaccourci(evenement('f', bouton))).toBe('F')
     expect(toucheDeRaccourci(evenement('?', bouton, { shiftKey: true }))).toBe('?')
