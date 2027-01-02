@@ -93,13 +93,13 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         await VerrouAsync(cn, tx, "ouverture", ct);
         if (await ScalaireAsync<int>(cn, tx, "SELECT COUNT(*) FROM soc.Certification;", ct) > 0)
-            throw new ChainesDejaOuvertes($"Les chaines signees du greffe {codeGreffe} sont deja ouvertes : rien n'a change.");
+            throw new ChainesDejaOuvertes($"Les chaînes signées du greffe {codeGreffe} sont déjà ouvertes : rien n'a changé.");
         var deja = await ScalaireAsync<int>(cn, tx, """
             SELECT (SELECT COUNT(*) FROM soc.FactureSignee) + (SELECT COUNT(*) FROM soc.EncaissementSigne)
                  + (SELECT COUNT(*) FROM soc.GrandTotalFactures) + (SELECT COUNT(*) FROM soc.GrandTotalEncaissements)
                  + (SELECT COUNT(*) FROM soc.DuplicataSigne) + (SELECT COUNT(*) FROM soc.EvenementTechnique WHERE Seq IS NOT NULL);
             """, ct);
-        if (deja > 0) throw new RefusChaines($"La base porte deja {deja} maillon(s) signe(s) sans ouverture : elle ne s'ouvre pas une seconde fois.");
+        if (deja > 0) throw new RefusChaines($"La base porte déjà {deja} maillon(s) signé(s) sans ouverture : elle ne s'ouvre pas une seconde fois.");
 
         await using (var cmd = new SqlCommand("""
             INSERT INTO soc.Certification (Id, CodeGreffe, Fuseau, OuvertePar) VALUES (1, @greffe, @fuseau, @auteur);
@@ -131,11 +131,11 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
     /// <summary>Signe une facture dans la transaction de son enregistrement ; rend son maillon.</summary>
     public async Task<MaillonSigne> SignerFactureAsync(SqlConnection cn, SqlTransaction tx, PieceFacture f, CancellationToken ct = default)
     {
-        Exiger(!string.IsNullOrWhiteSpace(f.Numero) && f.Numero.Length <= 25, "Le numero de facture (25 caracteres au plus) est obligatoire.");
+        Exiger(!string.IsNullOrWhiteSpace(f.Numero) && f.Numero.Length <= 25, "Le numéro de facture (25 caractères au plus) est obligatoire.");
         Exiger(f.Nature is "FACTURE" or "AVOIR", "La nature d'une facture est FACTURE ou AVOIR.");
         Exiger(!string.IsNullOrWhiteSpace(f.Client), "Le client de la facture est obligatoire.");
         Exiger(DeuxDecimales(f.MontantTtc) && f.Lignes.All(l => DeuxDecimales(l.Taux) && DeuxDecimales(l.MontantTtc)),
-            "Les montants et les taux se signent au centime : deux decimales au plus.");
+            "Les montants et les taux se signent au centime : deux décimales au plus.");
         var ctx = await ContexteAsync(cn, tx, ct);
         await VerrouAsync(cn, tx, ChainesSignees.Factures, ct);
         var (seq, precedente) = await ProchainAsync(cn, tx, ChainesSignees.Factures, "soc.FactureSignee", ct);
@@ -180,8 +180,8 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
     /// <summary>Signe un encaissement dans la transaction de son enregistrement ; rend son maillon.</summary>
     public async Task<MaillonSigne> SignerEncaissementAsync(SqlConnection cn, SqlTransaction tx, PieceEncaissement e, CancellationToken ct = default)
     {
-        Exiger(!string.IsNullOrWhiteSpace(e.Numero) && e.Numero.Length <= 32, "Le numero d'encaissement (32 caracteres au plus) est obligatoire.");
-        Exiger(DeuxDecimales(e.Montant), "Un montant se signe au centime : deux decimales au plus.");
+        Exiger(!string.IsNullOrWhiteSpace(e.Numero) && e.Numero.Length <= 32, "Le numéro d'encaissement (32 caractères au plus) est obligatoire.");
+        Exiger(DeuxDecimales(e.Montant), "Un montant se signe au centime : deux décimales au plus.");
         var ctx = await ContexteAsync(cn, tx, ct);
         await VerrouAsync(cn, tx, ChainesSignees.Encaissements, ct);
         var (seq, precedente) = await ProchainAsync(cn, tx, ChainesSignees.Encaissements, "soc.EncaissementSigne", ct);
@@ -210,13 +210,13 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
     /// </summary>
     public async Task<MaillonSigne> SignerDuplicataAsync(SqlConnection cn, SqlTransaction tx, PieceDuplicata d, CancellationToken ct = default)
     {
-        Exiger(!string.IsNullOrWhiteSpace(d.Motif) && d.Motif.Length <= 200, "Le motif du duplicata (200 caracteres au plus) est obligatoire.");
+        Exiger(!string.IsNullOrWhiteSpace(d.Motif) && d.Motif.Length <= 200, "Le motif du duplicata (200 caractères au plus) est obligatoire.");
         Exiger(!string.IsNullOrWhiteSpace(d.Compte), "Le compte qui imprime le duplicata est obligatoire.");
         var ctx = await ContexteAsync(cn, tx, ct);
         await VerrouAsync(cn, tx, ChainesSignees.Duplicatas, ct);
         var signatureFacture = await ScalaireOuNulAsync<string>(cn, tx, "SELECT Signature FROM soc.FactureSignee WHERE Numero = @n;", ct,
             P("@n", SqlDbType.NVarChar, 25, d.NumeroFacture))
-            ?? throw new RefusChaines($"La facture {d.NumeroFacture} n'est pas signee dans la V3 : son duplicata ne s'y signe pas.");
+            ?? throw new RefusChaines($"La facture {d.NumeroFacture} n'est pas signée dans la V3 : son duplicata ne s'y signe pas.");
         var rang = await ScalaireAsync<int>(cn, tx, "SELECT COUNT(*) + 1 FROM soc.DuplicataSigne WHERE NumeroFacture = @n;", ct,
             P("@n", SqlDbType.NVarChar, 25, d.NumeroFacture));
         var (seq, precedente) = await ProchainAsync(cn, tx, ChainesSignees.Duplicatas, "soc.DuplicataSigne", ct);
@@ -338,7 +338,7 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
                     maj.Parameters.Add(new SqlParameter("@id", SqlDbType.BigInt) { Value = e.Id });
                     AjouterSignature(maj, seq, signature, ctx.IdCle);
                     if (await maj.ExecuteNonQueryAsync(ct) != 1)
-                        throw new InvalidOperationException($"L'evenement {e.Id} a ete signe par un autre pendant cette signature.");
+                        throw new InvalidOperationException($"L'évènement {e.Id} a été signé par un autre pendant cette signature.");
                 }, ct);
                 await AvancerAsync(cn, tx, chaine, seq, ct, cleEtat);
                 signes++;
@@ -407,7 +407,7 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
         cmd.Parameters.Add(new SqlParameter("@x", SqlDbType.SmallInt) { Value = exercice });
         cmd.Parameters.Add(new SqlParameter("@s", SqlDbType.BigInt) { Value = seq });
         if (await cmd.ExecuteNonQueryAsync(ct) != 1)
-            throw new InvalidOperationException($"La chaine {chaine} a bouge pendant la signature du maillon {seq} : rien n'est signe.");
+            throw new InvalidOperationException($"La chaîne {chaine} a bougé pendant la signature du maillon {seq} : rien n'est signé.");
     }
 
     /// <summary>Un verrou exclusif par chaine, jusqu'a la fin de la transaction : deux signatures d'une meme chaine passent l'une apres l'autre.
@@ -462,7 +462,7 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
     internal static async Task<T> ScalaireAsync<T>(SqlConnection cn, SqlTransaction? tx, string sql, CancellationToken ct, params SqlParameter[] p)
     {
         var v = await ScalaireOuNulAsync<object>(cn, tx, sql, ct, p)
-                ?? throw new InvalidOperationException("Lecture sans resultat : " + sql);
+                ?? throw new InvalidOperationException("Lecture sans résultat : " + sql);
         return (T)Convert.ChangeType(v, Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T), System.Globalization.CultureInfo.InvariantCulture);
     }
 

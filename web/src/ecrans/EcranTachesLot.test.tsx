@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); retirerFauxPont() })
 // Les regles (lots, saisie dans la trace DU dossier, cloture par dossier) vivent
 // dans Pont/EcranTachesLot.cs, executees par tests/GedCheck. Ici : l'ecran lit la
 // vue de la session que la coquille a ouverte, et lui remonte chaque geste.
-const deno = { code: 'DENO', titre: 'Changer la denomination', dossiers: 2, aRepetition: false, actif: true }
+const deno = { code: 'DENO', titre: 'Changer la dénomination', dossiers: 2, aRepetition: false, actif: true }
 const dirigeant = { code: 'DSTE', titre: 'Changer un dirigeant', dossiers: 1, aRepetition: true, actif: false }
 
 function vueDeno(valeur = ''): VueTachesLot {
@@ -19,8 +19,8 @@ function vueDeno(valeur = ''): VueTachesLot {
     session: 's1',
     lots: [deno, dirigeant],
     recette: {
-      code: 'DENO', titre: 'Changer la denomination', evenements: 'DENO', aRepetition: false, libelleLigne: 'ligne',
-      champs: [{ libelle: 'Denomination', colonne: 'INSCRIT_PM.DENOMINATION' }], effets: 2,
+      code: 'DENO', titre: 'Changer la dénomination', evenements: 'DENO', aRepetition: false, libelleLigne: 'ligne',
+      champs: [{ libelle: 'Dénomination', colonne: 'INSCRIT_PM.DENOMINATION' }], effets: 2,
     },
     dossiers: [
       { dossier: '004151', nom: 'TRANSNORD SA', valeurs: [valeur], restants: valeur ? 0 : 1, effetsRestants: 2, pret: false },
@@ -49,9 +49,9 @@ describe('EcranTachesLot', () => {
     const { container } = render(
       <HabitDesListes.Provider value="rig-panneau"><EcranTachesLot session="s1" version={0} /></HabitDesListes.Provider>,
     )
-    const attente = await screen.findByText(/Choisir une tache a gauche/)
+    const attente = await screen.findByText(/Choisir une tâche à gauche/)
     const liste = screen.getByRole('region', { name: 'Traitement en lot' })
-    const choix = screen.getByText('Changer la denomination')
+    const choix = screen.getByText('Changer la dénomination')
     expect(choix.closest('.rig-proc__corps > .rig-criteres.rig-panneau')).toBeTruthy()
     expect(attente.closest('.rig-panneau')).toBe(liste)
     expect(attente.matches('.rig-eg-note[role="status"]')).toBe(true)
@@ -79,41 +79,41 @@ describe('EcranTachesLot', () => {
     expect(morceaux(lots[0]!.querySelector('.rig-alerte__detail'))).toEqual(['2', ' dossier(s) '])
     expect(morceaux(lots[1]!.querySelector('.rig-alerte__detail')))
       .toEqual(['1', ' dossier(s) ', '· saisie ligne par ligne'])
-    expect(lots[1]!.getAttribute('title')).toBe('Cette tache se saisit dossier par dossier')
+    expect(lots[1]!.getAttribute('title')).toBe('Cette tâche se saisit dossier par dossier')
     // La tete de la liste moderne : le titre de la recette, puis ses evenements et les comptes du lot.
-    expect(container.querySelector('.rig-lm-titre')!.textContent).toBe('Changer la denomination')
-    expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('DENO · 2 dossier(s) · 1 pret(s) a terminer')
-    expect(screen.getByText('Denomination').getAttribute('title')).toBe('INSCRIT_PM.DENOMINATION')
+    expect(container.querySelector('.rig-lm-titre')!.textContent).toBe('Changer la dénomination')
+    expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('DENO · 2 dossier(s) · 1 prêt(s) à terminer')
+    expect(screen.getByText('Dénomination').getAttribute('title')).toBe('INSCRIT_PM.DENOMINATION')
 
     const [incomplet, pret] = [...container.querySelectorAll('tbody tr')]
     // La premiere cellule est la case ronde de la selection : les colonnes de donnees suivent.
     const cellules = (tr: Element) => tr.querySelectorAll('td:not(.rig-lm-cellule-case)')
-    expect(incomplet!.getAttribute('title')).toBe('1 champ(s) et 2 publication(s) a traiter')
+    expect(incomplet!.getAttribute('title')).toBe('1 champ(s) et 2 publication(s) à traiter')
     expect(cellules(incomplet!)[3]!.textContent).toBe('0 / 2 tout')
     expect(morceaux(cellules(incomplet!)[3]!)).toEqual(['0', ' / ', '2', ' ', '<button>'])
     expect((incomplet!.querySelector('.rig-tache__terminer') as HTMLButtonElement).disabled).toBe(true)
-    expect(pret!.getAttribute('title')).toBe('Pret a terminer')
+    expect(pret!.getAttribute('title')).toBe('Prêt à terminer')
     expect((pret!.querySelector('.rig-tache__terminer') as HTMLButtonElement).disabled).toBe(false)
     // La societe en gras, son numero en gris ; l'etat du dossier en point colore.
     expect(cellules(incomplet!)[0]!.textContent).toBe('TRANSNORD SA004151')
-    expect(cellules(incomplet!)[2]!.textContent).toBe('3 a traiter')
+    expect(cellules(incomplet!)[2]!.textContent).toBe('3 à traiter')
     expect(incomplet!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
     expect(pret!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
     expect(container.querySelector('.rig-lm-pied')!.textContent)
-      .toBe('2 dossier(s) affiche(s)Prets 1Terminer clot la tache sur ce seul dossier, quand ses champs et ses publications sont faits.')
+      .toBe('2 dossier(s) affiché(s)Prêts 1Terminer clôt la tâche sur ce seul dossier, quand ses champs et ses publications sont faits.')
   })
 
-  it('« Aller a un dossier… » (Ctrl K) filtre les lignes affichees, sans geste vers la session', async () => {
+  it('« Aller à un dossier… » (Ctrl K) filtre les lignes affichées, sans geste vers la session', async () => {
     const pont = installerFauxPont({ 'EcranTachesLot.Vue': () => vueDeno() })
     const { container } = render(<EcranTachesLot session="s1" version={0} />)
     await screen.findByText('TRANSNORD SA')
     const appels = pont.appels.mock.calls.length
-    const champ = screen.getByLabelText('Aller a un dossier…')
+    const champ = screen.getByLabelText('Aller à un dossier…')
     expect(fireEvent.keyDown(window, { key: 'k', ctrlKey: true })).toBe(false)
     expect(document.activeElement).toBe(champ)
     fireEvent.change(champ, { target: { value: '004176' } })
     expect([...container.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('td:not(.rig-lm-cellule-case)')!.textContent)).toEqual(['SCI DU PARC004176'])
-    expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('DENO · 1 dossier(s) · 1 pret(s) a terminer')
+    expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('DENO · 1 dossier(s) · 1 prêt(s) à terminer')
     fireEvent.change(champ, { target: { value: 'zzz' } })
     expect(screen.getByText('Aucun des 2 dossiers ne contient « zzz ».')).toBeTruthy()
     expect(pont.appels.mock.calls.length).toBe(appels)
@@ -122,21 +122,21 @@ describe('EcranTachesLot', () => {
   it('le filtre ne vaut que pour sa tache : une autre tache choisie repart sans filtre', async () => {
     const autre: VueTachesLot = {
       ...vueDeno(),
-      recette: { ...vueDeno().recette!, code: 'SIEGE', titre: 'Transferer le siege', evenements: 'SIEGE' },
+      recette: { ...vueDeno().recette!, code: 'SIEGE', titre: 'Transférer le siège', evenements: 'SIEGE' },
       dossiers: [{ dossier: '004188', nom: 'NORD MARINE SAS', valeurs: [''], restants: 1, effetsRestants: 1, pret: false }],
     }
     installerFauxPont({ 'EcranTachesLot.Vue': () => vueDeno(), 'EcranTachesLot.Agir': () => autre })
     const { container } = render(<EcranTachesLot session="s1" version={0} />)
     await screen.findByText('TRANSNORD SA')
-    fireEvent.change(screen.getByLabelText('Aller a un dossier…'), { target: { value: 'zzz' } })
+    fireEvent.change(screen.getByLabelText('Aller à un dossier…'), { target: { value: 'zzz' } })
     expect(screen.getByText('Aucun des 2 dossiers ne contient « zzz ».')).toBeTruthy()
     fireEvent.click(screen.getByText('Changer un dirigeant'))
     await screen.findByText('NORD MARINE SAS')
-    expect((screen.getByLabelText('Aller a un dossier…') as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText('Aller à un dossier…') as HTMLInputElement).value).toBe('')
     expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
   })
 
-  it('remonte la saisie (a la sortie du champ), la propagation et la cloture du dossier', async () => {
+  it('remonte la saisie (a la sortie du champ), la propagation et la clôture du dossier', async () => {
     const pont = installerFauxPont({
       'EcranTachesLot.Vue': () => vueDeno(),
       'EcranTachesLot.Agir': (_s: unknown, geste: unknown) =>
@@ -158,7 +158,7 @@ describe('EcranTachesLot', () => {
     expect(pont.appels).toHaveBeenLastCalledWith('EcranTachesLot.Agir', 's1', 'Terminer', '004176')
   })
 
-  it('une tache a repetition est REFUSEE en lot, avec son motif', async () => {
+  it('une tache a répétition est REFUSEE en lot, avec son motif', async () => {
     installerFauxPont({ 'EcranTachesLot.Vue': () => vueDeno(), 'EcranTachesLot.Agir': () => vueDirigeant() })
     const { container } = render(<EcranTachesLot session="s1" version={0} />)
     fireEvent.click(await screen.findByText('Changer un dirigeant'))
@@ -170,7 +170,7 @@ describe('EcranTachesLot', () => {
       's par dossier). Ouvrir chaque affaire depuis la file d\'alertes.'])
   })
 
-  it('selection multiple : Tout cocher, Tout propager et Terminer sur les seuls dossiers concernes, Copier', async () => {
+  it('sélection multiple : Tout cocher, Tout propager et Terminer sur les seuls dossiers concernés, Copier', async () => {
     const ecrire = vi.fn().mockResolvedValue(undefined)
     const avantClip = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     const pont = installerFauxPont({ 'EcranTachesLot.Vue': () => vueDeno(), 'EcranTachesLot.Agir': () => vueDeno() })
@@ -196,12 +196,12 @@ describe('EcranTachesLot', () => {
 
       fireEvent.click(action('Copier'))
       await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
-      expect(ecrire.mock.calls[0]![0]).toBe('Dossier\tSociété\tDenomination\tÉtat\tPropagation\r\n'
+      expect(ecrire.mock.calls[0]![0]).toBe('Dossier\tSociété\tDénomination\tÉtat\tPropagation\r\n'
         + '004151\tTRANSNORD SA\t\t3 à traiter\t0 / 2\r\n004176\tSCI DU PARC\tNOUVEAU NOM\tPrêt\t2 / 2')
       expect(action('Exporter')).toBeTruthy()
 
       // Un dossier sorti par le filtre quitte la selection : la barre ne compte plus que le dossier affiche.
-      fireEvent.change(screen.getByLabelText('Aller a un dossier…'), { target: { value: '004176' } })
+      fireEvent.change(screen.getByLabelText('Aller à un dossier…'), { target: { value: '004176' } })
       expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).querySelector('.rig-lm-selection__nombre')!.textContent).toBe('1')
       const restante = screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
       const bouton = (nom: string) => [...restante.querySelectorAll('button')].find((b) => b.textContent === nom) as HTMLButtonElement
@@ -214,7 +214,7 @@ describe('EcranTachesLot', () => {
     }
   })
 
-  it('une nouvelle version (la coquille a change de recette) relit la vue', async () => {
+  it('une nouvelle version (la coquille a changé de recette) relit la vue', async () => {
     const vues = [vueDeno(), vueDirigeant()]
     const pont = installerFauxPont({ 'EcranTachesLot.Vue': () => vues.shift() })
     const { rerender } = render(<EcranTachesLot session="s1" version={0} />)

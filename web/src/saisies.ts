@@ -30,7 +30,7 @@ export class DepotSaisies {
     try {
       return new DepotSaisies(await appeler<SaisieDuPoste[]>('Saisies.Lire'))
     } catch (erreur) {
-      console.error('[saisies] lecture en echec', erreur)
+      console.error('[saisies] lecture en échec', erreur)
       return new DepotSaisies([])
     }
   }
@@ -46,7 +46,7 @@ export class DepotSaisies {
     if (contenu === null) this.gardees.delete(k)
     else this.gardees.set(k, { ecran, contexte, contenu, le: new Date().toISOString() })
     appeler<void>('Saisies.Deposer', this.page, ecran, contexte, contenu, toutDeSuite)
-      .catch((erreur: unknown) => console.error('[saisies] depot en echec', erreur))
+      .catch((erreur: unknown) => console.error('[saisies] dépôt en échec', erreur))
   }
 
   /** Les changements venus d'une autre fenetre ou du serveur, une fois cette copie mise a jour. */
@@ -110,6 +110,6 @@ export function deranger(valeur: unknown): unknown {
     case 'Set': return new Set(deranger(v) as unknown[])
     case 'Map': return new Map(deranger(v) as [unknown, unknown][])
     case 'objet': return objet(v as object)
-    default: throw new Error(`Valeur gardee d'un genre inconnu : ${String(genre)}`)
+    default: throw new Error(`Valeur gardée d'un genre inconnu : ${String(genre)}`)
   }
 }

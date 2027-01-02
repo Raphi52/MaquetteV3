@@ -420,7 +420,7 @@ public sealed partial class SessionPlanTravail
             foreach (var e in visibles(noeud))
             {
                 string[] ici = [.. chemin, e.Libelle];
-                if (!e.EstPiece && e.Libelle.StartsWith("Depot n", StringComparison.Ordinal))
+                if (!e.EstPiece && FiltreArbre.Normaliser(e.Libelle).StartsWith("depot n", StringComparison.Ordinal))
                     depots.Add(new DepotPaletteVue(e.Libelle, ici, RecherchePalette.Lieu(ici),
                         [.. visibles(e).Where(p => p.EstPiece).Select(p => p.Libelle)],
                         ReferenceEquals(e, NoeudSelectionne)));
@@ -441,7 +441,7 @@ public sealed partial class SessionPlanTravail
     {
         if (ArbreDeLaRecherche() is not { } a)
         {
-            AvisPageRecherche = "Aucun dossier ouvert : aucun depot ou joindre cette piece.";
+            AvisPageRecherche = "Aucun dossier ouvert : aucun dépôt ou joindre cette pièce.";
             return;
         }
         IEnumerable<NoeudGed> Visibles(NoeudGed n) => a.Visibles(n, Domaines);
@@ -449,12 +449,12 @@ public sealed partial class SessionPlanTravail
         var depot = SuiteVisible(a.Racine, cheminDepot, Visibles)?[^1];
         if (piece is not { EstPiece: true } || depot is null || depot.EstPiece)
         {
-            AvisPageRecherche = "Cette piece ou ce depot n est plus dans l arbre.";
+            AvisPageRecherche = "Cette pièce ou ce dépôt n'est plus dans l'arbre.";
             return;
         }
         if (Visibles(depot).Any(e => e.EstPiece && e.Libelle == piece.Libelle))
         {
-            AvisPageRecherche = $"« {piece.Libelle} » est deja dans {depot.Libelle}.";
+            AvisPageRecherche = $"« {piece.Libelle} » est déjà dans {depot.Libelle}.";
             return;
         }
 
@@ -468,11 +468,11 @@ public sealed partial class SessionPlanTravail
         }
         if (Soumettre("Joindre", depot.Libelle, $"piece jointe : {piece.Libelle}", Joindre))
         {
-            AvisPageRecherche = $"Envoye en validation : « {piece.Libelle} » dans {depot.Libelle}.";
+            AvisPageRecherche = $"Envoyé en validation : « {piece.Libelle} » dans {depot.Libelle}.";
             return;
         }
         Joindre();
-        AvisPageRecherche = $"« {piece.Libelle} » jointe a {depot.Libelle}.";
+        AvisPageRecherche = $"« {piece.Libelle} » jointe à {depot.Libelle}.";
     }
 
     /// <summary>Les noeuds d'un chemin, s'il passe tout entier par des noeuds

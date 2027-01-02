@@ -168,6 +168,9 @@ public static class DroitsDesGestes
         // Un écran pour quatre processus : chaque geste exige ensuite le sien (EcrivainEnvoisBodacc.cs).
         ["PROC_BORENV"] = new(["BORENV", "TRANSBOD", "BORCOR", "XXBORENV"], @"RIG\DLL\Processus\BODACC\PROC_BORENV\PROC_BORENV.Designer.cs:36"),
         ["PROC_LISTEPC"] = new(["LISTEPC"], @"menu"),
+        ["PROC_SURVPC"] = new(["SURVPC"], @"menu"),
+        ["PROC_NOTIF"] = new(["NOTIF"], @"menu"),
+        ["PROC_SSAC2A"] = new(["SSAC2A"], @"menu"),
         ["PROC_BODCP"] = new(["BODCP"], @"menu"),
         ["PROC_TRCJNRET"] = new(["TRCJNRET"], @"menu"),
         ["PROC_DCOFFRE"] = new(["DCOFFRE"], @"RIG\DLL\Processus\PROC_TRANSDOC\PROC_TRANSDOC\PROC_DCOFFRE\PROC_DCOFFRE_GED.Designer.cs:107"),
@@ -237,9 +240,9 @@ public static class DroitsDesGestes
     /// <summary>Les ecrans dont aucune fonction du menu V2 n'ouvre la fenetre : la route n'exige que l'agent admis (rien d'invente).</summary>
     public static readonly IReadOnlyDictionary<string, string> SansFonctionV2 = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["PROC_BODACCGESTION"] = @"Expresso : cle BODACC (VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:953 et :1320), droit du seul menu d'Expresso (EXPRESSO_DROITS) ; BODACC n'est pas au menu de RIG v2.",
-        ["PROC_MOULINETTEPC"] = @"Expresso : cle MOULINETTEPC (frmLeft.frm:977), ni au menu de RIG v2 ni au menu d'Expresso (aucun AjouterMenu).",
-        ["PROC_VERIFBASE"] = @"Expresso : cle VERIFBASE (frmLeft.frm:633), ni au menu de RIG v2 ni au menu d'Expresso (aucun AjouterMenu).",
+        ["PROC_BODACCGESTION"] = @"Expresso : clé BODACC (VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:953 et :1320), droit du seul menu d'Expresso (EXPRESSO_DROITS) ; BODACC n'est pas au menu de RIG v2.",
+        ["PROC_MOULINETTEPC"] = @"Expresso : clé MOULINETTEPC (frmLeft.frm:977), ni au menu de RIG v2 ni au menu d'Expresso (aucun AjouterMenu).",
+        ["PROC_VERIFBASE"] = @"Expresso : clé VERIFBASE (frmLeft.frm:633), ni au menu de RIG v2 ni au menu d'Expresso (aucun AjouterMenu).",
     };
 
     /// <summary>Le refus de la V2, au mot pres (FormRigClientAccueil.cs:1947).</summary>

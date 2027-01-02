@@ -228,7 +228,7 @@ public sealed class SessionTachesLot
                 if (d is not null) Terminer(d);
                 break;
             }
-            default: throw new ArgumentException($"Geste inconnu de l'ecran de traitement en lot : {geste}.", nameof(geste));
+            default: throw new ArgumentException($"Geste inconnu de l'écran de traitement en lot : {geste}.", nameof(geste));
         }
     }
 

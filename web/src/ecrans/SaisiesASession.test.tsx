@@ -48,13 +48,13 @@ function commandesWeb(saisie: SaisieDeSession | null = null, message: VueCommand
 
 const lot = (saisie: SaisieDeSession | null = null, valeur = ''): VueTachesLot => ({
   session: 's', lots: [], dernierMessage: '', saisie,
-  recette: { code: 'DENO', titre: 'Changer la denomination', evenements: 'DENO', aRepetition: false, libelleLigne: 'ligne',
-             champs: [{ libelle: 'Denomination', colonne: 'X' }], effets: 1 },
+  recette: { code: 'DENO', titre: 'Changer la dénomination', evenements: 'DENO', aRepetition: false, libelleLigne: 'ligne',
+             champs: [{ libelle: 'Dénomination', colonne: 'X' }], effets: 1 },
   dossiers: [{ dossier: '004151', nom: 'TRANSNORD SA', valeurs: [valeur], restants: 1, effetsRestants: 1, pret: false }],
 })
 
-describe('Actualites', () => {
-  it('le titre commence revient ; publiee, il ne revient plus ; refusee, il reste', async () => {
+describe('Actualités', () => {
+  it('le titre commence revient ; publiée, il ne revient plus ; refusée, il reste', async () => {
     const poste = programme(<EcranActualites />)
     let publier = () => ({ ...actualites('INPI HS'), compteRendu: 'ECHEC', statutRendu: 'alerte' })
     const reponses = {
@@ -73,18 +73,18 @@ describe('Actualites', () => {
     expect(pont.appels).toHaveBeenCalledWith('EcranActualites.Rouvrir', { rempli: { champs: { titre: 'INPI HS' } } })
     expect(pont.appels).not.toHaveBeenCalledWith('EcranActualites.Ouvrir')
 
-    fireEvent.click(screen.getByRole('button', { name: 'Publier l\'actualite' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publier l\'actualité' }))
     await screen.findByText('ECHEC')
     expect(poste.garde()).toContain('INPI HS')
 
     publier = () => ({ ...actualites(), compteRendu: 'publiee', statutRendu: 'ok' })
-    fireEvent.click(screen.getByRole('button', { name: 'Publier l\'actualite' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publier l\'actualité' }))
     await screen.findByText('publiee')
     expect(poste.garde()).toBeNull()
   })
 })
 
-describe('Requisitions', () => {
+describe('Réquisitions', () => {
   it('le panier revient ; ouvert depuis une affaire, sa recherche ne passe pas par-dessus', async () => {
     const poste = programme(<EcranRequisitions dossier={contexteDossier()} />)
     const reponses = {
@@ -105,7 +105,7 @@ describe('Requisitions', () => {
 })
 
 describe('Commandes web', () => {
-  it('la decision preparee revient ; ouverte depuis une affaire, sa recherche ne la referme pas ; decidee, elle ne revient plus', async () => {
+  it('la décision préparée revient ; ouverte depuis une affaire, sa recherche ne la referme pas ; décidée, elle ne revient plus', async () => {
     const poste = programme(<EcranCommandesWeb dossier={contexteDossier()} />)
     const preparee: SaisieDeSession = { rempli: { commande: { id: 7, types: ['PV'] } }, ou: { commande: 7 } }
     const reponses = {
@@ -124,7 +124,7 @@ describe('Commandes web', () => {
     expect(pont.appels.mock.calls.filter(([nom]) => nom === 'EcranCommandesWeb.Agir')).toEqual([])
   })
 
-  it('une commande traitee entre-temps : la session le dit, et rien ne reste a reprendre', async () => {
+  it('une commande traitée entre-temps : la session le dit, et rien ne reste à reprendre', async () => {
     const poste = programme(<EcranCommandesWeb />)
     let prete = true
     const reponses = {
@@ -150,7 +150,7 @@ describe('Traitement en lot', () => {
     'EcranTachesLot.Reprendre': () => lot({ rempli }, 'NEUF'),
   }
 
-  it('le lot prepare revient, ses dossiers coches aussi ; aucun geste ne repart seul', async () => {
+  it('le lot prépare revient, ses dossiers coches aussi ; aucun geste ne repart seul', async () => {
     const poste = programme(<EcranTachesLot session="s" version={0} />)
     const { container } = poste.ouvrir(reponses)
     await screen.findByText('TRANSNORD SA')
@@ -178,10 +178,10 @@ describe('Traitement en lot', () => {
           else base.set(cle, { ecran: String(ecran), contexte: String(contexte), contenu: String(contenu), le: '2026-12-22T14:05:00' })
         },
       })
-      const onglets = (actif: boolean) => [{ code: 'PROC_TACHES_LOT', libelle: 'Taches en lot', actif, detache: false, glisse: false, verbe: null }]
+      const onglets = (actif: boolean) => [{ code: 'PROC_TACHES_LOT', libelle: 'Tâches en lot', actif, detache: false, glisse: false, verbe: null }]
       const page = (session: string | null) => <Application geste={() => undefined} plan={() => Promise.resolve(null)} saisies
         vue={vueApplication({ barre: true, onglets: onglets(session !== null), proc: session === null ? null
-          : proc({ code: 'PROC_TACHES_LOT', libelle: 'Taches en lot', ecran: { ...proc().ecran, lot: { session, version: 0 } } }) })} />
+          : proc({ code: 'PROC_TACHES_LOT', libelle: 'Tâches en lot', ecran: { ...proc().ecran, lot: { session, version: 0 } } }) })} />
       const r = render(page(null))
       return { pont, ...r, montrer: (session: string | null) => r.rerender(page(session)) }
     }

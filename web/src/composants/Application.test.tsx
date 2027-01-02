@@ -39,7 +39,7 @@ function rendre(vue: VueApplication = vueApplication()) {
 }
 
 describe('Application : la racine de la page', () => {
-  it('pose le theme et la colonne de la page, puis le filet de marque (style du div racine de Home.razor)', () => {
+  it('pose le thème et la colonne de la page, puis le filet de marque (style du div racine de Home.razor)', () => {
     const { container } = rendre(vueApplication({ theme: 'sombre' }))
     const racine = container.firstElementChild as HTMLElement
     expect(racine.getAttribute('data-rig-theme')).toBe('sombre')
@@ -49,7 +49,7 @@ describe('Application : la racine de la page', () => {
     expect(document.documentElement.getAttribute('data-rig-theme')).toBe('sombre')
   })
 
-  it('pose la matiere des panneaux sur <html>, a cote du theme, et la change avec la vue (reglages de l\'accueil, onglet sorti)', () => {
+  it('pose la matière des panneaux sur <html>, a cote du thème, et la change avec la vue (réglages de l\'accueil, onglet sorti)', () => {
     // Le reglage « Panneaux » de l'accueil vaut pour tous les ecrans (plan-206476cf) : wwwroot/rig-panneaux.css lit data-rig-panneaux
     // sur <html>. La vue de l'application le porte (VueApplication.Panneaux), dans la fenetre principale comme dans un onglet sorti.
     const { rerender } = rendre(vueApplication({ theme: 'abysses', panneaux: 'clair' }))
@@ -61,7 +61,7 @@ describe('Application : la racine de la page', () => {
     }
   })
 
-  it('la barre de Jarvitel, la barre (ses onglets DEDANS, « comme Brave »), puis l\'accueil, l\'ecran et l\'affaire', () => {
+  it('la barre de Jarvitel, la barre (ses onglets DEDANS, « comme Brave »), puis l\'accueil, l\'écran et l\'affaire', () => {
     const vue = vueApplication({
       barre: true, accueil: vuePlan(),
       onglets: [{ code: 'PROC_FACTURE', libelle: 'Factures', actif: true, detache: false, glisse: false, verbe: null }],
@@ -77,7 +77,7 @@ describe('Application : la racine de la page', () => {
     }
   })
 
-  it('dans la fenetre d\'un onglet sorti : ni barre ni accueil, l\'ecran seul', () => {
+  it('dans la fenêtre d\'un onglet sorti : ni barre ni accueil, l\'écran seul', () => {
     const { container } = rendre(vueApplication({ proc: proc() }))
     expect(container.querySelector('.rig-barre')).toBeNull()
     expect(container.querySelector('.rig-jarvitel')).toBeNull()
@@ -85,7 +85,7 @@ describe('Application : la racine de la page', () => {
     expect(container.querySelector('.rig-proc')).not.toBeNull()
   })
 
-  it('l\'ecran commence par son contenu : ni ligne du titre (etoile, Fermer), ni bandeau des ecrans voisins', () => {
+  it('l\'écran commence par son contenu : ni ligne du titre (étoile, Fermer), ni bandeau des écrans voisins', () => {
     const { container } = rendre(vueApplication({ proc: proc() }))
     const ecran = container.querySelector('.rig-proc')!
     expect([...ecran.children].map((e) => e.className)).toEqual(['rig-nonmaq'])
@@ -103,7 +103,7 @@ describe('Application : les gestes du plan de travail', () => {
     expect(gestes()).toEqual([['echap', null, 1], ['ongletFermer', 'PROC_CREANCE', 2]])
   })
 
-  it('une vue plus ancienne que le dernier geste n\'est pas montree ; celle qui le porte l\'est', () => {
+  it('une vue plus ancienne que le dernier geste n\'est pas montrée ; celle qui le porte l\'est', () => {
     const { container, rerender, geste, plan } = rendre(vueApplication({ proc: proc({ libelle: 'Factures' }) }))
     const titre = () => container.querySelector('.rig-proc .rig-nonmaq .rig-bloc__titre')!.textContent
     fireEvent.keyDown(document, { key: 'Escape' })
@@ -116,14 +116,14 @@ describe('Application : les gestes du plan de travail', () => {
     expect(titre()).toBe('Encaissements')
   })
 
-  it('Echap, ou que soit le focus, remonte « echap » ; les autres touches rien', () => {
+  it('Échap, ou que soit le focus, remonte « echap » ; les autres touches rien', () => {
     const { gestes } = rendre(vueApplication({ proc: proc() }))
     fireEvent.keyDown(document, { key: 'Enter' })
     fireEvent.keyDown(document.body, { key: 'Escape' })
     expect(gestes()).toEqual([['echap', null, 1]])
   })
 
-  it('liste des points a corriger ouverte : Echap la referme SEULE, l\'affaire reste ouverte', () => {
+  it('liste des points à corriger ouverte : Échap la referme SEULE, l\'affaire reste ouverte', () => {
     // Defaut vu au lot 1 du plan « Vue du dossier » : Echap fermait toute l'affaire.
     const { container, gestes } = rendre(vueApplication({ dossier: dossier() }))
     // Les etapes remontent leur etape visible au montage : seul Echap est lu ici.
@@ -138,7 +138,7 @@ describe('Application : les gestes du plan de travail', () => {
     expect(echaps()).toBe(1)
   })
 
-  it('les gestes de l\'accueil passent par le rappel « geste », sans numero', () => {
+  it('les gestes de l\'accueil passent par le rappel « geste », sans numéro', () => {
     const { container, geste, plan } = rendre(vueApplication({ barre: true, accueil: vuePlan() }))
     fireEvent.click(container.querySelector('.rig-menu__tete[title="Audiences"]')!)
     expect(geste).toHaveBeenCalledWith({ nom: 'moment', valeur: 'Audiences' })
@@ -152,15 +152,15 @@ describe('Application : la barre d\'onglets', () => {
     { code: 'PROC_ENCAISS', libelle: 'Encaissements', actif: true, detache: true, glisse: true, verbe: null },
   ]
 
-  it('un onglet : titre, marque « sorti », croix ; memes classes et titres que Razor', () => {
+  it('un onglet : titre, marque « sorti », croix ; mêmes classes et titres que Razor', () => {
     const { container } = rendre(vueApplication({ barre: true, onglets }))
     const barre = container.querySelector('#rig-vonglets')!
     expect(barre.className).toBe('rig-vonglets')
     const [a, b] = barre.querySelectorAll('.rig-vonglet')
     expect(a!.className).toBe('rig-vonglet   ')
     expect(b!.className).toBe('rig-vonglet rig-vonglet--actif rig-vonglet--sorti rig-vonglet--glisse')
-    expect(a!.getAttribute('title')).toBe('Glissez l onglet hors de la fenetre pour le sortir sur un autre ecran')
-    expect(b!.getAttribute('title')).toBe('Ouvert dans sa propre fenetre')
+    expect(a!.getAttribute('title')).toBe('Glissez l\'onglet hors de la fenêtre pour le sortir sur un autre écran')
+    expect(b!.getAttribute('title')).toBe('Ouvert dans sa propre fenêtre')
     expect(morceaux(a!)).toEqual(['<span>', '<span>', '<button>'])
     expect(morceaux(b!)).toEqual(['<span>', '<span>', '<span>', '<button>'])
     expect(b!.querySelector('.rig-vonglet__sorti')!.textContent).toBe('↗')
@@ -172,7 +172,7 @@ describe('Application : la barre d\'onglets', () => {
     expect(a!.querySelector('.rig-vonglet__fermer')!.textContent).toBe('')
   })
 
-  it('appui, glisser et lacher partent au C# avec la mesure de la barre ; la croix ne declenche pas l\'onglet', () => {
+  it('appui, glisser et lâcher partent au C# avec la mesure de la barre ; la croix ne déclenché pas l\'onglet', () => {
     const { container, gestes } = rendre(vueApplication({ barre: true, onglets }))
     const a = container.querySelector('[data-rig-onglet="PROC_FACTURE"]')!
     fireEvent.pointerDown(a, { clientX: 30, clientY: 12 })
@@ -194,7 +194,7 @@ describe('Application : la barre d\'onglets', () => {
 // Le geste de l'utilisateur (conv-2017) : une commande ouverte a droite dans
 // « Commandes web », un autre onglet, puis retour. L'ecran est le VRAI
 // EcranCommandesWeb, sa session C# simulee par le faux pont.
-describe('Application : un onglet quitte garde son ecran', () => {
+describe('Application : un onglet quitte garde son écran', () => {
   const onglet = (code: string, libelle: string, partiel: Partial<OngletBarreVue> = {}): OngletBarreVue =>
     ({ code, libelle, actif: false, detache: false, glisse: false, verbe: null, ...partiel })
   const commandes = procPlan({ code: 'PROC_COMMANDES_WEB', libelle: 'Commandes web' })
@@ -228,7 +228,7 @@ describe('Application : un onglet quitte garde son ecran', () => {
 
   afterEach(retirerFauxPont)
 
-  it('la commande ouverte a droite est toujours la au retour sur l\'onglet ; la session n\'est fermee qu\'avec l\'onglet', async () => {
+  it('la commande ouverte a droite est toujours la au retour sur l\'onglet ; la session n\'est fermée qu\'avec l\'onglet', async () => {
     const pont = sessionCommandes()
     const { container, rerender, geste, plan } = rendre(vueApplication({ barre: true, onglets: deux, proc: commandes }))
     const montrer = (v: VueApplication) => rerender(<Application vue={v} geste={geste} plan={plan} />)
@@ -255,7 +255,7 @@ describe('Application : un onglet quitte garde son ecran', () => {
     await waitFor(() => expect(noms()).toContain('EcranCommandesWeb.Fermer'))
   })
 
-  it('un onglet cache ne se recalcule pas quand l\'ecran montre change (on ne paie que l\'onglet ouvert)', () => {
+  it('un onglet cache ne se recalcule pas quand l\'écran montre change (on ne paie que l\'onglet ouvert)', () => {
     const autre = proc({ code: 'PROC_AUTRE', libelle: 'Autre' })
     const onglets = [onglet('PROC_CREANCE', 'Creances'), onglet('PROC_AUTRE', 'Autre')]
     const { rerender, geste, plan } = rendre(vueApplication({ barre: true, onglets, proc: creances }))
@@ -268,7 +268,7 @@ describe('Application : un onglet quitte garde son ecran', () => {
     expect(rendusEcran.get('PROC_CREANCE')).toBeUndefined()
   })
 
-  it('un onglet sorti dans sa propre fenetre quitte la page principale (sa fenetre monte le sien)', async () => {
+  it('un onglet sorti dans sa propre fenêtre quitte la page principale (sa fenêtre monte le sien)', async () => {
     sessionCommandes()
     const { container, rerender, geste, plan } = rendre(vueApplication({ barre: true, onglets: deux, proc: commandes }))
     await screen.findByText('SCI DU PARC')
@@ -277,7 +277,7 @@ describe('Application : un onglet quitte garde son ecran', () => {
     expect(container.querySelector('.rig-proc')).toBeNull()
   })
 
-  it('ouverte sur l\'accueil (barre ou Ctrl K), la palette pend sous la barre ; sur un ecran, elle flotte au milieu', () => {
+  it('ouverte sur l\'accueil (barre ou Ctrl K), la palette pend sous la barre ; sur un écran, elle flotte au milieu', () => {
     const { container, rerender, geste, plan } = rendre(vueApplication({ barre: true, accueil: vuePlan(), palette: paletteVue({ ancree: true, texte: 'transnord' }) }))
     expect(container.querySelector('.rig-plan__tete .rig-recherche--palette .rig-palette--ancree')).not.toBeNull()
     expect(container.querySelector('.rig-palette__voile')).toBeNull()
@@ -288,7 +288,7 @@ describe('Application : un onglet quitte garde son ecran', () => {
     expect(container.querySelectorAll('.rig-palette')).toHaveLength(1)
   })
 
-  it('cache, l\'ecran des commandes ne prend plus Ctrl K : la touche va a la palette de l\'ecran montre', async () => {
+  it('cache, l\'écran des commandes ne prend plus Ctrl K : la touche va a la palette de l\'écran montre', async () => {
     sessionCommandes()
     const { rerender, geste, plan } = rendre(vueApplication({ barre: true, onglets: deux, proc: commandes }))
     const champ = await screen.findByPlaceholderText('Rechercher une commande, un SIREN, un n° IG-…')
@@ -312,7 +312,7 @@ describe('Application : un onglet quitte garde son ecran', () => {
 // Lot 17 de la reconstruction (21/11/2026) : l'aide de la premiere ouverture (SOC-026 CA06) et le signalement d'un defaut
 // (SOC-022 CA06), montes par la page. « Deja vue » suit l'agent par sa preference AideVue (tests/SocleBetaCheck) ; ici,
 // la page ouvre l'aide quand le pont le demande, et la boite du signalement recoit l'ecran ouvert.
-describe('Application : premiere ouverture et signalement d\'un defaut', () => {
+describe('Application : première ouverture et signalement d\'un défaut', () => {
   afterEach(retirerFauxPont)
 
   const contexte = (ecran: string, codeEcran: string | null) => ({
@@ -320,7 +320,7 @@ describe('Application : premiere ouverture et signalement d\'un defaut', () => {
     heure: '21/11/2026 14:32', derniereErreur: null,
   })
 
-  it('SOC-026 CA06 : a la premiere ouverture, la page ouvre « Premiers pas » ; deja vue, elle n\'ouvre rien', async () => {
+  it('SOC-026 CA06 : a la première ouverture, la page ouvre « Premiers pas » ; déjà vue, elle n\'ouvre rien', async () => {
     installerFauxPont({ 'EcranAide.AOuvrirAuDemarrage': () => 'PROC_PREMIERS_PAS' })
     const premiere = rendre(vueApplication({ barre: true }))
     await waitFor(() => expect(premiere.gestes()).toContainEqual(['ouvrirCode', 'PROC_PREMIERS_PAS', 1]))
@@ -333,7 +333,7 @@ describe('Application : premiere ouverture et signalement d\'un defaut', () => {
     expect(deja.gestes().filter(([nom]) => nom === 'ouvrirCode')).toEqual([])
   })
 
-  it('SOC-026 CA06 : la fenetre d\'un onglet sorti (sans barre) ne rouvre pas l\'aide', async () => {
+  it('SOC-026 CA06 : la fenêtre d\'un onglet sorti (sans barre) ne rouvre pas l\'aide', async () => {
     const pont = installerFauxPont({ 'EcranAide.AOuvrirAuDemarrage': () => 'PROC_PREMIERS_PAS' })
     const { gestes } = rendre(vueApplication({ barre: false }))
     await new Promise((r) => setTimeout(r, 10))
@@ -433,7 +433,7 @@ describe('Application : premiere ouverture et signalement d\'un defaut', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('SOC-022 CA06 : Ctrl Maj D sur un ecran signale CET ecran ; le bouton de l\'en-tete, l\'accueil', async () => {
+  it('SOC-022 CA06 : Ctrl Maj D sur un écran signale CET écran ; le bouton de l\'en-tete, l\'accueil', async () => {
     const pont = installerFauxPont({
       'EcranAide.AOuvrirAuDemarrage': () => null,
       'EcranSignalement.Preparer': (ecran, code) => contexte(ecran as string, code as string | null),

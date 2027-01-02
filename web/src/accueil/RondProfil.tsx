@@ -24,7 +24,7 @@ export function RondProfil({ profil, geste }: { profil: ProfilVue, geste: GesteA
           <div className="rig-voile-clic" onClick={() => geste('fermerProfil')}></div>
           {' '}
           <div className="rig-tuiles-panneau rig-profil-panneau rig-panneau">
-            <Bloc titre="Login connecte" teinte="violet" classe="rig-cadre-bloc">{profil.comptes.map((compte) => (
+            <Bloc titre="Login connecté" teinte="violet" classe="rig-cadre-bloc">{profil.comptes.map((compte) => (
               <button key={compte.login}
                       className={'rig-compte ' + (compte.actif ? 'rig-compte--actif' : '')}
                       aria-pressed={compte.actif ? 'true' : 'false'}

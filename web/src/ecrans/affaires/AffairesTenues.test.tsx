@@ -34,11 +34,11 @@ function pontAvecBase() {
 
 const lignes = (c: HTMLElement) => [...c.querySelectorAll('tbody tr')].map((tr) => tr.textContent)
 
-describe('EcranVerrous — affaires verrouillees (TRA-007)', () => {
-  it('TRA-007 CA05 : la bascule montre les affaires tenues, « Libérer » libere par le pont et la liste relue ne la montre plus', async () => {
+describe('EcranVerrous — affaires verrouillées (TRA-007)', () => {
+  it('TRA-007 CA05 : la bascule montre les affaires tenues, « Libérer » libéré par le pont et la liste relue ne la montre plus', async () => {
     const pont = pontAvecBase()
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Affaires verrouillees' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Affaires verrouillées' }))
 
     await waitFor(() => expect(lignes(container)).toHaveLength(2))
     expect(pont.appels).toHaveBeenCalledWith('EcranVerrous.Affaires', 'A. MARTIN', false)
@@ -61,7 +61,7 @@ describe('EcranVerrous — affaires verrouillees (TRA-007)', () => {
       'EcranVerrous.Liberer': () => ({ fait: false, message: "Vous n'êtes pas autorisé à exécuter le processus 'LIBAFFAIRE'.", sansEcrivain: false, ids: [] }),
     })
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Affaires verrouillees' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Affaires verrouillées' }))
     await waitFor(() => expect(lignes(container)).toHaveLength(2))
 
     fireEvent.click(screen.getByTitle('Libérer l\'affaire 8 (tenue par M. Agent BANC)'))
@@ -76,7 +76,7 @@ describe('EcranVerrous — affaires verrouillees (TRA-007)', () => {
       'EcranVerrous.Affaires': (): VueAffairesTenues => ({ affaires: [], mode: 'demo', message: null }),
     })
     const { container } = render(<EcranVerrous ouvrirDossier={vi.fn()} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Affaires verrouillees' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Affaires verrouillées' }))
     await waitFor(() => expect(lignes(container)).toEqual(['Les affaires verrouillées se lisent dans la base du greffe.']))
   })
 })

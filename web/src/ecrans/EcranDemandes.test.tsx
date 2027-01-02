@@ -12,15 +12,15 @@ afterEach(() => { cleanup(); retirerFauxPont(); oublierVuesDeSession() })
 // grille montre ce que le pont rend, et la liste des valides lui est transmise.
 const ligne = (numero: string, dossier: string, valide: boolean): LigneDemande => ({
   numero, nom: `Demande ${numero}`, dossier, siren: '109 678 235', client: 'CLIENT', traitement: 'PROC_DEMANDE',
-  etat: valide ? 'Validee' : 'En controle', statut: valide ? 'ok' : 'alerte', enCours: !valide,
+  etat: valide ? 'Validée' : 'En contrôle', statut: valide ? 'ok' : 'alerte', enCours: !valide,
   creation: '01/09/2026', validation: valide ? '09/09/2026' : '', utilisateur: 'R. VILAIN', alerte: !valide,
   traitementLibelle: 'Demandes',
 })
 
 const vue = (_c: unknown, valides: unknown): VueDemandes => ({
-  traitements: ['PROC_DEMANDE', 'PROC_DEPOTJUD'], etats: ['En controle', 'Validee'], total: 12,
+  traitements: ['PROC_DEMANDE', 'PROC_DEPOTJUD'], etats: ['En contrôle', 'Validée'], total: 12,
   lignes: [ligne('D1', '004151', (valides as string[]).includes('004151')), ligne('D2', '004176', false)],
-  libellesTraitements: ['Demandes', 'Depots judiciaires'],
+  libellesTraitements: ['Demandes', 'Dépôts judiciaires'],
 })
 
 const synthese = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')!.textContent
@@ -30,27 +30,27 @@ type Criteres = { critDemande: string; critEtats: string[]; critAlerte: boolean;
 const criteresAppeles = (appels: unknown[][]) => appels.map((a) => a[1] as Criteres)
 
 describe('EcranDemandes', () => {
-  it('montre l\'etat rendu par le pont pour les dossiers valides', async () => {
+  it('montre l\'état rendu par le pont pour les dossiers valides', async () => {
     const pont = installerFauxPont({ 'EcranDemandes.Trouver': vue })
     const { container } = render(<EcranDemandes valides={['004151']} ouvrir={vi.fn()} />)
 
     await screen.findByText('Demande D2')
-    expect(synthese(container)).toBe('2 affichee(s) sur 12 · 1 en cours · 1 en alerte')
+    expect(synthese(container)).toBe('2 affichée(s) sur 12 · 1 en cours · 1 en alerte')
     expect(pont.appels.mock.calls[0]![2]).toEqual(['004151'])
     const [valide, enControle] = rangees(container)
     expect(valide!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
-    expect(valide!.querySelector('.rig-lm-etat')!.textContent).toBe('Validee')
+    expect(valide!.querySelector('.rig-lm-etat')!.textContent).toBe('Validée')
     expect(enControle!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
     expect(valide!.className).toBe('')
     expect(enControle!.className).toBe('rig-table__ligne--alerte')
     // « En cours » est passe dans la ligne depliee.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Deplier la ligne' })[1]!)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Déplier la ligne' })[1]!)
     const detail = container.querySelector('tr.rig-lm-detail')!
     expect([...detail.querySelectorAll('.rig-lm-champ')].map((c) => c.textContent))
-      .toEqual(['N DemandeD2', 'N Dossier004176', 'Siren109 678 235', 'ClientCLIENT', 'En coursoui', 'Date de validation—'])
+      .toEqual(['N° DemandeD2', 'N° Dossier004176', 'Siren109 678 235', 'ClientCLIENT', 'En coursoui', 'Date de validation—'])
   })
 
-  it('le traitement se lit par le nom de son ecran ; la liste Processus garde le code pour valeur', async () => {
+  it('le traitement se lit par le nom de son écran ; la liste Processus garde le code pour valeur', async () => {
     // Parcours du lot 6 (20/11/2026) : ouvert depuis 004151, l'ecran montrait « PROC_DEPOTJUD ».
     // Faux si : le code repartait a l'ecran, ou si le choix d'un processus remontait le libelle
     // au pont (son filtre compare le code).
@@ -64,20 +64,20 @@ describe('EcranDemandes', () => {
     expect(traitement.querySelector('.rig-lm-double__bas')!.textContent).toBe('Dossier 004151')
     const liste = screen.getByRole('combobox', { name: 'Processus' })
     expect([...liste.querySelectorAll('option')].map((o) => [o.value, o.textContent]))
-      .toEqual([['', 'Tous'], ['PROC_DEMANDE', 'Demandes'], ['PROC_DEPOTJUD', 'Depots judiciaires']])
+      .toEqual([['', 'Tous'], ['PROC_DEMANDE', 'Demandes'], ['PROC_DEPOTJUD', 'Dépôts judiciaires']])
     fireEvent.change(liste, { target: { value: 'PROC_DEPOTJUD' } })
     await waitFor(() => expect((pont.appels.mock.calls.at(-1)![1] as { critProcessus: string }).critProcessus).toBe('PROC_DEPOTJUD'))
   })
 
-  it('une bascule d\'etat part au pont, « Effacer » remet les criteres', async () => {
+  it('une bascule d\'état part au pont, « Effacer » remet les critères', async () => {
     const pont = installerFauxPont({ 'EcranDemandes.Trouver': vue })
     render(<EcranDemandes valides={[]} ouvrir={vi.fn()} />)
-    const bascule = await screen.findByRole('button', { name: 'Validee' })
+    const bascule = await screen.findByRole('button', { name: 'Validée' })
     fireEvent.click(bascule)
-    await waitFor(() => expect((pont.appels.mock.lastCall![1] as { critEtats: string[] }).critEtats).toEqual(['Validee']))
+    await waitFor(() => expect((pont.appels.mock.lastCall![1] as { critEtats: string[] }).critEtats).toEqual(['Validée']))
     expect(bascule.className).toBe('rig-bascule rig-bascule--actif')
 
-    fireEvent.change(screen.getByLabelText('Nombre maxi. de demandes affichees'), { target: { value: '12a' } })
+    fireEvent.change(screen.getByLabelText('Nombre maxi. de demandes affichées'), { target: { value: '12a' } })
     fireEvent.click(screen.getByRole('button', { name: 'Effacer' }))
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critEtats: [], critTopMax: 50 }))
   })
@@ -92,26 +92,26 @@ describe('EcranDemandes', () => {
 })
 
 describe('EcranDemandes en liste moderne', () => {
-  it('la tete garde le nom actuel de la liste, « Resultats de la recherche », pour titre', async () => {
+  it('la tete garde le nom actuel de la liste, « Résultats de la recherche », pour titre', async () => {
     // Regle du plan (titre = nom actuel tel quel, decision du lot 5). Faux si : la tete prenait un nom
     // invente, comme « Demandes » dans la premiere version du lot 3.
     installerFauxPont({ 'EcranDemandes.Trouver': vue })
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} />)
     await screen.findByText('Demande D2')
-    expect(container.querySelector('.rig-lm-titre')!.textContent).toBe('Resultats de la recherche')
+    expect(container.querySelector('.rig-lm-titre')!.textContent).toBe('Résultats de la recherche')
   })
 
-  it('« Aller a une demande… » filtre la liste affichee sans toucher aux criteres ; Entree ouvre la seule restante', async () => {
+  it('« Aller à une demande… » filtre la liste affichée sans toucher aux critères ; Entrée ouvre la seule restante', async () => {
     const pont = installerFauxPont({ 'EcranDemandes.Trouver': vue })
     const ouvrir = vi.fn()
     const { container } = render(<EcranDemandes valides={[]} ouvrir={ouvrir} />)
     await screen.findByText('Demande D2')
     const appelsAvant = pont.appels.mock.calls.length
-    const champ = screen.getByRole('textbox', { name: 'Aller a une demande…' })
+    const champ = screen.getByRole('textbox', { name: 'Aller à une demande…' })
 
     fireEvent.change(champ, { target: { value: '004176' } })
     expect(rangees(container).map((r) => r.querySelector('.rig-lm-identite__nom')!.textContent)).toEqual(['Demande D2'])
-    expect(synthese(container)).toBe('1 affichee(s) sur 12 · 1 en cours · 1 en alerte')
+    expect(synthese(container)).toBe('1 affichée(s) sur 12 · 1 en cours · 1 en alerte')
     expect(pont.appels.mock.calls.length).toBe(appelsAvant)
     fireEvent.keyDown(champ, { key: 'Enter' })
     expect(ouvrir).toHaveBeenCalledWith('004176')
@@ -131,7 +131,7 @@ describe('EcranDemandes en liste moderne', () => {
     const ouvrir = vi.fn()
     const { container } = render(<EcranDemandes valides={[]} ouvrir={ouvrir} />)
     await screen.findByText('Demande D2')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Deplier la ligne' })[0]!)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Déplier la ligne' })[0]!)
     expect(ouvrir).not.toHaveBeenCalled()
     expect(rangees(container)[0]!.className).toBe('rig-table__ligne--alerte rig-lm-ouverte')
     expect(container.querySelector('tr.rig-lm-detail td')!.getAttribute('colspan')).toBe('7')
@@ -141,7 +141,7 @@ describe('EcranDemandes en liste moderne', () => {
     expect(container.querySelector('tr.rig-lm-detail')).toBeNull()
   })
 
-  it('une vue pose ses criteres et se dit active ; chaque puce porte le compte que le pont rend pour elle', async () => {
+  it('une vue pose ses critères et se dit active ; chaque puce porte le compte que le pont rend pour elle', async () => {
     const pont = installerFauxPont({ 'EcranDemandes.Trouver': vue })
     render(<EcranDemandes valides={[]} ouvrir={vi.fn()} />)
     await screen.findByText('Demande D2')
@@ -149,7 +149,7 @@ describe('EcranDemandes en liste moderne', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Toutes 2' }).getAttribute('aria-pressed')).toBe('true'))
     const appeles = criteresAppeles(pont.appels.mock.calls)
     expect(appeles.some((c) => c.critAlerte && !c.critEnCours && c.critTopMax === 50)).toBe(true)
-    expect(appeles.some((c) => c.critEtats.join() === 'Validee')).toBe(true)
+    expect(appeles.some((c) => c.critEtats.join() === 'Validée')).toBe(true)
 
     fireEvent.click(screen.getByRole('button', { name: 'En alerte 2' }))
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critAlerte: true, critEnCours: false, critEtats: [] }))
@@ -167,7 +167,7 @@ describe('EcranDemandes en liste moderne', () => {
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critAlerte: true }))
   })
 
-  it('les cartes posent les criteres existants : etat, « En cours uniquement », « Alerte uniquement »', async () => {
+  it('les cartes posent les critères existants : état, « En cours uniquement », « Alerte uniquement »', async () => {
     const pont = installerFauxPont({ 'EcranDemandes.Trouver': vue })
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} />)
     await screen.findByText('Demande D2')
@@ -176,7 +176,7 @@ describe('EcranDemandes en liste moderne', () => {
 
     // « En cours » et « En alerte » sont deja des vues, sans seconde puce : ecrits dans la barre, ils s'ajoutent aux criteres poses.
     expect([carte('En cours'), carte('En alerte')]).toEqual([undefined, undefined])
-    const champ = screen.getByLabelText('Aller a une demande…')
+    const champ = screen.getByLabelText('Aller à une demande…')
     const ecrire = (debut: string) => { fireEvent.change(champ, { target: { value: debut } }); fireEvent.keyDown(champ, { key: 'Tab' }) }
     ecrire('en cours')
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critEnCours: true }))
@@ -184,15 +184,15 @@ describe('EcranDemandes en liste moderne', () => {
     fireEvent.keyDown(champ, { key: 'Backspace' })
     await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critEnCours: false }))
 
-    fireEvent.click(carte('Etats').querySelector('.rig-lm-part')!)
-    await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critEtats: ['En controle'] }))
+    fireEvent.click(carte('États').querySelector('.rig-lm-part')!)
+    await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critEtats: ['En contrôle'] }))
     ecrire('en alerte')
-    await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critAlerte: true, critEtats: ['En controle'] }))
+    await waitFor(() => expect(pont.appels.mock.lastCall![1]).toMatchObject({ critAlerte: true, critEtats: ['En contrôle'] }))
   })
 
   // /draft conv-2427, proposition 6 : les titres de la barre noire trient la liste affichee. Faux si : un clic ne trie
   // pas, le second ne renverse pas, ou la date se compare comme un texte (« 28/08 » apres « 01/09 »).
-  it('un titre de colonne trie la liste affichee ; un second clic renverse l\'ordre', async () => {
+  it('un titre de colonne trie la liste affichée ; un second clic renverse l\'ordre', async () => {
     installerFauxPont({ 'EcranDemandes.Trouver': (): VueDemandes => ({
       traitements: ['PROC_DEMANDE'], etats: [], total: 3, libellesTraitements: ['Demandes'],
       lignes: [
@@ -204,7 +204,7 @@ describe('EcranDemandes en liste moderne', () => {
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} />)
     await screen.findByText('SCI DU PARC')
     const noms = () => rangees(container).map((r) => r.querySelector('.rig-lm-identite__nom')!.textContent)
-    const creation = screen.getByRole('columnheader', { name: /Creation/ })
+    const creation = screen.getByRole('columnheader', { name: /Création/ })
     fireEvent.click(creation)
     expect(noms()).toEqual(['BOULANGERIE MARTIN', 'ATELIER SINTES', 'SCI DU PARC'])
     expect(creation.getAttribute('aria-sort')).toBe('ascending')
@@ -233,7 +233,7 @@ describe('EcranDemandes en liste moderne', () => {
 
   // /draft conv-2427, proposition 5 : cocher plusieurs demandes, puis agir sur elles. Faux si : cocher ouvre le dossier,
   // le geste part pour une demande qui n'est pas en cours, ou la liste n'est pas relue.
-  it('cocher des demandes ne les ouvre pas ; « Supprimer l\'etat en cours » de la barre vise celles qui sont en cours', async () => {
+  it('cocher des demandes ne les ouvre pas ; « Supprimer l\'état en cours » de la barre vise celles qui sont en cours', async () => {
     const encore = new Set(['D2', 'D3'])
     const pont = installerFauxPont({
       'EcranDemandes.Trouver': (): VueDemandes => ({
@@ -258,14 +258,14 @@ describe('EcranDemandes en liste moderne', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Supprimer l’état en cours' }))
     expect((await screen.findByRole('status')).textContent).toBe('2 demandes ne sont plus en cours.')
     expect(pont.appels.mock.calls.filter((a) => a[0] === 'EcranDemandes.SupprimerEtatEnCours').map((a) => a[1])).toEqual(['D2', 'D3'])
-    await waitFor(() => expect(synthese(container)).toBe('3 affichee(s) sur 3 · 0 en cours · 3 en alerte'))
+    await waitFor(() => expect(synthese(container)).toBe('3 affichée(s) sur 3 · 0 en cours · 3 en alerte'))
     // Plus aucune demande cochee n'est en cours : le geste se grise.
     expect((screen.getByRole('button', { name: 'Supprimer l’état en cours' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: 'Vider la sélection' }))
     expect(screen.queryByRole('toolbar', { name: 'Actions sur la sélection' })).toBeNull()
   })
 
-  it('« Copier » s\'insere entre « Supprimer l\'etat en cours » et « Exporter la selection », et copie les demandes cochees', async () => {
+  it('« Copier » s\'insere entre « Supprimer l\'état en cours » et « Exporter la sélection », et copie les demandes cochées', async () => {
     const ecrire = vi.fn().mockResolvedValue(undefined)
     const avantClip = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     installerFauxPont({
@@ -281,11 +281,11 @@ describe('EcranDemandes en liste moderne', () => {
       fireEvent.click(screen.getByRole('checkbox', { name: 'Cocher la demande D2' }))
       const barre = screen.getByRole('toolbar', { name: 'Actions sur la sélection' })
       expect([...barre.querySelectorAll('button.rig-lm-selection__action')].map((b) => b.textContent))
-        .toEqual(['Supprimer l’état en cours', 'Copier', 'Exporter la selection', 'Rattacher à une affaire…'])
+        .toEqual(['Supprimer l’état en cours', 'Copier', 'Exporter la sélection', 'Rattacher à une affaire…'])
       fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
       await waitFor(() => expect(ecrire).toHaveBeenCalledTimes(1))
       const [entetes, ...lignes] = (ecrire.mock.calls[0]![0] as string).split('\r\n')
-      expect(entetes!.split('\t')[0]).toBe('N Demande')
+      expect(entetes!.split('\t')[0]).toBe('N° Demande')
       expect(lignes.map((l) => l.split('\t')[0])).toEqual(['D2'])
     } finally {
       if (avantClip) Object.defineProperty(navigator, 'clipboard', avantClip)
@@ -295,7 +295,7 @@ describe('EcranDemandes en liste moderne', () => {
 
   // Lot 24 du plan-78e3a1ea : « Rattacher à une affaire… » s'ouvre en fenetre AU-DESSUS de la liste. Glissee dans la liste (ListeModerne), elle la
   // tassait a trois lignes et son titre chevauchait la troisieme (capture phase-3-parcours-05) ; le voile la ferme, « Fermer » aussi.
-  it('« Rattacher à une affaire… » s\'ouvre en fenetre au-dessus de la liste, pas dans la liste ; le voile la ferme', async () => {
+  it('« Rattacher à une affaire… » s\'ouvre en fenêtre au-dessus de la liste, pas dans la liste ; le voile la ferme', async () => {
     installerFauxPont({
       'EcranDemandes.Trouver': (): VueDemandes => ({
         traitements: ['PROC_DEMANDE'], etats: [], total: 2, libellesTraitements: ['Demandes'],
@@ -316,7 +316,7 @@ describe('EcranDemandes en liste moderne', () => {
     expect(screen.queryByRole('region', { name: 'Rattacher la demande D2 à une affaire' })).toBeNull()
   })
 
-  it('une demande se lit par sa societe, son objet et son numero', () => {
+  it('une demande se lit par sa société, son objet et son numéro', () => {
     expect(identiteDemande('Modification - SCI DU PARC')).toEqual({ societe: 'SCI DU PARC', objet: 'Modification' })
     expect(identiteDemande('Demande D2')).toEqual({ societe: 'Demande D2', objet: '' })
   })
@@ -332,7 +332,7 @@ describe('EcranDemandes ouvert depuis une affaire', () => {
     return { traitements: [], etats: [], total: toutes.length, lignes: toutes.filter((l) => l.numero.includes(t) || l.nom.includes(t)), libellesTraitements: [] }
   }
 
-  it('cherche ses demandes par son numero des le premier appel, sans saisie', async () => {
+  it('cherche ses demandes par son numéro des le premier appel, sans saisie', async () => {
     const pont = installerFauxPont({ 'EcranDemandes.Trouver': filtrer })
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} dossier={contexteDossier()} />)
     expect(await screen.findByText('SCI DU PARC')).toBeTruthy()
@@ -343,7 +343,7 @@ describe('EcranDemandes ouvert depuis une affaire', () => {
     expect((screen.getByLabelText('Demande') as HTMLInputElement).value).toBe('004176')
   })
 
-  it('sans affaire (ouvert depuis l\'accueil) : aucun critere, toutes les demandes', async () => {
+  it('sans affaire (ouvert depuis l\'accueil) : aucun critère, toutes les demandes', async () => {
     const pont = installerFauxPont({ 'EcranDemandes.Trouver': filtrer })
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} dossier={null} />)
     await screen.findByText('SCI DU PARC')
@@ -357,7 +357,7 @@ describe('EcranDemandes ouvert depuis une affaire', () => {
 // numero et deplie sa ligne sur sa fiche (« Modifier la demande », TRA-001, lue par EcranDemandes.Fiche), une seule fois.
 describe('EcranDemandes ouvert sur une demande', () => {
   const fiche = (numero: string) => ({ numero, empreinte: 'e', nom: 'BANDE JAUNE comptes 2025', libelle: '', libelleEcran: '', dossier: '2024B00408',
-    liaison: '', processus: 'DCA', processusLibelle: 'DCA depot des comptes annuels', etat: 'Q', etatsPossibles: [{ valeur: 'Q', libelle: 'Qualifiée' }],
+    liaison: '', processus: 'DCA', processusLibelle: 'DCA dépôt des comptes annuels', etat: 'Q', etatsPossibles: [{ valeur: 'Q', libelle: 'Qualifiée' }],
     peutCorriger: false, processusModifiable: true, enCours: false, enCoursPar: '', saisieGardee: false, agent: '', creation: null, validation: null })
   const base = (c: unknown): VueDemandes => {
     const t = (c as { critDemande: string }).critDemande
@@ -366,7 +366,7 @@ describe('EcranDemandes ouvert sur une demande', () => {
              mode: 'serveur', message: null }
   }
 
-  it('TRA-005 CA06 : la demande cherchee des le premier appel, sa ligne depliee sur sa fiche lue par la route du lot 2', async () => {
+  it('TRA-005 CA06 : la demande cherchée des le premier appel, sa ligne dépliée sur sa fiche lue par la route du lot 2', async () => {
     const pont = installerFauxPont({ 'EcranDemandes.Trouver': base,
                                      'EcranDemandes.Fiche': (n) => ({ mode: 'serveur', message: null, valeur: fiche(String(n)) }) })
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} demande="D2635600005" />)
@@ -385,7 +385,7 @@ describe('EcranDemandes ouvert sur une demande', () => {
     await waitFor(() => expect(container.querySelector('tr.rig-lm-detail')).toBeNull())
   })
 
-  it('jumeau : ouvert sans demande, la liste entiere, rien de deplie', async () => {
+  it('jumeau : ouvert sans demande, la liste entière, rien de deplie', async () => {
     const pont = installerFauxPont({ 'EcranDemandes.Trouver': base })
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} demande={null} />)
     await screen.findByText('Demande D2635600005')
@@ -408,14 +408,14 @@ describe('EcranDemandes et la base du greffe', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('la demonstration (sans serveur) porte la mention « exemple »', async () => {
+  it('la démonstration (sans serveur) porte la mention « exemple »', async () => {
     installerFauxPont({ 'EcranDemandes.Trouver': (c: unknown, v: unknown): VueDemandes => ({ ...vue(c, v), mode: 'demo', message: null }) })
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} />)
     await screen.findByText('D1')
     expect(exemple(container)!.textContent).toBe('exemple')
   })
 
-  it('les libelles de la base (« Validée ») : la vue « Validees » les coche, la teinte verte les suit', async () => {
+  it('les libellés de la base (« Validée ») : la vue « Validées » les coche, la teinte verte les suit', async () => {
     const enBase = (c: unknown, v: unknown): VueDemandes => {
       const lignes = vue(c, v).lignes.map((l) => ({ ...l, etat: 'Validée' }))
       return { ...vue(c, v), etats: ['Arrivée', 'Validée'], lignes, mode: 'serveur', message: null }
@@ -424,13 +424,13 @@ describe('EcranDemandes et la base du greffe', () => {
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} />)
     await screen.findByText('D1')
     expect(rangees(container)[0]!.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-vert')
-    fireEvent.click(screen.getByRole('button', { name: /^Validees/ }))
+    fireEvent.click(screen.getByRole('button', { name: /^Validées/ }))
     await waitFor(() => expect(criteresAppeles(pont.appels.mock.calls).some((c) => c.critEtats.join('|') === 'Validée')).toBe(true))
   })
 
   // « Supprimer l'etat en cours » (menu de la grille de RIG v2, OPE_RESULTATS.cs:814-833 ; ecrit par le serveur : EcritureDemandes.cs).
   // Faux si : le menu l'offre pour une demande qui n'est pas en cours, le numero n'arrive pas au pont, ou la liste n'est pas relue.
-  it('Supprimer l\'etat en cours : offert pour une demande en cours seulement, puis la liste est relue', async () => {
+  it('Supprimer l\'état en cours : offert pour une demande en cours seulement, puis la liste est relue', async () => {
     let enCours = true
     const pont = installerFauxPont({
       'EcranDemandes.Trouver': (_c: unknown, valides: unknown): VueDemandes => {
@@ -451,10 +451,10 @@ describe('EcranDemandes et la base du greffe', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Supprimer l’état en cours' }))
     expect((await screen.findByRole('status')).textContent).toBe('La demande D2 n’est plus en cours (état inchangé).')
     expect(pont.appels.mock.calls.find((a) => a[0] === 'EcranDemandes.SupprimerEtatEnCours')!.slice(1)).toEqual(['D2'])
-    await waitFor(() => expect(synthese(container)).toBe('2 affichee(s) sur 12 · 0 en cours · 1 en alerte'))
+    await waitFor(() => expect(synthese(container)).toBe('2 affichée(s) sur 12 · 0 en cours · 1 en alerte'))
   })
 
-  it('Supprimer l\'etat en cours refuse : le motif en refus, la liste ne change pas', async () => {
+  it('Supprimer l\'état en cours refuse : le motif en refus, la liste ne change pas', async () => {
     installerFauxPont({
       'EcranDemandes.Trouver': vue,
       'EcranDemandes.SupprimerEtatEnCours': () => ({ fait: false, message: 'La demande D2 n’est pas en cours.', sansEcrivain: false, ids: [] }),
@@ -464,16 +464,16 @@ describe('EcranDemandes et la base du greffe', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Actions de la demande D2' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Supprimer l’état en cours' }))
     expect((await screen.findByRole('alert')).textContent).toBe('Refus La demande D2 n’est pas en cours.')
-    expect(synthese(container)).toBe('2 affichee(s) sur 12 · 1 en cours · 1 en alerte')
+    expect(synthese(container)).toBe('2 affichée(s) sur 12 · 1 en cours · 1 en alerte')
   })
 
-  it('un acces refuse : son motif, et aucune demande', async () => {
+  it('un accès refuse : son motif, et aucune demande', async () => {
     installerFauxPont({ 'EcranDemandes.Trouver': (): VueDemandes => ({
       traitements: [], etats: [], lignes: [], total: 0, libellesTraitements: [], mode: 'refuse',
       message: 'Vous n’avez pas accès aux données du greffe 3801.' }) })
     const { container } = render(<EcranDemandes valides={[]} ouvrir={vi.fn()} />)
     expect((await screen.findByRole('alert')).textContent).toBe('Accès refusé Vous n’avez pas accès aux données du greffe 3801.')
-    expect(rangees(container).map((r) => r.textContent)).toEqual(['Aucune demande ne repond a ces filtres.'])
+    expect(rangees(container).map((r) => r.textContent)).toEqual(['Aucune demande ne répond à ces filtres.'])
     expect(exemple(container)).toBeNull()
   })
 })

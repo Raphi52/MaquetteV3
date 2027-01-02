@@ -40,11 +40,11 @@ export function useRechercheNationale(texte: string, plan: GestePlan): void {
 }
 
 const TYPES: Record<string, string> = {
-  entreprise: 'Entreprise', etablissement: 'Etablissement', dirigeant: 'Dirigeant', partie: 'Partie',
+  entreprise: 'Entreprise', etablissement: 'Établissement', dirigeant: 'Dirigeant', partie: 'Partie',
   dossier_judiciaire: 'Dossier judiciaire',
 }
 
-const CORRESPONDANCES: Record<string, string> = { exact: 'exact', debut: 'debut de mot', approchant: 'approchant' }
+const CORRESPONDANCES: Record<string, string> = { exact: 'exact', debut: 'début de mot', approchant: 'approchant' }
 
 /** « 421760612 » → « 421 760 612 » ; un autre numero reste tel quel. */
 export function sirenLisible(siren: string): string {
@@ -78,7 +78,7 @@ export function clicFiche(f: FicheNationale, plan: GestePlan, chercher: (siren: 
   if (numero) {
     const judiciaire = JUDICIAIRES.includes(f.type)
     return {
-      libelle: judiciaire ? 'Ouvrir l affaire' : 'Ouvrir le dossier', detail: `n° ${numero} · greffe ${f.greffe}`,
+      libelle: judiciaire ? 'Ouvrir l\'affaire' : 'Ouvrir le dossier', detail: `n° ${numero} · greffe ${f.greffe}`,
       faire: () => plan('paletteFiche', { greffe: f.greffe, numero, siren, libelle: f.libelle, type: f.type }),
     }
   }
@@ -112,7 +112,7 @@ export function DeplierGroupe({ fiche, deplie, basculer }: { fiche: FicheNationa
   if (fiche.regroupe.length === 0) return null
   return (
     <button type="button" tabIndex={-1} className="rig-nationale__deplier" aria-expanded={deplie}
-            title={deplie ? 'Replier le detail' : 'Deplier le detail'}
+            title={deplie ? 'Replier le détail' : 'Déplier le détail'}
             onClick={(e) => { e.stopPropagation(); basculer() }}>
       <span aria-hidden="true">{deplie ? '▾' : '▸'}</span> {regroupeLisible(fiche)}
     </button>
@@ -128,7 +128,7 @@ export function DetailGroupe({ fiche, saisie, Surligne, plan, chercher }: {
 }) {
   const total = fiche.regroupe.reduce((n, c) => n + c.nombre, 0)
   return (
-    <div className="rig-nationale__detail" role="group" aria-label={'Fiches regroupees sous ' + fiche.libelle}>
+    <div className="rig-nationale__detail" role="group" aria-label={'Fiches regroupées sous ' + fiche.libelle}>
       {fiche.detail.map((d) => {
         const clic = plan && chercher ? clicFiche(sousFiche(d, fiche), plan, chercher) : null
         return (
@@ -143,7 +143,7 @@ export function DetailGroupe({ fiche, saisie, Surligne, plan, chercher }: {
         )
       })}
       {total > fiche.detail.length && (
-        <div className="rig-nationale__sous-ligne rig-palette__t2">… et {total - fiche.detail.length} autres fiches, non listees</div>
+        <div className="rig-nationale__sous-ligne rig-palette__t2">… et {total - fiche.detail.length} autres fiches, non listées</div>
       )}
     </div>
   )
@@ -157,9 +157,9 @@ export function correspondanceLisible(c: string): string {
 /** Ce que veut dire le genre de correspondance, pour l'apercu. */
 export function correspondanceExpliquee(c: string): string {
   switch (c) {
-    case 'exact': return 'Chaque mot tape est dans la fiche, accents et casse ignores.'
-    case 'debut': return 'Chaque mot tape commence un mot de la fiche.'
-    case 'approchant': return 'Trouvee a une ou deux fautes pres.'
+    case 'exact': return 'Chaque mot tapé est dans la fiche, accents et casse ignorés.'
+    case 'debut': return 'Chaque mot tapé commence un mot de la fiche.'
+    case 'approchant': return 'Trouvée à une ou deux fautes près.'
     default: return ''
   }
 }
@@ -235,7 +235,7 @@ export function SuiteNationale({ nationale, plan, defilant }: {
     return (
       <div className="rig-nationale__suite rig-nationale__etat--panne" role="status">
         <span className="rig-palette__t2">{nationale.motifSuite}</span>
-        <button type="button" tabIndex={-1} className="rig-nationale__plus" onClick={demander}>Reessayer</button>
+        <button type="button" tabIndex={-1} className="rig-nationale__plus" onClick={demander}>Réessayer</button>
       </div>
     )
   }
@@ -255,8 +255,8 @@ export function SuiteNationale({ nationale, plan, defilant }: {
     return (
       <div className="rig-nationale__suite" role="status">
         <span className="rig-palette__t2">
-          Les {nombreLisible(chargees, false)} premieres lignes sur {nombreLisible(nationale.total, nationale.totalEstime)} :
-          precise la recherche pour voir les autres.
+          Les {nombreLisible(chargees, false)} premières lignes sur {nombreLisible(nationale.total, nationale.totalEstime)} :
+          précise la recherche pour voir les autres.
         </span>
       </div>
     )

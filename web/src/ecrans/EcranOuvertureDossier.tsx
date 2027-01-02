@@ -81,11 +81,11 @@ export interface ProprietesEcranOuvertureDossier {
 }
 
 /** Les trois portes reelles d'une immatriculation au greffe. */
-const Origines = ['Guichet unique (INPI)', 'Demande recue au greffe', 'Depot au guichet']
+const Origines = ['Guichet unique (INPI)', 'Demande reçue au greffe', 'Dépôt au guichet']
 
-const Formes = ['SAS', 'SASU', 'SARL', 'EURL', 'SA', 'SNC', 'SCI', 'Societe civile']
+const Formes = ['SAS', 'SASU', 'SARL', 'EURL', 'SA', 'SNC', 'SCI', 'Société civile']
 
-const Qualites = ['President', 'Directeur general', 'Gerant', 'Administrateur', 'Associe unique']
+const Qualites = ['Président', 'Directeur général', 'Gérant', 'Administrateur', 'Associé unique']
 
 interface FicheOuverture {
   origine: string
@@ -113,12 +113,12 @@ const chiffres = (siren: string) => siren.replace(/\D/g, '')
 
 /** La teinte d'une forme juridique, par famille (actions, parts, civiles, personnes). */
 const TeinteForme: Record<string, Teinte> = {
-  SAS: 'bleu', SASU: 'bleu', SA: 'violet', SARL: 'vert', EURL: 'vert', SNC: 'orange', SCI: 'ardoise', 'Societe civile': 'ardoise',
+  SAS: 'bleu', SASU: 'bleu', SA: 'violet', SARL: 'vert', EURL: 'vert', SNC: 'orange', SCI: 'ardoise', 'Société civile': 'ardoise',
 }
 
 /** La teinte de chaque porte d'entree (Origines). */
 const TeinteOrigine: Record<string, Teinte> = {
-  'Guichet unique (INPI)': 'violet', 'Demande recue au greffe': 'bleu', 'Depot au guichet': 'orange',
+  'Guichet unique (INPI)': 'violet', 'Demande reçue au greffe': 'bleu', 'Dépôt au guichet': 'orange',
 }
 
 /** Le capital rendu par le pont en « N0 » (« 1 000 », separateur selon la culture) : ses seuls chiffres. */
@@ -235,11 +235,11 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
           { titre: 'La société', champs: 6, contenu: (
             <ZoneSaisir titre="La société" nombre={6}>
               <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                <span className="rig-saisie-champ__libelle">Denomination</span>
+                <span className="rig-saisie-champ__libelle">Dénomination</span>
                 <input className="rig-saisie-champ__saisie" value={fiche.denomination} onChange={(e) => poser({ denomination: e.target.value })} placeholder="raison sociale" />
               </label>
               <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Forme juridique utilisee</span>
+                <span className="rig-saisie-champ__libelle">Forme juridique utilisée</span>
                 <select className="rig-saisie-champ__saisie" value={fiche.formeJuridique} onChange={(e) => poser({ formeJuridique: e.target.value })}>
                   {Formes.map((f) => (
                     <option key={f} value={f}>{f}</option>
@@ -265,7 +265,7 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
                 </select>
               </label>
               <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                <span className="rig-saisie-champ__libelle">Activites (indiquees sur le Kbis)</span>
+                <span className="rig-saisie-champ__libelle">Activités (indiquées sur le Kbis)</span>
                 <input className="rig-saisie-champ__saisie" value={fiche.activite} onChange={(e) => poser({ activite: e.target.value })} />
               </label>
             </ZoneSaisir>
@@ -273,7 +273,7 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
           { titre: 'Le siège', champs: 1, contenu: (
             <ZoneSaisir titre="Le siège" nombre={1}>
               <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                <span className="rig-saisie-champ__libelle">Adresse du siege</span>
+                <span className="rig-saisie-champ__libelle">Adresse du siège</span>
                 <input className="rig-saisie-champ__saisie" value={fiche.adresseSiege} onChange={(e) => poser({ adresseSiege: e.target.value })} />
               </label>
             </ZoneSaisir>
@@ -285,7 +285,7 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
                 <input className="rig-saisie-champ__saisie" value={fiche.dirigeant} onChange={(e) => poser({ dirigeant: e.target.value })} />
               </label>
               <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">Qualite</span>
+                <span className="rig-saisie-champ__libelle">Qualité</span>
                 <select className="rig-saisie-champ__saisie" value={fiche.qualiteDirigeant} onChange={(e) => poser({ qualiteDirigeant: e.target.value })}>
                   {Qualites.map((q) => (
                     <option key={q} value={q}>{q}</option>
@@ -320,7 +320,7 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
       <ListeModerne etiquette="Dossiers ouverts">
         <EnteteListe titre="Dossiers ouverts"
                      synthese={ouverts ? <>{affiches.length}{' dossier(s)'}{monnaies.length > 0 ? ` · capital ${totaux}` : ''}</> : undefined}
-                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a un dossier…' }} />
+                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller à un dossier…' }} />
 
         {provenance && <ProvenanceEcran mode={provenance.mode} message={provenance.message} quoi="Dossiers" />}
 
@@ -374,7 +374,7 @@ export function EcranOuvertureDossier({ sirenDemande }: ProprietesEcranOuverture
         <BarreSelection nombre={coches.length} vider={selection.vider}
                         actions={actionsExportCopie({
                           fichier: 'dossiers-ouverts-selection.csv',
-                          entetes: ['Dossier', 'SIREN', 'Denomination', 'Forme', 'Origine', 'Immatriculation', 'Capital', 'Monnaie'],
+                          entetes: ['Dossier', 'SIREN', 'Dénomination', 'Forme', 'Origine', 'Immatriculation', 'Capital', 'Monnaie'],
                           lignes: () => coches.map((d) => [d.numero, d.siren, d.denomination, d.forme, d.origine, d.immatriculation, d.capital, d.monnaie]),
                         })} />
 

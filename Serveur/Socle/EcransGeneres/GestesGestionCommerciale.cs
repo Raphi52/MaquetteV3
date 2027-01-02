@@ -964,7 +964,7 @@ internal static class GestesGestionCommerciale
             FROM fac.Facture AS f WHERE f.NumeroFacture = @n
             """, ct, new SqlParameter("@ref", reference), new SqlParameter("@n", numero)))
             reste = await r.ReadAsync(ct) ? r.GetDecimal(0) : 0m;
-        if (reste <= 0m) return (null, null, "Cette facture est deja entierement annulee par un ou plusieurs avoirs.");
+        if (reste <= 0m) return (null, null, "Cette facture est déjà entièrement annulée par un ou plusieurs avoirs.");
         // CreerAvoir (Facture.cs:354-395) : chaque article en négatif ; un article de catalogue disparu passe en LIBRE.
         var lignes = new List<ArticleFacture>();
         foreach (var a in origine)
@@ -1002,7 +1002,7 @@ internal static class GestesGestionCommerciale
         foreach (var l in lignes)
             if (await LibelleArticleAsync(geste, l.Code, ct) is null) { manquant = l.Code; break; }
         if (lignes.Count == 0 || manquant is not null)
-            return (null, null, "L'avoir n'a pu etre cree : il ne reste peut-etre plus rien a annuler sur cette facture." +
+            return (null, null, "L'avoir n'a pu être créé : il ne reste peut-être plus rien à annuler sur cette facture." +
                                 (manquant is null ? "" : $" (L'article {manquant} de la facture n'existe plus. Faites un avoir partiel.)"));
         // Le libellé facturé, pas celui du catalogue d'aujourd'hui (m_CreerAvoir, FrmGestionGene.frm:3560 ; lot 7 du plan-9ec7f16d).
         for (var i = 0; i < lignes.Count; i++)
@@ -1627,7 +1627,7 @@ internal static class GestesGestionCommerciale
         var deja = await DejaAnnuleAsync(geste, f, reference, ct);
         var disponibles = origine.GroupBy(a => a.Code, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Sum(a => (decimal)Math.Abs(a.Quantite)) - deja.GetValueOrDefault(g.Key), StringComparer.OrdinalIgnoreCase);
-        if (disponibles.Values.All(q => q <= 0m)) return Ligne("Cette facture est deja entierement annulee par un ou plusieurs avoirs.");
+        if (disponibles.Values.All(q => q <= 0m)) return Ligne("Cette facture est déjà entièrement annulée par un ou plusieurs avoirs.");
         var porte = string.Join(", ", disponibles.Where(d => d.Value > 0m).Select(d => $"{d.Key} x {d.Value:0}"));
         // Le tableau de l'avoir : les articles à annuler et leur quantité (ceux qui restent facturés n'y sont pas).
         var texte = Valeur(geste, ParamArticles);
@@ -1674,7 +1674,7 @@ internal static class GestesGestionCommerciale
             }
         }
         if (lignes.Any(l => l.Code == "LIBRE") && await LibelleArticleAsync(geste, "LIBRE", ct) is null)
-            return Ligne("L'avoir n'a pu etre cree : un article de la facture n'existe plus dans les tarifs du greffe, ni l'article LIBRE.");
+            return Ligne("L'avoir n'a pu être créé : un article de la facture n'existe plus dans les tarifs du greffe, ni l'article LIBRE.");
         // Le droit EXPAVOIR (:3326-3333).
         if (!await EditionsEtatsV2.ProcessusAutoriseAsync(geste, "EXPAVOIR", ct)) return Ligne("Vous n'avez pas les droits suffisants pour faire un avoir.");
         var (demande, refus) = await DemandeClotureeV2.EcrireAsync(geste, "AVOIR", reference, affaire, ct, idArrivee: f.Arrivee, categorieDe: "FACT");

@@ -154,8 +154,8 @@ const vuesDe = (source: Audience[]): ReadonlyArray<{ cle: string; libelle: strin
   ...distinctsTries(source.map((x) => x.type)).map((t) => ({ cle: t, libelle: t, critType: t })),
 ]
 
-const TeinteType: Record<string, Teinte> = { 'Audience de procedure': 'orange', 'Audience publique': 'bleu', 'Cabinet du juge': 'violet' }
-const TeinteClassement: Record<string, Teinte> = { Renvoi: 'orange', 'Mise en delibere': 'bleu', Radiation: 'rouge', Clos: 'gris' }
+const TeinteType: Record<string, Teinte> = { 'Audience de procédure': 'orange', 'Audience publique': 'bleu', 'Cabinet du juge': 'violet' }
+const TeinteClassement: Record<string, Teinte> = { Renvoi: 'orange', 'Mise en délibéré': 'bleu', Radiation: 'rouge', Clos: 'gris' }
 
 /** Les colonnes du tableau a une ligne : chevron, Jour, Date, Heure, Type, Juge ou Section, Type de classement. */
 const NbColonnes = 8
@@ -277,11 +277,11 @@ export function EcranGestionAudiences() {
         {enBase && (
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Supprimee du</span>
+              <span className="rig-saisie-champ__libelle">Supprimée du</span>
               <input className="rig-saisie-champ__saisie" type="date" value={suppressionDu} onChange={(e) => setSuppressionDu(e.target.value)} />
             </label>
             <label className="rig-saisie-champ">
-              <span className="rig-saisie-champ__libelle">Supprimee au</span>
+              <span className="rig-saisie-champ__libelle">Supprimée au</span>
               <input className="rig-saisie-champ__saisie" type="date" value={suppressionAu} onChange={(e) => setSuppressionAu(e.target.value)} />
             </label>
           </div>
@@ -347,7 +347,7 @@ export function EcranGestionAudiences() {
         </label>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Nombre de resultats maximum</span>
+          <span className="rig-saisie-champ__libelle">Nombre de résultats maximum</span>
           <input className="rig-saisie-champ__saisie" type="number" min="1" max="999" value={maxTexte}
                  onChange={(e) => saisirMax(e.target.value)} />
         </label>
@@ -360,11 +360,11 @@ export function EcranGestionAudiences() {
         {resultat?.message && <p className="rig-eg-annonce" role="status">{resultat.message}</p>}
       </aside>
 
-      <ListeModerne etiquette="Audiences trouvees">
-        <EnteteListe titre="Audiences trouvees"
+      <ListeModerne etiquette="Audiences trouvées">
+        <EnteteListe titre="Audiences trouvées"
                      synthese={<>{affichees.length}{' sur '}{maxResultats}{' maximum · '}<b>{publiques}</b>
-                       {publiques > 1 ? ' publiques · ' : ' publique · '}<b>{supprimees}</b>{supprimees > 1 ? ' supprimees' : ' supprimee'}</>}
-                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a une audience…' }} />
+                       {publiques > 1 ? ' publiques · ' : ' publique · '}<b>{supprimees}</b>{supprimees > 1 ? ' supprimées' : ' supprimée'}</>}
+                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller à une audience…' }} />
 
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Audiences" />}
 
@@ -389,7 +389,7 @@ export function EcranGestionAudiences() {
             <thead>
               <tr>
                 <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affichees.length === 0} />
-                <th aria-label="Deplier"></th>
+                <th aria-label="Déplier"></th>
                 <th>Jour</th>
                 <th>Date</th>
                 <th>Heure</th>
@@ -437,7 +437,7 @@ export function EcranGestionAudiences() {
               })}
               {trouvees.length === 0 && (
                 <tr className="rig-table__ligne--inerte">
-                  <td colSpan={NbColonnes} className="rig-table__vide">Aucune audience ne repond a ces filtres.</td>
+                  <td colSpan={NbColonnes} className="rig-table__vide">Aucune audience ne répond à ces filtres.</td>
                 </tr>
               )}
               {trouvees.length > 0 && affichees.length === 0 && (
@@ -450,9 +450,9 @@ export function EcranGestionAudiences() {
         </div>
 
         <PiedListe>
-          <span><b>{affichees.length}</b>{affichees.length > 1 ? ' audiences affichees' : ' audience affichee'}</span>
+          <span><b>{affichees.length}</b>{affichees.length > 1 ? ' audiences affichées' : ' audience affichée'}</span>
           <span>Publiques <b>{publiques}</b></span>
-          <span>Supprimees <b>{supprimees}</b></span>
+          <span>Supprimées <b>{supprimees}</b></span>
         </PiedListe>
         <BarreSelection nombre={cochees.length} vider={selection.vider} actions={actionsExportCopie({
           fichier: 'gestion-audiences-selection.csv',

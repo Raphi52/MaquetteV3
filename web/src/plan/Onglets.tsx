@@ -38,7 +38,7 @@ export function Onglets({ onglets, finsDeGlisse, plan }: ProprietesOnglets) {
         <div className={'rig-vonglet ' + (onglet.actif ? 'rig-vonglet--actif' : '') + ' ' + (onglet.detache ? 'rig-vonglet--sorti' : '') + ' ' + (onglet.glisse ? 'rig-vonglet--glisse' : '')}
              key={onglet.code}
              data-rig-onglet={onglet.code}
-             title={onglet.detache ? 'Ouvert dans sa propre fenetre' : 'Glissez l onglet hors de la fenetre pour le sortir sur un autre ecran'}
+             title={onglet.detache ? 'Ouvert dans sa propre fenêtre' : 'Glissez l\'onglet hors de la fenêtre pour le sortir sur un autre écran'}
              onPointerDown={(e) => plan('ongletDebut', { code: onglet.code, x: e.clientX, y: e.clientY, mesure: mesurerOnglets() })}
              // Sans bouton enfonce, le C# n'a rien a faire d'un mouvement (GlisseCode
              // nul) : on ne lui envoie que ceux d'un geste en cours.
@@ -57,7 +57,7 @@ export function Onglets({ onglets, finsDeGlisse, plan }: ProprietesOnglets) {
           )}
           {!onglet.verbe && <span className="rig-vonglet__verbe"><Objet nom={objetHorsMenu(onglet)} classe="rig-dessin-barre" /></span>}
           <span className="rig-vonglet__titre">{onglet.libelle}</span>
-          {onglet.detache && <span className="rig-vonglet__sorti" aria-label="sorti dans sa fenetre">{'↗'}</span>}
+          {onglet.detache && <span className="rig-vonglet__sorti" aria-label="sorti dans sa fenêtre">{'↗'}</span>}
           {/* La croix est DESSINEE (le caractere « × » d'avant etait trop fin a
               cote du « + » et de la maison de BarreRig.tsx). Dessin « Fine »,
               choisi par l'utilisateur parmi cinq essais le 19/11/2026 : la plus

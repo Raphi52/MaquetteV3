@@ -261,8 +261,8 @@ internal static partial class Programme
 
         Envoyer(4, "Ecran.Inconnu");
         Envoyer(5, "EcranVerrous.Verrouilles", "R. VILAIN");
-        Exiger(Reponse(4).GetProperty("erreur").GetString()!.Contains("Aucune methode [JSInvokable(\"Ecran.Inconnu\")]")
-               && Reponse(5).GetProperty("erreur").GetString()!.Contains("attend 2 argument(s), 1 recu(s)"),
+        Exiger(Reponse(4).GetProperty("erreur").GetString()!.Contains("Aucune méthode [JSInvokable(\"Ecran.Inconnu\")]")
+               && Reponse(5).GetProperty("erreur").GetString()!.Contains("attend 2 argument(s), 1 reçu(s)"),
             "pont : un identifiant inconnu ou un mauvais compte d'arguments est une erreur rendue a la page, jamais avalee");
 
         // Chaque identifiant appele par la page existe cote C# : sous Blazor, une
@@ -422,26 +422,26 @@ internal static partial class Programme
         Exiger(histo[0] is { Libelle: "Kbis a jour", Rubrique: "Dossier RCS", Judiciaire: false, Actif: true }
                && histo.Count(p => p.Actif) == 1,
             "en tete : le KBIS a jour, seul marque comme la piece ouverte a droite");
-        var rapport = histo.FirstOrDefault(p => p.Libelle == "Rapport d expertise");
-        Exiger(rapport is { Judiciaire: true, Rubrique: "Mesures d instruction", Date: "03/03/2023", Pages: 42 },
+        var rapport = histo.FirstOrDefault(p => p.Libelle == "Rapport d'expertise");
+        Exiger(rapport is { Judiciaire: true, Rubrique: "Mesures d'instruction", Date: "03/03/2023", Pages: 42 },
             "une piece judiciaire porte sa rubrique, sa date et son nombre de pages");
         // CLASSEUR (/draft du 19/11/2026, « Chronologie ») : l'affaire s'ouvre sur ses
         // cartes FERMEES hors de l'element choisi (« Informations du dossier », cote RCS) ;
         // la carte Instances l'est donc, et le rapport qu'elle range n'est pas rendu.
-        Exiger(Ligne(d.Arbre, "Instances") is { Ouvert: false } && Ligne(d.Arbre, "Rapport d expertise") is null,
+        Exiger(Ligne(d.Arbre, "Instances") is { Ouvert: false } && Ligne(d.Arbre, "Rapport d'expertise") is null,
             "le classeur s'ouvre cartes fermees hors de l'element choisi : le rapport n'est pas rendu");
         Agir("historiqueOuvrir", rapport!.Id);
         vue = plan.Vue();
-        Exiger(vue.Dossier!.Apercu?.Apercu is { Libelle: "Rapport d expertise" }
-               && Ligne(vue.Dossier.Arbre, "Rapport d expertise") is { Actif: true }
+        Exiger(vue.Dossier!.Apercu?.Apercu is { Libelle: "Rapport d'expertise" }
+               && Ligne(vue.Dossier.Arbre, "Rapport d'expertise") is { Actif: true }
                && Ligne(vue.Dossier.Arbre, "Instances") is { Ouvert: true }
-               && vue.Dossier.Historique.Single(p => p.Actif).Libelle == "Rapport d expertise",
+               && vue.Dossier.Historique.Single(p => p.Actif).Libelle == "Rapport d'expertise",
             "un clic dans l'historique ouvre la piece a droite et la montre choisie, sa carte ouverte");
         // L'affaire rouverte (un arbre neuf) retrouve la CARTE qu'on y a laissee ouverte, quoi
         // qui l'ait ouverte -- ici l'historique (demande du 19/11/2026, ArbreGedEnregistre.Cartes).
         Agir("ouvrirNumero", "004176");
         Exiger(Ligne(plan.Vue().Dossier!.Arbre, "Instances") is { Ouvert: true }
-               && Ligne(plan.Vue().Dossier!.Arbre, "Rapport d expertise") is { Actif: false },
+               && Ligne(plan.Vue().Dossier!.Arbre, "Rapport d'expertise") is { Actif: false },
             "rouverte, l'affaire retrouve la carte laissee ouverte (Instances) ; l'element choisi est celui d'entree");
         Agir("arbreRubrique", Ligne(plan.Vue().Dossier!.Arbre, "Instances")!.Id);
         Agir("ouvrirNumero", "004176");
@@ -451,8 +451,8 @@ internal static partial class Programme
 
         // --- 2 ter. La vue du dossier, proposition 3 « Onglets Suivi / Fil » du /draft du
         // 19/11/2026 (conv-2009) : le LISERE des rubriques, l'arbre qui se replie, le fil.
-        var rubriques = new[] { "Pieces jointes", "Depots d'actes", "Depots des comptes annuels", "Formalites",
-                                "Inscriptions privileges", "Instances", "Procedures collectives" }
+        var rubriques = new[] { "Pièces jointes", "Dépôts d'actes", "Dépôts des comptes annuels", "Formalités",
+                                "Inscriptions privilèges", "Instances", "Procédures collectives" }
             .Select(r => Ligne(d!.Arbre, r)).ToArray();
         Exiger(rubriques.All(r => r is not null)
                && rubriques.Select(r => r!.Groupe).SequenceEqual(new[] { 1, 2, 3, 4, 5, 6, 7 })
@@ -468,38 +468,38 @@ internal static partial class Programme
                && Ligne(d.Arbre, "Dossier RCS") is { Ouvert: true } && Ligne(d.Arbre, "Judiciaire") is { Ouvert: true },
             "a l'ouverture, les deux domaines sont rendus et aucune carte n'est ouverte (l'element choisi est hors rubrique)");
         Exiger(Ligne(d.Arbre, "Instances") is { Ouvert: false, Compte: 7, Derniere: "11/07/2023", Enfants.Length: 0 }
-               && Ligne(d.Arbre, "Depots d'actes") is { Derniere: "15/10/2024" },
+               && Ligne(d.Arbre, "Dépôts d'actes") is { Derniere: "15/10/2024" },
             "une carte fermee annonce son nombre de pieces et la date de la plus recente, sans rien rendre dessous");
-        Agir("arbreRubrique", Ligne(d.Arbre, "Depots d'actes")!.Id);
+        Agir("arbreRubrique", Ligne(d.Arbre, "Dépôts d'actes")!.Id);
         Agir("arbreRubrique", Ligne(plan.Vue().Dossier!.Arbre, "Instances")!.Id);
         d = plan.Vue().Dossier;
-        Exiger(Ligne(d!.Arbre, "Depots d'actes") is { Ouvert: true } && Ligne(d.Arbre, "Instances") is { Ouvert: true }
+        Exiger(Ligne(d!.Arbre, "Dépôts d'actes") is { Ouvert: true } && Ligne(d.Arbre, "Instances") is { Ouvert: true }
                && Ligne(d.Arbre, "Bail commercial") is { Date: "12/03/2024", Pages: 9 }
-               && Ligne(d.Arbre, "Rapport d expertise") is { Date: "03/03/2023", Pages: 42 },
+               && Ligne(d.Arbre, "Rapport d'expertise") is { Date: "03/03/2023", Pages: 42 },
             "une carte ouverte rend tout ce qu'elle range, sous-dossiers compris ; chaque piece porte sa date et ses pages");
         Exiger(Ligne(d.Arbre, "Bail commercial") is { Groupe: 2, NiveauGroupe: 2, Niveau: 4 }
-               && Ligne(d.Arbre, "Rapport d expertise") is { Groupe: 6, NiveauGroupe: 2 },
+               && Ligne(d.Arbre, "Rapport d'expertise") is { Groupe: 6, NiveauGroupe: 2 },
             "tout ce qu'une rubrique range, a toute profondeur, porte sa teinte et le niveau de sa tete");
-        Agir("arbreRubrique", Ligne(d.Arbre, "Pieces jointes")!.Id);
+        Agir("arbreRubrique", Ligne(d.Arbre, "Pièces jointes")!.Id);
         d = plan.Vue().Dossier;
-        Exiger(Ligne(d!.Arbre, "Pieces jointes") is { Ouvert: true } && Ligne(d.Arbre, "Depots d'actes") is { Ouvert: true }
+        Exiger(Ligne(d!.Arbre, "Pièces jointes") is { Ouvert: true } && Ligne(d.Arbre, "Dépôts d'actes") is { Ouvert: true }
                && Ligne(d.Arbre, "Instances") is { Ouvert: true },
             "ouvrir une carte laisse ouvertes les autres, dans son domaine comme dans l'autre classeur");
-        Agir("arbreRubrique", Ligne(d.Arbre, "Pieces jointes")!.Id);
-        Exiger(Ligne(plan.Vue().Dossier!.Arbre, "Pieces jointes") is { Ouvert: false }
-               && Ligne(plan.Vue().Dossier!.Arbre, "Depots d'actes") is { Ouvert: true },
+        Agir("arbreRubrique", Ligne(d.Arbre, "Pièces jointes")!.Id);
+        Exiger(Ligne(plan.Vue().Dossier!.Arbre, "Pièces jointes") is { Ouvert: false }
+               && Ligne(plan.Vue().Dossier!.Arbre, "Dépôts d'actes") is { Ouvert: true },
             "un second clic referme la carte, et elle seule");
-        Agir("arbreRubrique", Ligne(plan.Vue().Dossier!.Arbre, "Formalites")!.Id);
-        Exiger(Lignes(plan.Vue().Dossier!.Arbre).Single(l => l.Actif).Texte == "Informations des Formalites",
+        Agir("arbreRubrique", Ligne(plan.Vue().Dossier!.Arbre, "Formalités")!.Id);
+        Exiger(Lignes(plan.Vue().Dossier!.Arbre).Single(l => l.Actif).Texte == "Informations des Formalités",
             "la carte Formalites, qui commence par sa fiche, l'ouvre au milieu (comme son depliage dans l'arbre)");
         // « Tout ouvrir » / « Tout fermer » (geste « arbreRubriques ») : les cartes du domaine
         // montre, pas celles de l'autre ; rien n'est choisi a cote.
-        string[] cartesRcs = ["Pieces jointes", "Depots d'actes", "Depots des comptes annuels", "Formalites", "Inscriptions privileges"];
+        string[] cartesRcs = ["Pièces jointes", "Dépôts d'actes", "Dépôts des comptes annuels", "Formalités", "Inscriptions privilèges"];
         bool CartesRcs(bool ouvertes) => cartesRcs.All(c => Ligne(plan.Vue().Dossier!.Arbre, c)?.Ouvert == ouvertes);
         Agir("arbreRubriques", new { domaine = Ligne(plan.Vue().Dossier!.Arbre, "Dossier RCS")!.Id, ouvrir = true });
         Exiger(CartesRcs(true) && Ligne(plan.Vue().Dossier!.Arbre, "Instances") is { Ouvert: true }
                && Ligne(plan.Vue().Dossier!.Arbre, "Bail commercial") is not null
-               && Lignes(plan.Vue().Dossier!.Arbre).Single(l => l.Actif).Texte == "Informations des Formalites",
+               && Lignes(plan.Vue().Dossier!.Arbre).Single(l => l.Actif).Texte == "Informations des Formalités",
             "« Tout ouvrir » ouvre les 5 cartes du Dossier RCS et rend leurs pieces, sans changer l'element choisi");
         Agir("ouvrirNumero", "004176");
         Exiger(CartesRcs(true) && Ligne(plan.Vue().Dossier!.Arbre, "Instances") is { Ouvert: true },
@@ -531,7 +531,7 @@ internal static partial class Programme
             "revenir « Par date » s'enregistre aussi");
         // Les SOUS-DOSSIERS REPLIES du classeur (« Par dossier ») : retenus PAR AFFAIRE, au
         // redemarrage ; une piece choisie ailleurs rouvre celui qui la range (demande du 19/11/2026).
-        const string depotA = "Depot n A2024/038654";
+        const string depotA = "Dépôt n A2024/038654";
         LigneArbreVue Arbre() => plan.Vue().Dossier!.Arbre;
         List<string>? Retenus() => AccueilEtat.Charger().ArbreGedDe("004176")?.Replies;
         // Ouvre la carte si elle est fermee (elle a pu rester ouverte : l'affaire s'en souvient).
@@ -540,14 +540,14 @@ internal static partial class Programme
             if (Ligne(s.Vue().Dossier!.Arbre, carte) is { Ouvert: false } l) s.Agir("arbreRubrique", Valeur(l.Id));
         }
         Agir("ouvrirNumero", "004176");
-        OuvrirCarte(plan, "Depots d'actes");
+        OuvrirCarte(plan, "Dépôts d'actes");
         Exiger(Ligne(Arbre(), depotA) is { Replie: false }, "un sous-dossier est deplie tant qu'on ne l'a pas replie");
         Agir("arbreReplierDossier", Ligne(Arbre(), depotA)!.Id);
         Exiger(Ligne(Arbre(), depotA) is { Replie: true, Enfants.Length: 2 } && Retenus() is { Count: 1 },
             "replie : la vue le dit, ses pieces sont rendues quand meme (« Par date » les montre), et le fichier d'etat le retient");
-        Agir("arbreReplierDossier", Ligne(Arbre(), "Depots d'actes")!.Id);
+        Agir("arbreReplierDossier", Ligne(Arbre(), "Dépôts d'actes")!.Id);
         Agir("arbreReplierDossier", Ligne(Arbre(), "Bail commercial")!.Id);
-        Exiger(Ligne(Arbre(), "Depots d'actes") is { Replie: false, Ouvert: true } && Retenus() is { Count: 1 },
+        Exiger(Ligne(Arbre(), "Dépôts d'actes") is { Replie: false, Ouvert: true } && Retenus() is { Count: 1 },
             "ce geste ne replie ni une carte de rubrique ni une piece");
         Agir("filtre", "certificat");
         Exiger(Ligne(Arbre(), depotA) is { Replie: false }, "pendant une recherche, rien n'est replie : elle montre ce qu'elle trouve");
@@ -560,19 +560,19 @@ internal static partial class Programme
         // 004151 peut avoir une tache en attente (selon la date) : l'ouvrir ouvre sa tache, et
         // l'arbre se replie sur ce qu'elle nomme. « Afficher tout le dossier » le rend entier.
         if (relance.Vue().Dossier!.Tache is not null) relance.Agir("basculerTout", Valeur(null));
-        OuvrirCarte(relance, "Depots d'actes");
+        OuvrirCarte(relance, "Dépôts d'actes");
         Exiger(Ligne(relance.Vue().Dossier!.Arbre, depotA) is { Replie: false },
             "le repli vaut pour SON affaire : la meme branche d'une autre affaire reste depliee");
         relance.Agir("ouvrirNumero", Valeur("004176"));
-        Exiger(Ligne(relance.Vue().Dossier!.Arbre, "Depots d'actes") is { Ouvert: true },
+        Exiger(Ligne(relance.Vue().Dossier!.Arbre, "Dépôts d'actes") is { Ouvert: true },
             "la carte laissee ouverte survit au redemarrage : l'affaire rouverte par une session neuve la rouvre");
         Exiger(Ligne(relance.Vue().Dossier!.Arbre, depotA) is { Replie: true },
             "le repli survit au redemarrage : une session neuve le relit pour l'affaire rouverte");
-        var certificat = relance.Vue().Dossier!.Historique.First(p => p.Libelle == "Certificat de depot d'actes");
+        var certificat = relance.Vue().Dossier!.Historique.First(p => p.Libelle == "Certificat de dépôt d'actes");
         relance.Agir("historiqueOuvrir", Valeur(certificat.Id));
         var apresHistorique = relance.Vue().Dossier!.Arbre;
         Exiger(Ligne(apresHistorique, depotA) is { Replie: false }
-               && Ligne(apresHistorique, "Certificat de depot d'actes") is { Actif: true } && Retenus() is null or { Count: 0 },
+               && Ligne(apresHistorique, "Certificat de dépôt d'actes") is { Actif: true } && Retenus() is null or { Count: 0 },
             "ouvrir depuis l'historique une piece d'un sous-dossier replie le rouvre, et le fichier l'oublie");
         relance.Agir("arbreReplierDossier", Valeur(Ligne(apresHistorique, depotA)!.Id));
         Exiger(Ligne(relance.Vue().Dossier!.Arbre, depotA) is { Replie: true },
@@ -584,7 +584,7 @@ internal static partial class Programme
         // La suite part de l'etat d'entree de l'affaire (la fiche Formalites a change la mise en page).
         Agir("ouvrirNumero", "004176");
         d = plan.Vue().Dossier;
-        Exiger(d.Historique.Single(p => p.Libelle == "Rapport d expertise").Groupe == 6
+        Exiger(d.Historique.Single(p => p.Libelle == "Rapport d'expertise").Groupe == 6
                && d.Historique.Single(p => p.Libelle == "Kbis a jour").Groupe == 0,
             "dans l'historique, le point d'une piece prend la teinte de sa rubrique dans l'arbre");
 
@@ -792,7 +792,7 @@ internal static partial class Programme
             "cas 5 : choisir un modele leve l'erreur, sans toucher a l'adresse");
         var iDdfip = Array.FindIndex(plan.Vue().Dossier!.Editions, e => e.Detail?.ErreurTribunalDigital.Length > 0);
         Agir("editionModifier", new { ligne = iDdfip, canal = "trib", coche = true });
-        Exiger(plan.Vue().Dossier!.EditionsErreurs is [{ Canal: "trib", Message: "Le telephone ou le courriel n'est pas defini" }],
+        Exiger(plan.Vue().Dossier!.EditionsErreurs is [{ Canal: "trib", Message: "Le téléphone ou le courriel n'est pas défini" }],
             "le Tribunal digital coche d'un destinataire en erreur Tribunal digital bloque Valider");
         Agir("editionModifier", new { ligne = iDdfip, canal = "trib", coche = false });
         Agir("editionModifier", new { ligne = iProc, canal = "imp", coche = true });
@@ -918,7 +918,7 @@ internal static partial class Programme
             "chaque message dit qui (« C. BENIER », « CB »), quand (« 11:00 », « hier 12:00 ») et, pour une valeur, avant et apres");
 
         // --- 3. Une piece de l'arbre : la saisie guidee va sur SON etape.
-        var statuts = Ligne(d!.Arbre, "Statuts signes");
+        var statuts = Ligne(d!.Arbre, "Statuts signés");
         Exiger(statuts is not null, "la piece « Statuts signes » est dans l'arbre rendu");
         Agir("arbreActiver", statuts!.Id);
         vue = plan.Vue();
@@ -936,10 +936,10 @@ internal static partial class Programme
                && d.Etapes.Pages.All(p => p.Code != "CONTROLE") && d.Etapes.Pages[^1].Code == "DIRIGEANTS",
             "la liste montre les 6 etapes de saisie, sans le controle");
         Exiger(d.Etapes.Controle.Select(c => c.Colonne).SequenceEqual(new[] { "OBSRC_TEXTE_MENTION", "DSSRC_ETAT_DOSSIER" })
-               && d.Etapes.Controle[1] is { Obligatoire: true, Valeur: "A controler", Manque: false,
+               && d.Etapes.Controle[1] is { Obligatoire: true, Valeur: "À contrôler", Manque: false,
                                             Refus: "a passer a « Conforme » pour valider le dossier" },
             "le pied porte les champs du controle : la mention et l'etat du dossier, refuse tant qu'il n'est pas « Conforme »");
-        Exiger(d.Apercu?.Apercu is { Libelle: "Statuts signes" } && d.Apercu.Apercu.Feuilles.Length > 0,
+        Exiger(d.Apercu?.Apercu is { Libelle: "Statuts signés" } && d.Apercu.Apercu.Feuilles.Length > 0,
             "la piece s'affiche, page par page");
         // Proposition 3 « Colonne de numeros » (/draft du 03/12/2026) : le DOCUMENT au centre,
         // souple ; les donnees a sa DROITE, a leur largeur (420 px au depart).
@@ -985,10 +985,10 @@ internal static partial class Programme
             "aller au controle ne change ni l'etape courante ni le defilement");
         // Une piece rangee au controle (inscription), ouverte depuis l'historique
         // des pieces : elle s'affiche, la liste ne bouge pas.
-        var inscriptions = plan.Vue().Dossier!.Historique.FirstOrDefault(p => p.Libelle == "Etat des inscriptions");
-        Exiger(inscriptions is not null, "la piece « Etat des inscriptions » est dans l'historique des pieces");
+        var inscriptions = plan.Vue().Dossier!.Historique.FirstOrDefault(p => p.Libelle == "État des inscriptions");
+        Exiger(inscriptions is not null, "la piece « État des inscriptions » est dans l'historique des pieces");
         Agir("historiqueOuvrir", inscriptions!.Id);
-        Exiger(plan.Vue().Dossier! is { Etapes.Courante: 1, Apercu.Apercu.Libelle: "Etat des inscriptions" },
+        Exiger(plan.Vue().Dossier! is { Etapes.Courante: 1, Apercu.Apercu.Libelle: "État des inscriptions" },
             "ouvrir une piece du controle l'affiche sans changer l'etape courante");
         // Le pied ecrit dans l'etape CONTROLE : vider l'etat du dossier bloque, la
         // mention fait paraitre sa date et sa diffusion.
@@ -996,7 +996,7 @@ internal static partial class Programme
         Exiger(plan.Vue().Dossier!.Etapes! is { } ec && ec.Controle[^1] is { Colonne: "DSSRC_ETAT_DOSSIER", Manque: true }
                && ec.Recap.Groupes.Any(g => g.IndexEtape == 6 && g.Points.Any(x => x.Colonne == "DSSRC_ETAT_DOSSIER")),
             "un etat du dossier vide est a renseigner, dans le pied et dans le controle final");
-        Agir("ecrire", new { etape = "CONTROLE", colonne = "DSSRC_ETAT_DOSSIER", valeur = "A controler" });
+        Agir("ecrire", new { etape = "CONTROLE", colonne = "DSSRC_ETAT_DOSSIER", valeur = "À contrôler" });
         Agir("ecrire", new { etape = "CONTROLE", colonne = "OBSRC_TEXTE_MENTION", valeur = "Radiation d'office" });
         Exiger(plan.Vue().Dossier!.Etapes!.Controle.Select(c => c.Colonne)
                    .SequenceEqual(new[] { "OBSRC_TEXTE_MENTION", "MNTOB_DATE_MENTION", "MNTOB_DIFFUSABLE", "DSSRC_ETAT_DOSSIER" }),
@@ -1012,11 +1012,11 @@ internal static partial class Programme
         var pasIdentite = plan.Vue().Dossier!.Etapes!.Pas[1];
         Exiger(pasIdentite is { Etat: "refuse", Pastille: "!", Refuses: 1 },
             "la frise marque l'etape « Identite » comme refusee");
-        Exiger(plan.Vue().Dossier!.Bandeau is { Erreur: true } b && b.Liens.Any(l => l.Etape == "Identite" && l.Refuse),
+        Exiger(plan.Vue().Dossier!.Bandeau is { Erreur: true } b && b.Liens.Any(l => l.Etape == "Identité" && l.Refuse),
             "le bandeau des defauts nomme l'etape a corriger");
         var recap = plan.Vue().Dossier!.Etapes!.Recap;
         Exiger(recap is { Valide: false } && recap.Nombre > 0 && recap.Titre.Contains("bloque")
-               && recap.Groupes[0] is { IndexEtape: 1, Etape: "Identite" },
+               && recap.Groupes[0] is { IndexEtape: 1, Etape: "Identité" },
             "le pied dit ce qui bloque la validation, et ou (Identite)");
         Agir("valider");
         Exiger(plan.Vue().Dossier!.Etapes!.Recap is { Valide: false },
@@ -1035,10 +1035,10 @@ internal static partial class Programme
 
         // --- 5 bis. L'etat du dossier : seul « Conforme » se valide (19/11/2026, conv-2022).
         Exiger(plan.Vue().Dossier!.Etapes!.Recap is { Valide: false, Nombre: 1, Refusees: 1 } rc
-               && rc.Groupes.Single() is { IndexEtape: 6, Etape: "Controle" } gc
+               && rc.Groupes.Single() is { IndexEtape: 6, Etape: "Contrôle" } gc
                && gc.Points.Single() is { Colonne: "DSSRC_ETAT_DOSSIER", Manquant: false }
-               && plan.Vue().Dossier!.Bandeau!.Liens.Single().Etape == "Controle",
-            "un dossier « A controler » bloque encore la validation, et le dit (pied, bandeau)");
+               && plan.Vue().Dossier!.Bandeau!.Liens.Single().Etape == "Contrôle",
+            "un dossier « À contrôler » bloque encore la validation, et le dit (pied, bandeau)");
         Agir("valider");
         Exiger(plan.Vue().Dossier!.Etapes!.Recap is { Valide: false },
             "« Valider » est refuse tant que l'etat n'est pas « Conforme », meme si le geste arrive");
@@ -1091,11 +1091,11 @@ internal static partial class Programme
 
         // --- 7. Fiches multiples : ajouter un etablissement.
         Agir("ouvrirNumero", "004176");
-        Agir("arbreActiver", Ligne(plan.Vue().Dossier!.Arbre, "Statuts signes")!.Id);
+        Agir("arbreActiver", Ligne(plan.Vue().Dossier!.Arbre, "Statuts signés")!.Id);
         Agir("allerEtape", 3);
         Agir("ajouterFiche", "SIEGE");
         var fiches = plan.Vue().Dossier!.Etapes!.Pages[3].Fiches;
-        Exiger(fiches is { Unite: "Etablissement", Nombre: 2, Actif: 1 }
+        Exiger(fiches is { Unite: "Établissement", Nombre: 2, Actif: 1 }
                && plan.Vue().Dossier!.Etapes!.Pas[3].Fiches == 2,
             "« + Ajouter » ouvre un deuxieme etablissement, et la frise le compte");
         Agir("supprimerFiche", "SIEGE");
@@ -1305,7 +1305,7 @@ internal static partial class Programme
         Agir("basculerEffet", inpi);
         Exiger(plan.Vue().Dossier!.Tache!.Effets[inpi].Coche, "cocher l'effet INPI le note comme traite");
         Agir("basculerTout");
-        Exiger(plan.Vue().Dossier!.Tache!.ToutLeDossier && plan.Vue().Dossier!.Tache!.TexteTout == "Revenir a la tache",
+        Exiger(plan.Vue().Dossier!.Tache!.ToutLeDossier && plan.Vue().Dossier!.Tache!.TexteTout == "Revenir à la tâche",
             "« Afficher tout le dossier » rouvre la vue entiere sans quitter la tache");
         Agir("fermerTache");
         Exiger(plan.Vue().Dossier!.Tache is null, "« Fermer la tache » quitte le mode tache");
@@ -1923,15 +1923,15 @@ internal static partial class Programme
             DossierVue D() => s.Vue().Dossier!;
 
             Faire("ouvrirNumero", "004176");
-            Faire("historiqueOuvrir", D().Historique.Single(p => p.Libelle == "Statuts signes").Id);
-            Exiger(D() is { Etapes.Oeil: false, BoutonDocument: false, Apercu.Apercu.Libelle: "Statuts signes" },
+            Faire("historiqueOuvrir", D().Historique.Single(p => p.Libelle == "Statuts signés").Id);
+            Exiger(D() is { Etapes.Oeil: false, BoutonDocument: false, Apercu.Apercu.Libelle: "Statuts signés" },
                 "precondition : les statuts a droite, les etapes au milieu ; rien a reafficher, ni oeil ni « Document »");
 
             Faire("fermerApercu");
             Exiger(D() is { Apercu: null, Etapes.Oeil: true, BoutonDocument: true },
                 "la croix ferme la colonne du document : l'oeil des etapes et « Document » proposent de la rouvrir");
             Faire("afficherDocument");
-            Exiger(D() is { Apercu.Apercu.Libelle: "Statuts signes", Etapes.Oeil: false, BoutonDocument: false },
+            Exiger(D() is { Apercu.Apercu.Libelle: "Statuts signés", Etapes.Oeil: false, BoutonDocument: false },
                 "l'oeil rouvre la colonne SUR la piece fermee (Statuts signes), pas vide");
 
             // Jumeau : la piece fermee reste a SON affaire. Sans Kbis, 2026J00087 n'a rien a montrer :
@@ -2039,7 +2039,7 @@ internal static partial class Programme
                                         ["DSSRC_NUM_GESTION"] = "2026B01067", ["DSSRC_TYPE_RCS"] = "Personne morale",
                                         ["DSSRC_DATE_IMMAT"] = JeuDemo.Aujourdhui.ToString("yyyy-MM-dd") }],
                 ["SIEGE"] = [new() { ["ETBLS_ID_ADRBS"] = "12 rue des Trois Cailloux, 80000 AMIENS" }],
-                ["ACTIVITE"] = [new() { ["ACTVT_ACTIVITE_DECLAREE"] = "Commerce de detail" }],
+                ["ACTIVITE"] = [new() { ["ACTVT_ACTIVITE_DECLAREE"] = "Commerce de détail" }],
                 ["CAPITAL"] = [new() { ["CPTL_MONTANT"] = "10000", ["CPTL_MONNAIE"] = "EUR",
                                        ["CPTL_TEXTE_CAPITAL"] = "Capital de 10 000 EUR divise en 1 000 actions de 10 EUR" }],
             };
@@ -2052,7 +2052,7 @@ internal static partial class Programme
             seme.Modifications["004168"] =
             [
                 new(DateTime.Now, "Raphael", "INSCRIT_PM", "Forme juridique", "INSCRIT_PM.FORME_JURIDIQUE_UTI",
-                    "Societe par actions simplifiee", "Societe anonyme"),
+                    "Société par actions simplifiée", "Société anonyme"),
             ];
             seme.Enregistrer();
 
@@ -2064,7 +2064,7 @@ internal static partial class Programme
                 => k.Sections.SelectMany(x => x.Lignes).FirstOrDefault(l => l.Titre == titre)?.Libelle ?? "";
             static string TexteKbis(VueKbis k)
                 => k.Gestion + " | " + string.Join(" | ", k.Sections.SelectMany(x => x.Lignes).Select(l => l.Libelle));
-            string[] amiens = ["AMIENS BILLARDS", "402 118 447", "2026B01067", "Trois Cailloux", "DUPONT Jean", "Commerce de detail"];
+            string[] amiens = ["AMIENS BILLARDS", "402 118 447", "2026B01067", "Trois Cailloux", "DUPONT Jean", "Commerce de détail"];
             bool Montre(string texte, string[] traces) => traces.Any(t => texte.Contains(t, StringComparison.OrdinalIgnoreCase));
             bool SirenValide(string siren) => ValiditeSaisie.LuhnValide(siren.Replace(" ", ""));
             // La forme juridique que la puce du bandeau montre pour cette affaire (fiche sommaire).
@@ -2080,7 +2080,7 @@ internal static partial class Programme
                    && LigneKbis(k, "Immatriculation au RCS, numero").StartsWith(d.Siren + " R.C.S. ", StringComparison.Ordinal)
                    && k.Gestion == "004151" && LigneKbis(k, "Adresse du siege") == "ZI Nord, 80440 BOVES",
                 $"004151 : le Kbis est celui de TRANSNORD SA, au SIREN du bandeau, gestion 004151, siege a BOVES (lu : {(k is null ? "aucun Kbis" : TexteKbis(k))})");
-            Exiger(SirenValide(d.Siren) && !(d.Bandeau?.Liens.Any(l => l.Etape == "Identite" && l.Refuse) ?? false),
+            Exiger(SirenValide(d.Siren) && !(d.Bandeau?.Liens.Any(l => l.Etape == "Identité" && l.Refuse) ?? false),
                 $"004151 : le SIREN du bandeau ({d.Siren}) passe la cle de Luhn, la fiche Identite n'est pas refusee");
             Exiger(k is not null && !Montre(TexteKbis(k), amiens), "004151 : rien d'AMIENS BILLARDS sur le Kbis");
             // Le capital du jeu (10 000 EUR, « 1 000 actions de 10 EUR ») est celui d'AMIENS BILLARDS
@@ -2094,7 +2094,7 @@ internal static partial class Programme
             // les imprimait vides, et la puce du bandeau ne montrait pas la forme.
             // fix-ok: SommaireDu/ValeursDeLAffaire ne lisaient que SommairesDemo[numero], absent pour 004151 --
             // mesure : PlanTravailCheck rouge sur 4db0ca7, Kbis de 004151 lu forme « » et date d'immatriculation « ».
-            Exiger(k is not null && LigneKbis(k, "Forme juridique") == "Societe anonyme" && FormeBandeau(d) == "Societe anonyme",
+            Exiger(k is not null && LigneKbis(k, "Forme juridique") == "Société anonyme" && FormeBandeau(d) == "Société anonyme",
                 $"004151 : la forme juridique est celle de TRANSNORD SA (fiche sommaire de J-00931, meme SIREN), au Kbis comme au bandeau, jamais le type de dossier (lu : Kbis « {(k is null ? "aucun Kbis" : LigneKbis(k, "Forme juridique"))} », bandeau « {FormeBandeau(d)} »)");
             Exiger(k is not null && LigneKbis(k, "Date d'immatriculation") == "18/02/2008",
                 $"004151 : la date d'immatriculation est celle de TRANSNORD SA (J-00931, meme SIREN), pas la date du jour (lu : « {(k is null ? "aucun Kbis" : LigneKbis(k, "Date d'immatriculation"))} »)");
@@ -2126,12 +2126,12 @@ internal static partial class Programme
                    && LigneKbis(k, "Immatriculation au RCS, numero").StartsWith(d.Siren + " R.C.S. ", StringComparison.Ordinal)
                    && copieSiren == d.Siren && SirenValide(d.Siren) && !Montre(TexteKbis(k), amiens),
                 $"004176 : le Kbis est celui de SCI DU PARC, au SIREN du bandeau, valide ; l'ancien defaut enregistre est repris (lu : {(k is null ? "aucun Kbis" : TexteKbis(k))})");
-            Exiger(!(d.Bandeau?.Liens.Any(l => l.Etape == "Identite" && l.Refuse) ?? false),
+            Exiger(!(d.Bandeau?.Liens.Any(l => l.Etape == "Identité" && l.Refuse) ?? false),
                 "004176 : l'ancien SIREN 402 118 447 enregistre n'est plus refuse, il a laisse la place a celui de l'affaire");
             // Le Kbis lisait le « Type de dossier » (Personne morale) comme forme juridique, et la
             // puce du bandeau disait « Societe civile immobiliere » pour la meme affaire.
-            Exiger(k is not null && LigneKbis(k, "Forme juridique") == "Societe civile immobiliere"
-                   && FormeBandeau(d) == "Societe civile immobiliere",
+            Exiger(k is not null && LigneKbis(k, "Forme juridique") == "Société civile immobilière"
+                   && FormeBandeau(d) == "Société civile immobilière",
                 $"004176 : le Kbis dit la forme juridique du bandeau, pas le type de dossier (lu : Kbis « {(k is null ? "aucun Kbis" : LigneKbis(k, "Forme juridique"))} », bandeau « {FormeBandeau(d)} »)");
 
             // --- Jumeau : une VRAIE saisie de l'utilisateur ecrase toujours.
@@ -2140,7 +2140,7 @@ internal static partial class Programme
             k = s.Vue().Dossier!.Apercu?.Apercu?.Kbis;
             Exiger(k is not null && LigneKbis(k, "Denomination ou raison sociale") == "BATIPRO CONSTRUCTION",
                 "jumeau : la denomination saisie par l'utilisateur sur 004168 reste, le defaut de l'affaire ne l'ecrase pas");
-            Exiger(k is not null && LigneKbis(k, "Forme juridique") == "Societe anonyme" && FormeBandeau(s.Vue().Dossier!) == "Societe anonyme",
+            Exiger(k is not null && LigneKbis(k, "Forme juridique") == "Société anonyme" && FormeBandeau(s.Vue().Dossier!) == "Société anonyme",
                 $"jumeau : la forme changee par une tache sur 004168 passe au Kbis comme au bandeau (lu : « {(k is null ? "aucun Kbis" : LigneKbis(k, "Forme juridique"))} »)");
 
             // --- Toutes les affaires : aucune fiche ne montre AMIENS BILLARDS hors des siennes,
@@ -2170,7 +2170,7 @@ internal static partial class Programme
             Exiger(Champ("004151", "IDENTITE", "DSSRC_SIREN") == "318 552 007"
                    && Champ("004151", "IDENTITE", "INSPM_DENOMINATION_STATUT") == "TRANSNORD SA"
                    && Champ("004151", "DEMANDE", "DMND_NUM_DEMANDE") == "004151"
-                   && Champ("004151", "DEMANDE", "DMND_LIBELLE_ECRAN") == "Depot de bilan - TRANSNORD SA"
+                   && Champ("004151", "DEMANDE", "DMND_LIBELLE_ECRAN") == "Dépôt de bilan - TRANSNORD SA"
                    && Champ("004151", "DEMANDE", "DMND_NOM") == "MARCHAND Paul"
                    && Champ("004151", "ACTIVITE", "ACTVT_ACTIVITE_DECLAREE") == "Transport routier",
                 $"la fiche neuve de 004151 part de 004151 : SIREN, denomination, sa demande, son dirigeant, son activite "
@@ -2282,7 +2282,7 @@ internal static partial class Programme
         Exiger(s.Vue().Impression?.Libelle == "Arborescence du dossier 004176",
             "« Imprimer l'arborescence » ouvre la modale d'impression sur l'arborescence du dossier");
         Faire("lancerImpression");
-        Exiger(s.Vue().Impression is null && s.Vue().Dossier!.Apercu!.Apercu!.Message.StartsWith("« Arborescence du dossier 004176 » envoye a "),
+        Exiger(s.Vue().Impression is null && s.Vue().Dossier!.Apercu!.Apercu!.Message.StartsWith("« Arborescence du dossier 004176 » envoyé à "),
             "l'impression de l'arborescence part et le dit, en la nommant (la confirmation s'affiche sous la piece ouverte)");
         Faire("imprimer");
         Exiger(s.Vue().Impression?.Libelle == "Kbis a jour",
@@ -2290,8 +2290,8 @@ internal static partial class Programme
         Faire("fermerImpression");
         Faire("actionDossier", "envoyerDossier");
         var pieces = s.Vue().Dossier!.Pieces;
-        Exiger(s.Vue().EnvoiMail is { PeutEnvoyer: false } envoi && envoi.Libelle == $"Dossier entier 004176 ({pieces} pieces)",
-            $"« Envoyer le dossier par mail » ouvre la modale d'envoi sur le dossier entier ({pieces} pieces)");
+        Exiger(s.Vue().EnvoiMail is { PeutEnvoyer: false } envoi && envoi.Libelle == $"Dossier entier 004176 ({pieces} pièces)",
+            $"« Envoyer le dossier par mail » ouvre la modale d'envoi sur le dossier entier ({pieces} pièces)");
         Faire("destinataire", "greffe.civil@exemple.fr");
         Faire("envoyerMail");
         Exiger(s.Vue().EnvoiMail is null && s.Vue().Dossier!.Apercu!.Apercu!.Message.Contains("greffe.civil@exemple.fr"),
@@ -2370,7 +2370,7 @@ internal static partial class Programme
             "affaire judiciaire : depots, redaction, role, audiences, GED ; ni Kbis (pas de dossier RCS), ni SIREN, ni ecran du RCS");
         Faire("actionDossier", "depotsJudiciaires");
         Exiger(s.Vue().Proc is { Code: "PROC_DEPOTJUD", Ecran.Dossier: { Numero: "2026P00031", Type: "JUD" } },
-            "jumeau : sur l'affaire judiciaire, « Depots judiciaires » ouvre son ecran pour elle");
+            "jumeau : sur l'affaire judiciaire, « Dépôts judiciaires » ouvre son ecran pour elle");
 
         // --- ECRIRE sur une affaire judiciaire (lot 9) : les courriers divers de SA nature (type
         // d'entite du modele), produits remplis avec elle dans la colonne du document.
@@ -2394,7 +2394,7 @@ internal static partial class Programme
                && lettre.Feuilles.All(f => f.Valeurs is null),
             "le courrier s'affiche dans la colonne du document de l'affaire, seul (aucune valeur de formulaire), sans ouvrir d'ecran ni d'onglet");
         Exiger(new[] { "Greffe du Tribunal de Commerce d'Amiens", "Affaire n° J-00931 : TRANSNORD SA", "41 Route de Paris, 80000 AMIENS",
-                       "Maitre SERRANO Philippe", "Mandataire judiciaire", "Objet : Notification au mandataire",
+                       "Maître SERRANO Philippe", "Mandataire judiciaire", "Objet : Notification au mandataire",
                        "a l'egard de TRANSNORD SA", "Amiens, le " + DateTime.Today.ToString("dd/MM/yyyy") }.All(texte.Contains)
                && !texte.Contains('{') && !texte.Contains('}'),
             "le courrier est rempli avec l'affaire : n°, denomination, adresse, et le mandataire judiciaire qu'il demande");
@@ -2412,7 +2412,7 @@ internal static partial class Programme
         Faire("imprimer");
         Exiger(s.Vue().Impression?.Libelle == "Notification au mandataire - J-00931", "le courrier s'imprime par le bouton du document");
         Faire("lancerImpression");
-        Exiger(s.Vue().Dossier?.Apercu?.Apercu?.Message.StartsWith("Envoye a ") == true, "l'impression du courrier part et le dit");
+        Exiger(s.Vue().Dossier?.Apercu?.Apercu?.Message.StartsWith("Envoyé à ") == true, "l'impression du courrier part et le dit");
         Faire("envoiMail");
         Exiger(s.Vue().EnvoiMail?.Libelle == "Notification au mandataire - J-00931", "le courrier part par mail par le bouton du document");
         Faire("fermerMail");
@@ -2482,12 +2482,12 @@ internal static partial class Programme
         Exiger(t151.Select(t => (t.Nature, t.Numero, t.Etat)).SequenceEqual(new[]
                {
                    ("dem", "004151", "J+11"), ("cmd", "CW-2026-000413", "À traiter"),
-                   ("doc", "D-2026-1170", "A numeriser"), ("cou", "A-2026-0909", "A numeriser"),
+                   ("doc", "D-2026-1170", "À numériser"), ("cou", "A-2026-0909", "À numériser"),
                })
                && t151.All(t => t.Cle == "004151" && t.Urgence < RecherchePalette.Termine),
             "004151 : sa demande hors delai, sa commande web (rangee sous son SIREN par les requisitions), "
             + "l'acte et le courrier attendus -- le plus urgent d'abord, rien d'une autre affaire, rien de termine");
-        Exiger(t151[1].Titre == "Faillite - TRANSNORD SA" && t151[2].Titre == "Compte de resultat 2025 - TRANSNORD SA"
+        Exiger(t151[1].Titre == "Faillite - TRANSNORD SA" && t151[2].Titre == "Compte de résultat 2025 - TRANSNORD SA"
                && !t151.Any(t => t.Titre.StartsWith("Comptes annuels 2025", StringComparison.Ordinal)),
             "jumeau : l'acte deja numerise de la meme affaire (Comptes annuels 2025) n'est plus en cours");
         var t176 = RecherchePalette.TravailDuDossier("004176", _ => false);
@@ -2507,12 +2507,12 @@ internal static partial class Programme
         Faire("ouvrirNumero", "004151");
         var e = s.Vue().Dossier!.EnCours;
         Exiger(e.Travail.Length == 4 && e.HorsDelai == 1
-               && e.Travail[0] is { Nature: "dem", Numero: "004151", Titre: "Depot de bilan - TRANSNORD SA", Etat: "J+11", Ton: "al",
+               && e.Travail[0] is { Nature: "dem", Numero: "004151", Titre: "Dépôt de bilan - TRANSNORD SA", Etat: "J+11", Ton: "al",
                                     Filet: "alerte", Qui.Signature: "C. BENIER", AMoi: false, Attribuable: true, EcranLibelle: "Demandes" }
-               && e.Travail[0].Delai == "Delai legal de 7 jours depasse de 4 jours",
-            "la colonne de 004151 liste « Depot de bilan - TRANSNORD SA » hors delai, en alerte, avec son agent (C. BENIER)");
+               && e.Travail[0].Delai == "Délai légal de 7 jours dépassé de 4 jours",
+            "la colonne de 004151 liste « Dépôt de bilan - TRANSNORD SA » hors delai, en alerte, avec son agent (C. BENIER)");
         Exiger(e.Travail.Skip(1).All(t => !t.Attribuable) && e.Travail[1] is { Qui: null, EcranLibelle: "Commandes web" }
-               && e.Travail[2].EcranLibelle == "Actes numerises" && e.Travail[3].EcranLibelle == "Arrivee du courrier",
+               && e.Travail[2].EcranLibelle == "Actes numérisés" && e.Travail[3].EcranLibelle == "Arrivée du courrier",
             $"jumeau : seule la demande s'attribue ; chaque ligne nomme l'ecran qu'elle ouvre ({string.Join(", ", e.Travail.Select(t => t.EcranLibelle))})");
         Exiger(e.Activite.Length is > 0 and <= 4 && e.Activite.All(a => a.Objet.Contains("004151"))
                && e.Activite[0] is { Agent: "Raphael", Verbe: "a validé", Objet: "dépôt du dossier 004151" },
@@ -2538,7 +2538,7 @@ internal static partial class Programme
         Faire("enCoursOuvrir", new { nature = "dem", numero = "004151" });
         var v = s.Vue();
         Exiger(v.Dossier is null && v.Proc is { Code: "PROC_DEMANDE", Libelle: "Demandes" } pd
-               && pd.Ecran.Dossier is { Numero: "004151", Objet: "Depot de bilan - TRANSNORD SA" }
+               && pd.Ecran.Dossier is { Numero: "004151", Objet: "Dépôt de bilan - TRANSNORD SA" }
                && v.Onglets!.Any(o => o.Code == "AFFAIRE:004151") && v.Onglets.Single(o => o.Actif).Code == "PROC_DEMANDE",
             "un clic sur la demande ouvre l'ecran Demandes dans son onglet, avec le contexte de l'affaire 004151");
         Faire("retourDossier");
@@ -2645,18 +2645,18 @@ internal static partial class Programme
             var v = s.Vue();
             Exiger(v.Dossier!.Tache is not null, "precondition : 004151 s'ouvre en mode tache");
             static int Masquees(DossierVue x)
-                => int.Parse(Regex.Match(x.Tache!.TexteTout, @"(\d+) pieces? masquee").Groups[1].Value, CultureInfo.InvariantCulture);
+                => int.Parse(Regex.Match(x.Tache!.TexteTout, @"(\d+) pièces? masquée").Groups[1].Value, CultureInfo.InvariantCulture);
             var montrees = v.Dossier.Pieces;
             var masquees = Masquees(v.Dossier);
             Faire("actionDossier", "envoyerDossier");
-            Exiger(s.Vue().EnvoiMail?.Libelle == $"Dossier entier 004151 ({montrees + masquees} pieces)",
+            Exiger(s.Vue().EnvoiMail?.Libelle == $"Dossier entier 004151 ({montrees + masquees} pièces)",
                 $"« Envoyer le dossier par mail » compte le dossier entier : {montrees} montrees + {masquees} masquees (lu : {s.Vue().EnvoiMail?.Libelle})");
             Faire("fermerMail");
 
             // --- JOINDRE UN PDF EN MODE TACHE : la piece reste dans sa carte. Elle passait le
             // compteur de la carte a 5 et partait dans les pieces masquees (42 -> 43). Faux si :
             // la tache ne repliait plus rien (le compte des masquees doit rester le meme).
-            var carte = Lignes(v.Dossier.Arbre).First(l => l.Texte == "Pieces jointes");
+            var carte = Lignes(v.Dossier.Arbre).First(l => l.Texte == "Pièces jointes");
             var pdf = Convert.ToBase64String(System.Text.Encoding.ASCII.GetBytes("%PDF-1.4\n1 0 obj<<>>endobj\n%%EOF\n"));
             Faire("arbreJoindre", new { id = carte.Id, nom = "attestation-parcours.pdf", contenu = pdf });
             v = s.Vue();
@@ -2670,20 +2670,20 @@ internal static partial class Programme
             // imprimee par son propre bouton, etait renommee (jumeau : sa confirmation reste courte).
             Faire("arbreMenu", new { id = carte.Id, clientX = 10, clientY = 10 });
             Faire("menuImprimer");
-            Exiger(s.Vue().Impression?.Libelle == "Pieces jointes (5 pieces)", $"precondition : la modale imprime les 5 pieces jointes (lu : {s.Vue().Impression?.Libelle})");
+            Exiger(s.Vue().Impression?.Libelle == "Pièces jointes (5 pièces)", $"precondition : la modale imprime les 5 pieces jointes (lu : {s.Vue().Impression?.Libelle})");
             Faire("lancerImpression");
             var message = s.Vue().Dossier!.Apercu!.Apercu!.Message;
-            Exiger(message.StartsWith("« Pieces jointes (5 pieces) » envoye a ", StringComparison.Ordinal),
+            Exiger(message.StartsWith("« Pièces jointes (5 pièces) » envoyé à ", StringComparison.Ordinal),
                 $"la confirmation d'impression d'un dossier entier dit ce qui est parti (lu : {message})");
             Faire("imprimer");
             Faire("lancerImpression");
             message = s.Vue().Dossier!.Apercu!.Apercu!.Message;
-            Exiger(message.StartsWith("Envoye a ", StringComparison.Ordinal), $"jumeau : la piece ouverte, imprimee par son bouton, garde sa confirmation (lu : {message})");
+            Exiger(message.StartsWith("Envoyé à ", StringComparison.Ordinal), $"jumeau : la piece ouverte, imprimee par son bouton, garde sa confirmation (lu : {message})");
             Faire("actionDossier", "envoyerDossier");
             Faire("destinataire", "greffe.civil@exemple.fr");
             Faire("envoyerMail");
             message = s.Vue().Dossier!.Apercu!.Apercu!.Message;
-            Exiger(message.StartsWith($"« Dossier entier 004151 ({montrees + 1 + masquees} pieces) » : mail ", StringComparison.Ordinal),
+            Exiger(message.StartsWith($"« Dossier entier 004151 ({montrees + 1 + masquees} pièces) » : mail ", StringComparison.Ordinal),
                 $"la confirmation de l'envoi du dossier entier dit ce qui est parti (lu : {message})");
 
             // --- FACTURER DEPUIS 004151, PUIS REDEMARRER : l'onglet Factures garde son affaire.
@@ -2731,7 +2731,7 @@ internal static partial class Programme
                    && demandes.Lignes.All(l => l.TraitementLibelle.Length > 0 && !l.TraitementLibelle.Contains("PROC_"))
                    && demandes.LibellesTraitements.Length == demandes.Traitements.Length
                    && demandes.LibellesTraitements.All(t => t.Length > 0 && !t.Contains("PROC_"))
-                   && demandes.Lignes.First(l => l.Numero == "004151").TraitementLibelle == "Depots judiciaires"
+                   && demandes.Lignes.First(l => l.Numero == "004151").TraitementLibelle == "Dépôts judiciaires"
                    && demandes.Lignes.First(l => l.Numero == "004176").TraitementLibelle == "Demandes",
                 $"Demandes : la colonne Traitement et la liste Processus nomment l'ecran, jamais son code ({string.Join(", ", demandes.Lignes.Select(l => l.TraitementLibelle).Distinct())})");
             var parCode = EcranDemandes.Exemple(tout with { CritProcessus = "PROC_DEPOTJUD" }, []);
@@ -2778,7 +2778,7 @@ internal static partial class Programme
                 // Jumeau : en large, les colonnes cote a cote remplissent la hauteur et defilent
                 // chacune ; une hauteur minimale y ferait deborder la page.
                 Exiger(ProprieteA(css, zone, "min-height", 1500) == "0",
-                    $"jumeau : a 1500 px, « {zone} » reste a « min-height: 0 » (lu : {ProprieteA(css, zone, "min-height", 1500) ?? "aucune"})");
+                    $"jumeau : a 1500 px, « {zone} » reste à « min-height: 0 » (lu : {ProprieteA(css, zone, "min-height", 1500) ?? "aucune"})");
             }
 
             // --- L'ENTETE DE L'AFFAIRE : le ruban lit SA largeur pour savoir combien de grands boutons montrer (Ruban.tsx). Faux si : elle

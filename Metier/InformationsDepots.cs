@@ -25,7 +25,7 @@ namespace RigV3Desktop;
 public static class InformationsDepots
 {
     /// <summary>Libelle du noeud de l'arbre qui ouvre ce formulaire.</summary>
-    public const string LibelleNoeud = "Informations des depots";
+    public const string LibelleNoeud = "Informations des dépôts";
 
     /// <summary>Le processus v2 lu pour construire la liste.</summary>
     public static readonly string[] ProcessusSources = ["XDAS"];
@@ -34,18 +34,18 @@ public static class InformationsDepots
 
     public static readonly SectionInfoDossier[] Sections =
     [
-        new("DEPOT_RCS", "Depot RCS",
+        new("DEPOT_RCS", "Dépôt RCS",
         [
             new("date de dépôt", "DATE", "XRDAS"),
             new("N° de dépôt", "NUM_DEPOT", "XRDAS"),
             new("catégorie de dépôt", "CATEGORIE_DEPOT", "XRDAS"),
             new("numérisé", "NUMERISE", "XRDAS"),
             new("Dépôt INPI Gratuit ?", "GRATUIT", "XRDAS"),
-            new("non transmission a l'inpi", "ENVOI_INPI", "XRDAS"),
+            new("non transmission à l'inpi", "ENVOI_INPI", "XRDAS"),
             new("mode saisie simplifiée", "SAISIE_SIMPLIFIEE", "XACT"),
         ]),
 
-        new("EVENEMENT_RCS", "Evenements RCS",
+        new("EVENEMENT_RCS", "Évènements RCS",
         [
             new("N° d'ordre", "NUM_ORDRE", "XEVRCS"),
             new("code évènement RCS", "CODE_EVENEMENT_RCS", "XEVRCS"),
@@ -55,7 +55,7 @@ public static class InformationsDepots
             new("texte événement", "TEXTE_EVENEMENT", "XEVRCS"),
         ]),
 
-        new("ACTE_DEPOSE", "Actes deposes",
+        new("ACTE_DEPOSE", "Actes déposés",
         [
             new("N° d'ordre", "NUM_ORDRE", "XRACT_NS XRACT_S"),
             new("abrégé de la pièce", "ABREGE_PIECE", "XRACT_NS XRACT_S"),
@@ -68,7 +68,7 @@ public static class InformationsDepots
             new("commandable", "COMMANDABLE", "XRACT_NS XRACT_S"),
             new("état pièce", "ETAT_PIECE", "XRACT_NS XRACT_S"),
             new("état Inpi", "INPI_ETAT", "XRACT_NS XRACT_S"),
-            new("Inpi Etat Data", "INPI_ETAT_DATA", "XRACT_NS XRACT_S"),
+            new("Inpi État Data", "INPI_ETAT_DATA", "XRACT_NS XRACT_S"),
         ]),
 
         new("OBJET_ACTE", "Objets de l'acte",

@@ -54,7 +54,7 @@ public sealed class CanalAlerteSimule(ReglagesSupervision reglages, IHostEnviron
             log.LogInformation("ALERTE (canal simule) {Regle} greffe {Greffe}, {Traitement} : {Erreur}",
                 alerte.Regle, alerte.CodeGreffe, alerte.Traitement, alerte.Erreur);
         else
-            log.LogError("ALERTE non transmise (aucun canal reel inscrit, canal simule en {Environnement}) {Regle} greffe {Greffe}, {Traitement} : {Erreur}",
+            log.LogError("ALERTE non transmise (aucun canal réel inscrit, canal simule en {Environnement}) {Regle} greffe {Greffe}, {Traitement} : {Erreur}",
                 environnement.EnvironmentName, alerte.Regle, alerte.CodeGreffe, alerte.Traitement, alerte.Erreur);
     }
 }

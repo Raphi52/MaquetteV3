@@ -26,9 +26,9 @@ public sealed record TypeActualite(string Code, string Libelle, string Filet,
     [
         new(Fraude,    "Fraude",    "act-fraude",    4, 0),
         new(Panne,     "Panne",     "act-panne",     3, 30),
-        new(Procedure, "Procedure", "act-procedure", 2, 14),
+        new(Procedure, "Procédure", "act-procedure", 2, 14),
         new(Info,      "Info",      "act-info",      1, 7),
-        new(Retabli,   "Retabli",   "act-retabli",   0, 1)
+        new(Retabli,   "Rétabli",   "act-retabli",   0, 1)
     ];
 
     /// <summary>Un code inconnu (fichier partage ecrit a la main, type retire
@@ -157,7 +157,7 @@ public sealed class DepotActualites
         catch (Exception) { }
 
         return new LectureActualites([], SourceActualites.Aucune, null,
-                                    "aucune actualite — source partagee jamais lue");
+                                    "aucune actualité — source partagée jamais lue");
     }
 
     /// <summary>Ecrit le fichier partage (ecran de saisie). Rend false si le
@@ -215,8 +215,8 @@ public sealed class DepotActualites
                         .ThenByDescending(b => b.Publie)
                         .ToArray();
         var etat = source == SourceActualites.Partage
-            ? $"a jour — {date:dd/MM HH:mm}"
-            : $"actualites du {date:dd/MM HH:mm} — source partagee injoignable";
+            ? $"à jour — {date:dd/MM HH:mm}"
+            : $"actualités du {date:dd/MM HH:mm} — source partagée injoignable";
         return new LectureActualites(actifs, source, date, etat);
     }
 
@@ -227,13 +227,13 @@ public sealed class DepotActualites
     public static Actualite[] Exemples(DateTime maintenant) =>
     [
         new("cng-fraude", "Alerte CNG fraude : Ahamed CHERIFI",
-            "Signalement CNG : vigilance sur toute formalite au nom de Ahamed CHERIFI. "
+            "Signalement CNG : vigilance sur toute formalité au nom de Ahamed CHERIFI. "
             + "Ne pas traiter sans validation du responsable.",
             "alerte", "Greffe", maintenant.Date.AddHours(8).AddMinutes(40),
             null, TypeActualite.Fraude),
-        new("inpi-dcademat", "L'INPI est HS : depots de comptes suspendus",
-            "L'INPI nous informe que leur service rencontre un souci concernant les depots "
-            + "de comptes. De ce fait nous avons suspendu la remontee des DCADEMAT en "
+        new("inpi-dcademat", "L'INPI est HS : dépôts de comptes suspendus",
+            "L'INPI nous informe que leur service rencontre un souci concernant les dépôts "
+            + "de comptes. De ce fait nous avons suspendu la remontée des DCADEMAT en "
             + "attendant leurs correctifs.",
             "attente", "Service informatique", maintenant.Date.AddHours(9).AddMinutes(15),
             maintenant.Date.AddDays(30), TypeActualite.Panne)

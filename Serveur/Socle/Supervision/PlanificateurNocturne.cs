@@ -95,7 +95,7 @@ public sealed class PlanificateurNocturne(IEnumerable<ITachePlanifiee> taches, C
                 {
                     bilan.Add(new DepotPlanifie(tache.Traitement, fiche.Code, 0, e.Message));
                     if (!AEteDit(tache.Traitement, fiche.Code, maintenantUtc)) continue;
-                    log.LogWarning(e, "Planificateur : {Traitement} impossible a planifier pour le greffe {Greffe} : {Cause}", tache.Traitement, fiche.Code, e.Message);
+                    log.LogWarning(e, "Planificateur : {Traitement} impossible à planifier pour le greffe {Greffe} : {Cause}", tache.Traitement, fiche.Code, e.Message);
                     await journal.EcrireAsync(ErreurAEcrire.Depuis(e, Suivis.Nouveau(), NiveauxErreur.Erreur, OriginesErreur.Traitement, fiche.Code, null,
                         supervision.Site, $"planification {tache.Traitement}"), CancellationToken.None);
                 }

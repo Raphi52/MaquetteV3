@@ -184,7 +184,7 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
         foreach (var (champ, colonne, _, _) in Colonnes.Where(c => changes.ContainsKey(c.Champ))) identite[colonne] = EnBase(champ, changes[champ]);
         int ancienne;
         await using (var r = await geste.LireAsync("SELECT IdIdentite FROM rcs.BeneficiaireEffectif WHERE Id = @id", ct, new SqlParameter("@id", n)))
-            ancienne = await r.ReadAsync(ct) ? r.GetInt32(0) : throw new InvalidOperationException($"Beneficiaire {n} : disparu pendant le geste.");
+            ancienne = await r.ReadAsync(ct) ? r.GetInt32(0) : throw new InvalidOperationException($"Bénéficiaire {n} : disparu pendant le geste.");
         // Un nom ne se corrige pas sur place : une identite de plus, que ce beneficiaire vise desormais ; un etat passe garde la sienne.
         var nouvelle = await PersonnesRcs.ChangerAsync(geste, ancienne, identite, ct, courante: null);
         await geste.EcrireAsync("UPDATE rcs.BeneficiaireEffectif SET IdIdentite = @i WHERE Id = @id", ct, new SqlParameter("@i", nouvelle), new SqlParameter("@id", n));
@@ -268,7 +268,7 @@ internal sealed class EcrivainBeneficiairesDossier : IEcrivainEcran
             idDossier = lu.GetInt32(0);
         }
         var supprimees = await geste.EcrireAsync("DELETE FROM rcs.BeneficiaireEffectif WHERE Id = @id", ct, new SqlParameter("@id", b.Id));
-        if (supprimees != 1) throw new InvalidOperationException($"Beneficiaire {b.Id} : {supprimees} ligne(s) supprimee(s) au lieu d'une.");
+        if (supprimees != 1) throw new InvalidOperationException($"Bénéficiaire {b.Id} : {supprimees} ligne(s) supprimée(s) au lieu d'une.");
         var demande = await DemandeBeAsync(geste, b, "Bénéficiaires effectifs", ct);
         if (demande.Trace is null) return IssueGeste.Refuser(demande.Refus!);
         // La liste recompose le Kbis XML du dossier (ETP_LIST_BE.cs:57-63) : le message part dans la file du greffe, le dossier lu avant la suppression.

@@ -51,16 +51,16 @@ bool Presente(RecetteTache? r, string libelle)
 // --- A. Le filtre descend A LA PIECE
 Exiger(deno.PiecesAttendues.Length > 0, "A : la recette DENO nomme les pieces qu'elle garde");
 Exiger(Presente(deno, "Avis BODACC"), "A : une piece NOMMEE par la recette reste dans l'arbre");
-Exiger(!Presente(deno, "Piece d'identite du president"),
+Exiger(!Presente(deno, "Pièce d'identité du président"),
     "A : une piece NON nommee se replie (avant, tout le dossier restait visible)");
 Exiger(!Presente(deno, "Certificat d'inscription"),
     "A : une piece non nommee d'une branche GARDEE se replie aussi");
 Exiger(Presente(deno, "Extrait Kbis"), "A : la piece de reference du dossier reste visible");
 Exiger(Presente(deno, InformationsDossier.LibelleNoeud),
     "A : la fiche du dossier -- qui porte les champs -- n'est jamais repliee");
-Exiger(Presente(null, "Piece d'identite du president"),
+Exiger(Presente(null, "Pièce d'identité du président"),
     "A : « Afficher tout le dossier » (recette nulle) rend la piece repliee");
-Exiger(deno.GardePiece("Avis BODACC - immatriculation") && !deno.GardePiece("Document numerise"),
+Exiger(deno.GardePiece("Avis BODACC - immatriculation") && !deno.GardePiece("Document numérisé"),
     "A : GardePiece tranche sur le libelle de la piece");
 // 17/09/2026 : la recette Dirigeant NOMME desormais ses pieces (elle etait la
 // seule a laisser tout le dossier a l'ecran). Le comportement de repli « sans
@@ -89,7 +89,7 @@ Exiger(tacheTsx.Contains("checked={e.coche} disabled={e.atteste}") && vue.Contai
 
 // --- F. Une etape de la checklist PILOTE le filtre
 var cible = deno.PourEffet("inpi");
-Exiger(cible.GardePiece("Accuse INPI du 17/09/2026") && !cible.GardePiece("Avis BODACC - immatriculation"),
+Exiger(cible.GardePiece("Accusé INPI du 17/09/2026") && !cible.GardePiece("Avis BODACC - immatriculation"),
     "F : cliquer un effet restreint l'arbre aux pieces de CET effet");
 Exiger(ReferenceEquals(deno.PourEffet("notif-secondaire"), deno),
     "F : un effet sans piece ne change rien au filtre");
@@ -130,10 +130,10 @@ Exiger(Lignes(vueTache).Single(l => l.Actif).Texte == avis.Libelle
        && Lignes(vueTache).Where(l => l.Chemin).Select(l => l.Texte).ToHashSet().SetEquals(parents)
        && parents.Count >= 2,
     "B : le pont marque le chemin de la piece choisie, et seulement lui (execute)");
-Exiger(!Lignes(vueTache).Any(l => l.Texte.Contains("Piece d'identite du president", StringComparison.OrdinalIgnoreCase))
+Exiger(!Lignes(vueTache).Any(l => l.Texte.Contains("Pièce d'identité du président", StringComparison.OrdinalIgnoreCase))
        && Lignes(RigV3Desktop.Pont.ArbreGedNoeud.Vue(arbre, 0, ouverts, avis, domaines, null, null, null, null, null, null,
                                                     new Dictionary<string, NoeudGed>()))
-              .Any(l => l.Texte.Contains("Piece d'identite du president", StringComparison.OrdinalIgnoreCase)),
+              .Any(l => l.Texte.Contains("Pièce d'identité du président", StringComparison.OrdinalIgnoreCase)),
     "A : l'arbre RENDU par le pont replie la piece non nommee, et la rend sans recette (execute)");
 // Le classeur marque le chemin en GRAS (intertitre, onglet de l'intercalaire) ; la piece
 // choisie est en gras sur un fond neutre (.rig-classeur .rig-arbre__ligne--actif, sans or

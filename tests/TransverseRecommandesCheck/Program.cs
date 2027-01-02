@@ -495,7 +495,7 @@ var refusSansEcrire = await Empreinte() == avant;
 await Sql("UPDATE jeu.DemandeEditionV2 SET DMNED_RESUME = 1 WHERE DMNED_NUM_LRAR = '2C90000000010'");
 var (c999, r999, _) = await Bordereau(new DemandeBordereau(new DateOnly(2026, 6, 1), null));
 var pdf999 = r999?.Ids is [var id999] ? await Document(int.Parse(id999, CultureInfo.InvariantCulture)) : null;
-Exiger(cRien == HttpStatusCode.UnprocessableEntity && rRien?.Message == "Validation inutile vous n'avez rien a éditer. Cliquez sur le bouton Quitter."
+Exiger(cRien == HttpStatusCode.UnprocessableEntity && rRien?.Message == "Validation inutile vous n'avez rien à éditer. Cliquez sur le bouton Quitter."
        && cMille == HttpStatusCode.UnprocessableEntity && rMille?.Message == "Impossible  de lancer l'édition nombre de recommandé supérieur à 1000." && refusSansEcrire,
        $"TRA-010 CA03 : aucun pli : « {rRien?.Message} » ; 1 000 plis : « {rMille?.Message} » ; rien d'écrit");
 Exiger(c999 == HttpStatusCode.OK && pdf999 is not null && Pages(pdf999) == 67 && Declarees(pdf999) == "999",

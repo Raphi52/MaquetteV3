@@ -15,11 +15,11 @@ const vue: VueKbis = {
   fraicheur: '19/11/2026',
   sections: [
     { titre: 'IDENTIFICATION DE LA PERSONNE MORALE', lignes: [
-      { titre: 'Immatriculation au RCS, numero', libelle: '812 445 901 R.C.S. AMIENS' },
+      { titre: 'Immatriculation au RCS, numéro', libelle: '812 445 901 R.C.S. AMIENS' },
       { titre: 'Capital social', libelle: '10 000,00 EUR' },
     ] },
     { titre: 'GESTION, DIRECTION, ADMINISTRATION, CONTROLE, ASSOCIES OU MEMBRES', lignes: [
-      { titre: 'Qualite', libelle: 'Gerant' },
+      { titre: 'Qualité', libelle: 'Gérant' },
     ] },
   ],
   villeRcs: 'AMIENS',
@@ -28,17 +28,17 @@ const vue: VueKbis = {
 }
 
 describe('ApercuKbis', () => {
-  it('rend l\'entete du greffe, le titre national et la fraicheur', () => {
+  it('rend l\'entête du greffe, le titre national et la fraîcheur', () => {
     const { container } = render(<ApercuKbis vue={vue} />)
     const entete = container.querySelector('.rig-kbis > .rig-kbis__entete')!
     expect([...entete.querySelectorAll('.rig-kbis__greffe-libelle')].map((e) => e.textContent))
-      .toEqual(["Greffe du Tribunal de Commerce d'Amiens", 'Registre du Commerce et des Societes'])
+      .toEqual(["Greffe du Tribunal de Commerce d'Amiens", 'Registre du Commerce et des Sociétés'])
     expect(entete.querySelector('div:not([class])')!.textContent).toBe('14 rue Robert de Luzarches 80000 AMIENS')
-    expect(morceaux(entete.querySelector('.rig-kbis__gestion'))).toEqual(['Numero de gestion ', '2026B01067'])
+    expect(morceaux(entete.querySelector('.rig-kbis__gestion'))).toEqual(['Numéro de gestion ', '2026B01067'])
     expect(container.querySelector('.rig-kbis__kbis')!.textContent).toBe('Extrait Kbis')
     expect(container.querySelector('.rig-kbis__titre')!.textContent)
       .toBe("EXTRAIT D'IMMATRICULATION PRINCIPALE AU REGISTRE DU COMMERCE ET DES SOCIETES")
-    expect(morceaux(container.querySelector('.rig-kbis__fraicheur'))).toEqual(['a jour au ', '19/11/2026'])
+    expect(morceaux(container.querySelector('.rig-kbis__fraicheur'))).toEqual(['à jour au ', '19/11/2026'])
   })
 
   it('un greffe sans adresse n\'imprime pas de ligne vide', () => {
@@ -59,7 +59,7 @@ describe('ApercuKbis', () => {
       .toEqual([['rig-kbis__ligne-titre', 'Capital social'], ['', '10 000,00 EUR']])
   })
 
-  it('le bas et le pied : greffier, fin de l\'extrait, R.C.S. horodate et numero en morceaux Razor', () => {
+  it('le bas et le pied : greffier, fin de l\'extrait, R.C.S. horodaté et numéro en morceaux Razor', () => {
     const { container } = render(<ApercuKbis vue={vue} />)
     expect([...container.querySelectorAll('.rig-kbis__bas > div')].map((e) => [e.className, e.textContent]))
       .toEqual([['rig-kbis__signature', 'Le Greffier'], ['', "FIN DE L'EXTRAIT"]])

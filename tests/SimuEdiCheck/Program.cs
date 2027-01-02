@@ -182,7 +182,7 @@ Exiger(Regex.IsMatch(home, @"private \(RecetteTache Recette, string Code\)\? Tac
     "la tache en attente est lue dans le MEME releve que les taches du jour : une tache close ne replie rien");
 Exiger(Regex.IsMatch(home, @"RecetteActive is not null && AffaireDeLaTache != numeroDossier"),
     "changer d affaire referme le mode replie : l arbre d un dossier n est jamais filtre par la recette d un autre");
-Exiger(vuePlan.Contains("Afficher tout le dossier") && balisagePlan.Contains("Afficher tout le dossier sans quitter la tache"),
+Exiger(vuePlan.Contains("Afficher tout le dossier") && balisagePlan.Contains("Afficher tout le dossier sans quitter la tâche"),
     "le dossier reste ENTIER : le bandeau porte le bouton qui rouvre tout sans quitter la tache");
 Exiger(Regex.IsMatch(home, @"BasculerToutLeDossier\(\)[\s\S]{0,200}?ToutLeDossier = !ToutLeDossier"),
     "ce bouton bascule dans les deux sens, sans fermer la tache");

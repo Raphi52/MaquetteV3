@@ -93,6 +93,7 @@ internal static partial class RejouerFormalite
     private static readonly Dictionary<string, (string[] Droits, Table[] Tables)> Guichets = new()
     {
         ["AVOIR"] = (["GCOM", "EXPAVOIR"], TablesAvoir), ["LRAR"] = (["LRAR"], TablesLettre), ["PARAPH"] = (["PARAPH"], TablesParaphe), ["DCOFFRE"] = (["DCOFFRE"], TablesCoffre),
+        ["NOTIF"] = (["NOTIF"], TablesNotification), ["SSAC2A"] = (["SSAC2A"], TablesSansActivite),
     };
 
     private static string Liens(string s) => $"d.DMND_ID_CTGR AS CATEGORIE, CASE WHEN d.DMND_ID_ARRV = o.DMND_ID_ARRV THEN 1 ELSE 0 END AS MEME_ARRIVEE FROM {(s == "v2" ? "{DEMANDE}" : s + ".DEMANDE")} AS d " +
@@ -152,6 +153,8 @@ internal static partial class RejouerFormalite
             {
                 "LRAR" => await JouerLettreAsync(v2, v3, http, J("greffe"), d, sortie),
                 "PARAPH" => await JouerParapheAsync(v2, v3, http, J("greffe"), d, sortie),
+                "NOTIF" => await JouerNotificationAsync(v2, v3, http, J("greffe"), d, sortie),
+                "SSAC2A" => await JouerSansActiviteAsync(v2, v3, http, J("greffe"), d, sortie),
                 "DCOFFRE" => await JouerCoffreAsync(v2, v3, http, J("greffe"), d, sortie),
                 _ => await JouerAvoirAsync(v2, v3, http, J("greffe"), d, sortie),
             };
@@ -493,7 +496,7 @@ internal static partial class RejouerFormalite
             else if (table == "FACTURE")
             {
                 var ttc = tarif.Sum(x => x.Ttc);
-                // 20 % : le seul taux des articles d'un paraphe.
+                // 20 % : le seul taux des articles d'un paraphe, et d'une notification.
                 (l["FACTU_MONTANT_TTC"], l["FACTU_MONTANT_TVA"]) = (ttc, tarif.Sum(x => decimal.Round(x.Ttc - x.Ttc / 1.2m, 2, MidpointRounding.AwayFromZero)));
             }
     }
@@ -508,7 +511,7 @@ internal static partial class RejouerFormalite
         // Le jour du geste : celui de la demande, ou de sa validation quand elle attendait l'agent (un document recu).
         DateTime Jour(Dictionary<string, object?> x) => ((DateTime)(T(d, "DMND_CODE_PROSS") == "DCOFFRE" ? x["DMND_DATE_VALIDATION"] : x["DMND_DATE_CREATION"])!).Date;
         var (jourV2, jourV3) = (Jour(d), Jour(ecrite));
-        var tarif = T(d, "DMND_CODE_PROSS") == "PARAPH" ? await TarifDuJourAsync(v2, d, sortie) : [];
+        var tarif = T(d, "DMND_CODE_PROSS") is "PARAPH" or "NOTIF" ? await TarifDuJourAsync(v2, d, sortie) : [];
         foreach (var t in tables)
         {
             var (avant, apres) = (await LignesAsync(v2, t.V2, t.Ordre, d), await LignesAsync(v3, t.V3, t.Ordre, ecrite));
@@ -525,6 +528,9 @@ internal static partial class RejouerFormalite
                     // Un document recu garde SES dates (depot, evenement) : seules celles que le geste pose sont « le jour ».
                     var duGeste = T(d, "DMND_CODE_PROSS") != "DCOFFRE" || PoseesParLeGeste.Contains(colonne);
                     var (x, y) = (await NormaliserAsync(v2, "dbo", colonne, avant[i][colonne], duGeste ? jourV2 : DateTime.MinValue), await NormaliserAsync(v3, "v3", colonne, apres[i][colonne], duGeste ? jourV3 : DateTime.MinValue));
+                    // Une relance : le lot et l'agent qu'elle cite sont des identifiants ; sa limite est a trois mois, jamais au meme nombre de jours.
+                    if (colonne == "DMND_TEXTE_PARAMETRE") (x, y) = (Regex.Replace(x, @"(IDDemandeSDCA|IDUtilisateur)=\d+", "$1"), Regex.Replace(y, @"(IDDemandeSDCA|IDUtilisateur)=\d+", "$1"));
+                    if (colonne == "RLCRC_DATE_LIMITE" && avant[i][colonne] is DateTime l2 && apres[i][colonne] is DateTime l3 && l2.Date == jourV2.AddMonths(3)) (x, y) = ("JOUR+3 mois", l3.Date == jourV3.AddMonths(3) ? "JOUR+3 mois" : y);
                     if (string.Equals(x, y, StringComparison.OrdinalIgnoreCase)) continue;
                     juste = false;
                     sortie.WriteLine($"  ECART {t.Nom}[{i + 1}].{colonne} : V2 « {x} », V3 « {y} »");

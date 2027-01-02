@@ -178,11 +178,11 @@ internal sealed record BancJarvitelMains(Action<bool, string> Verifier, string C
 
         var commandes0 = await CommandesEcrites();
         var cnfRadie = await Agir("requisitions-commander", """{"guichet":true,"commandes":[{"siren":"516430003","certifNonFaillite":1}]}""");
-        Exiger(cnfRadie.Code == 500 && Texte(cnfRadie.Corps, "erreur").Contains("Certificat de non faillite bloque", StringComparison.Ordinal)
+        Exiger(cnfRadie.Code == 500 && Texte(cnfRadie.Corps, "erreur").Contains("Certificat de non faillite bloqué", StringComparison.Ordinal)
                && await CommandesEcrites() == commandes0 && PorteJarvitel.EnAttente().Length == 0,
             $"requisitions-commander, certificat de non-faillite d'un dossier radié : le contrôle de l'écran refuse, rien d'écrit (« {Texte(cnfRadie.Corps, "erreur")} »)");
         var cnfPc = await Agir("requisitions-commander", """{"guichet":true,"commandes":[{"siren":"516430001","kbis":1,"certifNonFaillite":1}]}""");
-        Exiger(cnfPc.Code == 500 && Texte(cnfPc.Corps, "erreur").StartsWith("REQUI ALPHA SARL (2011B64301) : Certificat de non faillite bloque", StringComparison.Ordinal)
+        Exiger(cnfPc.Code == 500 && Texte(cnfPc.Corps, "erreur").StartsWith("REQUI ALPHA SARL (2011B64301) : Certificat de non faillite bloqué", StringComparison.Ordinal)
                && await CommandesEcrites() == commandes0 && PorteJarvitel.EnAttente().Length == 0,
             $"requisitions-commander, certificat de non-faillite d'un dossier en procédure collective : refusé de même (« {Texte(cnfPc.Corps, "erreur")} »)");
         var sansGuichet = await Agir("requisitions-commander", """{"guichet":false,"commandes":[{"siren":"516430001","kbis":2}]}""");

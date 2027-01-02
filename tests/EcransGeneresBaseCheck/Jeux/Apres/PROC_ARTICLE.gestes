@@ -574,8 +574,8 @@ geste: Modifier
 ids: 2315112
 valeur: Versions et périodes › Groupe de TVA =
 resultat: refuse
-message: La selection d'un groupe de produit est obligatoire.
-erreur: Versions et périodes › Groupe de TVA = La selection d'un groupe de produit est obligatoire.
+message: La sélection d'un groupe de produit est obligatoire.
+erreur: Versions et périodes › Groupe de TVA = La sélection d'un groupe de produit est obligatoire.
 ---
 # LE GROUPE DE TVA de la version (« .ID_ARTGR = intIdGroupe », frmArticle.frm:3333) : 24-L15OR passe de 2300191 a 2315801 ; 26-L15OR, sa
 # version liee, garde le sien ; la demande close « Modification de l'article 24-L15OR ».

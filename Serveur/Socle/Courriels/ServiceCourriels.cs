@@ -153,7 +153,7 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
         var destinataires = HabillageCourriel.Nettoyer(courriel.Destinataires);
         if (expediteur.Length == 0 || destinataires.Length == 0)
         {
-            var erreur = $"Courriel « {courriel.Type} » : {(expediteur.Length == 0 ? "aucun expediteur" : "aucun destinataire")}.";
+            var erreur = $"Courriel « {courriel.Type} » : {(expediteur.Length == 0 ? "aucun expéditeur" : "aucun destinataire")}.";
             await TracesCourriels.EcrireAsync(cn, trace with
             {
                 Etape = EtapesCourriel.PreparationErreur, Succes = false, ErreurType = nameof(PreparationImpossible), ErreurMessage = erreur,
@@ -191,8 +191,8 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
         var copie = Adresses(courriel.Copie);
         if (expediteur.Length == 0 || destinataires.Length == 0)
         {
-            var etiquettes = inconnues.Count == 0 ? "" : $" ; etiquette(s) sans valeur dans INFO_GREFFE : {string.Join(", ", inconnues.Distinct())}";
-            var erreur = $"Courriel « {courriel.Type} » : {(expediteur.Length == 0 ? "aucun expediteur" : "aucun destinataire")}{etiquettes}.";
+            var etiquettes = inconnues.Count == 0 ? "" : $" ; étiquette(s) sans valeur dans INFO_GREFFE : {string.Join(", ", inconnues.Distinct())}";
+            var erreur = $"Courriel « {courriel.Type} » : {(expediteur.Length == 0 ? "aucun expéditeur" : "aucun destinataire")}{etiquettes}.";
             await TracesCourriels.EcrireAsync(cn, trace with
             {
                 Etape = EtapesCourriel.PreparationErreur, Succes = false, ErreurType = nameof(PreparationImpossible), ErreurMessage = erreur,
@@ -274,7 +274,7 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
                                                      IReadOnlyList<DocumentCourriel> documents, CancellationToken ct)
     {
         var modele = await ModeleAsync(cn, demande.TypeModele, ct)
-            ?? throw new PreparationImpossible($"Le modele de courriel « {demande.TypeModele} » n'existe pas dans la base du greffe {code}.");
+            ?? throw new PreparationImpossible($"Le modèle de courriel « {demande.TypeModele} » n'existe pas dans la base du greffe {code}.");
         var valeurs = await LectureValeursGreffe.LireAsync(code, cn, commune, ct);
         foreach (var manque in valeurs.Manques)
             journal.LogWarning(EvenementValeurManquante, "Courriel {Modele} du greffe {Greffe} : {Manque}", demande.TypeModele, code, manque);
@@ -288,8 +288,8 @@ public sealed class ServiceCourriels(OptionsCourriels options, CatalogueGreffes 
         var copie = Adresses(modele.Copie);
         if (expediteur.Length == 0 || destinataires.Length == 0)
         {
-            var quoi = expediteur.Length == 0 ? "aucun expediteur" : "aucun destinataire";
-            var etiquettes = inconnues.Count == 0 ? "" : $" ; etiquette(s) sans valeur dans INFO_GREFFE : {string.Join(", ", inconnues.Distinct())}";
+            var quoi = expediteur.Length == 0 ? "aucun expéditeur" : "aucun destinataire";
+            var etiquettes = inconnues.Count == 0 ? "" : $" ; étiquette(s) sans valeur dans INFO_GREFFE : {string.Join(", ", inconnues.Distinct())}";
             throw new PreparationImpossible($"Courriel « {modele.Type} » : {quoi}{etiquettes}.");
         }
 

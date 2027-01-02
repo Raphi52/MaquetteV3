@@ -213,12 +213,12 @@ const pont: PontDeSession<VueRequisitions> = {
 /** Les colonnes triables de la zone haute : libelle, cle (celle du pont), classe. */
 const colonnesCommandesWeb: ReadonlyArray<readonly [string, string, string?]> = [
   ['Origine', 'Origine'],
-  ['N° commande', 'Numero'],
-  ['Reçue le', 'Recue'],
+  ['N° commande', 'Numéro'],
+  ['Reçue le', 'Reçue'],
   ['Demandeur', 'Demandeur'],
   ['Famille', 'Famille'],
   ['EDI', 'CodeEdi', 'rig-table__centre'],
-  ['Société visée', 'Societe'],
+  ['Société visée', 'Société'],
   ['Siren', 'Siren'],
   ['État', 'Etat', 'rig-table__centre'],
 ]
@@ -227,7 +227,7 @@ const bascule = (actif: boolean) => `rig-bascule ${actif ? 'rig-bascule--actif' 
 
 /** Les colonnes de la zone haute restees au tableau, dans leur ordre ; les autres sont dans la ligne depliee
  *  (et toutes dans « Trier »). */
-const entetesCommandesWeb = ['Societe', 'Numero', 'Recue', 'Famille', 'Etat']
+const entetesCommandesWeb = ['Société', 'Numéro', 'Reçue', 'Famille', 'Etat']
   .map((cle) => colonnesCommandesWeb.find(([, c]) => c === cle)!)
 /** Case, chevron, Societe visee, N commande, Recue le, Famille, Etat. */
 const NbColonnesWeb = 7

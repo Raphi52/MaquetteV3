@@ -29,13 +29,13 @@ const compte = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')!.textCont
 const puce = (nom: RegExp) => screen.getByRole('button', { name: nom })
 
 describe('EcranCoffreFort', () => {
-  it('affiche les depots a transmettre, le depot en erreur en alerte', async () => {
+  it('affiche les dépôts à transmettre, le dépôt en erreur en alerte', async () => {
     const { container } = await ouvrir()
     expect(container.querySelector('.rig-proc__corps > .rig-criteres.rig-panneau + .rig-lm.rig-panneau--groupe > .rig-lm-tete:first-child')).toBeTruthy()
     expect(container.querySelector('.rig-panneau .rig-panneau')).toBeNull()
-    expect(compte(container)).toBe('2 depots a transmettre · 1 en erreur')
+    expect(compte(container)).toBe('2 dépôts à transmettre · 1 en erreur')
     expect([...container.querySelectorAll('thead th:not(.rig-lm-cellule-case)')].map((th) => th.textContent))
-      .toEqual(['', 'Destinataire', 'Etat', 'Date envoi infogreffe', 'Code de depot', 'Erreur'])
+      .toEqual(['', 'Destinataire', 'État', 'Date envoi infogreffe', 'Code de dépôt', 'Erreur'])
     expect(codes(container)).toEqual(['CF-2026-0603', 'CF-2026-0610'])
     expect(container.querySelectorAll('tbody tr')[1]!.className).toBe('rig-table__ligne--alerte')
     expect(lignes(container)[1]!.slice(2, 4)).toEqual(['En erreur', '04/09/2026'])
@@ -48,24 +48,24 @@ describe('EcranCoffreFort', () => {
       .toEqual(['Tous', 'COFFRE_BLANC', 'COFFRE_LEROY', 'COFFRE_PETIT'])
   })
 
-  it('la puce « Deja transmis » et les criteres filtrent la liste', async () => {
+  it('la puce « Déjà transmis » et les critères filtrent la liste', async () => {
     const { container } = await ouvrir()
-    fireEvent.click(puce(/^Deja transmis/))
-    expect(puce(/^Deja transmis/).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(puce(/^Déjà transmis/))
+    expect(puce(/^Déjà transmis/).getAttribute('aria-pressed')).toBe('true')
     expect(puce(/^A transmettre/).getAttribute('aria-pressed')).toBe('false')
     expect(codes(container)).toEqual(['CF-2026-0412', 'CF-2026-0518'])
     fireEvent.change(screen.getByLabelText('Nom du coffre'), { target: { value: 'COFFRE_BLANC' } })
     expect(codes(container)).toEqual(['CF-2026-0518'])
     // Chaque puce compte sa liste sous les criteres.
-    expect(puce(/^Deja transmis/).textContent).toBe('Deja transmis 1')
+    expect(puce(/^Déjà transmis/).textContent).toBe('Déjà transmis 1')
     expect(puce(/^A transmettre/).textContent).toBe('A transmettre 0')
-    fireEvent.change(screen.getByLabelText('Aller a un depot…'), { target: { value: 'leroy' } })
-    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucun depot ne repond a ces filtres.')
+    fireEvent.change(screen.getByLabelText('Aller à un dépôt…'), { target: { value: 'leroy' } })
+    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucun dépôt ne répond à ces filtres.')
   })
 
-  it('un clic sur un depot montre son historique, borne par le nombre de lignes', async () => {
+  it('un clic sur un dépôt montre son historique, borne par le nombre de lignes', async () => {
     const { container } = await ouvrir()
-    fireEvent.click(puce(/^Deja transmis/))
+    fireEvent.click(puce(/^Déjà transmis/))
     fireEvent.click(container.querySelectorAll('tbody tr')[0]!)
     expect(screen.getByText('Historique de CF-2026-0412 (20 ligne(s) au plus)')).toBeTruthy()
     expect(container.querySelectorAll('.rig-historique__liste li')).toHaveLength(3)
@@ -73,27 +73,27 @@ describe('EcranCoffreFort', () => {
     expect(container.querySelectorAll('.rig-historique__liste li')).toHaveLength(2)
   })
 
-  it('le chevron deplie les dates de suivi sans choisir le depot ; « Voir l\'historique » le choisit', async () => {
+  it('le chevron deplie les dates de suivi sans choisir le dépôt ; « Voir l\'historique » le choisit', async () => {
     const { container } = await ouvrir()
-    fireEvent.click(puce(/^Deja transmis/))
-    fireEvent.click(screen.getAllByRole('button', { name: 'Deplier la ligne' })[0]!)
+    fireEvent.click(puce(/^Déjà transmis/))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Déplier la ligne' })[0]!)
     expect(screen.queryByText(/^Historique de/)).toBeNull()
     expect([...container.querySelectorAll('.rig-lm-champ')].map((c) => c.textContent)).toEqual([
       'Date AR Infogreffe07/03/2026', 'Date AR destinataire08/03/2026', 'Date lecture destinataire09/03/2026',
-      'Date traitement RIG07/03/2026', 'Date avis de depot coffre08/03/2026', 'CoffreCOFFRE_LEROY', 'Type de decisionACAD'])
+      'Date traitement RIG07/03/2026', 'Date avis de dépôt coffre08/03/2026', 'CoffreCOFFRE_LEROY', 'Type de décisionACAD'])
     fireEvent.click(screen.getByRole('button', { name: 'Voir l\'historique' }))
     expect(screen.getByText('Historique de CF-2026-0412 (20 ligne(s) au plus)')).toBeTruthy()
   })
 
-  it('« Aller a un depot… » EST le critere « Code ou destinataire » : un seul champ, les puces le comptent ; Entree choisit le depot reste seul', async () => {
+  it('« Aller à un dépôt… » EST le critère « Code ou destinataire » : un seul champ, les puces le comptent ; Entrée choisit le dépôt reste seul', async () => {
     const { container } = await ouvrir()
     // Un seul champ pour un seul filtre : plus de champ « Code ou destinataire » a gauche.
     expect(screen.queryByLabelText('Code ou destinataire')).toBeNull()
-    const champ = screen.getByLabelText('Aller a un depot…')
+    const champ = screen.getByLabelText('Aller à un dépôt…')
     fireEvent.change(champ, { target: { value: 'petit' } })
     expect(codes(container)).toEqual(['CF-2026-0610'])
     // C'est un critere : chaque puce compte sa liste sous lui (Me PETIT n'a rien de deja transmis).
-    expect(puce(/^Deja transmis/).textContent).toBe('Deja transmis 0')
+    expect(puce(/^Déjà transmis/).textContent).toBe('Déjà transmis 0')
     expect(puce(/^A transmettre/).textContent).toBe('A transmettre 1')
     fireEvent.keyDown(champ, { key: 'Enter' })
     expect(screen.getByText('Historique de CF-2026-0610 (20 ligne(s) au plus)')).toBeTruthy()
@@ -109,7 +109,7 @@ describe('EcranCoffreFort branche sur la base', () => {
   const lu = {
     code: '2160001', abrege: '2004J00007', destinataire: 'MANDATAIRE BANC', coffre: '', typeDecision: 'ACAD', etat: '3 - Déposé', statut: 'ok',
     envoiInfogreffe: null, arInfogreffe: '2004-06-02', arDestinataire: '2004-06-03', lectureDestinataire: null, traitementRig: '2004-06-01',
-    avisDepotCoffre: '2004-06-02', codeDepot: 'DEP-1', erreur: '', historique: [], nomDocument: 'decision.pdf', aTransmettre: false,
+    avisDepotCoffre: '2004-06-02', codeDepot: 'DEP-1', erreur: '', historique: [], nomDocument: 'décision.pdf', aTransmettre: false,
   }
 
   const due = {
@@ -122,7 +122,7 @@ describe('EcranCoffreFort branche sur la base', () => {
     depots: [due, { ...due, code: 'EVENEMENT_PROCEDURE|8|MJ|12', destinataire: 'MANDATAIRE BLOQUE', etat: 'Ne peut pas partir', statut: 'alerte', erreur: 'Document non numérisé' }],
   }
 
-  it('« A transmettre » : la periode, une ligne en erreur sans case, « Transmettre » en un appel puis la liste relue', async () => {
+  it('« A transmettre » : la période, une ligne en erreur sans case, « Transmettre » en un appel puis la liste relue', async () => {
     const pont = installerFauxPont({
       'EcranCoffreFort.Depots': () => ({ mode: 'serveur', message: null, depots: [lu], total: 1 }),
       'EcranCoffreFort.ATransmettre': () => dues,
@@ -131,7 +131,7 @@ describe('EcranCoffreFort branche sur la base', () => {
     const { container } = render(<EcranCoffreFort />)
     fireEvent.click(await screen.findByRole('button', { name: /^A transmettre 2/ }))
     expect(pont.appels).toHaveBeenCalledWith('EcranCoffreFort.ATransmettre', null, null)
-    expect(screen.getByRole('note').textContent).toBe('Documents du 01/03/2026 au 31/03/2026 : 2 affiches sur 3, resserrez la periode.')
+    expect(screen.getByRole('note').textContent).toBe('Documents du 01/03/2026 au 31/03/2026 : 2 affichés sur 3, resserrez la période.')
     expect(codes(container)).toEqual(['2026J00012', '2026J00012'])
     expect(screen.getAllByRole('checkbox', { name: /^Cocher le dépôt/ })).toHaveLength(1)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
@@ -143,7 +143,7 @@ describe('EcranCoffreFort branche sur la base', () => {
     await vi.waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranCoffreFort.ATransmettre', '2026-02-01', null))
   })
 
-  it('« A transmettre » sans transmission passee : la date est a dire ; la periode borne aussi l historique', async () => {
+  it('« A transmettre » sans transmission passée : la date est a dire ; la période borne aussi l historique', async () => {
     installerFauxPont({
       'EcranCoffreFort.Depots': () => ({ mode: 'serveur', message: null, depots: [lu], total: 1 }),
       'EcranCoffreFort.ATransmettre': () => ({ ...dues, depots: [], total: 0, du: null }),
@@ -151,9 +151,9 @@ describe('EcranCoffreFort branche sur la base', () => {
     render(<EcranCoffreFort />)
     fireEvent.click(await screen.findByRole('button', { name: /^A transmettre/ }))
     expect((await screen.findByRole('note')).textContent).toMatch(/^Aucune transmission encore/)
-    expect(screen.getByRole('button', { name: /^Deja transmis/ }).textContent).toBe('Deja transmis 1')
+    expect(screen.getByRole('button', { name: /^Déjà transmis/ }).textContent).toBe('Déjà transmis 1')
     fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2004-06-02' } })
-    expect(screen.getByRole('button', { name: /^Deja transmis/ }).textContent).toBe('Deja transmis 0')
+    expect(screen.getByRole('button', { name: /^Déjà transmis/ }).textContent).toBe('Déjà transmis 0')
   })
 
   it('s ouvre sur l historique de la base ; « A transmettre » en panne le dit ; le nom du document se deplie', async () => {
@@ -161,23 +161,23 @@ describe('EcranCoffreFort branche sur la base', () => {
       'EcranCoffreFort.Depots': () => ({ mode: 'serveur', message: null, depots: [lu], total: 1 }) })
     const r = render(<EcranCoffreFort />)
     await screen.findByText('MANDATAIRE BANC')
-    expect(screen.getByRole('button', { name: /^Deja transmis/ }).getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByRole('button', { name: /^Déjà transmis/ }).getAttribute('aria-pressed')).toBe('true')
     expect(r.container.querySelector('.rig-tcw__exemple')).toBeNull()
     expect(screen.queryByText('Me LEROY')).toBeNull()
     fireEvent.click(r.container.querySelector('tbody .rig-lm-chevron')!)
-    expect(r.container.querySelector('.rig-lm-detail')!.textContent).toContain('decision.pdf')
+    expect(r.container.querySelector('.rig-lm-detail')!.textContent).toContain('décision.pdf')
     fireEvent.click(screen.getByRole('button', { name: /^A transmettre/ }))
     expect(await screen.findByText(/La liste ne répond pas/)).toBeTruthy()
   })
 
-  it('en panne : le motif, aucun depot d exemple', async () => {
+  it('en panne : le motif, aucun dépôt d exemple', async () => {
     installerFauxPont({ 'EcranCoffreFort.Depots': () => ({ mode: 'erreur', message: 'La base du greffe 3801 ne répond pas.', depots: [], total: 0 }) })
     render(<EcranCoffreFort />)
     await screen.findByText(/La base du greffe 3801 ne répond pas/)
     expect(screen.queryByText('Me LEROY')).toBeNull()
   })
 
-  it('selection multiple : Tout cocher, Re-transmettre en un appel sur la base, Copier et Exporter', async () => {
+  it('sélection multiple : Tout cocher, Re-transmettre en un appel sur la base, Copier et Exporter', async () => {
     const ecrire = vi.fn().mockResolvedValue(undefined)
     const avantClip = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     const second = { ...lu, code: '2160002', destinataire: 'MANDATAIRE DEUX' }

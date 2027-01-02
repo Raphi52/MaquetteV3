@@ -107,7 +107,7 @@ function useVueDeLot(session: string, version: number): [VueTachesLot | null, (g
       if (numero !== dernier.current) return
       suivre(v)
       setVue(v)
-    }, (erreur: unknown) => console.error('[pont] appel en echec', erreur))
+    }, (erreur: unknown) => console.error('[pont] appel en échec', erreur))
   }, [suivre, finDeSaisie])
 
   const { reprise: aReprendre } = saisie
@@ -122,7 +122,7 @@ function useVueDeLot(session: string, version: number): [VueTachesLot | null, (g
   }, [session, lire])
 
   // « Repartir à vide » : la session est celle de la coquille, elle survit a l'ecran ; elle retire d'elle-meme les valeurs preparees.
-  useAbandon(() => { appeler('EcranTachesLot.Agir', session, 'Oublier', null).catch((e: unknown) => console.error('[pont] appel en echec', e)) })
+  useAbandon(() => { appeler('EcranTachesLot.Agir', session, 'Oublier', null).catch((e: unknown) => console.error('[pont] appel en échec', e)) })
 
   return [vue, geste]
 }
@@ -157,14 +157,14 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
     <div className="rig-proc__corps" data-saisie-tenue="">
 
       <aside className="rig-criteres rig-panneau">
-        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Taches en attente</Intitule>
+        <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Tâches en attente</Intitule>
 
         {vue.lots.map((lot) => (
           <button key={lot.code}
                   className={`rig-alerte rig-alerte--lien ${lot.actif ? 'rig-alerte--actif' : ''}`}
                   type="button"
                   title={lot.aRepetition
-                    ? 'Cette tache se saisit dossier par dossier'
+                    ? 'Cette tâche se saisit dossier par dossier'
                     : `Traiter les ${lot.dossiers} dossiers en lot`}
                   onClick={() => geste('Choisir', lot.code)}>
             <span className="rig-filet-v rig-filet-v--action"></span>
@@ -179,7 +179,7 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
           </button>
         ))}
         {vue.lots.length === 0 && (
-          <div className="rig-vide">Aucune tache en attente.</div>
+          <div className="rig-vide">Aucune tâche en attente.</div>
         )}
       </aside>
 
@@ -188,13 +188,13 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
                      synthese={<>
                        {recette !== null && <>{recette.evenements}{' · '}</>}
                        {affiches.length}{' dossier(s)'}
-                       {prets > 0 && <>{' · '}<b>{prets}</b>{' pret(s) a terminer'}</>}
+                       {prets > 0 && <>{' · '}<b>{prets}</b>{' prêt(s) à terminer'}</>}
                      </>}
                      filtre={recette !== null && !recette.aRepetition
-                       ? { valeur: rapide, changer: setRapide, indication: 'Aller a un dossier…' } : undefined} />
+                       ? { valeur: rapide, changer: setRapide, indication: 'Aller à un dossier…' } : undefined} />
 
         {recette === null ? (
-          <div className="rig-vide rig-eg-note" role="status">Choisir une tache a gauche pour traiter ses dossiers ensemble.</div>
+          <div className="rig-vide rig-eg-note" role="status">Choisir une tâche à gauche pour traiter ses dossiers ensemble.</div>
         ) : recette.aRepetition ? (
           // Refus EXPLIQUE, pas un tableau vide : cette tache porte plusieurs
           // lignes par dossier, elle se traite une par une.
@@ -219,7 +219,7 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
                     {recette.champs.map((c, j) => (
                       <th key={j} title={c.colonne}>{c.libelle}</th>
                     ))}
-                    <th>Etat</th>
+                    <th>État</th>
                     <th>Propagation</th>
                     <th></th>
                   </tr>
@@ -227,7 +227,7 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
                 <tbody>
                   {affiches.map((d) => (
                     <tr key={d.dossier} className={selectionListe.estCochee(d.dossier) ? 'rig-lm-cochee' : undefined}
-                        title={d.pret ? 'Pret a terminer' : `${d.restants} champ(s) et ${d.effetsRestants} publication(s) a traiter`}>
+                        title={d.pret ? 'Prêt à terminer' : `${d.restants} champ(s) et ${d.effetsRestants} publication(s) à traiter`}>
                       <CelluleCase cochee={selectionListe.estCochee(d.dossier)} basculer={(plage) => selectionListe.basculer(d.dossier, plage)}
                                    libelle={`Cocher le dossier ${d.dossier}`} />
                       <CelluleIdentite nom={d.nom} objet={<span>{d.dossier}</span>} titre={`${d.nom} · ${d.dossier}`} />
@@ -239,26 +239,26 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
                         </td>
                       ))}
                       <td>
-                        {d.pret ? <PointEtat teinte="vert">Pret</PointEtat>
-                          : <PointEtat teinte="orange">{d.restants + d.effetsRestants}{' a traiter'}</PointEtat>}
+                        {d.pret ? <PointEtat teinte="vert">Prêt</PointEtat>
+                          : <PointEtat teinte="orange">{d.restants + d.effetsRestants}{' à traiter'}</PointEtat>}
                       </td>
                       <td className="rig-table__mono">
                         {recette.effets - d.effetsRestants}{' / '}{recette.effets}{' '}
                         <button className="rig-bouton rig-bouton--plat"
-                                title="Marquer toutes les publications de ce dossier comme traitees"
+                                title="Marquer toutes les publications de ce dossier comme traitées"
                                 onClick={() => geste('ToutPropager', d.dossier)}>tout</button>
                       </td>
                       <td>
                         <button className="rig-bouton rig-tache__terminer" disabled={!d.pret}
                                 title={d.pret
-                                  ? 'Terminer la tache sur ce dossier'
+                                  ? 'Terminer la tâche sur ce dossier'
                                   : 'Renseigner les champs et les publications d\'abord'}
                                 onClick={() => geste('Terminer', d.dossier)}>Terminer</button>
                       </td>
                     </tr>
                   ))}
                   {vue.dossiers.length === 0 && (
-                    <tr><td colSpan={nbColonnes} className="rig-table__vide">Plus aucun dossier en attente pour cette tache.</td></tr>
+                    <tr><td colSpan={nbColonnes} className="rig-table__vide">Plus aucun dossier en attente pour cette tâche.</td></tr>
                   )}
                   {vue.dossiers.length > 0 && affiches.length === 0 && (
                     <tr><td colSpan={nbColonnes} className="rig-table__vide">
@@ -288,9 +288,9 @@ export function EcranTachesLot({ session, version }: ProprietesEcranTachesLot) {
             {vue.dernierMessage.length > 0 && (
               <div className="rig-fiche__note">{vue.dernierMessage}</div>
             )}
-            <PiedListe aide="Terminer clot la tache sur ce seul dossier, quand ses champs et ses publications sont faits.">
-              <span><b>{affiches.length}</b>{' dossier(s) affiche(s)'}</span>
-              <span>Prets <b>{prets}</b></span>
+            <PiedListe aide="Terminer clôt la tâche sur ce seul dossier, quand ses champs et ses publications sont faits.">
+              <span><b>{affiches.length}</b>{' dossier(s) affiché(s)'}</span>
+              <span>Prêts <b>{prets}</b></span>
             </PiedListe>
           </>
         )}

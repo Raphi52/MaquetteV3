@@ -161,7 +161,7 @@ public static class ArbreDemo
     /// documents « EDITIONS » de la VGED v2 : OPE_VGED.cs, _RechercherFormalites,
     /// lignes d'edition dont le modele a R_CODEMODELE_VDAS (DocFormaliteCodeVdas).
     /// </summary>
-    public const string LibelleDocumentsGeneres = "Documents generes lors de la formalite";
+    public const string LibelleDocumentsGeneres = "Documents générés lors de la formalité";
 
     private static NoeudGed Doss(string libelle, string icone, params NoeudGed[] enfants)
         => new(libelle, icone, "", 0, "", "", "", enfants);
@@ -184,7 +184,7 @@ public static class ArbreDemo
     public static readonly string[] TypesPapier = ["NORMAL", "ENTETE", "PREIMPRIME", "RECYCLE"];
 
     public static readonly string[] Imprimantes =
-        [@"\\srv-print\GREFFE-01", @"\\srv-print\GREFFE-02", "Apercu PDF"];
+        [@"\\srv-print\GREFFE-01", @"\\srv-print\GREFFE-02", "Aperçu PDF"];
 
     /// <summary>Les coffres-forts que le greffe de demonstration connait (menu « Ajouter un coffre-fort » du panneau des editions),
     /// a la forme de LecteurEditionsAttente.CoffresFortsAsync : par nom, ses titulaires. Ceux des editions de demonstration y sont.
@@ -212,7 +212,7 @@ public static class ArbreDemo
     ];
 
     public static readonly string[] FilesDifferees =
-        ["Production (PS)", "Nuit (differe)", "Sans file"];
+        ["Production (PS)", "Nuit (différé)", "Sans file"];
 
     /// <summary>
     /// L'arbre de l'affaire, dans la forme REELLE de v2. Lu dans
@@ -260,69 +260,69 @@ public static class ArbreDemo
             // REPRIPM2, XACORRI, XBCORRI) : voir Metier/InformationsDossier.cs.
             // Le KBIS EN VIGUEUR, en tete (demande du 18/09/2026) ; ceux des
             // formalites restent l'historique fige a leur validation.
-            Piece(LibelleKbisAJour, "PDF", DateTime.Today.ToString("dd/MM/yyyy"), 1, "Edition greffe"),
+            Piece(LibelleKbisAJour, "PDF", DateTime.Today.ToString("dd/MM/yyyy"), 1, "Édition greffe"),
             Fiche("Informations du dossier"),
-            Piece("Statuts signes", "PDF", "12/03/2024", 14, "Depot guichet",
-                "STATUTS DE LA SOCIETE\n\nArticle 1 - Forme\nLa societe est une societe a responsabilite limitee regie par les dispositions du Code de commerce.\n\nArticle 2 - Objet\nPrestation de services informatiques.\n\nArticle 3 - Denomination\nAMIENS BILLARDS."),
-            Piece("Liste des souscripteurs", "PDF", "12/03/2024", 2, "Depot guichet",
+            Piece("Statuts signés", "PDF", "12/03/2024", 14, "Dépôt guichet",
+                "STATUTS DE LA SOCIETE\n\nArticle 1 - Forme\nLa société est une société à responsabilité limitée regie par les dispositions du Code de commerce.\n\nArticle 2 - Objet\nPrestation de services informatiques.\n\nArticle 3 - Dénomination\nAMIENS BILLARDS."),
+            Piece("Liste des souscripteurs", "PDF", "12/03/2024", 2, "Dépôt guichet",
                 "LISTE DES SOUSCRIPTEURS\n\nNom / Actions / Montant\nDUPONT Jean   600   6 000 EUR\nMARTIN Claire 400   4 000 EUR"),
-            Doss("Pieces jointes", "pj",
-                Piece("Piece d'identite du president", "JPG", "12/03/2024", 1, "Numerisation",
-                    "[Numerisation d'une carte nationale d'identite]"),
-                Piece("Extrait Kbis", "PDF", "14/03/2024", 2, "Edition greffe",
-                    "EXTRAIT KBIS\n\nGreffe du tribunal de commerce d Amiens\nIdentifiant : 109 678 235 RCS Amiens - 2026B01067\nDenomination : AMIENS BILLARDS\nForme juridique : Societe a responsabilite limitee\nCapital : 10 000 EUR"),
-                PiecePdf("Certificat en matiere de difficultes des entreprises", "15/09/2026", 1,
-                    "Edition greffe", "certificat-difficultes-entreprises.pdf"),
-                PiecePdf("Document numerise", "23/03/2023", 5,
-                    "Numerisation", "document-numerise.pdf")),
-            Doss("Depots d'actes", "actes",
+            Doss("Pièces jointes", "pj",
+                Piece("Pièce d'identité du président", "JPG", "12/03/2024", 1, "Numérisation",
+                    "[Numérisation d'une carte nationale d'identité]"),
+                Piece("Extrait Kbis", "PDF", "14/03/2024", 2, "Édition greffe",
+                    "EXTRAIT KBIS\n\nGreffe du tribunal de commerce d Amiens\nIdentifiant : 109 678 235 RCS Amiens - 2026B01067\nDénomination : AMIENS BILLARDS\nForme juridique : Société à responsabilité limitée\nCapital : 10 000 EUR"),
+                PiecePdf("Certificat en matière de difficultes des entreprises", "15/09/2026", 1,
+                    "Édition greffe", "certificat-difficultes-entreprises.pdf"),
+                PiecePdf("Document numérisé", "23/03/2023", 5,
+                    "Numérisation", "document-numerise.pdf")),
+            Doss("Dépôts d'actes", "actes",
                 // Champs du processus v2 XDAS : voir Metier/InformationsDepots.cs.
                 // fix-ok: ajout demande (pas un correctif) — GedCheck rouge mesure (3 echecs : noeud « Informations des depots » absent sous Depots d'actes) avant ajout, vert apres
                 Fiche(InformationsDepots.LibelleNoeud),
-                Doss("Depot n 2024/0141", "sous-dossier",
-                    Piece("Bail commercial", "PDF", "12/03/2024", 9, "Depot guichet",
+                Doss("Dépôt n 2024/0141", "sous-dossier",
+                    Piece("Bail commercial", "PDF", "12/03/2024", 9, "Dépôt guichet",
                         "DEPOT D'ACTE N 2024/0141\n\nNature : bail commercial\nEntre SCI DU PARC, bailleur, et AMIENS BILLARDS, preneur.\nLocaux a usage de bureaux sis 12 rue des Lilas.")),
-                Doss("Depot n A2024/038654", "sous-dossier",
-                    PiecePdf("Extrait de proces-verbal du conseil de surveillance du 03/10/2024", "15/10/2024", 3,
-                        "Depot guichet", "depot-acte-extrait-pv-conseil-surveillance.pdf"),
+                Doss("Dépôt n A2024/038654", "sous-dossier",
+                    PiecePdf("Extrait de procès-verbal du conseil de surveillance du 03/10/2024", "15/10/2024", 3,
+                        "Dépôt guichet", "depot-acte-extrait-pv-conseil-surveillance.pdf"),
                     Doss(LibelleDocumentsGeneres, "editions",
-                        PiecePdf("Certificat de depot d'actes", "15/10/2024", 1,
-                            "Edition greffe", "certificat-depot-actes.pdf")))),
-            Doss("Depots des comptes annuels", "bilans",
-                Doss("Depot n B2024/061077", "sous-dossier",
-                    PiecePdf("Certificat de depot des comptes annuels", "20/09/2024", 1,
-                        "Edition greffe", "certificat-depot-comptes-annuels.pdf"),
-                    PiecePdf("Lettre de regularisation du depot", "12/11/2024", 1,
-                        "Edition greffe", "lettre-regularisation-comptes.pdf"),
+                        PiecePdf("Certificat de dépôt d'actes", "15/10/2024", 1,
+                            "Édition greffe", "certificat-depot-actes.pdf")))),
+            Doss("Dépôts des comptes annuels", "bilans",
+                Doss("Dépôt n B2024/061077", "sous-dossier",
+                    PiecePdf("Certificat de dépôt des comptes annuels", "20/09/2024", 1,
+                        "Édition greffe", "certificat-depot-comptes-annuels.pdf"),
+                    PiecePdf("Lettre de régularisation du dépôt", "12/11/2024", 1,
+                        "Édition greffe", "lettre-regularisation-comptes.pdf"),
                     PiecePdf("Facture n 24-191776", "12/11/2024", 1,
-                        "Edition greffe", "facture-depot-comptes.pdf"))),
+                        "Édition greffe", "facture-depot-comptes.pdf"))),
                 // fix-ok: ajout demande (pas un correctif) — GedCheck rouge mesure « la categorie Formalites commence par la fiche » avant ajout, vert apres
-            Doss("Formalites", "formalites",
+            Doss("Formalités", "formalites",
                 // Champs du processus v2 XACTION : voir Metier/InformationsFormalite.cs.
                 // (libelle = InformationsFormalite.LibelleNoeud, verifie par GedCheck)
-                Fiche("Informations des Formalites"),
-                Doss("Formalite n 2024/00218", "sous-dossier",
-                    Piece("Demande d'immatriculation M0", "PDF", "12/03/2024", 4, "Teletransmission",
-                        "DEMANDE D'IMMATRICULATION - CERFA M0\n\nDenomination : AMIENS BILLARDS\nForme : Societe a responsabilite limitee\nCapital : 10 000 EUR\nSiege : 12 rue des Lilas"),
-                    Piece("Declaration de non-condamnation", "PDF", "12/03/2024", 1, "Teletransmission",
-                        "DECLARATION SUR L'HONNEUR DE NON-CONDAMNATION\n\nJe soussigne DUPONT Jean, ne le 4 avril 1978 a Lyon, declare n'avoir fait l'objet d'aucune condamnation penale ni sanction civile ou administrative de nature a m'interdire de gerer."),
+                Fiche("Informations des Formalités"),
+                Doss("Formalité n 2024/00218", "sous-dossier",
+                    Piece("Demande d'immatriculation M0", "PDF", "12/03/2024", 4, "Télétransmission",
+                        "DEMANDE D'IMMATRICULATION - CERFA M0\n\nDénomination : AMIENS BILLARDS\nForme : Société à responsabilité limitée\nCapital : 10 000 EUR\nSiège : 12 rue des Lilas"),
+                    Piece("Déclaration de non-condamnation", "PDF", "12/03/2024", 1, "Télétransmission",
+                        "DECLARATION SUR L'HONNEUR DE NON-CONDAMNATION\n\nJe soussigné DUPONT Jean, né le 4 avril 1978 à Lyon, déclare n'avoir fait l'objet d'aucune condamnation pénale ni sanction civile ou administrative de nature à m'interdire de gérer."),
                     // fix-ok: ajout demande (pas un correctif) — GedCheck rouge attendu avant, vert apres
                     Doss(LibelleDocumentsGeneres, "editions",
-                        Piece("Certificat d'inscription", "PDF", "14/03/2024", 1, "Edition greffe",
+                        Piece("Certificat d'inscription", "PDF", "14/03/2024", 1, "Édition greffe",
                             "CERTIFICAT D'INSCRIPTION AU RCS\n\nAMIENS BILLARDS\n109 678 235 RCS Amiens"),
-                        Piece("Avis BODACC - immatriculation", "PDF", "14/03/2024", 1, "Edition greffe",
+                        Piece("Avis BODACC - immatriculation", "PDF", "14/03/2024", 1, "Édition greffe",
                             "BODACC A - IMMATRICULATION\n\nAMIENS BILLARDS, SARL au capital de 10 000 EUR"))),
-                Doss("Formalite n J00092709138", "sous-dossier",
-                    PiecePdf("Synthese de depot au Guichet unique", "08/10/2024", 13,
-                        "Teletransmission", "formalite-synthese-guichet-unique.pdf"),
+                Doss("Formalité n J00092709138", "sous-dossier",
+                    PiecePdf("Synthèse de dépôt au Guichet unique", "08/10/2024", 13,
+                        "Télétransmission", "formalite-synthese-guichet-unique.pdf"),
                     PiecePdf("Liasse greffe - modification B1", "15/10/2024", 14,
-                        "Edition greffe", "formalite-liasse-greffe.pdf"),
-                    PiecePdf("Pieces jointes de la formalite", "12/09/2024", 22,
-                        "Teletransmission", "formalite-pieces-jointes.pdf"))),
-            Doss("Inscriptions privileges", "inscriptions",
+                        "Édition greffe", "formalite-liasse-greffe.pdf"),
+                    PiecePdf("Pièces jointes de la formalité", "12/09/2024", 22,
+                        "Télétransmission", "formalite-pieces-jointes.pdf"))),
+            Doss("Inscriptions privilèges", "inscriptions",
                 Doss("Inscription n 2024/0007", "sous-dossier",
-                    Piece("Etat des inscriptions", "PDF", "14/03/2024", 1, "Edition greffe",
-                        "ETAT DES INSCRIPTIONS\n\nAucun privilege, nantissement ni protet inscrit a ce jour."))));
+                    Piece("État des inscriptions", "PDF", "14/03/2024", 1, "Édition greffe",
+                        "ETAT DES INSCRIPTIONS\n\nAucun privilège, nantissement ni protêt inscrit à ce jour."))));
 
     /// <summary>La branche « Judiciaire » (v2 : FolderJudiciaire.cs).</summary>
     private static NoeudGed BrancheJudiciaire()
@@ -362,79 +362,79 @@ public static class ArbreDemo
             // MJUD : table INSTANCE.
             Doss("Instances", "sous-dossier",
                 Doss("Instance n 2022J00114 - AMIENS BILLARDS / SCI DU PARC", "sous-dossier",
-                    Piece("Assignation en paiement", "PDF", "14/02/2022", 8, "Depot guichet",
-                        "ASSIGNATION DEVANT LE TRIBUNAL DE COMMERCE\n\nDemandeur : SCI DU PARC\nDefendeur : AMIENS BILLARDS\nObjet : paiement de loyers commerciaux."),
+                    Piece("Assignation en paiement", "PDF", "14/02/2022", 8, "Dépôt guichet",
+                        "ASSIGNATION DEVANT LE TRIBUNAL DE COMMERCE\n\nDemandeur : SCI DU PARC\nDéfendeur : AMIENS BILLARDS\nObjet : paiement de loyers commerciaux."),
                     Piece("2022J00114-conclusions-BEYLE-20/04/2023", "PDF", "20/04/2023", 58,
-                        "Depot guichet", ""),
+                        "Dépôt guichet", ""),
                     // JOIN : « Traiter jonctions et disjonctions ».
                     Doss("Jonctions et disjonctions", "sous-dossier",
-                        Piece("Jonction avec l instance 2022J00187", "PDF", "05/09/2022", 1,
-                            "Edition greffe",
+                        Piece("Jonction avec l'instance 2022J00187", "PDF", "05/09/2022", 1,
+                            "Édition greffe",
                             "ORDONNANCE DE JONCTION\n\nLes instances 2022J00114 et 2022J00187 sont jointes.")),
                     // MESIN : « traiter une mesure d instruction » (table MESURE).
-                    Doss("Mesures d instruction", "sous-dossier",
-                        Piece("Designation d expert - M. LEROY", "PDF", "12/10/2022", 2,
-                            "Edition greffe",
-                            "MESURE D INSTRUCTION\n\nExpert designe : M. LEROY\nMission : evaluer les travaux."),
-                        Piece("Rapport d expertise", "PDF", "03/03/2023", 42, "Depot guichet", "")),
+                    Doss("Mesures d'instruction", "sous-dossier",
+                        Piece("Désignation d'expert - M. LEROY", "PDF", "12/10/2022", 2,
+                            "Édition greffe",
+                            "MESURE D'INSTRUCTION\n\nExpert désigné : M. LEROY\nMission : évaluer les travaux."),
+                        Piece("Rapport d'expertise", "PDF", "03/03/2023", 42, "Dépôt guichet", "")),
                     // SIGNJUD : « Signature electronique des decisions
                     // judiciaires » (table DECISION_JUDICIAIRE).
-                    Doss("Decisions judiciaires", "sous-dossier",
+                    Doss("Décisions judiciaires", "sous-dossier",
                         Piece("2022J00114-JUG-GONON-11/07/2023 17:50:58", "PDF", "11/07/2023", 2,
-                            "Edition greffe", ""),
+                            "Édition greffe", ""),
                         Piece("2022J00114-COUR-BEYLE-20/04/2023", "PDF", "20/04/2023", 2,
-                            "Edition greffe", "")))),
+                            "Édition greffe", "")))),
             // NPC / NF / REPRIPCH (creation), MPC (modification),
             // EF (enrolement du role), CLOT (cloture) : tables
             // PROCEDURE_COLLECTIVE et PC_ETAT.
-            Doss("Procedures collectives", "sous-dossier",
-                Doss("Procedure n 2024P00042 - Redressement judiciaire", "sous-dossier",
-                    Piece("Jugement d ouverture du redressement judiciaire", "PDF",
-                        "18/06/2024", 4, "Edition greffe",
-                        "JUGEMENT D OUVERTURE\n\nRedressement judiciaire de AMIENS BILLARDS.\nMandataire judiciaire : Me SERRANO.\nPeriode d observation : six mois."),
-                    Piece("Etat des creances declarees", "PDF", "20/09/2024", 11,
-                        "Edition greffe", ""),
+            Doss("Procédures collectives", "sous-dossier",
+                Doss("Procédure n 2024P00042 - Redressement judiciaire", "sous-dossier",
+                    Piece("Jugement d'ouverture du redressement judiciaire", "PDF",
+                        "18/06/2024", 4, "Édition greffe",
+                        "JUGEMENT D OUVERTURE\n\nRedressement judiciaire de AMIENS BILLARDS.\nMandataire judiciaire : Me SERRANO.\nPériode d'observation : six mois."),
+                    Piece("État des créances déclarées", "PDF", "20/09/2024", 11,
+                        "Édition greffe", ""),
                     // DEPPC : « Proceder a un depot sur une procedure
                     // collective » (table DEPOT_PC).
-                    Doss("Depots sur la procedure", "sous-dossier",
-                        Piece("Depot du rapport du mandataire", "PDF", "15/11/2024", 9,
-                            "Depot guichet", ""),
-                        Piece("Depot de l etat des creances", "PDF", "12/12/2024", 6,
-                            "Depot guichet", "")),
+                    Doss("Dépôts sur la procédure", "sous-dossier",
+                        Piece("Dépôt du rapport du mandataire", "PDF", "15/11/2024", 9,
+                            "Dépôt guichet", ""),
+                        Piece("Dépôt de l'état des créances", "PDF", "12/12/2024", 6,
+                            "Dépôt guichet", "")),
                     // EJC : « Enroler une instance juge-commissaire ou
                     // president en matiere de PC ».
                     Doss("Instances juge-commissaire", "sous-dossier",
-                        Piece("Requete en releve de forclusion", "PDF", "22/10/2024", 3,
-                            "Depot guichet", ""),
+                        Piece("Requête en relevé de forclusion", "PDF", "22/10/2024", 3,
+                            "Dépôt guichet", ""),
                         Piece("Ordonnance du juge-commissaire", "PDF", "08/11/2024", 2,
-                            "Edition greffe", "")),
+                            "Édition greffe", "")),
                     // CLOT : « Examen des clotures de procedures collectives ».
-                    Doss("Cloture", "sous-dossier",
-                        Piece("Jugement de cloture pour insuffisance d actif", "PDF",
-                            "16/05/2025", 3, "Edition greffe", "")))),
+                    Doss("Clôture", "sous-dossier",
+                        Piece("Jugement de clôture pour insuffisance d'actif", "PDF",
+                            "16/05/2025", 3, "Édition greffe", "")))),
             // IPE (creation) et IPSUIVI (suivi) : les injonctions de payer.
             Doss("Injonctions de payer", "sous-dossier",
-                Doss("Requete n 2021IP00530", "sous-dossier",
-                    Piece("Requete en injonction de payer", "PDF", "10/09/2021", 3,
-                        "Depot guichet", ""),
+                Doss("Requête n 2021IP00530", "sous-dossier",
+                    Piece("Requête en injonction de payer", "PDF", "10/09/2021", 3,
+                        "Dépôt guichet", ""),
                     Piece("Ordonnance portant injonction de payer", "PDF", "23/09/2021", 2,
-                        "Edition greffe", ""),
+                        "Édition greffe", ""),
                     Piece("Signification par huissier", "PDF", "12/10/2021", 2,
-                        "Depot guichet", ""))),
+                        "Dépôt guichet", ""))),
             // OPE (creation) et ORDOSIGN (signature en masse) : la seule
             // branche que v2 posait deja ici.
             Doss("Ordonnances", "sous-dossier",
                 Doss("Demandeur", "partie",
                     Piece("2021IP00530-IP-PRESIDENT-23/09/2021 11:39:13", "PDF",
-                          "23/09/2021", 3, "Edition greffe",
-                          "ORDONNANCE DU PRESIDENT\n\nRequete du demandeur - injonction de payer.")),
-                Doss("Defendeur", "partie",
+                          "23/09/2021", 3, "Édition greffe",
+                          "ORDONNANCE DU PRESIDENT\n\nRequête du demandeur - injonction de payer.")),
+                Doss("Défendeur", "partie",
                     PiecePdf("2024OP01500-OPHP-PDT-28/03/2024 14:33:28", "28/03/2024", 3,
-                             "Edition greffe", "ordonnance-president.pdf"),
-                    Piece("2024OP01735-OPHP-PDT-02/05/2024 16:22:57", "PDF", "02/05/2024", 1, "Edition greffe", ""),
-                    Piece("2024OP00098-OPHP-PDT-19/01/2024 13:27:28", "PDF", "19/01/2024", 1, "Edition greffe", ""),
-                    Piece("2023OP02936-OPHP-PDT-13/09/2023 11:25:00", "PDF", "13/09/2023", 1, "Edition greffe", ""),
-                    Piece("2021OP01112-OPHP-PDT-28/07/2021 11:55:45", "PDF", "28/07/2021", 6, "Edition greffe", ""))));
+                             "Édition greffe", "ordonnance-president.pdf"),
+                    Piece("2024OP01735-OPHP-PDT-02/05/2024 16:22:57", "PDF", "02/05/2024", 1, "Édition greffe", ""),
+                    Piece("2024OP00098-OPHP-PDT-19/01/2024 13:27:28", "PDF", "19/01/2024", 1, "Édition greffe", ""),
+                    Piece("2023OP02936-OPHP-PDT-13/09/2023 11:25:00", "PDF", "13/09/2023", 1, "Édition greffe", ""),
+                    Piece("2021OP01112-OPHP-PDT-28/07/2021 11:55:45", "PDF", "28/07/2021", 6, "Édition greffe", ""))));
 
 
     /// <summary>
@@ -459,31 +459,31 @@ public static class ArbreDemo
         [
             Groupe("Processus : MPC", 0),
             Groupe($"{numero} {denomination}", 1),
-            Dest("Monsieur le Directeur Departemental des Finances Publiques (Tresor public general)",
-                 $"Publicite Tresorerie Generale (ouverture) : 1 LIR - {DateEdition} (EP n 16)",
+            Dest("Monsieur le Directeur Departemental des Finances Publiques (Trésor public général)",
+                 $"Publicité Trésorerie Générale (ouverture) : 1 LIR - {DateEdition} (EP n 16)",
                  new("Monsieur le Directeur Departemental des Finances Publiques", "",
-                     "Pole de la gestion fiscale\nFiscalite des professionnels et du recouvrement\n9 Boulevard Joseph Vallier BP 1629",
+                     "Pôle de la gestion fiscale\nFiscalité des professionnels et du recouvrement\n9 Boulevard Joseph Vallier BP 1629",
                      "NORMAL", "", "", "", "3801_GRENOBLE_DDFIP", "", "Pas de tribunal",
-                     "Le telephone ou le courriel n'est pas defini", "", false, ""),
+                     "Le téléphone ou le courriel n'est pas défini", "", false, ""),
                  coffre: true),
-            Dest("Registre du Commerce et des Societes (Registre du commerce)",
-                 $"Publicite RCS (ouverture) : 1 LIR - {DateEdition} (EP n 16)",
+            Dest("Registre du Commerce et des Sociétés (Registre du commerce)",
+                 $"Publicité RCS (ouverture) : 1 LIR - {DateEdition} (EP n 16)",
                  new("Greffe du tribunal de commerce", "",
-                     "Registre du commerce et des societes\n9999 GREFFE",
+                     "Registre du commerce et des sociétés\n9999 GREFFE",
                      "NORMAL", "", "", "", "", "", "Pas de tribunal", "", "", false, "")),
             Dest("Monsieur le Procureur Guillaume GEORGES (Procureur)",
-                 $"Publicite Procureur (LJI - Coffre) : 1 LIR - {DateEdition} (EP n 16)",
-                 new("Monsieur le Procureur de la Republique", "Guillaume GEORGES",
+                 $"Publicité Procureur (LJI - Coffre) : 1 LIR - {DateEdition} (EP n 16)",
+                 new("Monsieur le Procureur de la République", "Guillaume GEORGES",
                      "Parquet du tribunal judiciaire\nPlace Firmin Gautier",
                      "ENTETE", "04 76 44 00 00", "", "Requisitoire", "3801_PARQUET", "",
                      "Pas de tribunal", "", "parquet@justice.fr", false, "", "Jugement"),
                  coffre: true, mail: true, mode: "lr"),
             Dest("Me SERRANO Philippe (Liquidateur judiciaire LSD)",
-                 $"Derniere Prise (LJI - LIQ - Coffre) : 1 LIR - {DateEdition} (EP n 16)",
-                 new("Maitre SERRANO Philippe", "",
-                     "Mandataire judiciaire\n12 rue de la Republique",
+                 $"Dernière Prise (LJI - LIQ - Coffre) : 1 LIR - {DateEdition} (EP n 16)",
+                 new("Maître SERRANO Philippe", "",
+                     "Mandataire judiciaire\n12 rue de la République",
                      "NORMAL", "04 76 12 34 56", "", "Mandat", "3801_MANDATAIRE", "",
-                     "Pas de tribunal", "", "serrano@mandataire.fr", true, "Copie a conserver", "Jugement"),
+                     "Pas de tribunal", "", "serrano@mandataire.fr", true, "Copie à conserver", "Jugement"),
                  coffre: true, mail: true, mode: "lrar"),
             Dest("Mme SIVERA Brigitte (Juge commissaire titulaire)",
                  $"Information par mail du JC - Amiel : 1 LIR - {DateEdition} (EP n 16)",
@@ -493,18 +493,18 @@ public static class ArbreDemo
                  mail: true, imprimer: false),
             Dest("OFFICE SPECIAL DE PUBLICITE (Bodacc)",
                  $"Duplicata BODACC : 1 LIR - {DateEdition} (EP n 16)",
-                 new("Office special de publicite", "",
-                     "Direction de l'information legale et administrative\n26 rue Desaix",
+                 new("Office spécial de publicité", "",
+                     "Direction de l'information légale et administrative\n26 rue Desaix",
                      "NORMAL", "", "", "", "", "", "Pas de tribunal", "", "", false, "")),
-            Dest("Les Affiches de Grenoble et du Dauphine (Journal annonces legales)",
+            Dest("Les Affiches de Grenoble et du Dauphine (Journal annonces légales)",
                  $"Duplicata JAL : 1 LIR - {DateEdition} (EP n 16)",
                  new("Les Affiches de Grenoble et du Dauphine", "",
-                     "Journal d'annonces legales\n1 place Victor Hugo",
+                     "Journal d'annonces légales\n1 place Victor Hugo",
                      "NORMAL", "", "", "", "", "", "Pas de tribunal", "",
                      "annonces@affiches.fr", false, "")),
             Groupe("Facture du dossier", 1),
             Dest(denomination, $"Facture : {denomination}",
-                 new(denomination, "Service comptabilite", "12 rue des Lilas\n38000 GRENOBLE",
+                 new(denomination, "Service comptabilité", "12 rue des Lilas\n38000 GRENOBLE",
                      "NORMAL", "04 76 00 00 00", "109 678 235", "", "", "", "Pas de tribunal",
                      "", "compta@amitel.fr", false, ""))
         ];
@@ -714,14 +714,14 @@ public static class AccesGed
         ("sous-dossier",  "Nouveau sous-dossier",  ""),
         ("pdf",           "Document PDF",          "PDF"),
         ("jpg",           "Image JPG",             "JPG"),
-        ("tif",           "Numerisation TIF",      "TIF"),
+        ("tif",           "Numérisation TIF",      "TIF"),
         ("courrier",      "Courrier",              "PDF"),
         ("note",          "Note interne",          "PDF"),
         ("ordonnance",    "Ordonnance",            "PDF"),
         ("assignation",   "Assignation",           "PDF"),
         ("statuts",       "Statuts",               "PDF"),
         ("kbis",          "Extrait Kbis",          "PDF"),
-        ("identite",      "Piece d'identite",      "PDF"),
+        ("identite",      "Pièce d'identité",      "PDF"),
         ("facture",       "Facture",               "PDF"),
         ("pv",            "Proces-verbal",         "PDF")
     ];
@@ -853,7 +853,7 @@ public static class PiecesJointes
         var extension = Path.GetExtension(nom).TrimStart('.').ToUpperInvariant();
         var type = Types.FirstOrDefault(t => t.Extension == extension);
         if (type.Extension is null)
-            return $"« {nom} » n'est pas joint : seuls les PDF et les images JPG ou PNG sont acceptes.";
+            return $"« {nom} » n'est pas joint : seuls les PDF et les images JPG ou PNG sont acceptés.";
         if (contenu.Length == 0) return $"« {nom} » est vide : il n'est pas joint.";
         if (!contenu.AsSpan().StartsWith(type.Signature))
             return $"« {nom} » n'est pas un vrai {(extension == "JPEG" ? "JPG" : extension)} : il n'est pas joint.";
@@ -876,14 +876,14 @@ public static class PiecesJointes
         Directory.CreateDirectory(Path.Combine(dossierPieces, sousDossier));
         File.WriteAllBytes(Path.Combine(dossierPieces, sousDossier, fichier), contenu);
         var libelle = Path.GetFileNameWithoutExtension(nom).Trim();
-        return new NoeudGed(libelle.Length > 0 ? libelle : "Piece jointe", "piece",
+        return new NoeudGed(libelle.Length > 0 ? libelle : "Pièce jointe", "piece",
                             jour.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture),
                             Pages(contenu, extension), extension, Origine, "", [], "",
                             $"https://{Hote}/{Uri.EscapeDataString(sousDossier)}/{fichier}");
     }
 
     /// <summary>L'origine d'une piece jointe, montree avec elle.</summary>
-    public const string Origine = "Piece jointe";
+    public const string Origine = "Pièce jointe";
 
     /// <summary>Le nombre de pages : une image en a une ; un PDF, ses objets « /Type /Page »
     /// (0 quand ils sont compresses : le classeur n'affiche alors pas de nombre).</summary>

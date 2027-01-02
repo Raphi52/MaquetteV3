@@ -66,8 +66,8 @@ interface Ventilation {
 }
 
 const modesDemo = [
-  { code: 'CH', libelle: 'Cheque' }, { code: 'VI', libelle: 'Virement' },
-  { code: 'CB', libelle: 'Carte bancaire' }, { code: 'ES', libelle: 'Especes' },
+  { code: 'CH', libelle: 'Chèque' }, { code: 'VI', libelle: 'Virement' },
+  { code: 'CB', libelle: 'Carte bancaire' }, { code: 'ES', libelle: 'Espèces' },
   { code: 'RBT', libelle: 'Remboursement' },
 ]
 
@@ -84,8 +84,8 @@ const texteEuros = (n: number) => `${n < 0 ? '-' : ''}${Math.floor(Math.abs(n) /
 const Lignes: Ventilation[] = [
   { identifiant: 'V-2026-8801', affaire: '2026B00811 — Immatriculation', client: 'SELARL LEROY & ASSOCIES', abrege: 'LEROY', montant: 19485, soldeAffaire: 19485, soldeClient: 81240 },
   { identifiant: 'V-2026-8802', affaire: '2019B00233 — Modification', client: 'SELARL LEROY & ASSOCIES', abrege: 'LEROY', montant: 16272, soldeAffaire: 16272, soldeClient: 81240 },
-  { identifiant: 'V-2026-8803', affaire: '2011B00512 — Depot comptes', client: 'CABINET BLANC', abrege: 'BLANC', montant: 5352, soldeAffaire: 5352, soldeClient: 32010 },
-  { identifiant: 'V-2026-8804', affaire: '2026B00790 — Procedure', client: 'SCP DUPONT-MARTIN', abrege: 'DUPONT', montant: 8891, soldeAffaire: 8891, soldeClient: 14500 },
+  { identifiant: 'V-2026-8803', affaire: '2011B00512 — Dépôt comptes', client: 'CABINET BLANC', abrege: 'BLANC', montant: 5352, soldeAffaire: 5352, soldeClient: 32010 },
+  { identifiant: 'V-2026-8804', affaire: '2026B00790 — Procédure', client: 'SCP DUPONT-MARTIN', abrege: 'DUPONT', montant: 8891, soldeAffaire: 8891, soldeClient: 14500 },
 ]
 
 // v2 : lblEncaissRepris, affiche quand la saisie reprend un encaissement deja
@@ -360,22 +360,22 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
                 <input className="rig-saisie-champ__saisie" value={banque} onChange={(e) => saisir('banque', e.target.value, depart.banque)} />
               </label>
               <label className="rig-saisie-champ">
-                <span className="rig-saisie-champ__libelle">N de titre</span>
+                <span className="rig-saisie-champ__libelle">N° de titre</span>
                 <input className="rig-saisie-champ__saisie" value={numTitre} onChange={(e) => saisir('numTitre', e.target.value, depart.numTitre)} />
               </label>
               <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                <span className="rig-saisie-champ__libelle">Montant encaisse</span>
+                <span className="rig-saisie-champ__libelle">Montant encaissé</span>
                 <input className="rig-saisie-champ__saisie" inputMode="decimal" aria-invalid={montant === null} disabled={envoi}
                        value={montantTexte} onChange={(e) => saisir('montant', e.target.value, depart.montant)} />
               </label>
               <button className={`rig-bascule${recuDemande ? ' rig-bascule--actif' : ''}`}
                       aria-pressed={recuDemande} disabled={envoi} onClick={() => saisir('recu', !recuDemande, true)}>
                 <span className="rig-bascule__temoin"></span>
-                <span>Emettre un recu</span>
+                <span>Émettre un reçu</span>
               </button>
               {recuDemande && (
                 <label className="rig-saisie-champ rig-saisie-champ--pleine">
-                  <span className="rig-saisie-champ__libelle">Adresse du recu</span>
+                  <span className="rig-saisie-champ__libelle">Adresse du reçu</span>
                   <textarea className="rig-saisie-champ__saisie" rows={2} maxLength={255} disabled={envoi}
                             value={adresseRecu} onChange={(e) => saisir('adresseRecu', e.target.value, depart.adresseRecu)}></textarea>
                 </label>
@@ -410,16 +410,16 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
 
       <ListeModerne etiquette="Ventilations">
         <EnteteListe titre="Ventilations"
-                     synthese={<>{choisies.size}{` choisie(s) sur ${lignes.length} · `}<b>{euro(ventile)}</b>{' ventile(s) sur '}<b>{euro(montant)}</b>
-                       {' · '}{nonVentile === null ? 'Montant à corriger' : nonVentile === 0 ? 'solde nul' : <><b>{euro(nonVentile)}</b>{' a ventiler'}</>}</>}
-                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a une ventilation…',
+                     synthese={<>{choisies.size}{` choisie(s) sur ${lignes.length} · `}<b>{euro(ventile)}</b>{' ventilé(s) sur '}<b>{euro(montant)}</b>
+                       {' · '}{nonVentile === null ? 'Montant à corriger' : nonVentile === 0 ? 'solde nul' : <><b>{euro(nonVentile)}</b>{' à ventiler'}</>}</>}
+                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller à une ventilation…',
                                valider: () => { if (affichees.length === 1) basculer(affichees[0]!.identifiant) } }} />
         {vue ? <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Ventilations" /> : <ProvenanceEcran mode="demo" quoi="Ventilations" />}
         {changement && <AvisDeChangement texte={changement} verifier={source.length > 0 ? () => setSoldesVus(soldes) : undefined} />}
 
         <TableauEditionsGeste key={relecture} editions={editions} />
         <CartesChiffrees cartes={[
-          { cle: 'ventile', titre: 'Ventile', valeur: euro(ventile), complement: `sur ${euro(montant)}`,
+          { cle: 'ventile', titre: 'Ventilé', valeur: euro(ventile), complement: `sur ${euro(montant)}`,
             teinte: 'vert',
             actif: seulementChoisies, choisir: () => setSeulementChoisies(!seulementChoisies),
             indication: seulementChoisies ? 'Toutes les ventilations' : 'Seulement les ventilations choisies' },
@@ -430,7 +430,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
               teinte: TeintesClients[i % TeintesClients.length]!, actif: filtreClient === abrege,
               choisir: () => setFiltreClient(filtreClient === abrege ? null : abrege),
             })) },
-          { cle: 'reste', titre: 'A ventiler', valeur: nonVentile === 0 ? 'solde nul' : euro(nonVentile) },
+          { cle: 'reste', titre: 'À ventiler', valeur: nonVentile === 0 ? 'solde nul' : euro(nonVentile) },
         ]} />
 
         <div className="rig-table-cadre">
@@ -442,12 +442,12 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
             <thead>
               <tr>
                 <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affichees.length === 0} />
-                <th>N identifiant</th>
+                <th>N° identifiant</th>
                 <th>Client</th>
                 <th>Affaire</th>
                 <th className="rig-lm-droite">Montant</th>
                 <th className="rig-lm-droite">Solde (affaire / client)</th>
-                <th>Ventile</th>
+                <th>Ventilé</th>
               </tr>
             </thead>
             <tbody>
@@ -477,7 +477,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
                 )
               })}
               {affichees.length === 0 && (
-                <tr><td colSpan={7} className="rig-table__vide">Aucune ventilation ne repond a ce filtre.</td></tr>
+                <tr><td colSpan={7} className="rig-table__vide">Aucune ventilation ne répond à ce filtre.</td></tr>
               )}
             </tbody>
           </table>
@@ -486,7 +486,7 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
         <BarreSelection nombre={cochees.length} vider={selection.vider}
                         actions={actionsExportCopie({
                           fichier: 'encaissement-ventilations-selection.csv',
-                          entetes: ['N identifiant', 'Client', 'Abrege', 'Affaire', 'Montant', 'Solde affaire', 'Solde client', 'Ventile'],
+                          entetes: ['N° identifiant', 'Client', 'Abrégé', 'Affaire', 'Montant', 'Solde affaire', 'Solde client', 'Ventilé'],
                           lignes: () => cochees.map((l) => [
                             l.identifiant, l.client, l.abrege, l.affaire, l.invalide ? '' : euros(l.montant), euros(l.soldeAffaire), euros(l.soldeClient),
                             choisies.has(l.identifiant) ? 'oui' : '',
@@ -496,18 +496,18 @@ export function EcranEncaissements({ dossier = null }: ProprietesEcranEncaisseme
         <div className="rig-criteres__bloc" style={{ padding: 'var(--rig-esp-3)' }}>
           <span className={`rig-etat rig-etat--${nonVentile === 0 && choisies.size > 0 ? 'ok' : 'attente'}`}>
             {choisies.size === 0
-              ? 'Choisissez les affaires a solder'
+              ? 'Choisissez les affaires à solder'
               : nonVentile === 0
-                ? 'Encaissement entierement ventile'
-                : 'Ventilation incomplete'}
+                ? 'Encaissement entièrement ventilé'
+                : 'Ventilation incomplète'}
           </span>
         </div>
 
         <PiedListe aide="Clic sur une ligne pour la ventiler ou la retirer.">
-          <span><b>{affichees.length}</b>{affichees.length > 1 ? ' ventilations affichees' : ' ventilation affichee'}</span>
-          <span>Ventile <b>{euro(ventile)}</b></span>
-          <span>Encaisse <b>{euro(montant)}</b></span>
-          <span>A ventiler <b>{euro(nonVentile)}</b></span>
+          <span><b>{affichees.length}</b>{affichees.length > 1 ? ' ventilations affichées' : ' ventilation affichée'}</span>
+          <span>Ventilé <b>{euro(ventile)}</b></span>
+          <span>Encaissé <b>{euro(montant)}</b></span>
+          <span>À ventiler <b>{euro(nonVentile)}</b></span>
         </PiedListe>
       </ListeModerne>
     </div>

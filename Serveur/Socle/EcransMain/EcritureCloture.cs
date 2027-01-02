@@ -370,7 +370,7 @@ public static class EcritureCloture
     public static readonly IReadOnlyCollection<TypeGeste> GestesEnrolement = [TypeGeste.Creer];
 
     /// <summary>« Pas d'audience selectionnée » (OPE_SELECT_PC.cs:1693-1694), au mot près, sans le nom du liquidateur.</summary>
-    public const string SansAudience = "En enrôlement sur SO, vous devez selectionner une audience pour le liquidateur ";
+    public const string SansAudience = "En enrôlement sur SO, vous devez sélectionner une audience pour le liquidateur ";
 
     private sealed record CodeAffaireSo(string Valeur, string TypeNumRole, string TypeInstance, string? Nature, string? Acte, string NatAffPart);
 

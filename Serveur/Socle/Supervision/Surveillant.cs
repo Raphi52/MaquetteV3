@@ -329,7 +329,7 @@ public sealed class Surveillant(BaseRig commune, CatalogueGreffes catalogue, Mot
             catch (Exception e) when (e is not OperationCanceledException || !ct.IsCancellationRequested)
             {
                 rate = e.Message;
-                log.LogError(e, "Alerte {Id} non envoyee par le canal {Canal} ; elle repart au passage suivant : {Cause}", alerte.Id, canal.Nom, e.Message);
+                log.LogError(e, "Alerte {Id} non envoyée par le canal {Canal} ; elle repart au passage suivant : {Cause}", alerte.Id, canal.Nom, e.Message);
             }
             await using var cn = await commune.OuvrirAsync(ct);
             await using var cmd = new SqlCommand(rate is null
@@ -379,7 +379,7 @@ public sealed class Surveillant(BaseRig commune, CatalogueGreffes catalogue, Mot
             Alertes: await Purger($"DELETE TOP (5000) FROM soc.AlerteExploitation WHERE FermeeLe < DATEADD(day, -{Duree("alertes")}, @m);"),
             File: await Purger($"DELETE TOP (5000) FROM soc.FileTraitement WHERE Etat = 'fait' AND TraiteLe < DATEADD(day, -{Duree("file")}, @m);"));
         if (bilan != new BilanPurge(0, 0, 0, 0))
-            log.LogInformation("Purge de la supervision : {Erreurs} erreur(s), {Etats} etat(s), {Alertes} alerte(s), {File} element(s) de file",
+            log.LogInformation("Purge de la supervision : {Erreurs} erreur(s), {Etats} état(s), {Alertes} alerte(s), {File} élément(s) de file",
                 bilan.Erreurs, bilan.Etats, bilan.Alertes, bilan.File);
         return bilan;
     }
@@ -508,7 +508,7 @@ internal static class LectureEchecs
     {
         var requete = Script.Value.Replace("$(SessionEchecs)", session, StringComparison.Ordinal);
         if (requete.Contains("$(", StringComparison.Ordinal))
-            throw new InvalidOperationException("Base\\v2\\echecs.sql attend une variable sqlcmd que la supervision ne connait pas.");
+            throw new InvalidOperationException("Base\\v2\\echecs.sql attend une variable sqlcmd que la supervision ne connaît pas.");
         return requete;
     }
 

@@ -76,7 +76,7 @@ public static partial class LectureValeursGreffe
         {
             var dossier = await CheminEditionsAsync(commune, code, ct);
             logo = dossier is null ? null : Logo(dossier, code);
-            if (logo is null) manques.Add(dossier is null ? "chemin des editions (GRF_PATH_EDITION_LOT1) absent de soc.GreffeInfoV2" : $"aucun logo sous {dossier}");
+            if (logo is null) manques.Add(dossier is null ? "chemin des éditions (GRF_PATH_EDITION_LOT1) absent de soc.GreffeInfoV2" : $"aucun logo sous {dossier}");
         }
         catch (SqlException e) { manques.Add($"base commune illisible pour le logo ({e.Message})"); }
 

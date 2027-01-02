@@ -1,0 +1,35 @@
+# LA FACTURE DE L'OPPOSITION (lot 32 du plan-30d57fd7) : 20 oppositions rejouees contre RIG v2 le 01/01/2027, aucune sans ecart -- la demande OIPE ne portait pas son evenement NOIP, la
+#     demande IPSUIVI ni son repertoire ni sa marque « facturee », la facture n'etait pas editee, le titre partait a 0 % et sans le nom des parties.
+# 1. FAIT : 1803201, sans ouvrir le tableau des articles : le titre garde ses 20 % et porte le nom courant de l'instance au fond.
+geste: Enregistrer
+ids: 1803201
+valeur: Actes après l'ordonnance › Provision = 2099-01-25
+valeur: Audience › Date = 2099-02-17
+valeur: Audience › Chambre = CH18B
+resultat: fait
+contient: pour le nouveau client divers PM CREANCIER TAU, articles 26-IPOPPDR, 26-9
+contient: édition « Facture » de la facture n°
+contient: à CREANCIER TAU dans la file des éditions
+controle: SELECT (SELECT COUNT(*) FROM jeu.DemandeObjet AS o JOIN jeu.EvenementV2 AS e ON CAST(e.EVNPR_ID_EVNPR AS varchar(20)) = o.Valeur WHERE o.IdDemande = d.Id AND o.Nature = 'Evenement' AND e.EVNPR_CODE_EVE_PRO = 'NOIP' AND e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id AND dd.Nature = 'Instance' JOIN jeu.InstanceV2 AS i ON CAST(i.INSTN_ID_INSTN AS varchar(20)) = dd.Valeur WHERE d.CodeFonction = 'OIPE' AND i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1803201 => 1
+controle: SELECT d.Numeros + '|' + CAST(CAST(d.EstFacturee AS int) AS varchar(1)) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id AND dd.Nature = 'Instance' JOIN jeu.InstanceV2 AS i ON CAST(i.INSTN_ID_INSTN AS varchar(20)) = dd.Valeur WHERE d.CodeFonction = 'IPSUIVI' AND i.INSTN_ID_INSTN = 1803201 => 2026IP83201 2026083201|1
+controle: SELECT STRING_AGG(CONCAT(l.CodeArticle, '|', CAST(l.TauxTva AS decimal(4,1)), '|', ISNULL(l.Commentaire, '-')), ' / ') WITHIN GROUP (ORDER BY l.Id) FROM fac.LigneFacture AS l JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = l.NumeroDemande JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id AND dd.Nature = 'Instance' JOIN jeu.InstanceV2 AS i ON CAST(i.INSTN_ID_INSTN AS varchar(20)) = dd.Valeur WHERE d.CodeFonction = 'OIPE' AND i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1803201 => 26-IPOPPDR|20.0|CREANCIER TAU # DEBITEUR TAU / 26-9|20.0|-
+controle: SELECT CONCAT(x.DMNED_CODE_MAQUETTE, '|', x.DMNED_CODE_ENTITE_SOURCE, '|', x.DMNED_CODE_ENTITE_DESTINATAIRE, '|', x.DMNED_DESIGNATION_DESTINATAIRE, '|', x.DMNED_LIBELLE_SOURCE) FROM jeu.DemandeEditionV2 AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.DMNED_ID_DMND JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id AND dd.Nature = 'Instance' JOIN jeu.InstanceV2 AS i ON CAST(i.INSTN_ID_INSTN AS varchar(20)) = dd.Valeur WHERE x.DMNED_LIBELLE_DOCUMENT = 'Facture' AND d.CodeFonction = 'OIPE' AND i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1803201 => FACT_3_IMP|INSTANCE|PART_D|CREANCIER TAU|CREANCIER TAU # DEBITEUR TAU
+controle: SELECT CONVERT(varchar(10), INSTN_DATE_ACTE, 103) FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1803201 AND INSTN_CODE_AFFAIRE = 'TIP1' => {J-10}
+---
+# 2. FAIT : le jumeau 1803202, dont l'agent renvoie le tableau pose par « Vérifier » : le titre relu vaut 0 %, son commentaire reste ; deux oppositions, l'acte est date du jour.
+geste: Enregistrer
+ids: 1803202
+valeur: Actes après l'ordonnance › Provision = 2099-01-25
+valeur: Audience › Date = 2099-02-17
+valeur: Audience › Chambre = CH18B
+valeur: Facturation › Articles = 26-IPOPPDR · commentaire : CREANCIER PSI # DEBITEUR PSI
+resultat: fait
+contient: pour le nouveau client divers PM CREANCIER PSI, articles 26-IPOPPDR, 26-9
+contient: édition « Facture » de la facture n°
+contient: à CREANCIER PSI dans la file des éditions
+controle: SELECT (SELECT COUNT(*) FROM jeu.DemandeObjet AS o JOIN jeu.EvenementV2 AS e ON CAST(e.EVNPR_ID_EVNPR AS varchar(20)) = o.Valeur WHERE o.IdDemande = d.Id AND o.Nature = 'Evenement' AND e.EVNPR_CODE_EVE_PRO = 'NOIP' AND e.EVNPR_ID_INSTN = i.INSTN_ID_INSTN) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id AND dd.Nature = 'Instance' JOIN jeu.InstanceV2 AS i ON CAST(i.INSTN_ID_INSTN AS varchar(20)) = dd.Valeur WHERE d.CodeFonction = 'OIPE' AND i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1803202 => 1
+controle: SELECT d.Numeros + '|' + CAST(CAST(d.EstFacturee AS int) AS varchar(1)) FROM rcs.DemandeLiee AS d JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id AND dd.Nature = 'Instance' JOIN jeu.InstanceV2 AS i ON CAST(i.INSTN_ID_INSTN AS varchar(20)) = dd.Valeur WHERE d.CodeFonction = 'IPSUIVI' AND i.INSTN_ID_INSTN = 1803202 => 2026IP83202 2026083202|1
+controle: SELECT STRING_AGG(CONCAT(l.CodeArticle, '|', CAST(l.TauxTva AS decimal(4,1)), '|', ISNULL(l.Commentaire, '-')), ' / ') WITHIN GROUP (ORDER BY l.Id) FROM fac.LigneFacture AS l JOIN rcs.DemandeLiee AS d ON d.NumeroDemande = l.NumeroDemande JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id AND dd.Nature = 'Instance' JOIN jeu.InstanceV2 AS i ON CAST(i.INSTN_ID_INSTN AS varchar(20)) = dd.Valeur WHERE d.CodeFonction = 'OIPE' AND i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1803202 => 26-IPOPPDR|0.0|CREANCIER PSI # DEBITEUR PSI / 26-9|20.0|-
+controle: SELECT CONCAT(x.DMNED_CODE_MAQUETTE, '|', x.DMNED_CODE_ENTITE_SOURCE, '|', x.DMNED_CODE_ENTITE_DESTINATAIRE, '|', x.DMNED_DESIGNATION_DESTINATAIRE, '|', x.DMNED_LIBELLE_SOURCE) FROM jeu.DemandeEditionV2 AS x JOIN rcs.DemandeLiee AS d ON d.Id = x.DMNED_ID_DMND JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id AND dd.Nature = 'Instance' JOIN jeu.InstanceV2 AS i ON CAST(i.INSTN_ID_INSTN AS varchar(20)) = dd.Valeur WHERE x.DMNED_LIBELLE_DOCUMENT = 'Facture' AND d.CodeFonction = 'OIPE' AND i.INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1803202 => FACT_3_IMP|INSTANCE|PART_D|CREANCIER PSI|CREANCIER PSI # DEBITEUR PSI
+controle: SELECT CONVERT(varchar(10), INSTN_DATE_ACTE, 103) FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN_INSTANCE_PRINCIPA = 1803202 AND INSTN_CODE_AFFAIRE = 'TIP1' => {J}
+---

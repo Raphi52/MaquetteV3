@@ -300,7 +300,7 @@ const taille = 6
 const groupes = Array.from({ length: Math.ceil(parcours.length / taille) },
   (_, i) => parcours.slice(i * taille, (i + 1) * taille))
 groupes.push(['widgets'])
-it.each(groupes.map(cas => ({ cas, debut: cas[0] })))('mesure surfaces et contrôles sur chaque thème à partir de $debut', async ({ cas }) => {
+it.each(groupes.map(cas => ({ cas, debut: cas[0] })))('mesure surfaces et contrôles sur chaque thème à partir de $début', async ({ cas }) => {
   const selection = await rendre(cas)
   const resultat = await chrome.mesurer(selection)
   Object.assign(bilan, resultat.bilan)

@@ -323,7 +323,8 @@ try
     Exiger(grave is not null && !texteGrave.Contains(ModuleBanc.MotDePasse) && !texteGrave.Contains("Hunter2")
            && !texteGrave.Contains(ModuleBanc.Jeton) && !texteGrave.Contains(ModuleBanc.Piece[..60])
            && texteGrave.Contains("Password=***") && texteGrave.Contains("[contenu retiré : 400 caractères]")
-           && colonnes.SequenceEqual(["Id", "Suivi", "Instant", "Niveau", "Origine", "CodeGreffe", "Compte", "Serveur", "Programme", "Type", "Message", "Pile"])
+           && colonnes.SequenceEqual(["Id", "Suivi", "Instant", "Niveau", "Origine", "CodeGreffe", "Compte", "Serveur", "Programme", "Type", "Message", "Pile",
+               "IdV2", "TableV2"])   // EDI-061 : le numero et la table d'origine dans RIG v2, rien d'une personne
            && grave.Compte == "banc.agent",
         "SOC-017 CA05 : la trace ne garde ni le mot de passe, ni le jeton, ni le contenu de la piece (masques), aucune colonne ne recoit " +
         "le corps d'une requete, et le compte est le seul identifiant de personne (sans nom ni domaine)");

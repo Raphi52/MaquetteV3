@@ -298,7 +298,7 @@ try
            && await Scalaire("master", $"SELECT DB_ID(N'{absente}_V3');") is null,
         "SOC-008 CA01 (jumeau) : sans sa base V2 sur l'instance, aucune base V3 n'est creee");
     var ecrase = await Lever(() => BaseGreffe.CreerAsync(Chaine("master"), v2a.Nom, migrations, AccesBaseV3.Aucun, tailles));
-    Exiger(ecrase is InvalidOperationException && ecrase.Message.Contains("existe deja"),
+    Exiger(ecrase is InvalidOperationException && ecrase.Message.Contains("existe déjà"),
         "SOC-008 CA01 (jumeau) : une base V3 qui existe ne se recree pas par-dessus");
 
     // CA02 + T05. La version livree = les migrations du depot jouees sur une base neuve, au meme
@@ -331,11 +331,11 @@ try
            && verifSansAttente.Problemes[0].Contains("READ_COMMITTED_SNAPSHOT"),
         $"SOC-008 T05 (jumeau) : une base sans lecture sans attente est signalee, et seulement pour cela ({string.Join(" | ", verifSansAttente.Problemes)})");
     var verifB = await BaseGreffe.VerifierAsync(Chaine(v3b), livre, lignesLivrees, derniere);
-    Exiger(!verifB.Prete && verifB.Problemes.Any(p => p.Contains("schema different") && p.Contains("French_CI_AS")),
+    Exiger(!verifB.Prete && verifB.Problemes.Any(p => p.Contains("schéma différent") && p.Contains("French_CI_AS")),
         "SOC-008 CA02 (jumeau) : comparee a la version livree d'un autre classement, la base est signalee, le classement nomme");
     await Executer(v3a, "ALTER TABLE soc.Reglage ADD Derive int NULL;");
     var verifDerive = await BaseGreffe.VerifierAsync(Chaine(v3a), livre, lignesLivrees, derniere);
-    Exiger(!verifDerive.Prete && verifDerive.Problemes.Any(p => p.Contains("schema different") && p.Contains("Derive")),
+    Exiger(!verifDerive.Prete && verifDerive.Problemes.Any(p => p.Contains("schéma différent") && p.Contains("Derive")),
         "SOC-008 CA02 (jumeau) : une base dont le schema a derive est signalee, l'ecart nomme");
     await Executer(v3a, "ALTER TABLE soc.Reglage DROP COLUMN Derive;");
     Exiger((await BaseGreffe.VerifierAsync(Chaine(v3a), livre, lignesLivrees, derniere)).Prete,
@@ -647,7 +647,7 @@ try
         FROM soc.Journal WHERE Famille = 'reglage' ORDER BY Id DESC;
         """);
     Exiger(reglagesApres == (reglagesAvant.A + 1, reglagesAvant.B, reglagesAvant.Commune)
-           && ligneReglage == $"Socle BANC|Reglages du greffe|le reglage NUMERISE_LIASSE1|a modifie|{valeurAvant}|0|recent",
+           && ligneReglage == $"Socle BANC|Reglages du greffe|le réglage NUMERISE_LIASSE1|a modifie|{valeurAvant}|0|recent",
         $"Raccord (2), SOC-016 CA01 : la modification d'un reglage du greffe A s'ecrit au journal de la base de A seulement, avec l'agent, l'ecran, l'heure, l'avant et l'apres (journaux A/B/commune {reglagesAvant} -> {reglagesApres} ; « {ligneReglage} »)");
     // Le repli de la V2 : agent introuvable -> AmiEnvironment.UserName, le compte SANS domaine.
     // La politique AgentAdmis n'en laisse passer aucun par la route : la regle se juge seule.
@@ -705,14 +705,14 @@ try
            && ligneCreee.Length == 7 && string.Join("|", ligneCreee[..5]) == $"1|Automate des commandes web|{nomAgent}|{nomAgent}|ne en V3"
            && ligneCreee[5] == ligneCreee[6] && Math.Abs((dateCreation - maintenantSql).TotalSeconds) < 120 && await LignesAutomate() == 1
            && await Journaux("reglage") == (journalAvantCreation.A + 1, journalAvantCreation.B, journalAvantCreation.Commune)
-           && await DernierGesteReglage() == $"Socle BANC|Reglages du greffe|le reglage {automate.Code}|a modifie|0|1",
+           && await DernierGesteReglage() == $"Socle BANC|Reglages du greffe|le réglage {automate.Code}|a modifie|0|1",
         $"Lot 5 : la premiere modification CREE la ligne, auteur et date poses, ne en V3 (IdV2 vide), geste au journal comme une modification ({(int)creation.StatusCode} ; {string.Join("|", ligneCreee)} ; « {await DernierGesteReglage()} »)");
     var modification = await Envoyer(HttpMethod.Put, adresseAutomate, new SaisieReglage("0", "Reglages du greffe"));
     var ligneModifiee = ((string?)await Scalaire(v3a, EtatAutomateSql))?.Split('|') ?? [];
     Exiger(modification.StatusCode == HttpStatusCode.OK && (await Lire<ReglageGreffe>(adresseAutomate)).Valeur == "0" && await LignesAutomate() == 1
            && ligneModifiee.Length == 7 && ligneModifiee[0] == "0" && ligneModifiee[2] == nomAgent && ligneModifiee[5] == ligneCreee[5]
            && await Journaux("reglage") == (journalAvantCreation.A + 2, journalAvantCreation.B, journalAvantCreation.Commune)
-           && await DernierGesteReglage() == $"Socle BANC|Reglages du greffe|le reglage {automate.Code}|a modifie|1|0",
+           && await DernierGesteReglage() == $"Socle BANC|Reglages du greffe|le réglage {automate.Code}|a modifie|1|0",
         $"Lot 5 (jumeau) : la ligne creee, une seconde modification la MODIFIE -- une seule ligne, sa creation intacte, geste « 1 -> 0 » ({(int)modification.StatusCode} ; {string.Join("|", ligneModifiee)})");
     var inconnuLu = await Envoyer(HttpMethod.Get, RoutesGreffes.Pour(RoutesGreffes.Reglage, "T001", "BANC_INEXISTANT"));
     var inconnuEcrit = await Envoyer(HttpMethod.Put, RoutesGreffes.Pour(RoutesGreffes.Reglage, "T001", "BANC_INEXISTANT"), new SaisieReglage("1", "Reglages du greffe"));

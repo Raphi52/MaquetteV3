@@ -159,7 +159,7 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
                 if (soldes.Count == 0) continue;
                 await InsererSoldesAsync(geste, client.Id, soldes, ct);
                 completes += soldes.Count;
-                traces.Add(Trace(client, soldes, "completion des soldes anterieurs"));
+                traces.Add(Trace(client, soldes, "completion des soldes antérieurs"));
             }
             if (completes > 0) bilan.Append($"{completes} solde{(completes > 1 ? "s" : "")} antérieur{(completes > 1 ? "s" : "")} complété{(completes > 1 ? "s" : "")} sur les comptes cochés. ");
 
@@ -194,7 +194,7 @@ internal sealed class EcrivainRelevesClients : IEcrivainEcran
                     await InsererSoldesAsync(geste, client.Id, soldes, ct);
                     valides += soldes.Count;
                     comptes++;
-                    traces.Add(Trace(client, soldes, "validation de la periode"));
+                    traces.Add(Trace(client, soldes, "validation de la période"));
                 }
                 if (avertissement.Length > 0) bilan.Append(avertissement).Append(' ');
                 bilan.Append(valides == 0

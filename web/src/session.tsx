@@ -57,7 +57,7 @@ export interface PontDeSession<V extends VueDeSession> {
 export type Geste = (geste: string, valeur?: unknown) => void
 
 function signaler(erreur: unknown): void {
-  console.error('[pont] appel en echec', erreur)
+  console.error('[pont] appel en échec', erreur)
 }
 
 /** Le meme contenu, dans quelque ordre que ses cles reviennent de la base (elle les range par nom). */

@@ -13,17 +13,17 @@ resultat: refuse
 message: « Délibérés repoussés non rendus » ouvre un classeur Excel sur le poste (EXECUTE_EXCEL de RIG v2) : RIG v3 ne produit pas de classeur, rien n'est édité.
 ---
 # Refus 2 : sans ligne a l'ecran, RIG v2 grise EDITER (:135-139) -- jumeau accepte : bloc 3, deux lignes.
-geste: Agir Editer le résultat
+geste: Agir Éditer le résultat
 ids:
 resultat: refuse
-message: « Editer le résultat » n'est actif qu'avec au moins un délibéré à l'écran : RIG v2 le grise sans résultat.
+message: « Éditer le résultat » n'est actif qu'avec au moins un délibéré à l'écran : RIG v2 le grise sans résultat.
 ---
 # Les deux deliberes du jeu, recherche par defaut (contentieux, 60 jours) a la date de reference : une demande d'edition FUSION_ASPOSE au titre
 # de RIG v2, sans demande V2, « Liste des délibérés » en libelle source, phase E (generee), son document Word range en GED (le controle du
 # nom et de l'extension), et son contenu relu ligne a ligne : l'en-tete (titre), « Total », puis le tableau aux colonnes de RIG v2.
 # D (1701004) : delibere il y a 90 jours, decision prevue a ref+5 (type JGT, « Salle 2 », pas de juge) ; A (1701001) : delibere il y a 60 jours,
 # pas de decision, juge JUGEDELIB Anne, la jointe 2026J17109 en « N° Joint ».
-geste: Agir Editer le résultat
+geste: Agir Éditer le résultat
 ids: 1701004|{R+0:iso}|60|07||,1701001|{R+0:iso}|60|07||
 resultat: fait
 message: « Liste affaires (Contentieux) en cours au {R+0} et en délibéré depuis plus de 60 jours » (2 affaires) : placé dans la file des éditions.
@@ -41,14 +41,14 @@ Total : 2
 2|2026J17101|2026J17109|DELIB A|{R-60}|DL17|60||{R-60}|JUGEDELIB Anne|
 ---
 # Refus 3 : une affaire qui n'est plus dans la base (1709999) -- jumeau accepte : bloc 3.
-geste: Agir Editer le résultat
+geste: Agir Éditer le résultat
 ids: 1709999|{R+0:iso}|60|07||
 resultat: refuse
 message: Une affaire de la liste n'est plus dans la base du greffe : relancez la recherche.
 ---
 # Le juge et la date d'enrolement minimale de la recherche : l'en-tete les ecrit (frmListeDelibere.cs:278-286), dans cet ordre, apres le titre.
 # Le juge JUGEDELIB Anne n'a que DELIB A : une seule ligne, « Total : 1 ».
-geste: Agir Editer le résultat
+geste: Agir Éditer le résultat
 ids: 1701001|{R+0:iso}|60|07|{R-200:iso}|JUGEDELIB Anne
 resultat: fait
 message: « Liste affaires (Contentieux) en cours au {R+0} et en délibéré depuis plus de 60 jours » (1 affaire) : placé dans la file des éditions.

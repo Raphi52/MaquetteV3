@@ -97,9 +97,9 @@ export const BasesV2 = ['DEPOT', 'FORMALITE', 'INSCRIPTION', 'REQUISITION']
 
 /** Les controles de demonstration, sans serveur : greffe 9999, au format de la base. */
 const Exemples: ControleVidigedLu[] = [
-  { id: 5, rang: 0, guid: 'a41f0091-2026-4000-8000-000000000005', greffe: '9999', base: 'DEPOT', cd: 'CD-2026-014', idCd: 318, date: '2026-08-03T09:12:00', dateArchivage: '2026-08-04T00:00:00', tailleOctets: 431_000_000, info: 'Actes RCS aout' },
-  { id: 4, rang: 0, guid: 'a41f0092-2026-4000-8000-000000000004', greffe: '9999', base: 'DEPOT', cd: 'CD-2026-014', idCd: 291, date: '2026-08-10T10:40:00', dateArchivage: '2026-08-11T00:00:00', tailleOctets: 395_000_000, info: 'Actes RCS aout' },
-  { id: 3, rang: 0, guid: 'b77c0103-2026-4000-8000-000000000003', greffe: '9999', base: 'FORMALITE', cd: '', idCd: 0, date: '2026-08-20T14:05:00', dateArchivage: null, tailleOctets: 1_288_000_000, info: 'Depots comptes 2025' },
+  { id: 5, rang: 0, guid: 'a41f0091-2026-4000-8000-000000000005', greffe: '9999', base: 'DEPOT', cd: 'CD-2026-014', idCd: 318, date: '2026-08-03T09:12:00', dateArchivage: '2026-08-04T00:00:00', tailleOctets: 431_000_000, info: 'Actes RCS août' },
+  { id: 4, rang: 0, guid: 'a41f0092-2026-4000-8000-000000000004', greffe: '9999', base: 'DEPOT', cd: 'CD-2026-014', idCd: 291, date: '2026-08-10T10:40:00', dateArchivage: '2026-08-11T00:00:00', tailleOctets: 395_000_000, info: 'Actes RCS août' },
+  { id: 3, rang: 0, guid: 'b77c0103-2026-4000-8000-000000000003', greffe: '9999', base: 'FORMALITE', cd: '', idCd: 0, date: '2026-08-20T14:05:00', dateArchivage: null, tailleOctets: 1_288_000_000, info: 'Dépôts comptes 2025' },
   { id: 2, rang: 0, guid: 'b77c0104-2026-4000-8000-000000000002', greffe: '9999', base: 'INSCRIPTION', cd: 'CD-2026-015', idCd: 733, date: '2026-08-27T08:30:00', dateArchivage: '2026-08-28T00:00:00', tailleOctets: 1_027_000_000, info: '' },
   { id: 1, rang: 0, guid: 'c12d0110-2026-4000-8000-000000000001', greffe: '9999', base: 'REQUISITION', cd: '', idCd: 0, date: '2026-09-01T16:20:00', dateArchivage: '2026-09-02T00:00:00', tailleOctets: 213_000_000, info: 'GED judiciaire' },
 ]
@@ -208,7 +208,7 @@ export function StockageV3() {
         )}
         <BarreSelection nombre={cochees.length} vider={selection.vider} actions={actionsExportCopie({
           fichier: 'anomalies-stockage-selection.csv',
-          entetes: ['Document', 'Numero', 'Anomalie', 'Detail'],
+          entetes: ['Document', 'Numéro', 'Anomalie', 'Détail'],
           lignes: () => cochees.map((a) => [a.libelle, a.numero, NaturesAnomalie[a.nature]?.libelle ?? a.nature, a.detail]),
         })} />
       </> }]} />
@@ -373,18 +373,18 @@ export function EcranControleVidiged() {
         <div className="rig-criteres__bloc">
           <Intitule className="rig-kicker">Pagination</Intitule>
           <div className="rig-criteres__actions">
-            <button className="rig-bouton rig-bouton--plat" onClick={() => actualiser(Math.max(1, page - 1))}>Precedent</button>{' '}
+            <button className="rig-bouton rig-bouton--plat" onClick={() => actualiser(Math.max(1, page - 1))}>Précédent</button>{' '}
             <button className="rig-bouton rig-bouton--plat" onClick={() => actualiser(Math.min(lus?.pages ?? 1, page + 1))}>Suivant</button>
           </div>
           <span className="rig-resultats-proc__compte">Page {Math.min(page, lus?.pages ?? 1)} / {lus?.pages ?? 1}</span>
         </div>
       </aside>
 
-      <ListeModerne etiquette="Controles">
+      <ListeModerne etiquette="Contrôles">
         <StockageV3 />
-        <EnteteListe titre="Resultats"
+        <EnteteListe titre="Résultats"
                      synthese={<><b>{lus?.lignes.length ?? 0}</b>{' / '}{lus?.total ?? 0}{' résultats · '}<b>{resumeTaille(lus?.sommeOctets ?? 0)}</b></>}
-                     filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller a un controle…' }} />
+                     filtre={{ valeur: recherche, changer: setRecherche, indication: 'Aller à un contrôle…' }} />
         <ProvenanceEcran mode={vue?.mode} message={vue?.message} quoi="Contrôles" />
 
         <div className="rig-table-cadre">
@@ -396,7 +396,7 @@ export function EcranControleVidiged() {
             <thead>
               <tr>
                 <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={visibles.length === 0} />
-                <th aria-label="Deplier"></th>
+                <th aria-label="Déplier"></th>
                 <th className="rig-lm-droite">Count</th>
                 <th>Date d'archivage</th>
                 <th>Type</th>
@@ -439,7 +439,7 @@ export function EcranControleVidiged() {
                 )
               })}
               {visibles.length === 0 && (
-                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun controle ne repond a ces filtres.</td></tr>
+                <tr><td colSpan={NbColonnes} className="rig-table__vide">Aucun contrôle ne répond à ces filtres.</td></tr>
               )}
             </tbody>
           </table>
@@ -463,7 +463,7 @@ export function EcranControleVidiged() {
         )}
 
         <PiedListe>
-          <span><b>{visibles.length}</b>{visibles.length > 1 ? ' controles affiches' : ' controle affiche'}</span>
+          <span><b>{visibles.length}</b>{visibles.length > 1 ? ' contrôles affichés' : ' contrôle affiché'}</span>
           <span>Sans CD <b>{visibles.filter((l) => l.cd === '').length}</b></span>
           <span>En cours <b>{lus?.enCours.length ?? 0}</b></span>
         </PiedListe>

@@ -303,7 +303,7 @@ public sealed class DomaineExpressoPc : IDomaineEcrans
                 Marche("Paramètres", "La date d'arrêté (aujourd'hui par défaut), un tiers payeur (abrégé d'un payeur principal, « DEBITEUR », vide : tous), " +
                     "les comptes en sommeil (« Clôturés inclus »). Par PC : une ligne par tiers payeur de ses factures, puis de ses encaissements ; « Par " +
                     "tiers payeur » : leurs sommes par PC et payeur, et « Au rompu près » écarte les soldes sous le rompu du greffe. « Visualiser » pose " +
-                    "l'état « Etat des comptes PC » dans la file des éditions.", true,
+                    "l'état « État des comptes PC » dans la file des éditions.", true,
                     Champ.Date("Date d'arrêté"), "Tiers payeur", Champ.Case("Clôturés inclus"), Champ.Case("Par tiers payeur"), Champ.Case("Au rompu près")),
             ],
             Lignes =
@@ -346,7 +346,7 @@ public sealed class DomaineExpressoPc : IDomaineEcrans
                 ["Passer toutes les écritures à"] = "ATTENTION : Cette action affectera toutes les écritures (sauf celles déjà demandées au TPG) des comptes selectionnés au tiers payeur " +
                     "sélectionné. Voulez-vous continuer ?",
                 ["Perte/Profit"] = "Vous allez passer en perte ou profit les comptes sélectionnés. Les modes utilisés sont ceux des paramètres globaux (perte, profit). Voulez-vous continuer ?",
-                ["Appliquer provision"] = "Cette action va modifier le montant de la provision a demander pour tous les comptes sélectionnés. Cette provision sera demandée lors de " +
+                ["Appliquer provision"] = "Cette action va modifier le montant de la provision à demander pour tous les comptes sélectionnés. Cette provision sera demandée lors de " +
                     "l'édition du relevé de compte. Voulez-vous continuer ?",
                 ["Avoir global"] = "Vous allez créer un avoir (par taux de TVA) d'un montant égal à la somme des factures imputées à ce compte, DEBOURS COMPRIS. Confirmez-vous ?",
                 ["Avoir global hors débours"] = "Vous allez créer un avoir (par taux de TVA) d'un montant égal à la somme des émoluments facturés sur ce compte, HORS DEBOURS. Confirmez-vous ?",
@@ -494,7 +494,7 @@ public sealed class DomaineExpressoPc : IDomaineEcrans
             Criteres = ["Fichier", "N° de PC"],
             Valider = "Valider le contrôle",
             Gestes = ["Valider le contrôle", "Refuser"],
-            Parametres = ["Fichier", "N° de PC", Champ.Liste("Etat créance", "0 - inapplicable", "1 - admise définitivement", "3 - rejetée définitivement", "4 - relevé de forclusion en cours", "5 - créancier à convoquer", "6 - ordonnance sans débats"),
+            Parametres = ["Fichier", "N° de PC", Champ.Liste("État créance", "0 - inapplicable", "1 - admise définitivement", "3 - rejetée définitivement", "4 - relevé de forclusion en cours", "5 - créancier à convoquer", "6 - ordonnance sans débats"),
                           Champ.Date("Date acte introductif"), Champ.Date("Date du cabinet"), "Cabinet", "Heure d'appel", "Type de classement", "Lieu de l'audience"],
             ParametresCherchent = true,
             Confirmations = new Dictionary<string, string>

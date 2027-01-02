@@ -492,7 +492,7 @@ internal static class EditionsEvenementV2
                 // leve « La valeur Numero Source de l'Entite source n'est pas valide ! » : une maquette mal parametree, que la V3 nomme.
                 if (x.SourceAnnexe is not { Length: > 0 } annexe)
                     return new($"L'édition {codeEdition} de l'événement {eve.Code} a la source « {source} » sans annonce BODACC, publicité ni casier : " +
-                               "RIG v2 la refuse aussi (« La valeur Numero Source de l'Entite source n'est pas valide ! », EvenementProcedure.cs:2913). " +
+                               "RIG v2 la refuse aussi (« La valeur Numéro Source de l'Entité source n'est pas valide ! », EvenementProcedure.cs:2913). " +
                                "Faites corriger le paramétrage de l'édition (CEP_EDITION) ; rien n'est enregistré.",
                                $"l'édition {codeEdition} (source « {source} » sans annonce, publicité ni casier : RIG v2 la refuse aussi)") { Complet = true };
                 p["VALEUR_ENTITE_SOURCE"] = annexe;

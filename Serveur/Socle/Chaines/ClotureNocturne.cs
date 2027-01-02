@@ -52,7 +52,7 @@ public sealed class ClotureNocturne(ServiceChaines chaines, CatalogueGreffes cat
     {
         if (string.IsNullOrWhiteSpace(brut)) return new TimeSpan(22, 0, 0);
         if (!TimeSpan.TryParseExact(brut.Trim(), @"h\:mm", CultureInfo.InvariantCulture, out var h) || h >= TimeSpan.FromDays(1))
-            throw new InvalidOperationException($"{CleHeure} = « {brut} » : une heure « hh:mm » est attendue (22:00 par defaut).");
+            throw new InvalidOperationException($"{CleHeure} = « {brut} » : une heure « hh:mm » est attendue (22:00 par défaut).");
         return h;
     }
 

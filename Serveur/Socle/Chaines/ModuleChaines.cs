@@ -27,7 +27,7 @@ internal sealed class ModuleChaines : IModuleServeur
         // (TryAdd) : jamais de cle de banc dans le profil de la personne qui le lance.
         services.TryAddSingleton<ICoffreCles>(_ => OperatingSystem.IsWindows()
             ? new CoffreClesCng()
-            : throw new PlatformNotSupportedException("La partie serveur de la V3 signe avec une cle CNG de Windows (SOC-018)."));
+            : throw new PlatformNotSupportedException("La partie serveur de la V3 signe avec une clé CNG de Windows (SOC-018)."));
         services.AddSingleton<ServiceChaines>();
         services.AddSingleton<Acces>();
         services.AddSingleton<SignatureDeFond>();

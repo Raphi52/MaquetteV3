@@ -32,11 +32,11 @@ const l = (jour: string, date: string, heure: string, type: string, codeCabinet:
 const exemple = {
   mode: 'demo', message: null, total: 5,
   lignes: [
-    l('Lundi', '14/09/2026', '09h00', 'Audience de procedure', 'CAB-01', 'Cabinet du president', 'Mme LEROY', '1re section', '1re chambre', 'M. PETIT', 'Renvoi', true, '', '', ''),
-    l('Lundi', '14/09/2026', '10h30', 'Audience publique', 'CAB-01', 'Cabinet du president', 'Mme LEROY', '1re section', '1re chambre', 'M. PETIT', 'Mise en delibere', true, '', '', ''),
+    l('Lundi', '14/09/2026', '09h00', 'Audience de procédure', 'CAB-01', 'Cabinet du président', 'Mme LEROY', '1re section', '1re chambre', 'M. PETIT', 'Renvoi', true, '', '', ''),
+    l('Lundi', '14/09/2026', '10h30', 'Audience publique', 'CAB-01', 'Cabinet du président', 'Mme LEROY', '1re section', '1re chambre', 'M. PETIT', 'Mise en délibéré', true, '', '', ''),
     l('Mardi', '15/09/2026', '14h00', 'Cabinet du juge', 'CAB-03', 'Cabinet du rapporteur', 'M. DUVAL', '2e section', '2e chambre', 'Mme FAURE', 'Renvoi', false, '', '', ''),
-    l('Jeudi', '17/09/2026', '09h30', 'Audience publique', '', '', 'M. DUVAL', '2e section', '2e chambre', '', 'Radiation', true, 'rvilain', '02/09/2026', 'Envoye'),
-    l('Vendredi', '18/09/2026', '11h00', 'Audience de procedure', 'CAB-02', 'Cabinet du president', 'Mme LEROY', '3e section', '1re chambre', 'M. PETIT', 'Clos', true, '', '', ''),
+    l('Jeudi', '17/09/2026', '09h30', 'Audience publique', '', '', 'M. DUVAL', '2e section', '2e chambre', '', 'Radiation', true, 'rvilain', '02/09/2026', 'Envoyé'),
+    l('Vendredi', '18/09/2026', '11h00', 'Audience de procédure', 'CAB-02', 'Cabinet du président', 'Mme LEROY', '3e section', '1re chambre', 'M. PETIT', 'Clos', true, '', '', ''),
   ],
 }
 
@@ -60,19 +60,19 @@ const options = (libelle: string) =>
   [...(screen.getByLabelText(libelle) as HTMLSelectElement).options].map((o) => o.textContent)
 /** Les colonnes secondaires d'une rangee, dans sa ligne depliee : [libelle, valeur]. */
 function deplier(rangee: HTMLTableRowElement): string[][] {
-  fireEvent.click(within(rangee).getByRole('button', { name: 'Deplier la ligne' }))
+  fireEvent.click(within(rangee).getByRole('button', { name: 'Déplier la ligne' }))
   return [...rangee.nextElementSibling!.querySelectorAll('.rig-lm-champ')].map((c) => [
     c.querySelector('.rig-lm-champ__libelle')!.textContent!, c.querySelector('.rig-lm-champ__valeur')!.textContent!])
 }
 
 describe('EcranGestionAudiences', () => {
-  it('affiche les cinq audiences en mode cabinets ; les treize colonnes v2, Greffier compris, entre la ligne et sa ligne depliee', async () => {
+  it('affiche les cinq audiences en mode cabinets ; les treize colonnes v2, Greffier compris, entre la ligne et sa ligne dépliée', async () => {
     const { container } = await ouvrir()
-    expect(synthese(container)).toBe('5 sur 100 maximum · 4 publiques · 1 supprimee')
+    expect(synthese(container)).toBe('5 sur 100 maximum · 4 publiques · 1 supprimée')
     expect(entetes(container)).toEqual(['', '', 'Jour', 'Date', 'Heure', 'Type', 'Juge', 'Type de classement'])
     const premiere = rangees(container)[0]!
     expect([...premiere.querySelectorAll('td:not(.rig-lm-cellule-case)')].slice(1, 4).map((td) => td.textContent)).toEqual(['Lundi', '14/09/2026', '09h00'])
-    expect(premiere.querySelector('.rig-lm-pastille')!.textContent).toBe('Audience de procedure')
+    expect(premiere.querySelector('.rig-lm-pastille')!.textContent).toBe('Audience de procédure')
     // Le juge est une personne : avatar et nom.
     expect(premiere.querySelector('.rig-lm-identite__nom')!.textContent).toBe('Mme LEROY')
     const classement = premiere.querySelector('.rig-lm-etat')!
@@ -84,7 +84,7 @@ describe('EcranGestionAudiences', () => {
     // L'audience supprimee : sans cabinet ni greffier, sa suppression dite.
     expect(deplier(rangees(container)[3]!)).toEqual([
       ['Code de cabinet', '—'], ['Greffier', '—'], ['Public', 'Oui'], ['Auteur suppression', 'rvilain'],
-      ['Date suppression', '02/09/2026'], ['Envoi suppression Infogreffe', 'Envoye'], ['Web (non dispo.)', 'non dispo.']])
+      ['Date suppression', '02/09/2026'], ['Envoi suppression Infogreffe', 'Envoyé'], ['Web (non dispo.)', 'non dispo.']])
   })
 
   // conv-3050 : « il se passe rien quand je click sur un element de la liste » -- seul le chevron depliait la ligne.
@@ -97,7 +97,7 @@ describe('EcranGestionAudiences', () => {
     expect(container.querySelector('.rig-lm-detail')).toBeNull()
   })
 
-  it('hors mode cabinets, la colonne unique devient Section et Greffier disparait', async () => {
+  it('hors mode cabinets, la colonne unique devient Section et Greffier disparaît', async () => {
     const { container } = await ouvrir()
     fireEvent.click(screen.getByRole('button', { name: 'Recherche par cabinets' }))
     expect(entetes(container)[6]).toBe('Section')
@@ -109,10 +109,10 @@ describe('EcranGestionAudiences', () => {
     expect(champs).not.toContain('Greffier')
   })
 
-  it('les listes de choix sont les valeurs distinctes, triees comme Order()', async () => {
+  it('les listes de choix sont les valeurs distinctes, triées comme Order()', async () => {
     await ouvrir()
     expect(options('Juge')).toEqual(['Tous', 'M. DUVAL', 'Mme LEROY'])
-    expect(options('Type de classement')).toEqual(['Tous', 'Clos', 'Mise en delibere', 'Radiation', 'Renvoi'])
+    expect(options('Type de classement')).toEqual(['Tous', 'Clos', 'Mise en délibéré', 'Radiation', 'Renvoi'])
     // Un cabinet vide n'est pas propose.
     expect(options('Code de cabinet')).toEqual(['Tous', 'CAB-01', 'CAB-02', 'CAB-03'])
   })
@@ -120,27 +120,27 @@ describe('EcranGestionAudiences', () => {
   it('filtre par juge et par dates, et borne au nombre maximum', async () => {
     const { container } = await ouvrir()
     fireEvent.change(screen.getByLabelText('Juge'), { target: { value: 'M. DUVAL' } })
-    expect(synthese(container)).toBe('2 sur 100 maximum · 1 publique · 1 supprimee')
+    expect(synthese(container)).toBe('2 sur 100 maximum · 1 publique · 1 supprimée')
     fireEvent.change(screen.getByLabelText('Juge'), { target: { value: '' } })
 
     fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2026-09-15' } })
     fireEvent.change(screen.getByLabelText('Au'), { target: { value: '2026-09-17' } })
-    expect(synthese(container)).toBe('2 sur 100 maximum · 1 publique · 1 supprimee')
+    expect(synthese(container)).toBe('2 sur 100 maximum · 1 publique · 1 supprimée')
 
-    fireEvent.change(screen.getByLabelText('Nombre de resultats maximum'), { target: { value: '1' } })
-    expect(synthese(container)).toBe('1 sur 1 maximum · 0 publique · 0 supprimee')
+    fireEvent.change(screen.getByLabelText('Nombre de résultats maximum'), { target: { value: '1' } })
+    expect(synthese(container)).toBe('1 sur 1 maximum · 0 publique · 0 supprimée')
     // Une saisie illisible garde la derniere valeur lisible.
-    fireEvent.change(screen.getByLabelText('Nombre de resultats maximum'), { target: { value: '' } })
-    expect(synthese(container)).toBe('1 sur 1 maximum · 0 publique · 0 supprimee')
+    fireEvent.change(screen.getByLabelText('Nombre de résultats maximum'), { target: { value: '' } })
+    expect(synthese(container)).toBe('1 sur 1 maximum · 0 publique · 0 supprimée')
   })
 
-  it('dit qu\'aucune audience ne repond, sur toute la largeur', async () => {
+  it('dit qu\'aucune audience ne répond, sur toute la largeur', async () => {
     const { container } = await ouvrir()
     fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2027-01-01' } })
-    const vide = screen.getByText('Aucune audience ne repond a ces filtres.')
+    const vide = screen.getByText('Aucune audience ne répond à ces filtres.')
     expect(vide.getAttribute('colspan')).toBe(String(entetes(container).length))
     expect(vide.parentElement!.className).toBe('rig-table__ligne--inerte')
-    expect(synthese(container)).toBe('0 sur 100 maximum · 0 publique · 0 supprimee')
+    expect(synthese(container)).toBe('0 sur 100 maximum · 0 publique · 0 supprimée')
   })
 
   it('« Tout cocher », un filtre resserre la sélection, Copier et Exporter portent les cochées', async () => {
@@ -148,7 +148,7 @@ describe('EcranGestionAudiences', () => {
     const { copier, telecharger } = espionnerCopieExport()
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
     expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('5sélectionnées')
-    fireEvent.change(screen.getByLabelText('Aller a une audience…'), { target: { value: 'faure' } })
+    fireEvent.change(screen.getByLabelText('Aller à une audience…'), { target: { value: 'faure' } })
     expect(screen.getByRole('toolbar', { name: 'Actions sur la sélection' }).textContent).toContain('1sélectionnée')
     fireEvent.click(screen.getByRole('button', { name: 'Copier' }))
     await vi.waitFor(() => expect(copier).toHaveBeenCalledTimes(1))
@@ -160,18 +160,18 @@ describe('EcranGestionAudiences', () => {
     expect(container.querySelectorAll('tbody .rig-lm-case--cochee')).toHaveLength(0)
   })
 
-  it('les vues preregent le type d\'audience ; « Aller a une audience… » (Ctrl K) filtre la liste affichee', async () => {
+  it('les vues preregent le type d\'audience ; « Aller à une audience… » (Ctrl K) filtre la liste affichée', async () => {
     const { container } = await ouvrir()
     const groupe = screen.getByRole('group', { name: 'Vues' })
     expect([...groupe.querySelectorAll('.rig-lm-vue')].map((v) => espaces(v.textContent)))
-      .toEqual(['Toutes 5', 'Audience de procedure 2', 'Audience publique 2', 'Cabinet du juge 1'])
+      .toEqual(['Toutes 5', 'Audience de procédure 2', 'Audience publique 2', 'Cabinet du juge 1'])
     fireEvent.click(within(groupe).getByRole('button', { name: 'Audience publique 2' }))
     expect((screen.getByLabelText('Type d\'audience') as HTMLSelectElement).value).toBe('Audience publique')
-    expect(synthese(container)).toBe('2 sur 100 maximum · 2 publiques · 1 supprimee')
+    expect(synthese(container)).toBe('2 sur 100 maximum · 2 publiques · 1 supprimée')
     fireEvent.click(within(groupe).getByRole('button', { name: 'Toutes 5' }))
     expect((screen.getByLabelText('Type d\'audience') as HTMLSelectElement).value).toBe('')
 
-    const champ = screen.getByLabelText('Aller a une audience…')
+    const champ = screen.getByLabelText('Aller à une audience…')
     const touche = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true })
     window.dispatchEvent(touche)
     expect(touche.defaultPrevented).toBe(true)
@@ -179,7 +179,7 @@ describe('EcranGestionAudiences', () => {
     fireEvent.change(champ, { target: { value: 'faure' } })
     expect(rangees(container).map((r) => r.querySelectorAll('td:not(.rig-lm-cellule-case)')[1]!.textContent)).toEqual(['Mardi'])
     expect([...container.querySelectorAll('.rig-lm-pied > :not(.rig-lm-pied__source)')].map((e) => espaces(e.textContent)))
-      .toEqual(['1 audience affichee', 'Publiques 0', 'Supprimees 0'])
+      .toEqual(['1 audience affichée', 'Publiques 0', 'Supprimées 0'])
     // Sans casse ni accents, comme la Recherche d'affaires : « procédure » trouve les deux « Audience de procedure ».
     fireEvent.change(champ, { target: { value: 'procédure' } })
     expect(rangees(container).map((r) => r.querySelectorAll('td:not(.rig-lm-cellule-case)')[1]!.textContent)).toEqual(['Lundi', 'Vendredi'])
@@ -201,7 +201,7 @@ describe('EcranGestionAudiences', () => {
 
   // En base, la recherche de RIG v2 est faite par le serveur (lot 9 du parcours complet) : « Rechercher » envoie les CODES (chambre,
   // classement, juge par son numero) et les dates ; les lignes affichees sont celles qu'il rend, sans filtre de l'ecran.
-  it('en base, « Rechercher » envoie les criteres en codes au serveur et montre ce qu\'il rend ; sans date de debut, son motif', async () => {
+  it('en base, « Rechercher » envoie les critères en codes au serveur et montre ce qu\'il rend ; sans date de début, son motif', async () => {
     const audience = { ...l('Mardi', '10/03/2026', '09:00', 'AU', '', '', '', 'K.A', 'K - Chambre K', '', 'R1;X1', true, 'agent.y', '11/03/2026', '', false),
                        codeChambre: 'K', codeCab: '', idJuge: null }
     const autre = { ...l('Jeudi', '12/03/2026', '10:00', 'AU', '', '', '', 'H.A', 'H - Chambre H', '', 'X1', true, 'agent.y', '13/03/2026', '', false),
@@ -222,7 +222,7 @@ describe('EcranGestionAudiences', () => {
     expect(valeurs('Type de classement')).toEqual([['', 'Tous'], ['R1', 'R1'], ['X1', 'X1']])
     fireEvent.click(screen.getByRole('button', { name: 'Rechercher' }))
     expect((await screen.findByRole('status')).textContent).toContain('Aucune recherche')
-    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucune audience ne repond a ces filtres.')
+    expect(container.querySelector('.rig-table__vide')!.textContent).toBe('Aucune audience ne répond à ces filtres.')
     fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2026-03-01' } })
     fireEvent.change(screen.getByLabelText('Au'), { target: { value: '2026-03-31' } })
     fireEvent.change(screen.getByLabelText('Chambre'), { target: { value: 'K' } })
@@ -236,7 +236,7 @@ describe('EcranGestionAudiences', () => {
   it('base injoignable : le motif, aucune ligne', async () => {
     const { container } = await ouvrir({ mode: 'erreur', message: 'Le serveur ne répond pas.', total: 0, lignes: [] })
     expect(screen.getByRole('alert').textContent).toContain('Le serveur ne répond pas.')
-    expect(synthese(container)).toBe('0 sur 100 maximum · 0 publique · 0 supprimee')
+    expect(synthese(container)).toBe('0 sur 100 maximum · 0 publique · 0 supprimée')
   })
 
   it('un type de classement vide laisse sa cellule vide : aucune puce sans texte (RIG_DEV, lot 10 du plan-d19f5870)', async () => {

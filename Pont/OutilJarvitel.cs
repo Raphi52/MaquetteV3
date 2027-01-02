@@ -90,7 +90,7 @@ public sealed class OutilRecense
         if (TypeParametres is null) return null;
         var json = string.IsNullOrWhiteSpace(corps) ? "{}" : corps;
         return JsonSerializer.Deserialize(json, TypeParametres, CatalogueJarvitel.Lecture)
-               ?? throw new JsonException($"« {Decrit.Nom} » attend un objet JSON de parametres, pas null.");
+               ?? throw new JsonException($"« {Decrit.Nom} » attend un objet JSON de paramètres, pas null.");
     }
 
     /// <summary>Lecture : rend ce que l'outil lit. Ecriture : rend son <see cref="PlanEcriture"/> (rien n'est ecrit).</summary>
@@ -99,7 +99,7 @@ public sealed class OutilRecense
 
     /// <summary>Ecriture : execute le plan confirme. Seule la porte l'appelle, apres le « Confirmer » de l'agent.</summary>
     internal Task<object?> Executer(PlanEcriture plan)
-        => CatalogueJarvitel.Invoquer(Executeur ?? throw new InvalidOperationException($"« {Decrit.Nom} » n'ecrit pas."), [plan]);
+        => CatalogueJarvitel.Invoquer(Executeur ?? throw new InvalidOperationException($"« {Decrit.Nom} » n'écrit pas."), [plan]);
 }
 
 /// <summary>Le recensement des outils, par reflexion sur des assemblages (celui de l'application ; un banc y ajoute le sien).</summary>
@@ -150,23 +150,23 @@ public static class CatalogueJarvitel
         if (string.IsNullOrWhiteSpace(marque.Description)) throw new InvalidOperationException(Faute("Description vide : Autowin la lit pour choisir l'outil"));
 
         var parametres = methode.GetParameters();
-        if (parametres.Length > 1) throw new InvalidOperationException(Faute("un outil prend au plus UN parametre, un record"));
+        if (parametres.Length > 1) throw new InvalidOperationException(Faute("un outil prend au plus UN paramètre, un record"));
         var typeParametres = parametres.Length == 1 ? parametres[0].ParameterType : null;
         if (typeParametres is not null && (typeParametres.IsPrimitive || typeParametres == typeof(string) || typeParametres.IsArray))
-            throw new InvalidOperationException(Faute("le parametre doit etre un record, decrit au catalogue"));
+            throw new InvalidOperationException(Faute("le paramètre doit être un record, décrit au catalogue"));
 
         MethodInfo? executeur = null;
         if (marque.Ecriture)
         {
             var rendu = TypeRendu(methode.ReturnType);
-            if (rendu != typeof(PlanEcriture)) throw new InvalidOperationException(Faute("un outil d'ecriture PREPARE : il rend un PlanEcriture"));
-            if (string.IsNullOrWhiteSpace(marque.Executer)) throw new InvalidOperationException(Faute("outil d'ecriture sans Executer"));
+            if (rendu != typeof(PlanEcriture)) throw new InvalidOperationException(Faute("un outil d'écriture PREPARE : il rend un PlanEcriture"));
+            if (string.IsNullOrWhiteSpace(marque.Executer)) throw new InvalidOperationException(Faute("outil d'écriture sans Exécuter"));
             executeur = type.GetMethod(marque.Executer, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static, [typeof(PlanEcriture)])
-                        ?? throw new InvalidOperationException(Faute($"aucune methode statique {type.Name}.{marque.Executer}(PlanEcriture)"));
+                        ?? throw new InvalidOperationException(Faute($"aucune méthode statique {type.Name}.{marque.Executer}(PlanEcriture)"));
         }
         else if (marque.Executer is not null)
         {
-            throw new InvalidOperationException(Faute("Executer n'a de sens que pour un outil d'ecriture"));
+            throw new InvalidOperationException(Faute("Exécuter n'a de sens que pour un outil d'écriture"));
         }
 
         var decrit = new OutilDecrit(marque.Nom, marque.Description.Trim(), marque.Ecriture,

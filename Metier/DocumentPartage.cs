@@ -150,7 +150,7 @@ public sealed class DocumentPartage
     public static string TextePage(NoeudGed n, int feuille)
     {
         if (n.Apercu.Length == 0)
-            return n.Libelle + "\n\n(page " + feuille + " - document numerise, " + n.Origine + ")";
+            return n.Libelle + "\n\n(page " + feuille + " - document numérisé, " + n.Origine + ")";
         var lignes = n.Apercu.Replace("\r\n", "\n").Split('\n');
         var debut = (feuille - 1) * LignesParPage;
         if (debut >= lignes.Length)

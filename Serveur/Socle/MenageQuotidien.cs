@@ -31,7 +31,7 @@ public abstract class MenageQuotidien(string quoi, TimeSpan heure, int jours, Ev
                 var effacees = await EffacerAsync(cn, jours, ct);
                 bilan.Add(new MenageGreffe(fiche.Code, effacees, null));
                 if (effacees > 0)
-                    journal.LogInformation("Menage des {Quoi} du greffe {Greffe} : {Nombre} ligne(s) de plus de {Jours} jours effacee(s).",
+                    journal.LogInformation("Menage des {Quoi} du greffe {Greffe} : {Nombre} ligne(s) de plus de {Jours} jours effacée(s).",
                         quoi, fiche.Code, effacees, jours);
             }
             catch (Exception e) when (e is GreffeInconnu or BaseGreffeInjoignable or SqlException)

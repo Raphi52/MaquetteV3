@@ -156,7 +156,7 @@ public sealed class SaisiesServeur
         lock (verrou) echeance = null;
         try { await EnvoyerAsync(CancellationToken.None); }
         // Le rappel d'un minuteur n'a personne pour attraper : tracee, l'erreur n'arrete pas l'application.
-        catch (Exception e) { Trace.WriteLine($"RigV3 SOC-030 : envoi des saisies en echec ({e.GetType().Name})."); }
+        catch (Exception e) { Trace.WriteLine($"RigV3 SOC-030 : envoi des saisies en échec ({e.GetType().Name})."); }
     }
 
     /// <summary>Envoie ce qui attend, un envoi a la fois. Faux apres une panne : tout ce qui n'est pas confirme reste a envoyer.</summary>
@@ -214,7 +214,7 @@ public sealed class SaisiesServeur
                 aEnvoyer.UnionWith(aEffacer);
                 aEnvoyer.UnionWith(aPoser.Where(s => tenues.GetValueOrDefault(Cle(s)) != s.Contenu && !refusees.Contains(Cle(s))).Select(Cle));
                 var delai = TimeSpan.FromTicks(Math.Min(EssaiLePlusEspace.Ticks, premierEssai.Ticks << Math.Min(echecs, 10)));
-                if (echecs++ == 0) Trace.WriteLine($"RigV3 SOC-030 : saisies non envoyees ({e.GetType().Name}), nouvel essai dans {delai.TotalSeconds:0} s.");
+                if (echecs++ == 0) Trace.WriteLine($"RigV3 SOC-030 : saisies non envoyées ({e.GetType().Name}), nouvel essai dans {delai.TotalSeconds:0} s.");
                 Planifier(delai);
             }
             return false;
@@ -313,7 +313,7 @@ public sealed class SaisiesServeur
         }
         catch (OperationCanceledException) { }   // un envoi precedent tient encore la place : l'attente est ecoulee
         if (!depot.EnAttente) return true;
-        Trace.WriteLine("RigV3 SOC-030 : des saisies n'ont pas pu partir a la fermeture.");
+        Trace.WriteLine("RigV3 SOC-030 : des saisies n'ont pas pu partir à la fermeture.");
         return false;
     }
 

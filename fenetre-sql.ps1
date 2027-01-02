@@ -12,6 +12,11 @@
 #     une bonne part de son temps hors du serveur (compilation, Word, calcul). Chaque
 #     banc a sa base jetable et verifier-copie.ps1 son port reserve : rien ne les oblige a s'attendre. Une seule place, jusqu'au
 #     30/12/2026 : cinq lots ont attendu plus de deux heures des essais de quatre minutes (conv-3309). La derniere fermee eteint.
+#   - Une fenetre attend aussi que le poste ait de quoi la porter : 2 Go de memoire, une minute depuis la derniere ouverte (le temps que sa charge se
+#     voie), et de la place pour un jeu de donnees d'une dizaine de Go. Outils\reserver-disque-docker.py --poser pose, cette place se compte DANS Docker
+#     (20 Go, 10 pour une fenetre seule) et C: ne garde que de quoi laisser grandir la memoire d'echange de Windows (8 Go, 5 seule). Sans cette
+#     reserve, le fichier de Docker grossit a chaque jeu : les 20 et 10 Go se comptent sur C:. Le 02/01/2027, C: est tombe a 0 trois fois, Docker
+#     avec lui, et tous les essais en cours ont ete perdus (conv-3115).
 #   - Chaque commande laisse sa duree dans sql-durees.jsonl, avec les places et le nombre de fenetres ouvertes a son depart et a sa
 #     fin (la plus grande) : de quoi comparer deux reglages.
 #   - Une fenetre qui attend tient un ticket dans sql-attente\ : Windows l'efface avec elle, un ticket que personne ne tient est
@@ -47,10 +52,31 @@ $file = Join-Path $dossier 'sql-attente'
 New-Item -ItemType Directory -Force $file, $places | Out-Null
 # Les places tenues : chacune est une fenetre qui joue, ou qui va jouer.
 function Compter-Places { @(Get-ChildItem $places -File | Where-Object { $f = Ouvrir $_.FullName; if ($f) { $f.Dispose() }; -not $f }).Count }
+# Ce qui manque au poste pour ouvrir cette fenetre ; rien si tout y est.
+$derniere = Join-Path $dossier 'sql-derniere.txt'
+# Vu de dedans : les Go que la base peut ecrire, et si la reserve est posee ; rien si Docker ne repond pas.
+function Lire-DisqueDocker {
+    $lu = & wsl -d docker-desktop -e sh -c 'df -Pk /mnt/docker-desktop-disk; du -sk /mnt/docker-desktop-disk/lest-disque-c' 2>$null | Out-String
+    if ($lu -match '\s(\d+)\s+\d+%\s+/mnt/docker-desktop-disk\s') { [pscustomobject]@{ Libre = [long]$Matches[1] / 1MB; Reserve = $lu -match '(?m)^[1-9]\d+\s+/mnt/docker-desktop-disk/lest-disque-c' } }
+}
+function Lire-Manque([bool]$seule) {
+    $plancher = if ($seule) { 10 } else { 20 }
+    $libre = (Get-PSDrive $env:LOCALAPPDATA.Substring(0, 1)).Free / 1GB
+    $docker = Lire-DisqueDocker
+    if (-not $docker.Reserve) { if ($libre -lt $plancher) { return "moins de $plancher Go libres sur le disque de Docker" } }
+    else {
+        if ($docker.Libre -lt $plancher) { return "moins de $plancher Go libres dans Docker" }
+        $windows = if ($seule) { 5 } else { 8 }
+        if ($libre -lt $windows) { return "moins de $windows Go libres pour Windows" }
+    }
+    if ($seule) { return }
+    if ((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB -lt 2) { return 'moins de 2 Go de memoire libre' }
+    if ((Test-Path $derniere) -and ((Get-Date) - (Get-Item $derniere).LastWriteTime).TotalSeconds -lt 60) { return 'une autre vient d''ouvrir' }
+}
 $rang = '{0:d19}-{1}' -f [DateTime]::UtcNow.Ticks, $PID
 $ticket = New-Object IO.FileStream((Join-Path $file $rang), 'CreateNew', 'ReadWrite', 'None', 4096, 'DeleteOnClose')
 $place = $null
-$annonce = -1
+$annonce = ''
 $libreDepuis = $null
 while (-not $place) {
     $devant = 0
@@ -59,14 +85,19 @@ while (-not $place) {
     }
     $ouverte = $null
     foreach ($n in 1..$nombre) { if ($ouverte = Ouvrir (Join-Path $places "$n")) { break } }
+    $attend = "les $nombre places sont prises"
     if (-not $ouverte) { $libreDepuis = $null }
-    elseif ($devant -eq 0 -or ($libreDepuis -and ((Get-Date) - $libreDepuis).TotalSeconds -ge 10)) { $place = $ouverte }
+    elseif ($devant -eq 0 -or ($libreDepuis -and ((Get-Date) - $libreDepuis).TotalSeconds -ge 10)) {
+        # La sienne comprise : une seule place tenue, personne d'autre ne joue.
+        if (-not ($attend = Lire-Manque ((Compter-Places) -le 1))) { $place = $ouverte } else { $ouverte.Dispose() }
+    }
     else { $ouverte.Dispose(); if (-not $libreDepuis) { $libreDepuis = Get-Date } }
     if (-not $place) {
-        if ($devant -ne $annonce) { Write-Host "Les $nombre places SQL sont prises : attente, $devant avant celle-ci dans la file."; $annonce = $devant }
+        if ("$devant $attend" -ne $annonce) { Write-Host "Fenetre SQL en attente, $devant avant celle-ci : $attend."; $annonce = "$devant $attend" }
         Start-Sleep -Seconds 2
     }
 }
+Set-Content $derniere $PID
 $ticket.Dispose()
 
 $rouges = 0

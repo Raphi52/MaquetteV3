@@ -65,7 +65,7 @@ internal sealed class ModuleGreffes : IModuleServeur
             if (!DateTime.TryParseExact(saisie.PassageLocal, ["yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss"],
                     CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
                 return Refus(StatusCodes.Status400BadRequest,
-                    $"Date de passage illisible : « {saisie.PassageLocal} ». Forme attendue : 2027-03-01T08:00, heure locale du greffe, sans decalage.");
+                    $"Date de passage illisible : « {saisie.PassageLocal} ». Forme attendue : 2027-03-01T08:00, heure locale du greffe, sans décalage.");
             return await Modifier(() => c.SaisirPassageAsync(code, local, auteur,
                 JournalDeLaFiche(moi, saisie.Ecran, code, f => new { passageLocal = f.PassageLocal }), ct));
         });
@@ -190,16 +190,16 @@ internal sealed class ModuleGreffes : IModuleServeur
         => Refus(StatusCodes.Status404NotFound, $"Le greffe « {code} » n'est pas au catalogue commun.");
 
     private static IResult ReglageAbsent(string code, string reglage)
-        => Refus(StatusCodes.Status404NotFound, $"Le reglage « {reglage} » n'existe pas dans la base du greffe {code}.");
+        => Refus(StatusCodes.Status404NotFound, $"Le réglage « {reglage} » n'existe pas dans la base du greffe {code}.");
 
     private static IResult SansAuteur()
         => Refus(StatusCodes.Status401Unauthorized,
-            "Modification refusee : la requete n'a pas d'identite (session Windows), son auteur ne serait pas garde.");
+            "Modification refusée : la requête n'a pas d'identité (session Windows), son auteur ne serait pas gardé.");
 
     /// <summary>403 : l'agent est admis mais n'a pas le droit de modifier le greffe ; rien n'a ete lu ni ecrit.</summary>
     private static IResult SansLeDroit(Appelant moi)
         => Refus(StatusCodes.Status403Forbidden,
-            $"Modification refusee : le compte {moi.CompteWindows} n'a pas le droit de modifier le greffe (il faut etre {ServiceDroits.QuiPeutModifierLeGreffe}).");
+            $"Modification refusée : le compte {moi.CompteWindows} n'a pas le droit de modifier le greffe (il faut être {ServiceDroits.QuiPeutModifierLeGreffe}).");
 
     private static IResult Refus(int statut, string motif) => Results.Json(new RefusGreffe(motif), statusCode: statut);
 }

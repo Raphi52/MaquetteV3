@@ -109,7 +109,7 @@ export class SaisieDeLEcran {
     if (illisible) { this.illisible = true; return }
     try {
       const { v, brouillons, reperes = {}, perdu } = JSON.parse(gardee.contenu) as Contenu
-      if (v !== 1) throw new Error(`Saisie gardee au format ${String(v)}`)
+      if (v !== 1) throw new Error(`Saisie gardée au format ${String(v)}`)
       const lus = Object.entries(brouillons).map(([cle, b]) => [cle, {
         valeur: deranger(b.v), commence: () => b.c !== 0, resteApresEcriture: false, fini: b.f === 1, relu: true,
       } satisfies Brouillon] as const)
@@ -119,7 +119,7 @@ export class SaisieDeLEcran {
       this.aRemettre = perdu === undefined ? null : perdu === 1 ? PIECE_A_REMETTRE : String(perdu)
       this.revenue = this.relue = true
     } catch (erreur) {
-      console.warn('[saisies] saisie gardee illisible', erreur instanceof Error ? erreur.name : erreur)
+      console.warn('[saisies] saisie gardée illisible', erreur instanceof Error ? erreur.name : erreur)
       this.illisible = true
     }
   }

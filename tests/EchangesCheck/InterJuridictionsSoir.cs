@@ -100,6 +100,9 @@ internal static partial class BancDemat
             exiger(dus == 0 && await Compter("edi.FluxSortant") == total && await Compter("edi.FichierSortant") == 6 && second.Deposes.Count == 0 && Directory.GetFiles(depot).Length == 0,
                 $"interconnexion, le soir rejoué : aucun flux, aucun fichier, aucune remise de plus ({await Compter("edi.FluxSortant") - total} flux, {await Compter("edi.FichierSortant") - 6} fichier, en {montre.Elapsed.TotalSeconds:0.0} s)");
 
+            // Ce qu'un agent modifie ensuite repart (InterJuridictionsRenvoi.cs).
+            await RenvoiDuSoirAsync(v3.Connexion, async () => { await Jouer(v3.Connexion, "DELETE FROM soc.PassageTraitement"); await Passer(allume); }, horloge.Local, exiger);
+
             // Une ligne en échec : l'erreur entière est signalée, la ligne reste à envoyer, les autres partent (SOC-017 CA03).
             var remises = (await Lignes(v3.Connexion, "SELECT TOP (2) i.Id i FROM pcol.Instance i WHERE i.EstEnvoyeeExperian = 1 AND EXISTS (SELECT 1 FROM edi.FluxSortant x WHERE x.CodeEdi = 'INTERJCT_AFFAIRE' AND x.RigId = i.Id) ORDER BY i.Id")).Select(l => (int)l["i"]!).ToList();
             await Jouer(v3.Connexion, $"UPDATE pcol.Instance SET EstEnvoyeeExperian = 0 WHERE Id IN ({string.Join(", ", remises)}); DELETE FROM soc.PassageTraitement");

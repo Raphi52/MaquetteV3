@@ -468,7 +468,7 @@ internal static partial class RejouerFormalite
                     (p, q) = (Chiffres.Replace(p.Replace("JOUR", "9/9/9", StringComparison.Ordinal), "9").Replace(" />", "/>", StringComparison.Ordinal), Chiffres.Replace(q.Replace("JOUR", "9/9/9", StringComparison.Ordinal), "9").Replace(" />", "/>", StringComparison.Ordinal));
                 // Un etat Crystal porte le greffe de la base (ETCREA_Avis_3801, RigGreffe.GetRapportCrystal) ; RIG_DEV se dit 9995.
                 if (c == "DMNED_CODE_MAQUETTE") (p, q) = (GreffeDuModele.Replace(p, ""), GreffeDuModele.Replace(q, ""));
-                if (c == "DMNED_MODE_ENVOI" && p == "8") p = ""; // Une edition imprimee le recoit du service, comme RejouerAudience.cs le dit.
+                if (c == "DMNED_MODE_ENVOI") (p, q) = (p == "8" ? "" : p, q == "8" ? "" : q); // Une edition imprimee le recoit du service, comme RejouerAudience.cs le dit.
                 if (string.Equals(p, q, StringComparison.OrdinalIgnoreCase)) continue;
                 if (_excuserEdition is { } excuser && await excuser(c, nee, paire) is { } cause) { sortie.WriteLine($"  excuse EDITION « {Nom(nee)} ».{c} : V2 « {p} », V3 « {q} » -- {cause}"); continue; }
                 ecarts += Compter(sortie, $"EDITION « {Nom(nee)} »", c, p, q, nee);

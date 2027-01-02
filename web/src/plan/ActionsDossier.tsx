@@ -26,7 +26,7 @@ export function useCopie(duree = 1400): [string | null, (texte: string, quoi: st
     void copierTexte(texte).then((ok) => {
       window.clearTimeout(minuteur.current)
       // Un echec se dit : annoncer « copie » sur un presse-papiers vide tromperait.
-      poserAvis(ok ? quoi + ' copie' : 'Copie impossible')
+      poserAvis(ok ? quoi + ' copié' : 'Copie impossible')
       minuteur.current = window.setTimeout(() => poserAvis(null), duree)
     })
   }, [duree])

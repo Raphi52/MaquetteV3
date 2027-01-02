@@ -246,6 +246,7 @@ internal sealed class EcrivainChangementJuge : IEcrivainEcran
             if (instance is null) return IssueGeste.Refuser(refusInstance!);
             await geste.EcrireAsync("UPDATE pcol.Instance SET IdProcedure = @pc WHERE Id = @i", ct,
                 new SqlParameter("@pc", pc.Id), new SqlParameter("@i", instance.Id));
+            await RemiseAEnvoyer.ProcedureEnregistreeAsync(geste, pc.Id, ct); // Ordonnance.Sauver (Ordonnance.cs:201-204) : l'instance, puis la PC
             await CompleterDefendeursAsync(geste, instance.Id, defendeurs, ct);
             await CompleterInstanceAsync(geste, instance.Id, parametres.Value.Acte, dateActe, ct);
 

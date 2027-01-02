@@ -229,7 +229,7 @@ internal sealed class EcrivainMesuresProvisoires : IEcrivainEcran
             }
             affectations.Add("NumeroSource = ISNULL(NumeroSource, @guid)");
             var touchees = await geste.EcrireAsync($"UPDATE pcol.Mesure SET {string.Join(", ", affectations)} WHERE Id = @id", ct, [.. parametres]);
-            if (touchees != 1) throw new InvalidOperationException($"Mesure {n} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
+            if (touchees != 1) throw new InvalidOperationException($"Mesure {n} : {touchees} ligne(s) mise(s) à jour au lieu d'une.");
             traces.Add(new TraceGeste("affaire", $"la mesure {nom}", id, "a modifie", changes.Keys.ToDictionary(c => c, c => avant[c]), changes));
         }
 

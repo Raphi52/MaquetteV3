@@ -96,7 +96,7 @@ export interface VueActeurs {
 
 /** Ce que RIG v2 laisse modifier d'un acteur ici. */
 type Coordonnees = Pick<Acteur, 'tel' | 'fax' | 'mail'>
-const LIBELLES: Record<keyof Coordonnees, string> = { tel: 'Telephone', fax: 'Fax', mail: 'E-mail' }
+const LIBELLES: Record<keyof Coordonnees, string> = { tel: 'Téléphone', fax: 'Fax', mail: 'E-mail' }
 
 const cleDe = (a: Acteur) => a.cle ?? a.abrege
 const qui = (a: Acteur) => [a.civilite, a.nom, a.prenom].filter((m) => m !== '').join(' ')
@@ -108,26 +108,26 @@ const TeinteType: Record<string, Teinte> = {
 
 // Roles declares dans OPE_EDITION_GJUGE.Designer.cs (RIG v2).
 const RolesJuge = [
-  'Juge-commissaire', 'Juge-commissaire suppleant', 'Juge expertise',
-  'Juge injonction', 'Juge ordonnance', 'Juge prevention', 'Juge rapporteur',
-  'Juge RCS civil', 'Juge RCS commercial', 'President d\'audience',
-  'President de juridiction', 'President de refere',
+  'Juge-commissaire', 'Juge-commissaire suppléant', 'Juge expertise',
+  'Juge injonction', 'Juge ordonnance', 'Juge prévention', 'Juge rapporteur',
+  'Juge RCS civil', 'Juge RCS commercial', 'Président d\'audience',
+  'Président de juridiction', 'Président de référé',
 ]
 
 // Roles declares dans OPE_EDITION_GMANDPC.Designer.cs (RIG v2).
 const RolesMandataire = [
-  'Administrateur judiciaire', 'Commissaire a l\'execution du plan',
+  'Administrateur judiciaire', 'Commissaire à l\'exécution du plan',
   'Commissaire priseur', 'Mandataire conciliation', 'RDC liquidation MDJ',
 ]
 
 const Roles: Record<string, string[]> = { Juge: RolesJuge, Mandataire: RolesMandataire }
 
 const Exemples: Acteur[] = [
-  { abrege: 'LEROY', civilite: 'Maitre', nom: 'LEROY', prenom: 'Antoine', complementNom: 'Selarl LEROY & associes', adresse: '12 rue du Palais, 51100 Reims', tel: '03 26 40 11 22', fax: '03 26 40 11 23', mail: 'a.leroy@exemple.fr', qualif: 'Mandataire judiciaire', statut: 'En fonction', chambre: '1re', section: 'A', debut: '2018-01-08', fin: null, bureau: 'B-104', nomCoffre: 'COFFRE_LEROY', actif: true, type: 'Mandataire', siren: '402 118 553', utilisateur: '' },
-  { abrege: 'BLANC', civilite: 'Maitre', nom: 'BLANC', prenom: 'Sophie', complementNom: '', adresse: '3 place Drouet, 51100 Reims', tel: '03 26 40 55 01', fax: '', mail: 's.blanc@exemple.fr', qualif: 'Administrateur judiciaire', statut: 'En fonction', chambre: '2e', section: 'B', debut: '2020-09-01', fin: null, bureau: 'B-210', nomCoffre: 'COFFRE_BLANC', actif: true, type: 'Mandataire', siren: '517 904 220', utilisateur: '' },
+  { abrege: 'LEROY', civilite: 'Maître', nom: 'LEROY', prenom: 'Antoine', complementNom: 'Selarl LEROY & associés', adresse: '12 rue du Palais, 51100 Reims', tel: '03 26 40 11 22', fax: '03 26 40 11 23', mail: 'a.leroy@exemple.fr', qualif: 'Mandataire judiciaire', statut: 'En fonction', chambre: '1re', section: 'A', debut: '2018-01-08', fin: null, bureau: 'B-104', nomCoffre: 'COFFRE_LEROY', actif: true, type: 'Mandataire', siren: '402 118 553', utilisateur: '' },
+  { abrege: 'BLANC', civilite: 'Maître', nom: 'BLANC', prenom: 'Sophie', complementNom: '', adresse: '3 place Drouet, 51100 Reims', tel: '03 26 40 55 01', fax: '', mail: 's.blanc@exemple.fr', qualif: 'Administrateur judiciaire', statut: 'En fonction', chambre: '2e', section: 'B', debut: '2020-09-01', fin: null, bureau: 'B-210', nomCoffre: 'COFFRE_BLANC', actif: true, type: 'Mandataire', siren: '517 904 220', utilisateur: '' },
   { abrege: 'PETIT', civilite: 'M.', nom: 'PETIT', prenom: 'Jean', complementNom: '', adresse: '8 av. de Laon, 51100 Reims', tel: '03 26 88 90 12', fax: '', mail: 'j.petit@exemple.fr', qualif: 'Juge consulaire', statut: 'En fonction', chambre: '3e', section: 'A', debut: '2022-04-15', fin: null, bureau: 'A-011', nomCoffre: '', actif: true, type: 'Juge', siren: '', utilisateur: '' },
   { abrege: 'DUVAL', civilite: 'Mme', nom: 'DUVAL', prenom: 'Helene', complementNom: '', adresse: '1 rue du Greffe, 51100 Reims', tel: '03 26 12 00 40', fax: '', mail: 'h.duval@exemple.fr', qualif: 'Greffier', statut: 'En fonction', chambre: '1re', section: 'A', debut: '2019-03-04', fin: null, bureau: 'A-002', nomCoffre: '', actif: true, type: 'Greffier', siren: '', utilisateur: 'hduval' },
-  { abrege: 'MOREAU', civilite: 'Mme', nom: 'MOREAU', prenom: 'Claire', complementNom: '', adresse: '22 rue Chanzy, 51100 Reims', tel: '03 26 77 43 09', fax: '', mail: 'c.moreau@exemple.fr', qualif: 'Expert-comptable', statut: 'Retiree', chambre: '', section: '', debut: '2012-02-01', fin: '2024-12-31', bureau: '', nomCoffre: '', actif: false, type: 'Expert', siren: '', utilisateur: '' },
+  { abrege: 'MOREAU', civilite: 'Mme', nom: 'MOREAU', prenom: 'Claire', complementNom: '', adresse: '22 rue Chanzy, 51100 Reims', tel: '03 26 77 43 09', fax: '', mail: 'c.moreau@exemple.fr', qualif: 'Expert-comptable', statut: 'Retirée', chambre: '', section: '', debut: '2012-02-01', fin: '2024-12-31', bureau: '', nomCoffre: '', actif: false, type: 'Expert', siren: '', utilisateur: '' },
 ]
 
 /** « Replier » (Alt+L) vaut pour toutes les zones « À lire » de l'ecran (RepliLireEcran, formes/commun.tsx). */
@@ -296,7 +296,7 @@ function Acteurs() {
         )}
         {a && !neuf && !(enBase && a.type === 'Juge') && (
           <FicheLaterale nom={qui(a)} precisions={[a.abrege, a.qualif].filter((t) => t !== '').join(' · ')} fermer={() => setCleChoisie(null)}
-                         actions={enBase ? [{ libelle: 'Enregistrer les coordonnees', fort: true, desactive: envoi, agir: () => void enregistrer() },
+                         actions={enBase ? [{ libelle: 'Enregistrer les coordonnées', fort: true, desactive: envoi, agir: () => void enregistrer() },
                            ...(enSaisie ? [{ libelle: 'Abandonner la saisie', desactive: envoi, agir: () => { oublier(); setAnnonce(null) } }] : [])] : []}>
             <p className="rig-lm-fiche__etat">
               <PointEtat teinte={a.actif ? 'vert' : 'gris'}>{a.actif ? 'Actif' : 'Inactif'}</PointEtat>
@@ -305,24 +305,24 @@ function Acteurs() {
             <AvisCroises choix={choix} />
             <Annonce texte={annonce} />
             <MosaiqueDe groupes={[
-              enBase && { titre: 'Coordonnees', champs: 3, teinte: 'bleu', contenu: (
-                <ZoneSaisir titre="Coordonnees" nombre={3}>
+              enBase && { titre: 'Coordonnées', champs: 3, teinte: 'bleu', contenu: (
+                <ZoneSaisir titre="Coordonnées" nombre={3}>
                   {champ('tel', 15)}
                   {champ('fax', 15)}
                   {champ('mail')}
                 </ZoneSaisir>
               ) },
-              { titre: 'Identite', champs: enBase ? 6 : 9, contenu: (
-                <ZoneLire titre="Identite">
-                  <TuileLue libelle="Civilite" valeur={a.civilite} />
-                  <TuileLue libelle="Abrege" valeur={a.abrege} />
+              { titre: 'Identité', champs: enBase ? 6 : 9, contenu: (
+                <ZoneLire titre="Identité">
+                  <TuileLue libelle="Civilité" valeur={a.civilite} />
+                  <TuileLue libelle="Abrégé" valeur={a.abrege} />
                   <TuileLue libelle="Nom" valeur={a.nom} />
-                  <TuileLue libelle="Prenom" valeur={a.prenom} />
-                  <TuileLue libelle="Complement de nom" valeur={a.complementNom} />
+                  <TuileLue libelle="Prénom" valeur={a.prenom} />
+                  <TuileLue libelle="Complément de nom" valeur={a.complementNom} />
                   <TuileLue libelle="Adresse" valeur={a.adresse} />
                   {!enBase && (
                     <>
-                      <TuileLue libelle="Telephone" valeur={a.tel} />
+                      <TuileLue libelle="Téléphone" valeur={a.tel} />
                       <TuileLue libelle="Fax" valeur={a.fax} />
                       <TuileLue libelle="E-mail" valeur={a.mail} />
                     </>
@@ -331,22 +331,22 @@ function Acteurs() {
               ) },
               { titre: 'Fonction', sujet: 'Acteur', champs: 10, teinte: 'vert', contenu: (
                 <ZoneLire titre="Fonction">
-                  <TuileLue libelle="Qualite / profession" valeur={a.qualif} />
+                  <TuileLue libelle="Qualité / profession" valeur={a.qualif} />
                   <TuileLue libelle="Statut" valeur={a.statut} />
                   <TuileLue libelle="Chambre" valeur={a.chambre} />
                   <TuileLue libelle="Section" valeur={a.section} />
-                  <TuileLue libelle="Debut de fonction" valeur={dateCourte(a.debut)} />
+                  <TuileLue libelle="Début de fonction" valeur={dateCourte(a.debut)} />
                   <TuileLue libelle="Fin de fonction" valeur={a.fin === null ? '' : dateCourte(a.fin)} />
                   <TuileLue libelle="Bureau" valeur={a.bureau} />
                   <TuileLue libelle="Nom du coffre" valeur={a.nomCoffre} />
                   <TuileLue libelle="Type d'acteur" valeur={a.type} />
                   {/* v2 : OPE_EDITION_GMANDPC, SIREN ; OPE_EDITION_GGREFFIER, compte utilisateur lie. */}
                   {a.type === 'Mandataire' && <TuileLue libelle="SIREN" valeur={a.siren} />}
-                  {a.type === 'Greffier' && <TuileLue libelle="Compte utilisateur lie" valeur={a.utilisateur} />}
+                  {a.type === 'Greffier' && <TuileLue libelle="Compte utilisateur lié" valeur={a.utilisateur} />}
                 </ZoneLire>
               ) },
               // v2 : OPE_EDITION_GJUGE, onze roles propres au juge ; OPE_EDITION_GMANDPC, cinq.
-              Roles[a.type] !== undefined && { titre: a.type === 'Juge' ? 'Roles du juge' : 'Roles du mandataire', champs: 2, teinte: 'orange', contenu: (
+              Roles[a.type] !== undefined && { titre: a.type === 'Juge' ? 'Rôles du juge' : 'Rôles du mandataire', champs: 2, teinte: 'orange', contenu: (
                 <div className="rig-registre-roles">{Roles[a.type]!.map((role) => <span key={role} className="rig-chip">{role}</span>)}</div>
               ) },
             ]} />
@@ -355,7 +355,7 @@ function Acteurs() {
         <PiedListe aide="Choisissez un acteur pour voir sa fiche." />
         <BarreSelection nombre={cochees.length} vider={selection.vider} actions={actionsExportCopie({
           fichier: 'acteurs-selection.csv',
-          entetes: ['Abrege', 'Nom', 'Prenom', 'Type', 'Qualite', 'Chambre', 'Section', 'Statut', 'Telephone', 'E-mail'],
+          entetes: ['Abrégé', 'Nom', 'Prénom', 'Type', 'Qualité', 'Chambre', 'Section', 'Statut', 'Téléphone', 'E-mail'],
           lignes: () => cochees.map((x) => [x.abrege, x.nom, x.prenom, x.type, x.qualif, x.chambre, x.section,
                                             x.statut || (x.actif ? 'Actif' : 'Inactif'), x.tel, x.mail]),
         })} />

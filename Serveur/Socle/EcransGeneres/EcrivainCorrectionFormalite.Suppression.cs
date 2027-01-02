@@ -88,7 +88,7 @@ internal sealed partial class EcrivainCorrectionFormalite
             var cloture = "";
             if (f.Valeur(TDepot, "IdExercice") is { } exercice)
                 await using (var r = await geste.LireAsync("SELECT DateCloture FROM rcs.Exercice WHERE Id = @e", ct, new SqlParameter("@e", exercice)))
-                    if (await r.ReadAsync(ct) && r[0] is DateTime d) cloture = $" (date de cloture : {FormeLigne.Date(d)})";
+                    if (await r.ReadAsync(ct) && r[0] is DateTime d) cloture = $" (date de clôture : {FormeLigne.Date(d)})";
             // Le depot et ses actes gardes tels quels (ULT_7ROLLBACKH.cs : CopyDepottRcsInDepotHisto, CopyActesDeposesInActesDeposeHisto).
             var actes = new List<int>();
             await using (var r = await geste.LireAsync("SELECT Id FROM rcs.ActeDepose WHERE IdDepot = @d ORDER BY Id", ct, new SqlParameter("@d", idDepot)))

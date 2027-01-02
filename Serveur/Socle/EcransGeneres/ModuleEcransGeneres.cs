@@ -179,7 +179,7 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
                 // Le droit de l'ecran, une fois pour tout le lot : refuse, aucune ligne n'est jouee.
                 if (await NonAutoriseAsync(procedure, http, droits, commune, moi, ct) is { } refus) return refus;
                 return Results.Ok(await EcrivainsEcrans.JouerLotAsync(ecrivain, cn, lot, moi, () => DateTime.Now, numeros,
-                    (ligne, e) => journal.LogError(e, "Lot {Procedure} du greffe {Greffe}, ligne {Cle} : erreur, ligne annulee.", procedure, greffe, ligne.Cle),
+                    (ligne, e) => journal.LogError(e, "Lot {Procedure} du greffe {Greffe}, ligne {Cle} : erreur, ligne annulée.", procedure, greffe, ligne.Cle),
                     ct, Courriels(http, greffe)));
             });
         }).RequireAuthorization(PolitiquesSocle.AgentAdmis);
@@ -216,7 +216,7 @@ internal sealed class ModuleEcransGeneres : IModuleServeur
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
-                http.RequestServices.GetRequiredService<ILogger<ModuleEcransGeneres>>().LogError(e, "Courriel NON envoye apres un geste du greffe {Greffe}.", greffe);   // sans l'objet : il nomme une partie
+                http.RequestServices.GetRequiredService<ILogger<ModuleEcransGeneres>>().LogError(e, "Courriel NON envoyé après un geste du greffe {Greffe}.", greffe);   // sans l'objet : il nomme une partie
                 return $"Courriel « {courriel.Sujet} » NON envoyé : {e.Message}";
             }
         };
