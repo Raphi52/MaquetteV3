@@ -555,10 +555,16 @@ try
     Exiger(await Valeur<int>(cxV3, "SELECT COUNT(*) FROM num.Journal WHERE Logiciel = 'V2' AND Evenement = 'attribution';") == 1 + appelants.Length,
         $"NUM-002 CA01 : les {appelants.Length} appels et celui de CA02 sont au journal de la V3, logiciel « V2 »");
 
+    // Un des appelants ne donne pas l'annee (surveillance des inscriptions, JPC) : il recoit celle du jour. La suite est ecrite pour JPC 2026 :
+    // hors de 2026, le numero qu'il n'y a pas pris est pris ici, des deux cotes.
+    if (anneeCourante != 2026) { await Generer(agentV2, "JPC", 2026); await Generer(agentT, "JPC", 2026); }
+
     // CA05 : un numero rendu, pas encore redonne, dans une serie a restitution active : il revient d'abord.
+    // L'annee est donnee : sans elle, la V2 range le numero rendu dans l'annee du JOUR (RESTITUER_NUMERO.sql:74) -- 2026B01236 rendu en
+    // janvier 2027 y devient 2027B01236 --, la ou la V3 lit l'annee dans le numero (num.Restituer).
     var aRendre = numerosAppelants[0]!;                          // RGB, du premier appelant
-    var rendu = await Restituer(agentV2, "RGB", aRendre, 0, "saisie annulee");
-    var renduT = await Restituer(agentT, "RGB", aRendre, 0, "saisie annulee");
+    var rendu = await Restituer(agentV2, "RGB", aRendre, 2026, "saisie annulee");
+    var renduT = await Restituer(agentT, "RGB", aRendre, 2026, "saisie annulee");
     Rendu(aRendre);
     var ligneRendue = await Valeur<int>(cxV2, $"SELECT COUNT(*) FROM dbo.NUMERO_METIER WHERE NMMTR_TYPE_METIER = 'RGB' AND NMMTR_ATTRIBUTION_ERRONEE = 1 AND NMMTR_CHRONO = {int.Parse(aRendre[5..])};");
     var redonne = await Generer(agentV2, "RGB", 2026);
@@ -761,7 +767,10 @@ try
         "AND t.NMMTR_ANNEE = v.NMMTR_ANNEE AND ISNULL(t.NMMTR_QUANTIEME, -1) = ISNULL(v.NMMTR_QUANTIEME, -1) " +
         "AND t.NMMTR_ATTRIBUTION_ERRONEE = v.NMMTR_ATTRIBUTION_ERRONEE AND t.NMMTR_CHRONO = v.NMMTR_CHRONO " +
         "WHERE ISNULL(t.NMMTR_CODE_GREFFE, '') <> ISNULL(v.NMMTR_CODE_GREFFE, '');");
-    var attendus = new List<string> { $"DMD {anneeCourante} jour {jourCourant} : V2 d'origine {CodeGreffe}, V3 9999", "JGDJ 2026 jour 59 : V2 d'origine 9999, V3 3801" };
+    // DMD est demande au jour du banc : en 2026, annee du jeu d'essai, un jour neuf ; ensuite une annee neuve, ou la V2 aussi reprend le code de
+    // la serie (GENERER_NUMERO.sql:207) -- plus d'ecart.
+    var attendus = new List<string> { "JGDJ 2026 jour 59 : V2 d'origine 9999, V3 3801" };
+    if (anneeCourante == 2026) attendus.Add($"DMD {anneeCourante} jour {jourCourant} : V2 d'origine {CodeGreffe}, V3 9999");
     attendus.Sort(StringComparer.Ordinal);
     var memesSansCode = true;
     foreach (var (_, sql, exclues) in lectures)
@@ -848,12 +857,13 @@ try
     }
     var ligneV3Rendue = await Valeur<int>(cxV2, $"SELECT COUNT(*) FROM dbo.NUMERO_METIER WHERE NMMTR_TYPE_METIER = 'RGB' AND NMMTR_ANNEE = 2026 " +
                                                 $"AND NMMTR_ATTRIBUTION_ERRONEE = 1 AND NMMTR_CHRONO = {v3Rgb.Chrono} AND NMMTR_EXPLICATION = 'acte V3 annule';");
-    var v3Annee = await V3("JPC", 2027);
+    var anneeNeuve = Math.Max(2027, anneeCourante + 1);          // jamais ouverte, quelle que soit la date du banc
+    var v3Annee = await V3("JPC", anneeNeuve);
     var v3Jour = await V3("JGDJ", 2026, 60);
     var lignesV3Nouvelles = await Valeur<int>(cxV2, "SELECT COUNT(*) FROM dbo.NUMERO_METIER WHERE NMMTR_ATTRIBUTION_ERRONEE = 0 AND " +
-                                                    "((NMMTR_TYPE_METIER = 'JPC' AND NMMTR_ANNEE = 2027 AND NMMTR_CHRONO = 1) OR " +
+                                                    $"((NMMTR_TYPE_METIER = 'JPC' AND NMMTR_ANNEE = {anneeNeuve} AND NMMTR_CHRONO = 1) OR " +
                                                     "(NMMTR_TYPE_METIER = 'JGDJ' AND NMMTR_ANNEE = 2026 AND NMMTR_QUANTIEME = 60 AND NMMTR_CHRONO = 1));");
-    Exiger(statutsV3.All(s => s == 200) && v3Rgb.Code == 0 && v2ApresV3 == v3Rgb.Chrono && ligneV3Rendue == 1 && v3Annee.Numero == "2027RJ0001"
+    Exiger(statutsV3.All(s => s == 200) && v3Rgb.Code == 0 && v2ApresV3 == v3Rgb.Chrono && ligneV3Rendue == 1 && v3Annee.Numero == $"{anneeNeuve}RJ0001"
            && v3Jour.Code == 0 && lignesV3Nouvelles == 2,
         $"NUM-006 CA01 : la V3 pour elle-meme (POST {routeNumeros}, agent {AgentV3} admis dans la base du greffe : {string.Join(" ", statutsV3)}) " +
         $"-> {v3Rgb.Numero} : chrono de la V2 a {v2ApresV3} ; restitution -> ligne " +
@@ -1120,8 +1130,8 @@ try
     // CA02 : les numeros donnes par la V3 a ses propres actes restent les leurs ; le compteur de la V2 est au-dela.
     var jpcV2 = await Generer(agentV2, "JPC", 2026);
     Exiger(numerosV3.All(n => n <= dernierV3) && (await ChronoV2(cxV2, "RGB", 2026))!.Value > numerosV3.Max()
-           && await ChronoV2(cxV2, "JPC", 2027) == 1 && jpcV2.Numero == "2026RJ0244",
-        $"NUM-022 CA02 : les numeros de la V3 (RGB {string.Join(", ", numerosV3)}, JPC 2027 n° 1) sont sous le compteur de la V2 revenue " +
+           && await ChronoV2(cxV2, "JPC", anneeNeuve) == 1 && jpcV2.Numero == "2026RJ0244",
+        $"NUM-022 CA02 : les numeros de la V3 (RGB {string.Join(", ", numerosV3)}, JPC {anneeNeuve} n° 1) sont sous le compteur de la V2 revenue " +
         $"({await ChronoV2(cxV2, "RGB", 2026)}) ; le JPC rendu a la V3 (2026RJ0244) est redonne par la V2 ({jpcV2.Numero})");
     Reste("NUM-022 CA02 : recopier dans la V2 les actes de la V3 avec leurs numeros -- c'est REC-007 (phase de la recopie)");
     string? refusV3 = null;
