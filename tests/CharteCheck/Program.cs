@@ -210,7 +210,7 @@ foreach (var (nom, texte) in feuilles)
         "la barre du haut ne porte ni profil, ni marque, ni panneau de reglages : les onglets et la fenetre");
     // Les scanners (demande du 22/12/2026, conv-3082 : « une seule icône boîte à outils qui mène à Apparence et à la vue scanner, et enlever
     // le bouton scanner en haut à droite ») : plus de roue devant « Reduire » ; la boite a outils du dock ouvre l'ecran par le code du C#.
-    Exiger(Regex.IsMatch(fenetreTsx, @"<div className=""rig-fenetre"">\s*<button className=""rig-fenetre__bouton"" title=""Reduire""") && !fenetreTsx.Contains("ouvrirCode")
+    Exiger(Regex.IsMatch(fenetreTsx, @"<div className=""rig-fenetre"">\s*<button className=""rig-fenetre__bouton"" title=""Réduire""") && !fenetreTsx.Contains("ouvrirCode")
            && File.ReadAllText(Path.Combine(racine, "web", "src", "composants", "Application.tsx")).Contains("ecranScanners={v.ecranParametres}")
            && File.ReadAllText(Path.Combine(racine, "web", "src", "accueil", "nouveau", "Dock.tsx")).Contains("boiteAOutils(ecranScanners)")
            // Le code est le DERNIER argument de la vue du plan ; depuis f1da50b8 (lot 24 du plan-78e3a1ea, 21/12/2026) la vue a un

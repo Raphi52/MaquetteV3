@@ -161,8 +161,8 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
       </aside>
 
       {voirAffaires ? utilisateur !== null && <AffairesTenues utilisateur={utilisateur} moiCompris={moiCompris} /> : (
-      <ListeModerne etiquette="Dossiers verrouilles">
-        <EnteteListe titre="Dossiers verrouilles"
+      <ListeModerne etiquette="Dossiers verrouillés">
+        <EnteteListe titre="Dossiers verrouillés"
                      synthese={vue && <>{affiches.length}{' dossier(s)'}{affiches.length > 0 && <>{' · '}<b>{detenteurs}</b>{' detenteur(s) · plus ancien '}<b>{plusAncien} j</b></>}</>}
                      filtre={{ valeur: rapide, changer: setRapide, indication: 'Aller à un dossier…',
                                valider: () => { if (affiches.length === 1) ouvrirDossier(affiches[0]!.dossier) } }} />

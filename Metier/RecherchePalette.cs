@@ -256,7 +256,7 @@ public static partial class RecherchePalette
         return !a.Numerise
             ? new("cou", a.Numero, a.NumDemande, "PROC_ARRIVEE", titre, detail, "À numériser", "", "attente",
                   a.Utilisateur, a.Instant, 2, jours, null, "", false)
-            : new("cou", a.Numero, a.NumDemande, "PROC_ARRIVEE", titre, detail, $"Rattache a {a.NumDemande}", "ok", "ok",
+            : new("cou", a.Numero, a.NumDemande, "PROC_ARRIVEE", titre, detail, $"Rattaché à {a.NumDemande}", "ok", "ok",
                   a.Utilisateur, a.Instant, 3, jours, null, "", false);
     }
 
@@ -272,7 +272,7 @@ public static partial class RecherchePalette
             return new("doc", a.Depot, a.Dossier, "PROC_ACTES_NUM", titre, detail, a.Anomalie, "al", "alerte",
                        "", a.DateDepot, 1, jours, null, "", false);
         return a.Demat
-            ? new("doc", a.Depot, a.Dossier, "PROC_ACTES_NUM", titre, detail, "Numerise", "ok", "ok",
+            ? new("doc", a.Depot, a.Dossier, "PROC_ACTES_NUM", titre, detail, "Numérisé", "ok", "ok",
                   "", a.DateDepot, 3, jours, null, "", false)
             : new("doc", a.Depot, a.Dossier, "PROC_ACTES_NUM", titre, detail, "À numériser", "", "attente",
                   "", a.DateDepot, 2, jours, null, "", false);

@@ -290,7 +290,7 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "Autres chiffres : sans ligne cochée, un code chiffre et ses valeurs en ajoutent un ; une ligne cochée le modifie, ou le supprime. Le nombre et le " +
                     "montant s'excluent ; une taxe ou un acompte exige sa date, son montant, la fonction et l'abrégé de l'organe.", false,
                     Champ.Nombre("Salariés à l'ouverture"), Champ.Nombre("Salariés repris (plan ou liquidation)"), Champ.Montant("CA en K€"),
-                    Champ.Nombre("Age de l'entreprise"), Champ.Nombre("Nombre de créances"),
+                    Champ.Nombre("Âge de l'entreprise"), Champ.Nombre("Nombre de créances"),
                     Champ.Montant("Total actif déclaré"), Champ.Montant("Total actif vérifié"),
                     Champ.Montant("Total passif déclaré"), Champ.Montant("Total passif vérifié"),
                     Champ.Montant("Passif superprivil. déclaré"), Champ.Montant("Passif superprivil. vérifié"),
@@ -438,7 +438,7 @@ public sealed class DomaineModifierAffaire : IDomaineEcrans
                     "Département de naissance", Champ.Requis("Pays de naissance"), Champ.Requis("Lieu de naissance"), "Nationalité", Champ.Zone("Adresse")),
                 Marche("Modalités de contrôle", "Les champs changent selon le type de déclaration du dossier : le placement collectif en ajoute sept.", true,
                     Champ.Tableau("Modalités selon la déclaration")),
-                Marche("Acte déposé", "Visualisé l'acte déposé, et les données brutes renvoyées par le service de déclaration.", false,
+                Marche("Acte déposé", "Visualise l'acte déposé, et les données brutes renvoyées par le service de déclaration.", false,
                     "Acte déposé", Champ.Tableau("Données de déclaration")),
             ],
             Lignes =

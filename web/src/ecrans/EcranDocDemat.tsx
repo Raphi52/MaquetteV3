@@ -72,7 +72,7 @@ const Pieces: Piece[] = [
   { dossier: '2026B00811', abrege: 'CNI', libelle: 'Carte d\'identité du gérant', date: '2026-08-28', etat: 'En vigueur', controle: 'À vérifier' },
   { dossier: '2026B00811', abrege: 'DOM', libelle: 'Justificatif de domiciliation', date: '2026-08-29', etat: 'En vigueur', controle: 'Conforme' },
   { dossier: '2019B00233', abrege: 'PVAG', libelle: 'PV d\'assemblée générale', date: '2026-09-01', etat: 'En vigueur', controle: 'Conforme' },
-  { dossier: '2019B00233', abrege: 'STAT', libelle: 'Statuts mis a jour', date: '2026-09-01', etat: 'Remplace', controle: 'Conforme' },
+  { dossier: '2019B00233', abrege: 'STAT', libelle: 'Statuts mis à jour', date: '2026-09-01', etat: 'Remplacé', controle: 'Conforme' },
   { dossier: '2011B00512', abrege: 'CPT', libelle: 'Comptes annuels 2025', date: '2026-08-14', etat: 'En vigueur', controle: 'Non contrôle' },
 ]
 
@@ -208,12 +208,12 @@ export function EcranDocDemat({ ouvrirDossier }: ProprietesEcranDocDemat) {
             <ZoneLire titre="Pièce dématérialisée">
               <TuileLue libelle="Abrégé de la pièce" valeur={s.abrege} />
               <TuileLue libelle="Date de la pièce" valeur={s.date ? dateCourte(s.date) : ''} />
-              <TuileLue libelle="Libellé affiche" valeur={s.libelle} />
+              <TuileLue libelle="Libellé affiché" valeur={s.libelle} />
               <TuileLue libelle="État" valeur={s.etat} />
               {s.id === undefined ? <TuileLue libelle="Contrôle de la pièce" valeur={s.controle} /> : (
                 <>
                   <TuileLue libelle="État Infogreffe" valeur={s.infogreffe ?? ''} />
-                  <TuileLue libelle="Demat" valeur={s.demat ?? ''} />
+                  <TuileLue libelle="Démat" valeur={s.demat ?? ''} />
                   <TuileLue libelle="Nom du fichier" valeur={s.fichier ?? ''} />
                 </>
               )}

@@ -302,7 +302,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
                 <th>Acte</th>
                 <th>Catégorie de dépôt</th>
                 <th>Date de dépôt</th>
-                <th>Demat.</th>
+                <th>Démat.</th>
                 <th>Anomalies</th>
                 <th aria-label="Actions"></th>
               </tr>
@@ -389,7 +389,7 @@ export function EcranActes({ ouvrirDossier }: ProprietesEcranActes) {
           }] : []),
           ...actionsExportCopie({
             fichier: 'actes-selection.csv',
-            entetes: ['N', 'N° Dossier', 'N° Dépôt', 'Dénomination', 'Catégorie', 'Abrégé', 'Description', 'Date de dépôt', 'Demat.', 'Anomalies'],
+            entetes: ['N', 'N° Dossier', 'N° Dépôt', 'Dénomination', 'Catégorie', 'Abrégé', 'Description', 'Date de dépôt', 'Démat.', 'Anomalies'],
             lignes: () => cochees.map((a) => [
               String(a.rang), a.dossier, a.depot, a.denomination, a.categorieLisible, a.abrege, a.description, a.depose,
               a.demat ? 'oui' : 'non', a.anomalie,

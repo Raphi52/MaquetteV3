@@ -100,7 +100,7 @@ public static class CatalogueAlertes
     public static readonly TypeAlerte[] Types =
     [
         new(243, "DAS : Formalités IMR à numériser",                 Arrivees,      "PROC_DEMANDE",         "les demandes"),
-        new(236, "DAS qualifies à traiter",                          Arrivees,      "PROC_DAS", "les actes déposés"),
+        new(236, "DAS qualifiés à traiter",                          Arrivees,      "PROC_DAS", "les actes déposés"),
         new(245, "Formalités IMR numérisées et réclamées à traiter",  Arrivees,      "PROC_DEMANDE",         "les demandes"),
         new(235, "Formalités IMR qualifiées à traiter",              Arrivees,      "PROC_DEMANDE",         "les demandes"),
 
@@ -131,7 +131,7 @@ public static class CatalogueAlertes
         new(55,  "Rejets saisie des chiffres du bilan",              Dca,           "PROC_VCHIFFRES", "les chiffres des bilans"),
         new(212, "Bilans non numérisés",                             Dca,           "PROC_REJETS_BILANS", "les bilans en rejet"),
 
-        new(185, "Rejets actes déposés Infogreffe",                  Corrections,   "PROC_ACTREJ", "les actes rejetes"),
+        new(185, "Rejets actes déposés Infogreffe",                  Corrections,   "PROC_ACTREJ", "les actes rejetés"),
         new(31,  "Rejets BODACC RCS",                                Corrections,   "PROC_DEMANDE", "les demandes"),  // sans ecran en V3 : RIG v2 ouvre BODREJ
         new(30,  "Rejets casier judiciaire",                         Corrections,   "PROC_CJRECT", "la correction du casier judiciaire"),
         new(32,  "Rejets Kbis Infogreffe",                           Corrections,   "PROC_DEMANDE", "les demandes"),  // sans ecran en V3 : RIG v2 ouvre VKREJ
@@ -299,7 +299,7 @@ public sealed class AlertesGreffe
                     $"{x.Evt.Dossier} - {x.Affaire!.Nom} - signalé aujourd'hui",
                     "alerte",
                     $"tache:{x.Evt.Code}:{x.Evt.Dossier}",
-                    $"la tache {x.Evt.Code} sur {x.Evt.Dossier}",
+                    $"la tâche {x.Evt.Code} sur {x.Evt.Dossier}",
                     CatalogueAlertes.Formalites));
 
             if (lignes.Length > 1 && !recette.ARepetition)
@@ -323,7 +323,7 @@ public sealed class AlertesGreffe
                     $"{x.Evt.Dossier} - {x.Affaire!.Nom} - signalé il y a {jours} j",
                     "action",
                     $"tache:{x.Evt.Code}:{x.Evt.Dossier}",
-                    $"la tache {x.Evt.Code} sur {x.Evt.Dossier}",
+                    $"la tâche {x.Evt.Code} sur {x.Evt.Dossier}",
                     CatalogueAlertes.Formalites));
             }
         }
@@ -338,7 +338,7 @@ public sealed class AlertesGreffe
                 $"{verrous[0].Dossier} - {verrous[0].Utilisateur}",
                 "attente",
                 "PROC_VERROUS",
-                "les dossiers verrouilles",
+                "les dossiers verrouillés",
                 CatalogueAlertes.Divers));
 
         var rejets = demandes.Where(d => d.Etat == "Rejetée").ToArray();
@@ -440,7 +440,7 @@ public static class PanneauMetier
     /// aucun n'ecrit quoi que ce soit. Ne pas les presenter comme actifs.</summary>
     public static readonly Dictionary<string, string[]> Actions = new()
     {
-        [CatalogueAlertes.Arrivees]      = ["Numeriser", "Qualifier", "Affecter"],
+        [CatalogueAlertes.Arrivees]      = ["Numériser", "Qualifier", "Affecter"],
         [CatalogueAlertes.Formalites]    = ["Ajouter un dépôt", "Réclamer", "Refuser", "Radier"],
         [CatalogueAlertes.Notifications] = ["Renvoyer", "Acquitter", "Réclamer"],
         [CatalogueAlertes.Das]           = ["Ajouter un dépôt", "Réclamer", "Refuser", "Radier"],

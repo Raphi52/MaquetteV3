@@ -137,7 +137,7 @@ internal sealed class ModuleCourriels : IModuleServeur
             catch (RefusGestionCourriels e) { return Refus(e.Statut, e.Message); }
         });
 
-    private static IResult NonAdmis() => Refus(StatusCodes.Status403Forbidden, "Refuse : l'agent n'est pas admis dans ce greffe.");
+    private static IResult NonAdmis() => Refus(StatusCodes.Status403Forbidden, "Refusé : l'agent n'est pas admis dans ce greffe.");
 
     /// <summary>403 si l'agent n'a pas la fonction MAIL_LOT1 dans la base de CE greffe ; null s'il l'a. Une panne de la
     /// verification est un refus (SOC-002 CA06, trace par ServiceDroits).</summary>
@@ -147,7 +147,7 @@ internal sealed class ModuleCourriels : IModuleServeur
         var droit = moi is null ? null : await droits.VerifierAsync(http, commune, moi, RoutesCourriels.FonctionCourrielsEnvoyes, ct);
         if (droit is { Autorise: true }) return null;
         return Refus(StatusCodes.Status403Forbidden,
-            $"Refuse : le compte {moi?.CompteWindows ?? http.User.Identity?.Name} n'a pas la fonction {RoutesCourriels.FonctionCourrielsEnvoyes} " +
+            $"Refusé : le compte {moi?.CompteWindows ?? http.User.Identity?.Name} n'a pas la fonction {RoutesCourriels.FonctionCourrielsEnvoyes} " +
             $"(« Mails envoyés ») dans le greffe {greffe}.");
     }
 

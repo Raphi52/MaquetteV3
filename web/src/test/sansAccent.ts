@@ -20,6 +20,10 @@ depassent acceptes abrege echap numerises comptabilite
 
 repondu repondue
 
+credit credits dematerialise dematerialises dematerialisee dematerialisees numeriser role roles
+affectes ajoutes complete completes dela demat demarre depliez enregistres entraine etes generes idee idees impaye impayes imprimes
+numerise prononces qualifies ramene recente recentes rejetes renseignes retires tache taches utilises verrouilles
+
 cree depose deposent genere reserve reclame reclament repond repondent regle reglent rejete repete prefere revele libere
 declare declarent declenche delivre detecte detache determine developpe echoue edite elimine execute protege reglemente
 selectionne verifie verifient integre ecarte evite mere pese peuplee decoche procede prevoit previent
@@ -30,19 +34,19 @@ annulees anterieur anterieure anterieures anterieurs aout apercu apercus apparai
 apportees approuvee apres archivee archivees arret arretee arreter arretes arriere arrivee arrivees assemblee assemblees
 assermente associee associes attachee attribuee attribues aupres aussitot autorisee autorisees autorite avancee avalee averee
 bareme basculee batiment benefice benefices beneficiaire beneficiaires beta bibliotheque bientot bloquee bloquees boite booleen
-bornee bornes branchee branchees cachetee cachetees cachee cachees caducite cafe caledonie caractere caracteres caracteristiques
+bornee branchee branchees cachetee cachetees cachee cachees caducite cafe caledonie caractere caracteres caracteristiques
 categorie categories cedant cede centieme centralisee centree centrees certifiee certifiees cessee cesure chaine chaines changee
 changees chargee chargees cheque cheques cherchee cherchees chiffree chiffrees cinquieme citee citees civilite civilites clarte
 classee classees cle cledemande clemence clientele cloture cloturee cloturees cloturer clotures cochee cochees codee coherence
-coherent collee collees collegial collegue collegues colore comite commandee commandees commencant commencee commencees commentee
+coherent collee collees collegial collegue collegues comite commandee commandees commencant commencee commencees commentee
 commercant commercants communaute comparee comparees compatibilite competent compilee compilees complement complementaire
 complementaires complements completee completees completent completer completes composee comptabilisee comptabilisees comptee
 concatenation concernee concernes confidentialite confidentialites confiee confiees configuree confirmee confirmees conformite
-connait connaitre consecutifs conseille consequence consequences conservee considere consomme consommee constatee constatees
+connait connaitre consecutifs consequence consequences conservee considere consommee constatee constatees
 consultee consultees contestee contestees continuite contrepassee controlee controlees controler controles controle convoquee
 convoquees cooperative coordonnees copiee copiees coproprietaire coproprietaires copropriete corrigee corrigees coulee coupee
 cout creait crean creance creances creancier creanciers createur createurs creation creations crediteur creditrice creee creees
-creer creera crees critere criteres croisee croisees cumule datee datees debat debats debit debite debiteur debiteurs debitrice
+creer creera crees critere criteres croisee croisees datee datees debat debats debit debite debiteur debiteurs debitrice
 debitrices debits debordement debours debut debuts decalage decalee decede decedee decembre deces decidee decidees decider decidera
 decimal decimale decimales decimaux decision decisions declarant declaration declarations declaree declarees declarer
 declenche declencher declencheur declencheurs decochee decochees decocher decode decodee decomposee decomposer decomposition
@@ -72,11 +76,11 @@ etiquetees etiqueter etiquette etiquettes etiree etoile etoiles etranger etrange
 europeen europeenne europeennes europeens evaluee evenement evenements eviter evolution evolutions examinee examinees execute
 executee executer execution executions executoire executoires exercee exigee exigees exigibilite exoneres expediteur expedition
 expeditions expiree expirees expliquee exportee exterieur exterieure exterieures exterieurs fabriquee facon factorisee facturee
-facturees falsifie fantome feminin fenetre fenetres fermee fermees fete fevrier fiabilite figee figees filtree filtrees financiere
+facturees fantome feminin fenetre fenetres fermee fermees fete fevrier fiabilite figee figees filtree filtrees financiere
 financieres fixee fleche fleches fonciere forcee formalite formalites formatee formee formees fraicheur francais francaise frequent
 frequente frequentes frequents freres frontiere fusionnee fusionnees gardee gardees gene general generale generales generateur
 generation generations generaux generee generees generer generique geometrie gerance gerant gerante gerants geree gerer grace
-gravite greve grevee grisee grisees groupee groupees guidee habilite heritees heritier hierarchique horodate hote hypotheque
+gravite greve grevee grisee grisees groupee groupees guidee habilite heritees heritier hierarchique hote hypotheque
 hypotheques hypothese icone icones identifiee identite identites ieme ignoree ignorees illimite imbriquee immatriculee immediat
 immediate immediates immobiliere impayee impayees impecuniosite imperatif implemente importee importees imposee impot impots
 imprevue imprimee imprimees inachevee inadapte inapercu inchangee inchangees incoherence incoherences incoherent incoherente
@@ -133,7 +137,7 @@ scannees scellee scelles scenario schema schemas seance securise securite sedent
 selectionnee selectionnees selectionner seminaire separait separateur separateurs separee separees separement separer sequence
 sequences sequenceur serialisation serialisee serialiser serialiseur serie series serree serrees severe siecle siege sieges
 signalee signalees signee signees signifiee simplifiee simulee simulees simultanee simultanees societe societes soiree soldee
-soldees sovietique speciale speciales specialise speciaux specifique specifiques structuree subroge succes suffixee suggere
+soldees sovietique speciale speciales specialise speciaux specifique specifiques structuree succes suffixee suggere
 superieur superieure suppleant supplementaire supplementaires supplements supposee supprimee supprimees surete suretes surveillee
 surveillees synthese synthetique synthetiques systeme systemes tapee tarifee tarifees tcheque telecharge telechargement
 telechargements telecharger telecom telecopie telephone teletransmission teletransmissions temoin temoins tentee tentees
@@ -141,7 +145,7 @@ terminee terminees testee tetes theme themes tiree tirees titree titrees toleran
 traitee traitees tranchee tranchees transferee transferees transferer transformee transfrontaliere tres tresor tresorerie triee
 triees troisieme tronquee tronquees trouvee trouvees typee typees ulterieure unanimite unicite unite unites utilisee validee
 validees validite variabilite ventilee ventilees verifiable verification verifications verifiee verifiees verifier verifiez
-verite verites verrouillee verrouillees videe videes vingtieme vingtiemes visee visees visibilite visualise zero zeros
+verite verites verrouillee verrouillees videe videes vingtieme vingtiemes visee visees visibilite zero zeros
 `.split(/\s+/).filter(Boolean))
 
 /** Formes justes au présent (« il valide ») qui, après être ou avoir, sont un participe auquel il manque son « é ». */
@@ -158,6 +162,7 @@ rattache recherche reclame recommande recopie redige reedite refuse regle regrou
 renomme renseigne renvoye repete replie reporte repose represente reserve restaure retire retrouve reuni reussi revele sauve
 scanne scelle separe serre signale simule solde supprime surveille tape tarife teste tire touche trace traite
 transfere transforme trie tronque trouve utilise ventile verifie verrouille vise
+colore conseille consomme cumule falsifie horodate subroge visualise
 `.split(/\s+/).filter(Boolean))
 
 /** Adjectifs après « être » (« est valide », « est vide »), participes après « avoir » (« a validé »). */
@@ -186,7 +191,10 @@ const Relues: ReadonlyArray<readonly [RegExp, string]> = [
   [/(?<![\p{L}\p{N}_'’.-])(?!s ont(?![\p{L}]))(?:[dlnsj]|[Qq]u|[Aa]ujourd) (?=[aàâeéèêiîoôuh]\p{Ll})/u, 'apostrophe manquante'],
   [/(?<![\p{L}\p{N}_])A (?=(?:moi|traiter|faire|signer|envoyer|venir|voir)(?![\p{L}]))/u, '« A » pour « À »'],
   [/(?<![\p{L}\p{N}_'’.-])[Nn] (?=(?:[Aa]rrivée|[Dd]emande|[Dd]ossier|[Dd]épôt|identifiant)(?![\p{L}]))/u, '« N » pour « N° »'],
-  [/(?<![\p{L}])(?:refuse|signe) par(?![\p{L}])|Rien trouve(?![\p{L}])|[Pp]assages? trouves?(?![\p{L}])|accuse de réception|jusqu['’]a(?![\p{L}])|— (?:dépose|notifie)(?![\p{L}])|Mise a disposition|Location-gerance/u, 'participe ou « à » sans accent'],
+  [/(?<![\p{L}])(?:refuse|signe) par(?![\p{L}])|Rien trouve(?![\p{L}])|[Pp]assages? trouves?(?![\p{L}])|accuse de réception|jusqu['’]a(?![\p{L}])|— (?:dépose|notifie)(?![\p{L}])|Mise a disposition|Location-gerance|(?<![\p{L}])ventile\(s\)|entièrement ventile(?![\p{L}])/u, 'participe ou « à » sans accent'],
+  // Le participe qui suit son nom (« documents lies », « Montant encaisse ») : au présent, un verbe appelle un complément.
+  [/(?<![\p{L}])(?:dossiers|dépôts|contrôles|articles|mouvements|flux|documents|pièces|demandes?|lignes?) (?:affiches|lies|traites|coches|trouves)(?![\p{L}])|(?<![\p{L}])(?:dépôt|contrôle|article|mouvement|flux|[Ll]ibellé) affiche$|(?<![\p{L}])(?:[Cc]ourrier arrive|[Mm]ontant encaisse|[Cc]ompte utilisateur lie|[Ll]ogin connecte|non exige|affaire prononce)$|^Prononce le$|(?<![\p{L}])(?:article|contact|client|dossier) enregistre(?= ?(?:[.:]|$))|[Cc]ompte bloque(?= ?(?:[.:]|$))/u, 'participe sans accent'],
+  [/(?<![\p{L}\p{N}_'’.-])N (?=(?:de |[Cc]ompte|[Ff]lux))/u, '« N » pour « N° »'],
   [/(?<![\p{L}])à (?=(?:pu|déjà|été|pris)(?![\p{L}]))/u, '« à » pour « a »'],
 ]
 
@@ -437,7 +445,7 @@ const TexteDOrigine: ReadonlyArray<readonly [string, readonly string[] | null, s
   ['Metier/CourriersDivers.cs', null, COMPOSE],
   ['Metier/SimulationEdi.cs', null, 'contenu d’un flux reçu simulé : de la donnée'],
   ['Pont/ApercuKbis.cs', null, REGISTRE],
-  ['Serveur/Socle/AnalyseDepots/ReglesDca.cs', ['resultat'], COMPARE],
+  ['Serveur/Socle/AnalyseDepots/ReglesDca.cs', ['resultat', 'retrait du role'], COMPARE],
   ['Serveur/Socle/Courriers/ModuleCourriers.cs', ['Etiquettes'], 'nom du fichier PDF imprimé'],
   ['Serveur/Socle/Echanges/CasierDossierNumerique.cs', ['A communiquer juge'], COMPARE],
   ['Serveur/Socle/Echanges/CorrectifsBanqueDeFrance.cs', ['Etat : A envoyer'], ECRIT],
@@ -454,6 +462,9 @@ const TexteDOrigine: ReadonlyArray<readonly [string, readonly string[] | null, s
   ['Serveur/Socle/Echanges/InfogreffeXsd.cs', ['(depot'], ENVOYE],
   ['Serveur/Socle/Echanges/NotificationsReponses.cs', ['Emetteur :'], ENVOYE],
   ['Serveur/Socle/Echanges/RegistresEuropeens.cs', ['schema validateur'], ENVOYE],
+  ['Pont/DossierDuGreffePieces.cs', ['RigV3.Transfert pieces'], 'commande à taper : Outils/Transfert/LigneDeCommande.cs'],
+  ['Serveur/Socle/EcransGeneres/EditionsV2.cs', ['RigV3.Transfert pieces'], 'commande à taper : Outils/Transfert/LigneDeCommande.cs'],
+  ['Serveur/Socle/Echanges/SegmentsExperian.cs', ['du materiel', 'des elements incorporels', 'Etat exécutoire'], ENVOYE],
   ['Serveur/Socle/Echanges/TransportFichiers.cs', ['Infos et Resultat'], ENVOYE],
   ['Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs', ['Libelle :'], ECRIT],
   ['Serveur/Socle/EcransGeneres/EtapesInstanceV2.cs', ['Libelle :'], ECRIT],
@@ -503,6 +514,15 @@ const TexteDOrigine: ReadonlyArray<readonly [string, readonly string[] | null, s
   ['Pont/PlanTravail.cs', ['terminee par', 'nouvel element', 'piece jointe', 'controle final', 'apres validation'], ECRIT],
   ['Pont/PlanTravail.cs', ['piece', 'Convocation', 'Madame, Monsieur', 'Demande de pieces'], 'modèle de courriel envoyé'],
   ['Pont/PlanTravailPalette.cs', ['piece jointe'], ECRIT],
+  ['Pont/PlanTravail.cs', ['Tache '], ECRIT],
+  ['Pont/ChatJarvitel.cs', ['envie ou tache'], 'mot que le code relit dans la réponse (LigneNature)'],
+  ['Metier/AlertesGreffe.cs', ['tache:'], 'clé d’une alerte'],
+  ['Serveur/Socle/Courriers/ExtracteursCourriers.cs', ['Num role'], 'nom de champ des modèles de courrier de RIG v2'],
+  ['Serveur/Socle/EcransGeneres/DemandesRcs.cs', ['Nature, Role'], 'colonnes SQL'],
+  ['Serveur/Socle/EcransGeneres/EcrivainListeDeliberes.cs', ['N° Role'], COMPOSE],
+  ['Serveur/Socle/Echanges/AvocatsRpva.cs', ['demat RPJC'], 'texte de RIG v2 et journal du serveur'],
+  ['Serveur/Socle/Echanges/DematActes.cs', ['DAS Demat'], ECRIT],
+  ['Serveur/Socle/Echanges/DematComptesAnnuels.cs', ['DCA Demat'], ECRIT],
 ]
 export const dOrigine = (fichier: string, texte: string) =>
   TexteDOrigine.some(([f, morceaux]) => f === fichier && (morceaux === null || morceaux.some((m) => texte.includes(m))))

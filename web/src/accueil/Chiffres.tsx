@@ -104,7 +104,7 @@ export function Chiffres({ vue, geste }: { vue: ChiffresVue, geste: GesteAccueil
               aria-expanded={d === 2 ? 'true' : 'false'}
               title={(d === 2 ? 'Replier' : 'Déplier') + ' les mesures de performance'}
               onClick={() => geste('chiffre', 2)}>
-        <span className="rig-chiffre__libelle">Dossiers traites</span>
+        <span className="rig-chiffre__libelle">Dossiers traités</span>
         {' '}
         <span className="rig-chiffre__rang">
           {/* L'anneau dit l'ATTEINTE de l'objectif, la meme grandeur qui colore
@@ -202,7 +202,7 @@ export function Proue({ proue, geste }: { proue: ProueVue, geste: GesteAccueil }
         {rang === 2 && (
           <>
             <header className="rig-proue-liste__tete">
-              <span className="rig-proue-liste__titre">{'Dossiers traites · '}<b>{proue.compte}</b></span>
+              <span className="rig-proue-liste__titre">{'Dossiers traités · '}<b>{proue.compte}</b></span>
               {proue.lien && (
                 <button type="button" className="rig-proue-liste__lien"
                         onClick={() => geste('voirTuile', 'performance')}>{'Tout voir dans Performance →'}</button>
@@ -217,7 +217,7 @@ export function Proue({ proue, geste }: { proue: ProueVue, geste: GesteAccueil }
               <span className="rig-proue-liste__titre">{'Hors délai légal · '}<b>{proue.compte}</b></span>
               {proue.lien && (
                 <button type="button" className="rig-proue-liste__lien"
-                        onClick={() => geste('voirTuile', 'taches')}>{'Tout voir dans Mes taches du jour →'}</button>
+                        onClick={() => geste('voirTuile', 'taches')}>{'Tout voir dans Mes tâches du jour →'}</button>
               )}
             </header>
             {proue.horsDelai.length === 0 && <div className="rig-vide">Aucun dossier hors délai légal.</div>}

@@ -282,8 +282,8 @@ export function EcranActualites() {
                 <th>Titre</th>
                 <th>Message</th>
                 <th>Signature</th>
-                <th>Publie</th>
-                <th>Retire</th>
+                <th>Publié</th>
+                <th>Retiré</th>
                 <th></th>
               </tr>
             </thead>
@@ -342,7 +342,7 @@ export function EcranActualites() {
           },
           ...actionsExportCopie({
             fichier: 'actualites-selection.csv',
-            entetes: ['Type', 'Titre', 'Message', 'Signature', 'Publie', 'Retire'],
+            entetes: ['Type', 'Titre', 'Message', 'Signature', 'Publié', 'Retiré'],
             lignes: () => cochees.map(({ b }) => [b.libelle, b.titre, b.message, b.auteur, b.horodatage, b.retire]),
           }),
         ]} />

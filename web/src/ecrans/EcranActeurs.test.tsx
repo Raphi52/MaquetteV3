@@ -121,7 +121,7 @@ describe('EcranActeurs', () => {
     expect(puces(container)).toHaveLength(12)
 
     ligne('Mme DUVAL Helene')
-    expect(valeur('Compte utilisateur lie')).toBe('hduval')
+    expect(valeur('Compte utilisateur lié')).toBe('hduval')
 
     fireEvent.click(screen.getByRole('button', { name: 'Acteurs actifs uniquement' }))
     expect(compte(container)).toBe('5 acteurs')

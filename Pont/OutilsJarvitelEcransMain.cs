@@ -168,7 +168,7 @@ public sealed record InstanceClotureJarvitel(int Id, string Role, string NumPc, 
 public sealed record ParametresPcsCloture(
     [Description("les identifiants des PC (« id » de cloture-lire)")] int[] Pcs,
     [Description("vrai = le bouton FACTURATION de l'écran")] bool Facturer = false,
-    [Description("les bornés de la grille où les PC ont été lues (celles passées à cloture-lire)")] DateOnly? Du = null,
+    [Description("les bornes de la grille où les PC ont été lues (celles passées à cloture-lire)")] DateOnly? Du = null,
     [Description("voir « du »")] DateOnly? Au = null);
 
 /// <summary>Une ligne de la grille d'enrôlement : l'audience d'un liquidateur.</summary>
@@ -185,7 +185,7 @@ public sealed record ParametresEnrolerCloture(
     [Description("une audience par liquidateur des PC choisies : [{\"liquidateur\":\"…\", \"dateAudience\":\"AAAA-MM-JJ\", \"heureAudience\":\"HH:MM\", …}]")]
     AudienceLiquidateurJarvitel[] Audiences,
     [Description("vrai = le bouton FACTURATION de l'écran")] bool Facturer = false,
-    [Description("les bornés de la grille où les PC ont été lues")] DateOnly? Du = null,
+    [Description("les bornes de la grille où les PC ont été lues")] DateOnly? Du = null,
     [Description("voir « du »")] DateOnly? Au = null);
 
 public sealed record ParametresConvoquerCloture(
@@ -455,8 +455,8 @@ public static class OutilsJarvitelEcransMain
                 if (c.Kbis > 0 && !articles.KBisPossible)
                     throw new ArgumentException($"{ligne.Designation} ({ligne.Gestion}) : KBIS interdit : cette ligne n'est pas inscrite au registre.");
                 if (c.CertifNonFaillite > 0 && !articles.CnfPossible)
-                    throw new ArgumentException($"{ligne.Designation} ({ligne.Gestion}) : Certificat de non faillite bloque : procédure collective en "
-                                                + "cours ou dossier radie.");
+                    throw new ArgumentException($"{ligne.Designation} ({ligne.Gestion}) : Certificat de non faillite bloqué : procédure collective en "
+                                                + "cours ou dossier radié.");
                 var dateCnf = c.DateCertifNonFaillite ?? aujourdhui;
                 var dateRsac = c.DateCertifNonRsac ?? aujourdhui;
                 foreach (var (champ, valeur) in new (string, string)[]

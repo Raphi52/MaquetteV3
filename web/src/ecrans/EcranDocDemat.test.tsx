@@ -22,7 +22,7 @@ describe('EcranDocDemat', () => {
     expect(container.querySelector('.rig-resultats-proc__compte')!.textContent).toBe('Statuts constitutifs')
     expect(valeurAffichee('Date de la pièce')).toBe('28/08/2026')
     // « À lire » seul (conv-2576) : la piece ne se modifie pas ici, aucun champ bloque.
-    expect(libellesZone('Pièce dématérialisée', 'à lire')).toEqual(['Abrégé de la pièce', 'Date de la pièce', 'Libellé affiche', 'État', 'Contrôle de la pièce'])
+    expect(libellesZone('Pièce dématérialisée', 'à lire')).toEqual(['Abrégé de la pièce', 'Date de la pièce', 'Libellé affiché', 'État', 'Contrôle de la pièce'])
     expect(document.querySelector('.rig-resultats-proc input')).toBeNull()
   })
 
@@ -37,7 +37,7 @@ describe('EcranDocDemat', () => {
 
     const champ = screen.getByLabelText('Rechercher une pièce, un dossier…')
     fireEvent.change(champ, { target: { value: 'stat' } })
-    expect(liens(container)).toEqual(['STATStatuts constitutifs', 'STATStatuts mis a jour'])
+    expect(liens(container)).toEqual(['STATStatuts constitutifs', 'STATStatuts mis à jour'])
     expect(container.querySelectorAll('.rig-menu__tete')).toHaveLength(2)
     expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('2 pièces')
     fireEvent.change(champ, { target: { value: '2011b' } })

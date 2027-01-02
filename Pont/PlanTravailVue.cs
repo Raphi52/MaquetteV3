@@ -700,13 +700,13 @@ public sealed partial class SessionPlanTravail
             for (var i = 1; i <= NbLignesTache; i++)
                 liste.Add(new LigneTacheVue(i, TrousDeLaLigne(i), i == LigneCourante));
             lignes = new LignesTacheVue(RecetteActive.LibelleLigne, liste.ToArray(),
-                $"Ajouter un {RecetteActive.LibelleLigne.ToLowerInvariant()} a cette tache", NbLignesTache > 1);
+                $"Ajouter un {RecetteActive.LibelleLigne.ToLowerInvariant()} à cette tâche", NbLignesTache > 1);
         }
 
         var cases = CasesDeSaisie().Select(c => new CaseTacheVue(c.Libelle, c.Exige, c.Rempli, c.Valeur,
             $"{c.Champ.Table}.{c.Champ.Colonne}"
             + (c.Rempli
-               ? $" -- coche par la valeur écrite : {c.Valeur}"
+               ? $" -- coché par la valeur écrite : {c.Valeur}"
                : " -- se cochera dès que la valeur sera saisie dans la fiche"))).ToArray();
 
         var effets = RecetteActive.Effets.Select(e =>
@@ -718,20 +718,20 @@ public sealed partial class SessionPlanTravail
                 $"Déclare en base : {e.Source}"
                 + (e.Piece.Length > 0
                    ? atteste
-                       ? $" -- coche par la pièce déposée : {e.Piece}"
+                       ? $" -- coché par la pièce déposée : {e.Piece}"
                        : $" -- se cochera dès que la pièce « {e.Piece} » sera déposée"
                    : " -- aucun document ne l'atteste : à cocher à la main"),
                 e.Piece.Length == 0,
                 e.Piece.Length == 0
                     ? "Aucune pièce à montrer pour cet effet"
-                    : cible ? "Revenir à la tache entière"
+                    : cible ? "Revenir à la tâche entière"
                             : $"Montrer dans l'arbre : {e.Piece}",
                 e.Piece);
         }).ToArray();
 
         return new TacheVue(RecetteActive.Code, RecetteActive.Titre, ToutLeDossier,
             ToutLeDossier
-                ? "Revenir à la tache"
+                ? "Revenir à la tâche"
                 : $"Afficher tout le dossier ({BranchesMasquees} branches, {PiecesMasquees} pièces masquées)",
             faits, exiges, facultatifs, trous.Length > 0 ? NommerTrous(trous) : null, trous.Length == 0,
             TachePeutSeClore(), RaisonBlocage(), lignes,

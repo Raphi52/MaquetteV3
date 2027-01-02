@@ -590,8 +590,8 @@ export function EcranGedJud({ ouvrirDossier, dossier = null }: ProprietesEcranGe
         </div>
       </aside>
 
-      <ListeModerne etiquette="Décisions judiciaires et documents lies">
-        <EnteteListe titre="Décisions judiciaires et documents lies"
+      <ListeModerne etiquette="Décisions judiciaires et documents liés">
+        <EnteteListe titre="Décisions judiciaires et documents liés"
                      synthese={<>{trouves.length}{trouves.length > 1 ? ' documents · ' : ' document · '}
                        {!vue && <><b>{brouillons}</b>{brouillons > 1 ? ' brouillons · ' : ' brouillon · '}</>}<b>{lies}</b>{' docs liés'}
                        {action === null ? '' : ' — ' + action}</>}

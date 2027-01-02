@@ -342,11 +342,11 @@ function Acteurs() {
                   <TuileLue libelle="Type d'acteur" valeur={a.type} />
                   {/* v2 : OPE_EDITION_GMANDPC, SIREN ; OPE_EDITION_GGREFFIER, compte utilisateur lie. */}
                   {a.type === 'Mandataire' && <TuileLue libelle="SIREN" valeur={a.siren} />}
-                  {a.type === 'Greffier' && <TuileLue libelle="Compte utilisateur lie" valeur={a.utilisateur} />}
+                  {a.type === 'Greffier' && <TuileLue libelle="Compte utilisateur lié" valeur={a.utilisateur} />}
                 </ZoneLire>
               ) },
               // v2 : OPE_EDITION_GJUGE, onze roles propres au juge ; OPE_EDITION_GMANDPC, cinq.
-              Roles[a.type] !== undefined && { titre: a.type === 'Juge' ? 'Roles du juge' : 'Roles du mandataire', champs: 2, teinte: 'orange', contenu: (
+              Roles[a.type] !== undefined && { titre: a.type === 'Juge' ? 'Rôles du juge' : 'Rôles du mandataire', champs: 2, teinte: 'orange', contenu: (
                 <div className="rig-registre-roles">{Roles[a.type]!.map((role) => <span key={role} className="rig-chip">{role}</span>)}</div>
               ) },
             ]} />

@@ -233,7 +233,7 @@ export function EcranRedaction() {
           <button className={`rig-onglet${surDelibere ? ' rig-onglet--actif' : ''}`}
                   onClick={() => setSurDelibere(true)}>Délibéré</button>
           <button className={`rig-onglet${!surDelibere ? ' rig-onglet--actif' : ''}`}
-                  onClick={() => setSurDelibere(false)}>Prononce</button>
+                  onClick={() => setSurDelibere(false)}>Prononcé</button>
         </div>
 
         <div className="rig-criteres__bloc">
@@ -248,7 +248,7 @@ export function EcranRedaction() {
             // Messages repris mot pour mot de la v2.
             <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-3)' }}>
               {recherche.trim() !== '' ? `Aucune décision ne contient « ${recherche.trim()} ».`
-                : surDelibere ? 'Aucun appel d\'affaire délibéré' : 'Aucun appel d\'affaire prononce'}
+                : surDelibere ? 'Aucun appel d\'affaire délibéré' : 'Aucun appel d\'affaire prononcé'}
             </div>
           )}
         </div>
@@ -327,7 +327,7 @@ export function EcranRedaction() {
                 <TuileLue libelle="Date" valeur={d.date} />
                 <TuileLue libelle="Date prévue" valeur={d.datePrevue} />
                 <TuileLue libelle="Mise en délibéré le" valeur={d.miseEnDelibere} />
-                <TuileLue libelle="Prononce le" valeur={d.prononce} />
+                <TuileLue libelle="Prononcé le" valeur={d.prononce} />
               </ZoneLire>
             </Bloc>
 

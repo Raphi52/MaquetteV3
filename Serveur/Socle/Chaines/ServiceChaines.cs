@@ -99,7 +99,7 @@ public sealed partial class ServiceChaines(ICoffreCles coffre)
                  + (SELECT COUNT(*) FROM soc.GrandTotalFactures) + (SELECT COUNT(*) FROM soc.GrandTotalEncaissements)
                  + (SELECT COUNT(*) FROM soc.DuplicataSigne) + (SELECT COUNT(*) FROM soc.EvenementTechnique WHERE Seq IS NOT NULL);
             """, ct);
-        if (deja > 0) throw new RefusChaines($"La base porte déjà {deja} maillon(s) signe(s) sans ouverture : elle ne s'ouvre pas une seconde fois.");
+        if (deja > 0) throw new RefusChaines($"La base porte déjà {deja} maillon(s) signé(s) sans ouverture : elle ne s'ouvre pas une seconde fois.");
 
         await using (var cmd = new SqlCommand("""
             INSERT INTO soc.Certification (Id, CodeGreffe, Fuseau, OuvertePar) VALUES (1, @greffe, @fuseau, @auteur);

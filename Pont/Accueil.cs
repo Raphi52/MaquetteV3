@@ -548,7 +548,7 @@ public sealed class SessionAccueil : IAsyncDisposable
         // Hors disposition « Bandeau » elle est eteinte : sa pose par defaut est
         // rangee SOUS les widgets metier, ou elle ne recouvre rien.
         new("alertes-bis", "À traiter BIS", new() { Colonne = 1, Ligne = 12, Largeur = 12, Hauteur = 3 }, "alerte"),
-        new("taches",      "Mes taches du jour", new() { Colonne = 7, Ligne = 4, Largeur = 6, Hauteur = 2 }, "alerte"),
+        new("taches",      "Mes tâches du jour", new() { Colonne = 7, Ligne = 4, Largeur = 6, Hauteur = 2 }, "alerte"),
         // Moitie gauche, apres le retrait de « Mes affaires recentes »
         // (17/09/2026) : plus aucun trou dans la grille, les 5 lignes x 6
         // colonnes sont entierement occupees.
@@ -935,7 +935,7 @@ public sealed class SessionAccueil : IAsyncDisposable
                 var tache = TachesVues.FirstOrDefault();
                 if (tache is null)
                 {
-                    spans.Add(S(T("Aucune tache en attente")));
+                    spans.Add(S(T("Aucune tâche en attente")));
                 }
                 else
                 {
@@ -1659,7 +1659,7 @@ public sealed class SessionAccueil : IAsyncDisposable
                 .Select(c => new BasculeVue(c, c, "Afficher ou masquer toutes les alertes de " + c, CategorieActive(c)))
                 .ToArray(),
             Alertes.Where(x => CategorieActive(x.Categorie))
-                   .Select(a => new BasculeVue(a.Id, a.Titre, "Mene vers " + a.LibelleCible, AlerteActive(a.Id)))
+                   .Select(a => new BasculeVue(a.Id, a.Titre, "Mène vers " + a.LibelleCible, AlerteActive(a.Id)))
                    .ToArray(),
             ReglagesAlertes.NiveauMini, ReglagesAlertes.Tri, ReglagesAlertes.Limite, ReglagesAlertes.AfficherDetail, []),
         "performance" => new ReglagesVue("performance", [], [], 0, "", 0, false,

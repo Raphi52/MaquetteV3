@@ -301,7 +301,7 @@ describe('Visionneuse : les colonnes', () => {
     const { container, gestes } = rendre()
     // Le classeur ne montre plus la ligne racine (l'affaire, deja dans l'entete) : la piece seule.
     const lignes = container.querySelectorAll('.rig-arbre .rig-arbre__ligne')
-    expect([...lignes].map((l) => l.textContent!.trim())).toEqual(['Statuts signes⋮'])
+    expect([...lignes].map((l) => l.textContent!.trim())).toEqual(['Statuts signés⋮'])
     fireEvent.click(lignes[0]!)
     expect(gestes()[0]).toEqual(['arbreActiver', 'n2'])
   })
@@ -610,7 +610,7 @@ describe('Visionneuse : le document et le mode tache', () => {
     expect(morceaux(bandeau)).toEqual(['<span>', ' ', '<span>', ' ', '<button>', '<span>', ' ', '<button>', ' ', '<button>'])
     const etat = bandeau.querySelector('.rig-tache__etat')!
     expect(etat.className).toBe('rig-tache__etat rig-tache__etat--ok')
-    expect(morceaux(etat)).toEqual(['1', ' / ', '1', ' champs renseignes\n', '<span>'])
+    expect(morceaux(etat)).toEqual(['1', ' / ', '1', ' champs renseignés\n', '<span>'])
     expect(morceaux(etat.querySelector('.rig-tache__reste')!)).toEqual(['+ ', '1', ' facultatif(s)'])
     const terminer = bandeau.querySelector('.rig-tache__terminer') as HTMLButtonElement
     expect(terminer.disabled).toBe(true)
@@ -630,7 +630,7 @@ describe('Visionneuse : le document et le mode tache', () => {
     const section = liste.querySelector('.rig-tache')!
     expect([...section.children].map((e) => e.className))
       .toEqual(['rig-suivi__titre', 'rig-tache__bandeau', 'rig-tache__effets', 'rig-tache__effets'])
-    expect(section.querySelector('.rig-suivi__titre')!.textContent).toBe('Tache ouverte')
+    expect(section.querySelector('.rig-suivi__titre')!.textContent).toBe('Tâche ouverte')
   })
 
   it('une tache ouverte deroule la liste, et son code est rappele dans la pastille', () => {
@@ -640,18 +640,18 @@ describe('Visionneuse : le document et le mode tache', () => {
     expect(details.querySelector('summary .rig-vged__defauts-tache')!.textContent).toBe(tache().code)
   })
 
-  it('sans défaut ni travail en cours, une tache ouverte garde la pastille, nommée « Tache »', () => {
+  it('sans défaut ni travail en cours, une tache ouverte garde la pastille, nommée « Tâche »', () => {
     const { container } = rendre(dossier({ bandeau: null, tache: tache() }))
     const pastille = container.querySelector('.rig-vged__defauts-pastille')!
     expect(pastille.className).toBe('rig-vged__defauts-pastille rig-vged__defauts-pastille--encours')
-    expect(pastille.textContent).toBe('Tache' + tache().code)
+    expect(pastille.textContent).toBe('Tâche' + tache().code)
     expect(container.querySelector('.rig-vged__defauts-liste > .rig-tache')).not.toBeNull()
   })
 
   it('les checklists de la tache : la preuve coche, l\'effet sans preuve se coche a la main', () => {
     const { container, gestes } = rendre(dossier({ tache: tache() }))
     const [saisir, entraine] = container.querySelectorAll('.rig-vged__defauts-liste .rig-tache__effets')
-    expect(morceaux(saisir!.querySelector('.rig-tache__effets-compte')!)).toEqual(['1', '\n / ', '1', ' renseignes\n'])
+    expect(morceaux(saisir!.querySelector('.rig-tache__effets-compte')!)).toEqual(['1', '\n / ', '1', ' renseignés\n'])
     const [bodacc, inpi] = entraine!.querySelectorAll('.rig-tache__effet')
     expect(bodacc!.className).toBe('rig-tache__effet  rig-tache__effet--prouve ')
     expect((bodacc!.querySelector('input') as HTMLInputElement).disabled).toBe(true)

@@ -101,7 +101,7 @@ export function tache(partiel: Partial<TacheVue> = {}): TacheVue {
 
 export function apercu(partiel: Partial<ApercuVue> = {}): ApercuVue {
   return {
-    extension: 'PDF', pages: 2, date: '12/03/2024', libelle: 'Statuts signes', message: '', pdf: false, fichier: '', page: 1,
+    extension: 'PDF', pages: 2, date: '12/03/2024', libelle: 'Statuts signés', message: '', pdf: false, fichier: '', page: 1,
     kbis: null,
     feuilles: [
       { numero: 1, total: 2, texte: 'STATUTS DE LA SOCIETE', valeurs: [{ libelle: 'Montant du capital', valeur: '10000' }] },
@@ -125,11 +125,11 @@ export function dossier(partiel: Partial<DossierVue> = {}): DossierVue {
     ] },
     styleCorps: 'grid-template-columns: 400px 6px 420px 6px minmax(0, 1fr)',
     tache: null, filtre: '',
-    arbre: ligneArbre('n1', '004176 Modification - SCI DU PARC', [ligneArbre('n2', 'Statuts signes', [], 1)]),
+    arbre: ligneArbre('n1', '004176 Modification - SCI DU PARC', [ligneArbre('n2', 'Statuts signés', [], 1)]),
     poignee: true, fiche: null, etapes: etapes(), poignee2: true,
     apercu: { detachees: 0, apercu: apercu() }, voile: false,
     historique: historique(),
-    arbreReplie: false, chemin: ['004176', 'Dossier RCS', 'Statuts signes'], pieces: 42,
+    arbreReplie: false, chemin: ['004176', 'Dossier RCS', 'Statuts signés'], pieces: 42,
     fil: [], suiviReplie: false, triClasseur: 'date', sortie: false, actions: [],
     enCours: { travail: [], horsDelai: 0, activite: [] },
     editions: [], editionsReplie: true, editionsHauteur: 280, editionsErreurs: [], editionsFigees: [],

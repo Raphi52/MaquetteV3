@@ -161,7 +161,7 @@ public static class ArbreDemo
     /// documents « EDITIONS » de la VGED v2 : OPE_VGED.cs, _RechercherFormalites,
     /// lignes d'edition dont le modele a R_CODEMODELE_VDAS (DocFormaliteCodeVdas).
     /// </summary>
-    public const string LibelleDocumentsGeneres = "Documents generes lors de la formalité";
+    public const string LibelleDocumentsGeneres = "Documents générés lors de la formalité";
 
     private static NoeudGed Doss(string libelle, string icone, params NoeudGed[] enfants)
         => new(libelle, icone, "", 0, "", "", "", enfants);
@@ -212,7 +212,7 @@ public static class ArbreDemo
     ];
 
     public static readonly string[] FilesDifferees =
-        ["Production (PS)", "Nuit (differe)", "Sans file"];
+        ["Production (PS)", "Nuit (différé)", "Sans file"];
 
     /// <summary>
     /// L'arbre de l'affaire, dans la forme REELLE de v2. Lu dans
@@ -262,7 +262,7 @@ public static class ArbreDemo
             // formalites restent l'historique fige a leur validation.
             Piece(LibelleKbisAJour, "PDF", DateTime.Today.ToString("dd/MM/yyyy"), 1, "Édition greffe"),
             Fiche("Informations du dossier"),
-            Piece("Statuts signes", "PDF", "12/03/2024", 14, "Dépôt guichet",
+            Piece("Statuts signés", "PDF", "12/03/2024", 14, "Dépôt guichet",
                 "STATUTS DE LA SOCIETE\n\nArticle 1 - Forme\nLa société est une société à responsabilité limitée regie par les dispositions du Code de commerce.\n\nArticle 2 - Objet\nPrestation de services informatiques.\n\nArticle 3 - Dénomination\nAMIENS BILLARDS."),
             Piece("Liste des souscripteurs", "PDF", "12/03/2024", 2, "Dépôt guichet",
                 "LISTE DES SOUSCRIPTEURS\n\nNom / Actions / Montant\nDUPONT Jean   600   6 000 EUR\nMARTIN Claire 400   4 000 EUR"),
@@ -273,7 +273,7 @@ public static class ArbreDemo
                     "EXTRAIT KBIS\n\nGreffe du tribunal de commerce d Amiens\nIdentifiant : 109 678 235 RCS Amiens - 2026B01067\nDénomination : AMIENS BILLARDS\nForme juridique : Société à responsabilité limitée\nCapital : 10 000 EUR"),
                 PiecePdf("Certificat en matière de difficultes des entreprises", "15/09/2026", 1,
                     "Édition greffe", "certificat-difficultes-entreprises.pdf"),
-                PiecePdf("Document numerise", "23/03/2023", 5,
+                PiecePdf("Document numérisé", "23/03/2023", 5,
                     "Numérisation", "document-numerise.pdf")),
             Doss("Dépôts d'actes", "actes",
                 // Champs du processus v2 XDAS : voir Metier/InformationsDepots.cs.
@@ -305,7 +305,7 @@ public static class ArbreDemo
                     Piece("Demande d'immatriculation M0", "PDF", "12/03/2024", 4, "Télétransmission",
                         "DEMANDE D'IMMATRICULATION - CERFA M0\n\nDénomination : AMIENS BILLARDS\nForme : Société à responsabilité limitée\nCapital : 10 000 EUR\nSiège : 12 rue des Lilas"),
                     Piece("Déclaration de non-condamnation", "PDF", "12/03/2024", 1, "Télétransmission",
-                        "DECLARATION SUR L'HONNEUR DE NON-CONDAMNATION\n\nJe soussigne DUPONT Jean, ne le 4 avril 1978 a Lyon, déclare n'avoir fait l'objet d'aucune condamnation pénale ni sanction civile ou administrative de nature a m'interdire de gérer."),
+                        "DECLARATION SUR L'HONNEUR DE NON-CONDAMNATION\n\nJe soussigné DUPONT Jean, né le 4 avril 1978 à Lyon, déclare n'avoir fait l'objet d'aucune condamnation pénale ni sanction civile ou administrative de nature à m'interdire de gérer."),
                     // fix-ok: ajout demande (pas un correctif) — GedCheck rouge attendu avant, vert apres
                     Doss(LibelleDocumentsGeneres, "editions",
                         Piece("Certificat d'inscription", "PDF", "14/03/2024", 1, "Édition greffe",
@@ -375,7 +375,7 @@ public static class ArbreDemo
                     Doss("Mesures d'instruction", "sous-dossier",
                         Piece("Désignation d'expert - M. LEROY", "PDF", "12/10/2022", 2,
                             "Édition greffe",
-                            "MESURE D INSTRUCTION\n\nExpert designe : M. LEROY\nMission : evaluer les travaux."),
+                            "MESURE D'INSTRUCTION\n\nExpert désigné : M. LEROY\nMission : évaluer les travaux."),
                         Piece("Rapport d'expertise", "PDF", "03/03/2023", 42, "Dépôt guichet", "")),
                     // SIGNJUD : « Signature electronique des decisions
                     // judiciaires » (table DECISION_JUDICIAIRE).
@@ -462,7 +462,7 @@ public static class ArbreDemo
             Dest("Monsieur le Directeur Departemental des Finances Publiques (Trésor public général)",
                  $"Publicité Trésorerie Générale (ouverture) : 1 LIR - {DateEdition} (EP n 16)",
                  new("Monsieur le Directeur Departemental des Finances Publiques", "",
-                     "Pole de la gestion fiscale\nFiscalite des professionnels et du recouvrement\n9 Boulevard Joseph Vallier BP 1629",
+                     "Pôle de la gestion fiscale\nFiscalité des professionnels et du recouvrement\n9 Boulevard Joseph Vallier BP 1629",
                      "NORMAL", "", "", "", "3801_GRENOBLE_DDFIP", "", "Pas de tribunal",
                      "Le téléphone ou le courriel n'est pas défini", "", false, ""),
                  coffre: true),
@@ -493,7 +493,7 @@ public static class ArbreDemo
                  mail: true, imprimer: false),
             Dest("OFFICE SPECIAL DE PUBLICITE (Bodacc)",
                  $"Duplicata BODACC : 1 LIR - {DateEdition} (EP n 16)",
-                 new("Office special de publicité", "",
+                 new("Office spécial de publicité", "",
                      "Direction de l'information légale et administrative\n26 rue Desaix",
                      "NORMAL", "", "", "", "", "", "Pas de tribunal", "", "", false, "")),
             Dest("Les Affiches de Grenoble et du Dauphine (Journal annonces légales)",

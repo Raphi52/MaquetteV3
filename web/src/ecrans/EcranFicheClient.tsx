@@ -151,7 +151,7 @@ export interface VueFicheClient {
 const Fiches: FicheCli[] = [
   { abrege: 'LEROY', nom: 'SELARL LEROY & ASSOCIES', compte: 'C-000142', siren: '412 875 330', adresse: '12 rue du Palais\n51100 Reims', type: 'En compte', etatCompte: 'Ouvert', groupe: 'Mandataires', naissance: '', numPc: '', mail: 'contact@leroy-associes.fr', telPrincipal: '03 26 40 11 22', telPortable: '06 12 45 78 90', modePaiement: 'Prélèvement', provision: 150000, releveFacture: true, factuPremiere: '04/01/2019', factuDerniere: '02/09/2026', encaissPremier: '11/01/2019', encaissDernier: '28/08/2026', nbFactures: 412, nbEncaissements: 388, derniereModif: '02/09/2026', synchroInfogreffe: '08/09/2026', notes: 'Relevé mensuel, envoi par courriel.' },
   { abrege: 'BLANC', nom: 'CABINET BLANC', compte: 'C-000188', siren: '509 221 004', adresse: '3 place Drouet\n51100 Reims', type: 'En compte', etatCompte: 'Ouvert', groupe: 'Mandataires', naissance: '', numPc: 'PC2026-042', mail: 's.blanc@cabinet-blanc.fr', telPrincipal: '03 26 40 55 01', telPortable: '', modePaiement: 'Virement', provision: 80000, releveFacture: false, factuPremiere: '12/03/2020', factuDerniere: '19/08/2026', encaissPremier: '20/03/2020', encaissDernier: '19/08/2026', nbFactures: 226, nbEncaissements: 210, derniereModif: '19/08/2026', synchroInfogreffe: '08/09/2026', notes: '' },
-  { abrege: 'DUPONT', nom: 'SCP DUPONT-MARTIN', compte: 'C-000231', siren: '788 410 226', adresse: '22 rue Chanzy\n51100 Reims', type: 'En compte', etatCompte: 'Bloque', groupe: 'Avocats', naissance: '14/05/1971', numPc: '', mail: 'greffe@dupont-martin.fr', telPrincipal: '03 26 77 43 09', telPortable: '06 88 21 04 55', modePaiement: 'Chèque', provision: 0, releveFacture: false, factuPremiere: '08/06/2021', factuDerniere: '14/07/2026', encaissPremier: '15/06/2021', encaissDernier: '14/07/2026', nbFactures: 97, nbEncaissements: 95, derniereModif: '14/07/2026', synchroInfogreffe: '07/09/2026', notes: 'Compte bloque : relance impayes en cours.' },
+  { abrege: 'DUPONT', nom: 'SCP DUPONT-MARTIN', compte: 'C-000231', siren: '788 410 226', adresse: '22 rue Chanzy\n51100 Reims', type: 'En compte', etatCompte: 'Bloqué', groupe: 'Avocats', naissance: '14/05/1971', numPc: '', mail: 'greffe@dupont-martin.fr', telPrincipal: '03 26 77 43 09', telPortable: '06 88 21 04 55', modePaiement: 'Chèque', provision: 0, releveFacture: false, factuPremiere: '08/06/2021', factuDerniere: '14/07/2026', encaissPremier: '15/06/2021', encaissDernier: '14/07/2026', nbFactures: 97, nbEncaissements: 95, derniereModif: '14/07/2026', synchroInfogreffe: '07/09/2026', notes: 'Compte bloqué : relance impayés en cours.' },
 ]
 
 const Mouvements: Mouvement[] = [
@@ -340,7 +340,7 @@ function FicheClient() {
             )}
             <ZoneLire titre="Entreprise">
               {!modifiable && champ('nom', true)}
-              <TuileLue libelle="N de compte" valeur={fiche.compte} />
+              <TuileLue libelle="N° de compte" valeur={fiche.compte} />
               <TuileLue libelle="Siren" valeur={fiche.siren} />
               <TuileLue libelle="Adresse" valeur={fiche.adresse} pleine />
               <TuileLue libelle="Abrégé" valeur={fiche.abrege} />
@@ -423,10 +423,10 @@ function FicheClient() {
               complement: `${mouvementsClient.filter((m) => m.debit > 0).length} mouvement(s)`,
               actif: filtreSens === 'debit', choisir: basculerSens('debit'),
               indication: filtreSens === 'debit' ? 'Tous les mouvements' : 'Seulement les débits' },
-            { cle: 'credit', titre: 'Credits', valeur: euro(totalCredit),
+            { cle: 'credit', titre: 'Crédits', valeur: euro(totalCredit),
               complement: `${mouvementsClient.filter((m) => m.credit > 0).length} mouvement(s)`,
               actif: filtreSens === 'credit', choisir: basculerSens('credit'),
-              indication: filtreSens === 'credit' ? 'Tous les mouvements' : 'Seulement les credits' },
+              indication: filtreSens === 'credit' ? 'Tous les mouvements' : 'Seulement les crédits' },
           ]} />
         )}
 
@@ -449,7 +449,7 @@ function FicheClient() {
                   <th>Date</th>
                   <th>Mouvement</th>
                   <th className="rig-lm-droite">Débit</th>
-                  <th className="rig-lm-droite">Credit</th>
+                  <th className="rig-lm-droite">Crédit</th>
                   <th className="rig-lm-droite">Solde</th>
                 </tr>
               </thead>
@@ -501,7 +501,7 @@ function FicheClient() {
                   </tr>
                 ))}
                 {contactsClient.length === 0 && (
-                  <tr><td colSpan={5} className="rig-table__vide">Aucun contact enregistre.</td></tr>
+                  <tr><td colSpan={5} className="rig-table__vide">Aucun contact enregistré.</td></tr>
                 )}
                 {contactsClient.length > 0 && contactsAffiches.length === 0 && (
                   <tr><td colSpan={5} className="rig-table__vide">{`Aucun des ${contactsClient.length} contacts ne contient « ${filtreContacts.trim()} ».`}</td></tr>
@@ -515,7 +515,7 @@ function FicheClient() {
           <BarreSelection nombre={mouvementsCoches.length} vider={selectionMouvements.vider}
                           actions={actionsExportCopie({
                             fichier: `compte-${abrege}-selection.csv`,
-                            entetes: ['Date', 'Mouvement', 'Débit', 'Credit', 'Solde'],
+                            entetes: ['Date', 'Mouvement', 'Débit', 'Crédit', 'Solde'],
                             lignes: () => mouvementsCoches.map((m) => [
                               dateCourte(m.date), m.libelle, m.debit > 0 ? euros(m.debit) : '', m.credit > 0 ? euros(m.credit) : '', euros(m.solde),
                             ]),
@@ -524,16 +524,16 @@ function FicheClient() {
           <BarreSelection nombre={contactsCoches.length} vider={selectionContacts.vider}
                           actions={actionsExportCopie({
                             fichier: `contacts-${abrege}-selection.csv`,
-                            entetes: ['Contact', 'Role', 'Téléphone', 'E-mail', 'Principal'],
+                            entetes: ['Contact', 'Rôle', 'Téléphone', 'E-mail', 'Principal'],
                             lignes: () => contactsCoches.map((c) => [c.nom, c.fonction, c.tel, c.mail, c.principal ? 'oui' : '']),
                           })} />
         )}
 
         {ongletCompte ? (
           <PiedListe>
-            <span><b>{mouvementsAffiches.length}</b>{mouvementsAffiches.length > 1 ? ' mouvements affiches' : ' mouvement affiche'}</span>
+            <span><b>{mouvementsAffiches.length}</b>{mouvementsAffiches.length > 1 ? ' mouvements affichés' : ' mouvement affiché'}</span>
             <span>Débit <b>{euro(totalDebit)}</b></span>
-            <span>Credit <b>{euro(totalCredit)}</b></span>
+            <span>Crédit <b>{euro(totalCredit)}</b></span>
             <span>Solde <b>{euro(solde)}</b></span>
           </PiedListe>
         ) : (

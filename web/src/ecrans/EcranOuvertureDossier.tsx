@@ -85,7 +85,7 @@ const Origines = ['Guichet unique (INPI)', 'Demande reçue au greffe', 'Dépôt 
 
 const Formes = ['SAS', 'SASU', 'SARL', 'EURL', 'SA', 'SNC', 'SCI', 'Société civile']
 
-const Qualites = ['Président', 'Directeur général', 'Gérant', 'Administrateur', 'Associe unique']
+const Qualites = ['Président', 'Directeur général', 'Gérant', 'Administrateur', 'Associé unique']
 
 interface FicheOuverture {
   origine: string

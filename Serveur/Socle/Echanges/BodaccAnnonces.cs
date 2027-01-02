@@ -791,7 +791,7 @@ public static class AnnoncesBodacc
                 if (!retour.Resultat && etat == EtatsFichierSortant.EnvoiCftErreur && r.GetString(7) == retour.IdEnvoi) return;
             }
             else if (etat != EtatsFichierSortant.EnvoiCftSucces || r.IsDBNull(6) || r.IsDBNull(7))
-                throw new InvalidDataException($"Confirmation CFT incomplete pour le fichier BODACC {id}.");
+                throw new InvalidDataException($"Confirmation CFT incomplète pour le fichier BODACC {id}.");
         }
         var sources = await SourcesVerifieesAsync(cn, tx, f, id, nombre, actif, ct);
         if (confirme is null)

@@ -376,7 +376,7 @@ try
     var sansComposant = await Verification.JugerAsync(rdsAJour, () => null, client, ["greffe=9871"], null);
     var remontee = await Verification.RemonterAsync(client, sansComposant);
     Exiger(!sansComposant.Ouvrir && sansComposant.Ecart == "composant" && sansComposant.Message.Contains("WebView2") && remontee is null
-           && journalServeur.Any(l => l.Contains("Ecran non demarre") && l.Contains("WebView2") && l.Contains("9871")),
+           && journalServeur.Any(l => l.Contains("Écran non démarré") && l.Contains("WebView2") && l.Contains("9871")),
         "SOC-012 CA04 : composant absent -> message clair a l'agent, et l'erreur remonte au journal de la partie serveur");
 
     // SOC-012 CA03 : la veille, ecran deja ouvert.

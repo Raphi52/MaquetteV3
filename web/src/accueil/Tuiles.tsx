@@ -117,7 +117,7 @@ export function Alertes({ vue, geste }: { vue: AlertesTuileVue, geste: GesteAccu
 export function Taches({ lignes, geste }: { lignes: AlerteLigneVue[], geste: GesteAccueil }) {
   return (
     <div>
-      {lignes.length === 0 && <div className="rig-vide">Aucune tache en attente sur les dossiers connus.</div>}
+      {lignes.length === 0 && <div className="rig-vide">Aucune tâche en attente sur les dossiers connus.</div>}
       {lignes.map((a) => (
         <button key={a.id} className="rig-alerte rig-alerte--lien" type="button"
                 title={'Aller vers ' + a.libelleCible}
@@ -502,8 +502,8 @@ export function Reglages({ vue, geste }: { vue: ReglagesVue, geste: GesteAccueil
             <Liste className="rig-saisie-champ__saisie" valeur={String(vue.niveauMini)}
                    changer={(v) => geste('niveau', v)}>
               <option value="0">Tout, même ce qui va bien</option>
-              <option value="1">À surveiller et au-dela</option>
-              <option value="2">À traiter et au-dela</option>
+              <option value="1">À surveiller et au-delà</option>
+              <option value="2">À traiter et au-delà</option>
               <option value="3">Hors délai seulement</option>
             </Liste>
           </label>
@@ -512,7 +512,7 @@ export function Reglages({ vue, geste }: { vue: ReglagesVue, geste: GesteAccueil
             <span className="rig-saisie-champ__libelle">Ordre</span>
             {' '}
             <Liste className="rig-saisie-champ__saisie" valeur={vue.tri} changer={(v) => geste('tri', v)}>
-              <option value="gravite">Le plus grave en tete</option>
+              <option value="gravite">Le plus grave en tête</option>
               <option value="titre">Par libellé</option>
             </Liste>
           </label>

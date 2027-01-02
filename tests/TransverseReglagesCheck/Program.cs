@@ -368,7 +368,7 @@ var ligneGreffe = await Val(b1.Connexion, """
     SELECT TOP (1) CONCAT_WS('|', Agent, Ecran, Objet, IdObjet, Verbe, Avant, Apres) FROM soc.Journal WHERE Famille = 'greffe' ORDER BY Id DESC
     """);
 Exiger(await Journal(b1.Connexion, "greffe") == journalCommun + 3
-       && ligneGreffe.StartsWith("Agent BANC|Réglages de traitement|le reglage de traitement OLD_TAB du greffe T001|T001|a supprime|", StringComparison.Ordinal)
+       && ligneGreffe.StartsWith("Agent BANC|Réglages de traitement|le réglage de traitement OLD_TAB du greffe T001|T001|a supprime|", StringComparison.Ordinal)
        && await Journal(b2.Connexion, "greffe") == 0,
     $"TRA-020 CA04 : chaque modification va au journal de la base COMMUNE (famille greffe), dans sa transaction, avant / apres (« {ligneGreffe} »)");
 

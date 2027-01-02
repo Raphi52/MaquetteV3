@@ -252,9 +252,9 @@ const Classements = ['Insuffisance d\'actif', 'Extinction du passif', 'Conversio
 
 const Lignes: LigneClot[] = [
   { role: '2024/00318', affaire: 'SARL BOULANGERIE DUVAL', demandeur: 'Me LEROY', defendeur: 'SARL BOULANGERIE DUVAL', chambre: '1re', audience: '2026-09-15', heureAppel: '09:00', classement: 'Insuffisance d\'actif', limiteExamen: '2026-09-12', aFacturer: true, dernierCourrier: '28/08/2026', dossier: '2024B00318', numPc: 'PC-2024-0118', heureDebut: '08:30', dirigeants: 'DUVAL Marc', liquidateurs: 'Me LEROY', forfait: '450,00', huissier: 'SCP HUISSIERS REIMS', codePostalVille: '51100 Reims', acteSaisine: 'Assignation', depot: '2026-03-04', facturation: 'Facturée' },
-  { role: '2024/00407', affaire: 'SAS TRANSPORTS MARNE', demandeur: 'Me BLANC', defendeur: 'SAS TRANSPORTS MARNE', chambre: '2e', audience: '2026-09-15', heureAppel: '09:30', classement: 'Extinction du passif', limiteExamen: '2026-09-05', aFacturer: false, dernierCourrier: '12/08/2026', dossier: '2024B00407', numPc: 'PC-2024-0207', heureDebut: '09:00', dirigeants: 'MARTIN Luc', liquidateurs: 'Me BLANC', forfait: '450,00', huissier: '', codePostalVille: '51000 Chalons', acteSaisine: 'Requête', depot: '2026-05-19', facturation: 'À facturer' },
+  { role: '2024/00407', affaire: 'SAS TRANSPORTS MARNE', demandeur: 'Me BLANC', defendeur: 'SAS TRANSPORTS MARNE', chambre: '2e', audience: '2026-09-15', heureAppel: '09:30', classement: 'Extinction du passif', limiteExamen: '2026-09-05', aFacturer: false, dernierCourrier: '12/08/2026', dossier: '2024B00407', numPc: 'PC-2024-0207', heureDebut: '09:00', dirigeants: 'MARTIN Luc', liquidateurs: 'Me BLANC', forfait: '450,00', huissier: '', codePostalVille: '51000 Châlons', acteSaisine: 'Requête', depot: '2026-05-19', facturation: 'À facturer' },
   { role: '2023/01120', affaire: 'EURL COIFFURE MARIE', demandeur: 'Me LEROY', defendeur: 'EURL COIFFURE MARIE', chambre: '1re', audience: '2026-09-22', heureAppel: '10:15', classement: 'Conversion en liquidation', limiteExamen: '2026-09-20', aFacturer: true, dernierCourrier: '02/09/2026', dossier: '2023B01120', numPc: 'PC-2023-0920', heureDebut: '10:00', dirigeants: 'MARIE Sophie', liquidateurs: 'Me LEROY', forfait: '620,00', huissier: 'SCP HUISSIERS REIMS', codePostalVille: '51100 Reims', acteSaisine: 'Assignation', depot: '2025-11-02', facturation: 'Facturée' },
-  { role: '2025/00044', affaire: 'SCI DU MOULIN', demandeur: 'Me PETIT', defendeur: 'SCI DU MOULIN', chambre: '3e', audience: '2026-09-29', heureAppel: '11:00', classement: 'Report', limiteExamen: '2026-10-02', aFacturer: false, dernierCourrier: '', dossier: '2025B00044', numPc: 'PC-2025-0044', heureDebut: '10:45', dirigeants: 'BERTIN Andre', liquidateurs: 'Me PETIT', forfait: '380,00', huissier: '', codePostalVille: '51200 Epernay', acteSaisine: 'Requête', depot: '2024-06-12', facturation: 'À facturer' },
+  { role: '2025/00044', affaire: 'SCI DU MOULIN', demandeur: 'Me PETIT', defendeur: 'SCI DU MOULIN', chambre: '3e', audience: '2026-09-29', heureAppel: '11:00', classement: 'Report', limiteExamen: '2026-10-02', aFacturer: false, dernierCourrier: '', dossier: '2025B00044', numPc: 'PC-2025-0044', heureDebut: '10:45', dirigeants: 'BERTIN André', liquidateurs: 'Me PETIT', forfait: '380,00', huissier: '', codePostalVille: '51200 Epernay', acteSaisine: 'Requête', depot: '2024-06-12', facturation: 'À facturer' },
   { role: '2022/00876', affaire: 'SARL PLOMBERIE NORD', demandeur: 'Me BLANC', defendeur: 'SARL PLOMBERIE NORD', chambre: '2e', audience: '2026-10-06', heureAppel: '14:00', classement: 'Insuffisance d\'actif', limiteExamen: '2026-09-30', aFacturer: true, dernierCourrier: '19/07/2026', dossier: '2022B00876', numPc: 'PC-2022-0876', heureDebut: '13:30', dirigeants: 'NOEL Patrick', liquidateurs: 'Me BLANC', forfait: '450,00', huissier: 'SCP HUISSIERS NORD', codePostalVille: '51100 Reims', acteSaisine: 'Assignation', depot: '2022-09-08', facturation: 'Facturée' },
 ]
 
@@ -618,7 +618,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
   const exportCoches = ongletEnrolementsEnBase
     ? actionsExportCopie({
         fichier: convocations ? 'convocations-a-imprimer.csv' : 'instances-enrolees.csv',
-        entetes: ['Défendeur', 'Role', 'PC', 'Demandeur', 'Acte de saisine', 'Audience', 'Convocation', 'Examen survenu'],
+        entetes: ['Défendeur', 'Rôle', 'PC', 'Demandeur', 'Acte de saisine', 'Audience', 'Convocation', 'Examen survenu'],
         lignes: () => instancesCochees.map((e) => [e.defendeur, e.role, e.numPc, e.demandeur, e.acteSaisine,
                                                    `${dateCourte(e.audience)} ${e.heureAudience}`.trim(),
                                                    `${e.convocation} ${dateCourte(e.dateConvocation)}`.trim(), dateCourte(e.examenSurvenu)]),
@@ -633,7 +633,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
         })
       : actionsExportCopie({
           fichier: 'enrolement-requete.csv',
-          entetes: ['Défendeur', 'Role', 'PC', 'Demandeur', 'Acte de saisine', 'Audience', 'Dépôt', 'Facturation'],
+          entetes: ['Défendeur', 'Rôle', 'PC', 'Demandeur', 'Acte de saisine', 'Audience', 'Dépôt', 'Facturation'],
           lignes: () => pcCochees.map((l) => [l.defendeur, l.role, l.numPc, l.demandeur, l.acteSaisine, dateCourte(l.audience),
                                               dateCourte(l.depot), l.facturation]),
         })
@@ -727,7 +727,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                        ? <>{instancesAffichees.length}{convocations
                              ? (instancesAffichees.length > 1 ? ' instances à imprimer en convocation' : ' instance à imprimer en convocation')
                              : (instancesAffichees.length > 1 ? ' instances de clôture enrôlées' : ' instance de clôture enrôlée')}
-                           {` sur ${source?.total ?? 0}, les plus recentes d'abord`}</>
+                           {` sur ${source?.total ?? 0}, les plus récentes d'abord`}</>
                        : <>{trouvees.length}{trouvees.length > 1 ? ' affaires' : ' affaire'}{` sur ${enBase ? vue.total : lignes.length} · `}
                        <b>{aFacturer}</b>{' à facturer · '}
                        {enBase ? <><b>{auForfait}</b>{' au forfait'}</> : <>{'forfaits '}<b>{montant(forfaits)}</b></>}</>}
@@ -838,7 +838,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                   <CelluleCase cochee={selection.estCochee(cleInstance(e))} basculer={(plage) => selection.basculer(cleInstance(e), plage)}
                                libelle={convocations ? `Imprimer la convocation — ${e.role} · ${e.numPc}` : `Cocher l'instance ${e.role} · ${e.numPc}`} />
                   <CelluleIdentite nom={e.defendeur} objet={`${e.role} · ${e.numPc}`}
-                                   titre={`${e.defendeur} — role ${e.role} (répertoire ${e.repertoire}) · ${e.numPc}`} />
+                                   titre={`${e.defendeur} — rôle ${e.role} (répertoire ${e.repertoire}) · ${e.numPc}`} />
                   <td title={e.demandeur}>{e.demandeur}</td>
                   <td title={e.acteSaisine}>{e.acteSaisine}</td>
                   <td className="rig-table__mono" title={[e.chambre && `chambre ${e.chambre}`, e.classement && `classement ${e.classement}`,
@@ -900,7 +900,7 @@ export function EcranCloture({ ouvrirDossier, dossier = null }: ProprietesEcranC
                     ) : (
                       <>
                         <CelluleIdentite nom={ligne.defendeur} objet={`${ligne.role} · ${ligne.numPc}`}
-                                         titre={`${ligne.defendeur} — role ${ligne.role} · ${ligne.numPc}`} />
+                                         titre={`${ligne.defendeur} — rôle ${ligne.role} · ${ligne.numPc}`} />
                         <td title={ligne.demandeur}>{ligne.demandeur}</td>
                         <td title={ligne.acteSaisine}><Pastille teinte={TeinteSaisine[ligne.acteSaisine] ?? 'gris'}>{ligne.acteSaisine}</Pastille></td>
                         <td className="rig-table__mono">{dateCourte(ligne.audience)}</td>

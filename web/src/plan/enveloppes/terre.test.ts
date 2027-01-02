@@ -25,7 +25,7 @@ describe('La ligne du jour suit les enveloppes traitees', () => {
     expect(VILLES.map(([meridien]) => meridien)).toEqual([...VILLES.map(([meridien]) => meridien)].sort((a, b) => b - a))
   })
 
-  it('la part est bornee entre 0 et 1 : en deca, la nuit du depart ; au-dela, le plein jour ; sans part, le depart', () => {
+  it('la part est bornee entre 0 et 1 : en deca, la nuit du depart ; au-delà, le plein jour ; sans part, le depart', () => {
     const t = nouvelle()
     t.part(-.4, true)
     expect(t.ville()).toBe('Kiev')

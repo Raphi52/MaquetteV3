@@ -27,7 +27,7 @@ function affaire(o: { choisi?: string, filtre?: boolean } = {}) {
     l('d1', 'Dépôt n 2024/0141', { ...g2, niveau: 3, compte: 1, enfants: [p('bail', 'Bail commercial', '12/03/2024', 9, g2, 4)] }),
     l('d2', 'Dépôt n A2024/038654', { ...g2, niveau: 3, compte: 2, chemin: choisi === 'cert', enfants: [
       p('pv', 'Extrait de procès-verbal du conseil de surveillance du 03/10/2024', '15/10/2024', 3, g2, 4),
-      l('gen', 'Documents generes lors de la formalité', { ...g2, niveau: 4, compte: 1, chemin: choisi === 'cert',
+      l('gen', 'Documents générés lors de la formalité', { ...g2, niveau: 4, compte: 1, chemin: choisi === 'cert',
         enfants: [p('cert', "Certificat de dépôt d'actes", '15/10/2024', 1, g2, 5)] }),
     ] }),
   ] })
@@ -51,7 +51,7 @@ function affaire(o: { choisi?: string, filtre?: boolean } = {}) {
   const arbre = l('racine', '004176 Modification - SCI DU PARC', { compte: 44, enfants: [rcs, jud] })
   const chemin = choisi === 'rapport'
     ? ['004176', 'Judiciaire', 'Instances', 'Instance n 2022J00114 - AMIENS BILLARDS / SCI DU PARC', 'Mesures d instruction', 'Rapport d expertise']
-    : ['004176', 'Dossier RCS', "Dépôts d'actes", 'Dépôt n A2024/038654', 'Documents generes lors de la formalité', "Certificat de dépôt d'actes"]
+    : ['004176', 'Dossier RCS', "Dépôts d'actes", 'Dépôt n A2024/038654', 'Documents générés lors de la formalité', "Certificat de dépôt d'actes"]
   return { arbre, chemin, filtre: o.filtre ? 'certif' : '' }
 }
 
@@ -214,7 +214,7 @@ describe('ClasseurArbre : la carte ouverte, par date et par dossier', () => {
     const ev = [...frise.querySelectorAll('.rig-classeur__ev')]
     // A date egale (le 15/10), l'ordre de l'arbre : le PV avant le Certificat.
     expect(ev.map((e) => e.querySelector('em')!.textContent)).toEqual([
-      'Dépôt n A2024/038654 · 3 p.', 'Documents generes lors de la formalité · 1 p.', 'Dépôt n 2024/0141 · 9 p.', "Dépôts d'actes"])
+      'Dépôt n A2024/038654 · 3 p.', 'Documents générés lors de la formalité · 1 p.', 'Dépôt n 2024/0141 · 9 p.', "Dépôts d'actes"])
     // La piece choisie y est marquee, comme dans l'arbre.
     expect(ev[1]!.className).toContain('rig-arbre__ligne--actif')
   })
@@ -250,7 +250,7 @@ describe('ClasseurArbre : la carte ouverte, par date et par dossier', () => {
     const corps = ouverte(container).querySelector('.rig-classeur__corps')!
     expect([...corps.querySelectorAll('.rig-classeur__it')].map((e) =>
       ['.rig-arbre__chevron', '.rig-arbre__texte', '.rig-classeur__it-n'].map((s) => e.querySelector(s)!.textContent).join(' ')))
-      .toEqual(['▸ Dépôt n 2024/0141 1', '▸ Dépôt n A2024/038654 2', '▸ Documents generes lors de la formalité 1'])
+      .toEqual(['▸ Dépôt n 2024/0141 1', '▸ Dépôt n A2024/038654 2', '▸ Documents générés lors de la formalité 1'])
     expect([...corps.querySelectorAll('.rig-classeur__it')].map((e) => (e as HTMLElement).style.getPropertyValue('--p'))).toEqual(['0', '0', '1'])
     expect([...corps.querySelectorAll('.rig-classeur__it')].map((e) => e.className.includes('--chemin'))).toEqual([false, true, true])
     const cert = [...corps.querySelectorAll('.rig-arbre__ligne')].find((e) => e.textContent!.trim().startsWith('Certificat'))!

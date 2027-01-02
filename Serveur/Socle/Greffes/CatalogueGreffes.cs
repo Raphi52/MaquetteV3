@@ -187,7 +187,7 @@ public sealed class CatalogueGreffes(BaseRig commune, IConfiguration configurati
         cmd.Parameters.Add(new SqlParameter("@c", System.Data.SqlDbType.NVarChar, 20) { Value = code });
         // Le declencheur soc.TR_Greffe_Regles ecrit l'historique sous SET NOCOUNT ON : le compte rendu est celui de cette mise a jour.
         if (await cmd.ExecuteNonQueryAsync(ct) != 1)
-            throw new InvalidOperationException($"Le greffe {code} n'est pas ouvert : il est déjà passe, ou le catalogue porte une autre date de passage que {passageLocal:yyyy-MM-dd HH:mm}.");
+            throw new InvalidOperationException($"Le greffe {code} n'est pas ouvert : il est déjà passé, ou le catalogue porte une autre date de passage que {passageLocal:yyyy-MM-dd HH:mm}.");
         return (await LireAsync(cn, null, code, ct))!;
     }
 

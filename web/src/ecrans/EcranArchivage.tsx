@@ -236,7 +236,7 @@ export function EcranArchivage({ ouvrirDossier }: ProprietesEcranArchivage) {
           <label className="rig-saisie-champ">
             <span className="rig-saisie-champ__libelle">Liste</span>
             <select className="rig-saisie-champ__saisie" value={liste} onChange={(e) => setListe(e.target.value)}>
-              <option value="COMPLETE">Liste complete</option>
+              <option value="COMPLETE">Liste complète</option>
               <option value="CONTROLE">Liste de contrôle</option>
             </select>
           </label>

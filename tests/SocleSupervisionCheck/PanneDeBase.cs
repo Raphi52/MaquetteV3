@@ -115,7 +115,8 @@ internal static class BancPanneDeBase
 
     private static async Task Executer(string nomBase, string sql)
     {
-        await using var cn = new SqlConnection(new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { InitialCatalog = nomBase }.ConnectionString);
+        // Hors du pool : celui du moteur, en panne juste avant, rend quelques secondes encore son dernier echec sans rejoindre la base.
+        await using var cn = new SqlConnection(new SqlConnectionStringBuilder(BaseJetable.ServeurDesBancs()) { InitialCatalog = nomBase, Pooling = false }.ConnectionString);
         await cn.OpenAsync();
         await using var cmd = new SqlCommand(sql, cn);
         await cmd.ExecuteNonQueryAsync();

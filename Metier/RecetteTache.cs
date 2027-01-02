@@ -458,7 +458,7 @@ public static class RecettesTaches
         [
             new("INSCRIT_PM", "FORME_JURIDIQUE_UTI", "Forme juridique"),
             new("INSCRIT_PM", "TEXTE_FORME", "Texte de la forme", Obligatoire: false),
-            new("INSCRIT_PM", "ASSOCIE_UNIQUE", "Associe unique", Obligatoire: false),
+            new("INSCRIT_PM", "ASSOCIE_UNIQUE", "Associé unique", Obligatoire: false),
             new("INSCRIT_PM", "BODACC_OUI", "Publier au BODACC", Obligatoire: false),
         ],
         ["Dossier RCS", "Formalités", "Pièces jointes"],

@@ -33,7 +33,7 @@ const rangees = (c: HTMLElement) => [...c.querySelectorAll<HTMLTableRowElement>(
 describe('EcranGedJud', () => {
   it('liste les quatre documents, une ligne par document, sans date de décision pour le brouillon', () => {
     const { container } = render(<EcranGedJud ouvrirDossier={vi.fn()} />)
-    expect(container.querySelector('.rig-lm-titre')!.textContent).toBe('Décisions judiciaires et documents lies')
+    expect(container.querySelector('.rig-lm-titre')!.textContent).toBe('Décisions judiciaires et documents liés')
     expect(synthese(container)).toBe('4 documents · 1 brouillon · 7 docs liés')
     const brouillon = rangees(container)[2]!
     // Une decision est un document : cellule simple, sans avatar d'initiales ; l'instance a sa colonne.

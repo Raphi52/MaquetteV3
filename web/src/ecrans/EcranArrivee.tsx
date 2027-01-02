@@ -410,8 +410,8 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
         </div>
       </aside>
 
-      <ListeModerne etiquette="Courrier arrive">
-        <EnteteListe titre="Courrier arrive"
+      <ListeModerne etiquette="Courrier arrivé">
+        <EnteteListe titre="Courrier arrivé"
                      synthese={vue && <>{affichees.length}{' affichée(s) sur '}{vue.total}{' · '}<b>{aNumeriser}</b>{' à numériser · '}
                        <b>{avecPaiement}</b>{' avec paiement'}</>}
                      filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller à une arrivée…',

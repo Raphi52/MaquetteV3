@@ -278,9 +278,9 @@ await using (var baseB = await BaseJetable.CreerAsync("SocleIdentiteGreffeB"))
         var muetId = await Ouvrir("agent.a", RoutesIdentite.Pour(GreffeMuet));
         var anonymeId = await Ouvrir(null, RoutesIdentite.Pour(GreffeA));
         Exiger(absentId.Code == HttpStatusCode.NotFound && absentId.Brut.Contains(GreffeAbsent)
-               && muetId.Code == HttpStatusCode.ServiceUnavailable && muetId.Brut.Contains(baseMuette)
+               && muetId.Code == HttpStatusCode.ServiceUnavailable && muetId.Brut.Contains(GreffeMuet) && !muetId.Brut.Contains(baseMuette)
                && anonymeId.Code == HttpStatusCode.Unauthorized,
-            $"Raccord (2) : identite sur un greffe absent du catalogue -> 404, sur un greffe dont la base ne repond pas -> 503 (la base nommee, " +
+            $"Raccord (2) : identite sur un greffe absent du catalogue -> 404, sur un greffe dont la base ne repond pas -> 503 (le greffe nomme, jamais la base, " +
             $"aucun repli sur la base commune), sans session -> 401 ({(int)absentId.Code}, {(int)muetId.Code}, {(int)anonymeId.Code})");
 
         // La politique AgentAdmis sur une route de donnees d'un greffe : elle juge l'agent dans CE greffe.
@@ -300,7 +300,7 @@ await using (var baseB = await BaseJetable.CreerAsync("SocleIdentiteGreffeB"))
             $"Raccord (3) : la meme route refuse l'agent de A sur le greffe B (403) et le compte de la base commune sur A (403), " +
             $"demande la session (401) ; elle n'a pas tourne ({(int)donneesAsurB.Code}, {(int)donneesJdupontA.Code}, {(int)donneesAnonymeA.Code})");
         Exiger(donneesAbsent.Code == HttpStatusCode.NotFound && donneesMuet.Code == HttpStatusCode.ServiceUnavailable
-               && donneesMuet.Brut.Contains(baseMuette) && appels.Nombre == apresAdmis,
+               && donneesMuet.Brut.Contains(GreffeMuet) && !donneesMuet.Brut.Contains(baseMuette) && appels.Nombre == apresAdmis,
             $"Raccord (2) : la politique rend 404 pour un greffe absent du catalogue et 503 pour une base de greffe muette, " +
             $"au lieu d'un 403 ; la route n'a pas tourne ({(int)donneesAbsent.Code}, {(int)donneesMuet.Code})");
         await app.StopAsync();

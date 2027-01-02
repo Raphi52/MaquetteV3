@@ -183,7 +183,7 @@ public static class AncienRig
             var envoi = Task.Run(() => poste.Envoyer(ouverte, message));
             var recue = !attendreLaV2 || await envoi;
             return new(true, "ramene", numero,
-                $"L'ancien RIG{DuGreffe(greffe)} était déjà ouvert : il est ramene au premier plan"
+                $"L'ancien RIG{DuGreffe(greffe)} était déjà ouvert : il est ramené au premier plan"
                 + (recue ? " et ouvre sa recherche d'affaires. " : " (il n'a pas répondu à la demande de recherche). ") + aRechercher,
                 null);
         }
@@ -199,7 +199,7 @@ public static class AncienRig
         else _ = suite.ContinueWith(t => Debug.WriteLine($"AncienRig : {t.Exception?.GetBaseException().Message}"),
                                     TaskContinuationOptions.OnlyOnFaulted);
         return new(true, "lance", numero,
-            $"L'ancien RIG{DuGreffe(greffe)} demarre ; sa recherche d'affaires s'ouvrira des qu'il sera prêt. "
+            $"L'ancien RIG{DuGreffe(greffe)} démarre ; sa recherche d'affaires s'ouvrira dès qu'il sera prêt. "
             + (greffe is null ? "Aucun greffe n'est ouvert dans la V3 : il demandera lequel ouvrir. " : "")
             + aRechercher,
             LigneDeCommande(cheminExe, arguments));

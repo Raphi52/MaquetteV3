@@ -312,7 +312,7 @@ export function EcranDocumentsProduits() {
                 {!ligne.supprimee && ligne.motifNonSupprimable && <p className="rig-eg-note" role="note">{ligne.motifNonSupprimable}</p>}
                 {confirmer && (
                   <div role="alertdialog" aria-label="Confirmer la suppression" className="rig-registre-gestes rig-registre-gestes--question rig-gestes-hauts">
-                    <span>{`Etes-vous sûr de vouloir supprimer l'édition ${ligne.libelle} ?`}</span>
+                    <span>{`Êtes-vous sûr de vouloir supprimer l'édition ${ligne.libelle} ?`}</span>
                     <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={envoi} onClick={() => void supprimer()}>Oui, supprimer</button>
                     <button type="button" className="rig-lm-outil" onClick={() => setConfirmer(false)}>Non</button>
                   </div>
@@ -377,7 +377,7 @@ export function EcranDocumentsProduits() {
                   )}
                   {confirmerLot && (
                     <span role="alertdialog" aria-label="Confirmer la suppression des lignes cochées" className="rig-registre-gestes rig-registre-gestes--question rig-gestes-hauts">
-                      <span>{`Etes-vous sûr de vouloir supprimer ces ${cocheesActives.length} éditions ?`}</span>
+                      <span>{`Êtes-vous sûr de vouloir supprimer ces ${cocheesActives.length} éditions ?`}</span>
                       <button type="button" className="rig-lm-outil rig-lm-outil--fort" disabled={envoi} onClick={() => void enLot('supprimer', cocheesActives)}>Oui, supprimer</button>
                       <button type="button" className="rig-lm-outil" onClick={() => setConfirmerLot(false)}>Non</button>
                     </span>

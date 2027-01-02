@@ -50,7 +50,7 @@ function Phrase({ phrase }: { phrase: PhraseVue }) {
           {' '}
           <b>{phrase.traites}</b>
           {' '}
-          <span>traites</span>
+          <span>traités</span>
         </>
       )}
     </div>

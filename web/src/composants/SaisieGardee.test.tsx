@@ -395,7 +395,7 @@ describe('« Repartir à vide » et l\'avis des onglets', () => {
       'EcranFactures.DateDuJour': () => '2026-12-22',
       'EcranFactures.DemandeDe': () => ({ mode: 'demo', numero: '', client: '' }),
     })
-    const montant = () => screen.getByLabelText('Montant encaisse') as HTMLInputElement
+    const montant = () => screen.getByLabelText('Montant encaissé') as HTMLInputElement
     await screen.findByDisplayValue('2026-12-22')
     const depart = montant().value
     fireEvent.change(montant(), { target: { value: '150.25' } })

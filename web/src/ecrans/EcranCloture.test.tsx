@@ -466,7 +466,7 @@ describe('EcranCloture : l enrôlement sur saisine d office', () => {
     expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
     expect(container.querySelector('tbody')!.textContent).toContain('AUTRE DEBITEUR')
     expect(pied()).toContain('1 instance affichée')
-    expect(resultat(container)).toBe("1 instance de clôture enrôlée sur 3, les plus recentes d'abord")
+    expect(resultat(container)).toBe("1 instance de clôture enrôlée sur 3, les plus récentes d'abord")
 
     // Jumelle acceptée : de retour sur « Selection PC », la sélection est recomptée.
     fireEvent.change(champ, { target: { value: '' } })

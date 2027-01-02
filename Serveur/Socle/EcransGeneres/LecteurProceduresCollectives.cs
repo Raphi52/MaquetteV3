@@ -156,7 +156,7 @@ internal sealed class LecteurProceduresCollectives : IRechercheEcran, IFicheEcra
         new("Salariés à l'ouverture", "SalariesOuverture", TypeChiffre.Entier),
         new("Salariés repris (plan ou liquidation)", "SalariesPlan", TypeChiffre.Entier),
         new("CA en K€", "ChiffreAffaires", TypeChiffre.Montant),
-        new("Age de l'entreprise", "AgeEntreprise", TypeChiffre.Entier),
+        new("Âge de l'entreprise", "AgeEntreprise", TypeChiffre.Entier),
         new("Nombre de créances", "NombreCreances", TypeChiffre.Entier),
         new("Total actif déclaré", "ActifDeclare", TypeChiffre.Montant),
         new("Total actif vérifié", "ActifVerifie", TypeChiffre.Montant),
