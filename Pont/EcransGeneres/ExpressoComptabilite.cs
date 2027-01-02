@@ -416,7 +416,7 @@ public sealed class DomaineExpressoComptabilite : IDomaineEcrans
                     "Mois", "Reprendre le brouillon", "Malgré la période précédente non validée", "Régularisations REG saisies", "Malgré les comptes en 8 ou non assujettis"),
                 Marche("Visualiser", "Calcule la TVA des encaissements du mois, jour par jour, comme RIG v2 (clients divers et en compte, factures encaissées " +
                     "avant, autres taux), range le résultat par taux (PARAMETRE_FACTURATION « Tmmaaaa<n> »), rend le classeur du brouillon sur le poste et " +
-                    "pose l'« Edition mensuelle » (et, hors SELARL, le « Contrôle TVA mensuelle ») dans la file des éditions.", true),
+                    "pose l'« Édition mensuelle » (et, hors SELARL, le « Contrôle TVA mensuelle ») dans la file des éditions.", true),
                 Marche("Valider la période", "Valide le mois (« Tmmaaaa9 » = Validée, les dates de TVA de ses encaissements et factures) ; en comptabilité " +
                     "de trésorerie, écrit la ventilation de la TVA, la pièce de solde des comptes de TVA vers 44551000 (ou le crédit 44567000), fige les " +
                     "écritures jusqu'à la fin du mois, pose l'état et le contrôle, et, si « Payer la TVA due » est cochée, le paiement arrondi à l'euro " +
@@ -623,7 +623,7 @@ public sealed class DomaineExpressoComptabilite : IDomaineEcrans
                     "la référence, la lettre-chèque d'un fournisseur (son code, « * » pour toutes), les dates de pointage et de création.", false,
                     "Exercice", "Journal", "Compte", "Compte commençant par", "Date du", "Date au", "Montant entre", "Montant et", "Sens", "N° pièce entre",
                     "N° pièce et", "Contenant", "Chercher dans", "Lettre-chèque à", "Pointée du", "Pointée au", "Créée du", "Créée au"),
-                Marche("Gestes", "« Éditer la recherche » rend les écritures cochées dans un classeur (« Ecritures comptables ») ; « Ouvrir la pièce » " +
+                Marche("Gestes", "« Éditer la recherche » rend les écritures cochées dans un classeur (« Écritures comptables ») ; « Ouvrir la pièce » " +
                     "ouvre la pièce de l'écriture cochée dans « Pièces comptables » (pas celle d'un exercice clôturé ni du journal de clôture).", false),
             ],
             Lignes =

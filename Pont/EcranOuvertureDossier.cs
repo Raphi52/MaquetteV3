@@ -56,11 +56,11 @@ public static partial class EcranOuvertureDossier
             return Refus("Le SIREN doit compter neuf chiffres.");
 
         if (string.IsNullOrWhiteSpace(denomination))
-            return Refus("La denomination est obligatoire pour ouvrir un dossier.");
+            return Refus("La dénomination est obligatoire pour ouvrir un dossier.");
 
         var deja = AffairesOuvertes.ParSiren(sirenNormalise);
         if (deja is not null)
-            return Refus("Ce SIREN a deja un dossier ouvert : " + deja.Numero);
+            return Refus("Ce SIREN a déjà un dossier ouvert : " + deja.Numero);
 
         var immat = fiche.DateImmat is { } d ? d.ToDateTime(TimeOnly.MinValue) : JeuDemo.Aujourdhui;
 
@@ -70,11 +70,11 @@ public static partial class EcranOuvertureDossier
         var ne = AffairesOuvertes.Ouvrir(sirenNormalise, denomination, immat, null,
                                          fiche.FormeJuridique, fiche.Capital, fiche.Monnaie, fiche.Origine);
         if (ne is null)
-            return Refus("L'ouverture a ete refusee : verifiez le SIREN et la denomination.");
+            return Refus("L'ouverture a été refusée : vérifiez le SIREN et la dénomination.");
 
         return new ResultatOuverture(
             "Dossier " + ne.Numero + " ouvert pour " + denomination.Trim()
-            + " : il est desormais retrouvable dans « Mes affaires » par son SIREN.",
+            + " : il est désormais retrouvable dans « Mes affaires » par son SIREN.",
             Bloquant: false,
             Ouverts());
     }

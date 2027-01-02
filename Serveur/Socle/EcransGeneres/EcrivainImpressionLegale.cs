@@ -182,7 +182,7 @@ internal sealed class EcrivainImpressionLegale : IEcrivainEcran
         }
         if (d.Etat == "3")
         {
-            await geste.EcrireAsync("UPDATE pcol.Decision SET EtatRedaction = '4', EtatDiffusion = '2', EtatStabilite = '2' WHERE Id = @id",
+            await geste.EcrireSansRenvoiAsync(RemiseAEnvoyer.DecisionSeule, "UPDATE pcol.Decision SET EtatRedaction = '4', EtatDiffusion = '2', EtatStabilite = '2' WHERE Id = @id",
                 ct, new SqlParameter("@id", d.Id));
             await geste.EcrireAsync("UPDATE pcol.Instance SET EstEnvoyeeExperian = 0, ModifieeLe = @m WHERE Id = @i", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@i", d.IdInstance));

@@ -256,7 +256,7 @@ internal sealed class EcrivainRemiseEnBanque : IEcrivainEcran
             && int.TryParse(mode[6..], NumberStyles.Integer, CultureInfo.InvariantCulture, out var decalage)
             && (geste.Maintenant.Date.AddDays(-decalage) - au).Days < 1)
             return "Vous avez selectionné une période dont au moins une journée ne peut pas encore être passée en comptabilité du fait du décalage que vous avez choisi.\n" +
-                   "Editer le remis définitif correspondant risquerait d'aboutir à des incohérences de comptabilité.";
+                   "Éditer le remis définitif correspondant risquerait d'aboutir à des incohérences de comptabilité.";
         return null;
     }
 

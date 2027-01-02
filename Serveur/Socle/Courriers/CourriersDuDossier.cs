@@ -167,7 +167,7 @@ internal static class CourriersDuDossier
     private static async Task<string?> NonProduitAsync(SqlConnection cn, SqlTransaction? tx, string libelle, string parametre, string entite,
                                                        CancellationToken ct)
     {
-        if (parametre.Length == 0) return $"Le courrier « {libelle} » n'a pas de Code de Paramètre Edition.";
+        if (parametre.Length == 0) return $"Le courrier « {libelle} » n'a pas de Code de Paramètre Édition.";
         await using var cmd = new SqlCommand("""
             SELECT TOP (1) ISNULL(p.TypeGeneration, ''), ISNULL(p.CodeMaquette, ''), ISNULL(m.NumeroDocumentWord, ''),
                    CONVERT(bit, CASE WHEN EXISTS (SELECT 1 FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT = m.NumeroDocumentWord) THEN 1 ELSE 0 END)
@@ -186,9 +186,9 @@ internal static class CourriersDuDossier
                 : $"Le type de génération {type} n'est pas produit par RIG v3 (seules les maquettes Word : {string.Join(", ", MoteurEditions.TypesProduits)}).";
         if (maquette.Length == 0) return $"Aucune maquette n'est associée au paramètre édition {parametre}.";
         if (r.GetString(2).Length == 0 || !r.GetBoolean(3))
-            return $"On a pas trouve la maquette ({maquette}) : elle n'a pas de document Word (.docx) dans la GED du greffe.";
+            return $"On a pas trouvé la maquette ({maquette}) : elle n'a pas de document Word (.docx) dans la GED du greffe.";
         if (ExtracteursEdition.De(entite) is null)
-            return $"On a pas de flux de donnees : RIG v3 ne compose pas encore les données de l'entité « {entite} ».";
+            return $"On a pas de flux de données : RIG v3 ne compose pas encore les données de l'entité « {entite} ».";
         return null;
     }
 

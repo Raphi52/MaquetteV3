@@ -1082,9 +1082,9 @@ internal sealed class EcrivainPassageEnCompta : IEcrivainEcran
         await using (var r = await geste.LireAsync("SELECT Code FROM fac.ExerciceComptable WHERE DateOuverture <= @d AND DateCloture >= @d ORDER BY Code", ct,
                          new SqlParameter("@d", jour)))
             while (await r.ReadAsync(ct)) exercices.Add(r.GetString(0).Trim());
-        if (exercices.Count == 0) return (null, journal, null, $"Aucun n'exercice ne correpond à la date comptable du {FormeLigne.Date(jour)}, impossible donc de transferer en compta");
+        if (exercices.Count == 0) return (null, journal, null, $"Aucun n'exercice ne correpond à la date comptable du {FormeLigne.Date(jour)}, impossible donc de transférer en compta");
         if (exercices.Count > 2)
-            return (null, journal, null, $"La date du {FormeLigne.Date(jour)} appartient à plus d'un exercice, ce qui est théoriquement interdit : impossible donc de transferer en compta");
+            return (null, journal, null, $"La date du {FormeLigne.Date(jour)} appartient à plus d'un exercice, ce qui est théoriquement interdit : impossible donc de transférer en compta");
         var exercice = exercices[0];
         // La pièce : 47199999 au crédit (au débit si le remis est négatif), puis la banque au débit, en une ligne ou une par encaissement.
         var reference = $"Remis N° {remis.Numero}";
@@ -1642,7 +1642,7 @@ internal sealed class EcrivainComptabilisationJournees : IEcrivainEcran
             """, ct, new SqlParameter("@debut", debut)))
             while (await r.ReadAsync(ct)) exercices.Add(r.GetString(0).Trim());
         if (exercices.Count == 0) return (null, null, "L'exercice correspondant à la période choisi n'a pu être trouvé. Transfert en comptabilité annulé.");
-        if (exercices.Count > 2) return (null, null, $"La requete des exercices du {jour:dd/MM/yyyy} renvoie plus d'un exercice : anormal");
+        if (exercices.Count > 2) return (null, null, $"La requête des exercices du {jour:dd/MM/yyyy} renvoie plus d'un exercice : anormal");
         var libelle = LibelleTransfert(jour);
         var jourFr = jour.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
         var lignes = new List<PiecesComptablesV2.Ligne>

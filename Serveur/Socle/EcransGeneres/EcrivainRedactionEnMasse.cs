@@ -270,7 +270,7 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
             // 1. Le delibere et le prononce, s'ils changent (:216-223).
             var appelsChanges = delibere != d.Delibere || prononce != d.Prononce;
             if (appelsChanges)
-                await geste.EcrireAsync("UPDATE pcol.Decision SET IdAppelDelibere = @del, IdAppelPrononce = @pro WHERE Id = @id", ct,
+                await geste.EcrireSansRenvoiAsync("PROC_REDA_MASSE.cs:226 : la décision seule", "UPDATE pcol.Decision SET IdAppelDelibere = @del, IdAppelPrononce = @pro WHERE Id = @id", ct,
                     new SqlParameter("@del", (object?)delibere ?? DBNull.Value), new SqlParameter("@pro", (object?)prononce ?? DBNull.Value), new SqlParameter("@id", d.Id));
             if (nom == Enregistrer)
             {
@@ -289,7 +289,7 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
                     // Le document que le moteur a deja produit : « continuer avec ce document existant » (DocumentREDA.GenererDocument, :490-496) --
                     // UpdateEtats(Brouillon) : redaction 1, diffusion 1 (non diffusable), stabilite 1 (modifiable sans restriction), puis la
                     // centralisation de l'instance (:435-437, :463-464).
-                    await geste.EcrireAsync("""
+                    await geste.EcrireSansRenvoiAsync(RemiseAEnvoyer.DecisionSeule, """
                         UPDATE pcol.Decision SET EtatRedaction = '1', EtatDiffusion = '1', EtatStabilite = '1'
                         WHERE Id = @id
                         """, ct, new SqlParameter("@id", d.Id));
@@ -337,7 +337,7 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
                 var rendu = await geste.RestituerNumeroAsync(new DemandeRestitution(d.Serie, d.Minute, "Annulation REDA", d.Date!.Value.Year), ct);
                 if (rendu.Code < 0)
                     return IssueGeste.Refuser($"La procédure stockée RESTITUER_NUMERO a renvoyé le code d'erreur {rendu.Code}. Le numéro de minute {d.Minute}n'a pas été restitué");
-                await geste.EcrireAsync("UPDATE pcol.Decision SET NumeroRepertoire = NULL, DateDecision = NULL WHERE Id = @id", ct,
+                await geste.EcrireSansRenvoiAsync(RemiseAEnvoyer.DecisionSeule, "UPDATE pcol.Decision SET NumeroRepertoire = NULL, DateDecision = NULL WHERE Id = @id", ct,
                     new SqlParameter("@id", d.Id));
                 liberees.Add(d.Minute);
             }
@@ -348,7 +348,7 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
             if (numero.Code != CodesNumerotation.Ok || string.IsNullOrEmpty(numero.Numero))
                 return IssueGeste.Refuser($"Numéro de minute {d.Serie} du rôle {d.Role} : {numero.Message ?? "aucun numéro donné"} (code {numero.Code}).");
             // 3. UpdateEtats(ReviseARendre) et Instance.UpdateCentralisation.
-            await geste.EcrireAsync("""
+            await geste.EcrireSansRenvoiAsync(RemiseAEnvoyer.DecisionSeule, """
                 UPDATE pcol.Decision SET DateDecision = @date, DatePrevue = @date, NumeroRepertoire = @minute,
                     EtatRedaction = '3', EtatDiffusion = '1', EtatStabilite = '2'
                 WHERE Id = @id

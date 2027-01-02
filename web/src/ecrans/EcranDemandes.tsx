@@ -149,7 +149,7 @@ export const VuesPrereglees: VueEnregistree<CriteresDemandes>[] = [
   { cle: 'toutes', libelle: 'Toutes', criteres: SansCritere },
   { cle: 'en-cours', libelle: 'En cours', criteres: { ...SansCritere, critEnCours: true } },
   { cle: 'alerte', libelle: 'En alerte', criteres: { ...SansCritere, critAlerte: true } },
-  { cle: 'validees', libelle: 'Validees', criteres: { ...SansCritere, critEtats: ['Validee'] } },
+  { cle: 'validees', libelle: 'Validées', criteres: { ...SansCritere, critEtats: ['Validée'] } },
 ]
 
 /**
@@ -177,7 +177,7 @@ const ValeurDeTri: Record<CleTri, (d: LigneDemande) => string> = {
   creation: (d) => dateTriable(d.creation),
 }
 const ColonnesTriables: ReadonlyArray<readonly [libelle: string, cle: CleTri]> =
-  [['Etat', 'etat'], ['Demande', 'demande'], ['Traitement', 'traitement'], ['Creation', 'creation']]
+  [['État', 'etat'], ['Demande', 'demande'], ['Traitement', 'traitement'], ['Création', 'creation']]
 
 /** La societe et l'objet d'une demande : « Modification - SCI DU PARC » -> SCI DU PARC, Modification. */
 export function identiteDemande(nom: string): { societe: string; objet: string } {
@@ -368,8 +368,8 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
   // La demande dont on cherche l'affaire (« Rattacher à une affaire… »), ou null.
   const [aRattacher, setARattacher] = useState<string | null>(null)
 
-  const entetesExport = ['N Demande', 'Nom de la demande', 'N Dossier', 'Siren', 'Client', 'Traitement', 'Etat', 'En cours',
-                         'Date de creation', 'Date de validation', 'Utilisateur']
+  const entetesExport = ['N° Demande', 'Nom de la demande', 'N° Dossier', 'Siren', 'Client', 'Traitement', 'État', 'En cours',
+                         'Date de création', 'Date de validation', 'Utilisateur']
   const ligneExport = (d: LigneDemande) => [d.numero, d.nom, d.dossier, d.siren, d.client, d.traitementLibelle, d.etat,
                                             d.enCours ? 'oui' : '', d.creation, d.validation, d.utilisateur]
   function exporter(lignes: readonly LigneDemande[], fichier: string) {
@@ -386,13 +386,13 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Demande</span>
-          <input className="rig-saisie-champ__saisie" placeholder="numero ou nom"
+          <input className="rig-saisie-champ__saisie" placeholder="numéro ou nom"
                  value={critDemande} onChange={(e) => setCritDemande(e.target.value)} />
         </label>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Client</span>
-          <input className="rig-saisie-champ__saisie" placeholder="nom ou numero de compte"
+          <input className="rig-saisie-champ__saisie" placeholder="nom ou numéro de compte"
                  value={critClient} onChange={(e) => setCritClient(e.target.value)} />
         </label>
 
@@ -421,7 +421,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
         </div>
 
         <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Etats de la demande</Intitule>
+          <Intitule className="rig-kicker">États de la demande</Intitule>
           {(vue?.etats ?? []).map((e) => (
             <button key={e} className={`rig-bascule${critEtats.includes(e) ? ' rig-bascule--actif' : ''}`}
                     onClick={() => basculerEtat(e)}>
@@ -445,7 +445,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
         </div>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Nombre maxi. de demandes affichees</span>
+          <span className="rig-saisie-champ__libelle">Nombre maxi. de demandes affichées</span>
           <input className="rig-saisie-champ__saisie" type="number" min="1" max="500"
                  value={topMax.texte} onChange={(e) => topMax.saisir(e.target.value)} />
         </label>
@@ -458,10 +458,10 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
       </aside>
 
       <ListeModerne etiquette="Demandes">
-        <EnteteListe titre="Resultats de la recherche"
-                     synthese={vue && <>{affichees.length}{' affichee(s) sur '}{vue.total}{' · '}<b>{enCours}</b>{' en cours · '}
+        <EnteteListe titre="Résultats de la recherche"
+                     synthese={vue && <>{affichees.length}{' affichée(s) sur '}{vue.total}{' · '}<b>{enCours}</b>{' en cours · '}
                        <b>{alertes}</b>{' en alerte'}</>}
-                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a une demande…',
+                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller à une demande…',
                                valider: () => { if (affichees.length === 1) ouvrir(affichees[0]!.dossier) } }} />
 
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Demandes" />}
@@ -482,8 +482,8 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
 
         {vue && (
           <CartesChiffrees cartes={[
-            { cle: 'etats', titre: 'Etats', valeur: affichees.length, complement: affichees.length > 1 ? 'demandes' : 'demande',
-              ...(critEtats.length > 0 ? { choisir: () => setCritEtats([]), indication: 'Tous les etats' } : {}),
+            { cle: 'etats', titre: 'États', valeur: affichees.length, complement: affichees.length > 1 ? 'demandes' : 'demande',
+              ...(critEtats.length > 0 ? { choisir: () => setCritEtats([]), indication: 'Tous les états' } : {}),
               segments: etats.map((e) => ({
                 cle: e, libelle: e, teinte: teinteDEtat(e),
                 valeur: affichees.filter((d) => d.etat === e).length,
@@ -522,7 +522,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
                                  trier={trier} />
                 ))}
                 <th aria-label="Actions"></th>
-                <th aria-label="Deplier"></th>
+                <th aria-label="Déplier"></th>
               </tr>
             </thead>
             <tbody>
@@ -552,7 +552,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
                         {dem.dossier !== '' && <BoutonOuvrir libelle={`Ouvrir le dossier ${dem.dossier}`} agir={() => ouvrir(dem.dossier)} />}
                         <MenuLigne libelle={`Actions de la demande ${dem.numero}`} actions={[
                           ouvrirDossier,
-                          { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
+                          { libelle: estOuverte ? 'Replier la ligne' : 'Déplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
                           { libelle: 'Modifier la demande', agir: () => ouvrirTraitement(cle, dem.numero, 'modifier') },
                           { libelle: 'Corriger la demande', agir: () => ouvrirTraitement(cle, dem.numero, 'corriger') },
                           { libelle: 'Rapport de la demande', agir: () => ouvrirTraitement(cle, dem.numero, 'rapport') },
@@ -566,8 +566,8 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
                   {estOuverte && (
                     <LigneDetail nom={societe} precisions={dem.numero} fermer={fermerDetail}
                                  colonnes={NbColonnes} actions={[ouvrirDossier]} champs={[
-                      { libelle: 'N Demande', valeur: dem.numero },
-                      { libelle: 'N Dossier', valeur: dem.dossier },
+                      { libelle: 'N° Demande', valeur: dem.numero },
+                      { libelle: 'N° Dossier', valeur: dem.dossier },
                       { libelle: 'Siren', valeur: dem.siren },
                       { libelle: 'Client', valeur: dem.client },
                       { libelle: 'En cours', valeur: dem.enCours ? 'oui' : 'non' },
@@ -587,7 +587,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
               {vue && trouvees.length === 0 && (
                 <tr>
                   <td colSpan={NbColonnes} className="rig-table__vide">
-                    Aucune demande ne repond a ces filtres.
+                    Aucune demande ne répond à ces filtres.
                   </td>
                 </tr>
               )}
@@ -616,7 +616,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
             icone: <IconeMenu dessin="corbeille" classe="" />,
             agir: () => { void supprimerEtatEnCours(cocheesEnCours.map((d) => d.numero)) } },
           copier!,
-          { libelle: 'Exporter la selection',
+          { libelle: 'Exporter la sélection',
             icone: <IconeMenu dessin="telechargement" classe="" />,
             agir: () => exporter(cochees, 'demandes-selection.csv') },
           { libelle: 'Rattacher à une affaire…', desactive: cochees.length !== 1,
@@ -625,7 +625,7 @@ export function EcranDemandes({ valides, ouvrir, dossier = null, demande = null 
         ]} />
 
         <PiedListe aide="Clic sur une demande pour ouvrir son dossier.">
-          <span><b>{affichees.length}</b>{affichees.length > 1 ? ' demandes affichees' : ' demande affichee'}</span>
+          <span><b>{affichees.length}</b>{affichees.length > 1 ? ' demandes affichées' : ' demande affichée'}</span>
           <span>En cours <b>{enCours}</b></span>
           <span>En alerte <b>{alertes}</b></span>
         </PiedListe>

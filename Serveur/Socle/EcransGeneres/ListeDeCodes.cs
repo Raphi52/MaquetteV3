@@ -62,7 +62,7 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["MAINTENU_SUPPRIME"] = Fermee(("0", "inapplicable"), ("1", "RCS hors ressort maintenu (EC)"), ("2", "RCS hors ressort supprimé"), ("3", "inconnu"), ("4", "hors ressort maintenu (étab. ppal)")),
         ["PRINCIPALE"] = Fermee(("1", "principale"), ("2", "accessoire"), ("3", "inconnu ou incertain")),
         ["ACTIVITE_ORIGINE_CFE"] = Fermee(("A", "Adjonction d'activité"), ("AD", "Adjonction + Disparition"), ("AR", "Adjonction + Reprise"), ("AU", "Adjonction + Autre"), ("AV", "Adjonction + Vente"), ("C", "Sortie de champ rcs, sup. partielle d'act."), ("D", "Disparition, sup. partielle d'act."), ("L", "Mise en LG, sup. partielle d'act."), ("M", "Sortie de champ rm, sup. partielle d'act."), ("R", "Reprise, sup. partielle d'act."), ("U", "Autre"), ("V", "Vente, sup. partielle d'act."), ("X", "Correction interne")),
-        ["MODIF_DIRIGEANT_CFE"] = Fermee(("M", "Modification de la situation personnelle sans changement de fonction"), ("F", "Modification de fonction et si nécessaire, changement de la situation personnelle"), ("C", "Nvelle fonction (après cumule fct)"), ("P", "Partant"), ("T", "Nouveau pour Greffe (Cas du tsfert)"), ("N", "Nouveau"), ("X", "Correction interne"), ("Z", "Nvelle fonction (aprés chg fction)")),
+        ["MODIF_DIRIGEANT_CFE"] = Fermee(("M", "Modification de la situation personnelle sans changement de fonction"), ("F", "Modification de fonction et si nécessaire, changement de la situation personnelle"), ("C", "Nvelle fonction (après cumul fct)"), ("P", "Partant"), ("T", "Nouveau pour Greffe (Cas du tsfert)"), ("N", "Nouveau"), ("X", "Correction interne"), ("Z", "Nvelle fonction (aprés chg fction)")),
         ["FISCAL_DECLARATION_CFE"] = Fermee(("BNC", "Régime spécial BNC"), ("DCON", "Déclaration controlée BNC"), ("MIC", "Micro Bic"), ("RF", "Revenu foncier"), ("RNBIC", "Réel normal BIC"), ("RNIS", "Réel normal  IS"), ("RSBIC", "Réel simplifié BIC"), ("RSIS", "Réel simpifié IS")),
         ["FISCAL_FRANCHISE_TVA_CFE"] = Fermee(("FRAN", "Franchise en base"), ("MR", "Mini Réel"), ("RN", "Réel normal"), ("RS", "Réel simplifié")),
         ["FISCAL_OPTION_TVA_CFE"] = Fermee(("AOIO", "Assujetissement à la TVA en cas d'opérations imposables sur option"), ("AOIO2", "Assujetissement TVA opérations imposables + Option déclaration annuelle"), ("DANN", "Option déclaration annuelle"), ("DTRI", "Option déclaration trimestrielle"), ("DTTV", "Option déclaration trimestrielle si TVA < 4000 €/an"), ("DTTV2", "Option déclaration trimestrielle TVA < 4000 €/an + Assujetissement TVA opérations imposables")),
@@ -87,7 +87,7 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         ["ETAT_REDACTION"] = Fermee(("0", "à créer"), ("1", "brouillon"), ("2", "projet en révision"), ("3", "projet révisé à rendre"), ("4", "jugement rendu avant signature"), ("5", "jugement rendu et signé")),
         ["LIEN_DATES_JAL"] = Fermee(("au", "du ... au ..."), ("et", "et aussi le ..."), ("RE", "rectificatif du ...")),
         // L'envoi d'une notification du greffe (Docaposte).
-        ["ETAT_TRAITMENT"] = Fermee(("2", "A envoyer"), ("3", "Envoyé"), ("4", "Réceptionné"), ("5", "Refusé Greffe"), ("6", "Validé Greffe"), ("8", "Erreur envoi"), ("9", "Rejet Docapost"), ("10", "Clôturé")),
+        ["ETAT_TRAITMENT"] = Fermee(("2", "À envoyer"), ("3", "Envoyé"), ("4", "Réceptionné"), ("5", "Refusé Greffe"), ("6", "Validé Greffe"), ("8", "Erreur envoi"), ("9", "Rejet Docapost"), ("10", "Clôturé")),
         // Une annonce legale (EDI-027) : au BODACC, dans un journal ; son type, edi.TypeAnnonce, se lit par support.
         ["ETAT_BODACC"] = Fermee(("1", "à envoyer"), ("10", "rectif. (rejet) fait, à vérifier"), ("11", "annulation à envoyer (XML)"), ("12", "envoi suspendu, attente AP"), ("13", "préparé (borenv effectué)"),
             ("14", "envoi suspendu par le greffe"), ("2", "envoyé"), ("3", "rectif. (rejet) à envoyer"), ("4", "rectif. (rejet) envoyé"), ("5", "publicité faite, à vérifier"), ("6", "publicité faite et vérifiée"),
@@ -113,7 +113,7 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
     /// <see cref="Neuves"/> est une faute du code : refusee.</summary>
     public static ListeDeCodes Referentiel(string nomV2)
         => Neuves.TryGetValue(nomV2, out var table) ? new(table, "Code", "EstActif", nomV2)
-         : throw new ArgumentException($"{nomV2} n'est pas une liste de codes du modele cible (ListeDeCodes.Neuves).", nameof(nomV2));
+         : throw new ArgumentException($"{nomV2} n'est pas une liste de codes du modèle cible (ListeDeCodes.Neuves).", nameof(nomV2));
 
     /// <summary>La liste fermee <paramref name="nomV2"/> (<see cref="Fermees"/>) : tous ses codes se saisissent.</summary>
     public static ListeDeCodes DeFermee(string nomV2) => new(Fermees[nomV2] + " AS f", "Code", "1", nomV2);
@@ -126,7 +126,7 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
         "SIMPLIFIE_EDIT" => "LibelleEdition",
         "DEVELOPPE_EDIT" => "LibelleDeveloppe",
         "EXHAUSTIF_EDIT" => "LibelleExhaustif",   // ref.FormeJuridique, pcol.TypeEvenement, pcol.TypeDecision seules
-        _ => throw new ArgumentException($"{colonneV2} n'est pas une forme de libelle des listes du modele cible.", nameof(colonneV2)),
+        _ => throw new ArgumentException($"{colonneV2} n'est pas une forme de libellé des listes du modèle cible.", nameof(colonneV2)),
     };
 
     /// <summary>Les codes qu'une liste propose a la saisie (alias C, L), dans l'ordre que le greffe leur donne, sinon par libelle.</summary>

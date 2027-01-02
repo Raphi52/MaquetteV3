@@ -40,11 +40,11 @@ public sealed class CleRelaisJarvitel(IConfiguration configuration)
     public IResult? Refus(HttpContext http)
     {
         if (CleConfiguree() is not { } attendue)
-            return Results.Json(new { erreur = "Les routes du relais Jarvitel sont fermees : le serveur n'a pas de cle de relais." },
+            return Results.Json(new { erreur = "Les routes du relais Jarvitel sont fermées : le serveur n'a pas de clé de relais." },
                                 statusCode: StatusCodes.Status503ServiceUnavailable);
         var presentees = http.Request.Headers[RoutesBoiteJarvitel.EnTeteCle];
         if (presentees.Count != 1 || !Egales(presentees[0] ?? string.Empty, attendue))
-            return Results.Json(new { erreur = "Cle de relais absente ou refusee." }, statusCode: StatusCodes.Status401Unauthorized);
+            return Results.Json(new { erreur = "Clé de relais absente ou refusée." }, statusCode: StatusCodes.Status401Unauthorized);
         return null;
     }
 

@@ -158,13 +158,13 @@ public sealed partial class SessionPlanTravail
         catch (ErreurServeur e)
         {
             return new ReponseNationale(null,
-                e.CodeHttp == 503 ? "Recherche dans les greffes indisponible : l index ne repond pas"
-                                  : $"Recherche dans les greffes indisponible : le serveur a refuse ({e.CodeHttp})",
+                e.CodeHttp == 503 ? "Recherche dans les greffes indisponible : l'index ne répond pas"
+                                  : $"Recherche dans les greffes indisponible : le serveur a refusé ({e.CodeHttp})",
                 MotifDuServeur(e) ?? e.Message);
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
         {
-            return new ReponseNationale(null, "Recherche dans les greffes indisponible : le serveur ne repond pas", e.Message);
+            return new ReponseNationale(null, "Recherche dans les greffes indisponible : le serveur ne répond pas", e.Message);
         }
     }
 

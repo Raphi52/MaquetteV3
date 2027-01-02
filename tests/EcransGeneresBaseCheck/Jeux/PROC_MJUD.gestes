@@ -100,8 +100,8 @@ controle: SELECT CONCAT(i.INSTN_TOP_EXPERIAN, '|', (SELECT SUM(CAST(a.EstDiffuse
 # general close a « V ») -- l'instance du banc n'a pas de repertoire general. Le nom est celui des parties, PAS le nom courant
 # (ETP_INFO_DEMANDE.cs:42 et :61 -> Instance.NomDemande = GetNomCourantInstance, Instance.cs:440-442 et :864-878 : 1er demandeur #
 # 1er defendeur) : 1200001 s'appelle « ALPHA BANC c/ BETA BANC », ses parties « ALPHA BANC SARL » et « BETA Jean ». RIG_DEV, MJUD
-# validees depuis 2025 sur une instance a PC : 6 638 au nom des parties seul, 11 au nom courant seul (D2608301504 « SIE GRENOBLE
-# CHARTREUSE # OVALE TP », nom courant « SIE GRENOBLE CHARTREUSE »).
+# validees depuis 2025 sur une instance a PC : 6 638 au nom des parties seul, 11 au nom courant seul (D2608301504 « CREANCIER
+# ALPHA # BETA TP », nom courant « CREANCIER ALPHA »).
 controle: SELECT CONCAT(d.CodeFonction, '|', d.Etat, '|', d.NumeroIndicatif, '|', d.Numeros, '|', d.Nom, '|', IIF(d.ValideeLe IS NULL, 'sans validation', 'validee'), '|', (SELECT STRING_AGG(CONCAT(x.Nature, ':', x.Valeur), ',') FROM jeu.DemandeObjet AS x WHERE x.IdDemande = d.Id)) FROM rcs.DemandeLiee AS d WHERE d.CodeFonction = 'MJUD' AND d.Id IN (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1200001') => MJUD|V|2026J12001|2026J12001|ALPHA BANC SARL # BETA Jean|validee|Instance:1200001
 controle: SELECT CONCAT(a.ModeArrivee, '|', (SELECT STRING_AGG(l.EtatSortie, ',') FROM rcs.DemandePassage AS l WHERE l.IdDemande = d.Id)) FROM rcs.DemandeLiee AS d JOIN rcs.Arrivee AS a ON a.Id = d.IdArrivee WHERE d.CodeFonction = 'MJUD' AND d.Id IN (SELECT IdDemande FROM jeu.DemandeObjet WHERE Nature = 'Instance' AND Valeur = '1200001') => AUT|V
 controle: SELECT COUNT(*) FROM soc.Journal WHERE Ecran = 'Instance judiciaire' AND Famille = 'demande' AND Verbe = 'a cree' AND Objet LIKE 'la demande D%' => 1

@@ -136,7 +136,7 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
         <button className={`rig-bascule${voirAffaires ? ' rig-bascule--actif' : ''}`} aria-pressed={voirAffaires}
                 onClick={() => setVoirAffaires(!voirAffaires)}>
           <span className="rig-bascule__temoin"></span>
-          <span>Affaires verrouillees</span>
+          <span>Affaires verrouillées</span>
         </button>
 
         {dossier && (
@@ -161,10 +161,10 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
       </aside>
 
       {voirAffaires ? utilisateur !== null && <AffairesTenues utilisateur={utilisateur} moiCompris={moiCompris} /> : (
-      <ListeModerne etiquette="Dossiers verrouilles">
-        <EnteteListe titre="Dossiers verrouilles"
+      <ListeModerne etiquette="Dossiers verrouillés">
+        <EnteteListe titre="Dossiers verrouillés"
                      synthese={vue && <>{affiches.length}{' dossier(s)'}{affiches.length > 0 && <>{' · '}<b>{detenteurs}</b>{' detenteur(s) · plus ancien '}<b>{plusAncien} j</b></>}</>}
-                     filtre={{ valeur: rapide, changer: setRapide, indication: 'Aller a un dossier…',
+                     filtre={{ valeur: rapide, changer: setRapide, indication: 'Aller à un dossier…',
                                valider: () => { if (affiches.length === 1) ouvrirDossier(affiches[0]!.dossier) } }} />
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Verrous" />}
 
@@ -177,8 +177,8 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
               <tr>
                 <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affiches.length === 0} />
                 <th>Dossier</th>
-                <th>Etat</th>
-                <th>Detenu par</th>
+                <th>État</th>
+                <th>Détenu par</th>
                 <th className="rig-lm-droite">Depuis</th>
               </tr>
             </thead>
@@ -214,12 +214,12 @@ export function EcranVerrous({ ouvrirDossier, dossier = null }: ProprietesEcranV
         <BarreSelection nombre={coches.length} vider={selection.vider}
                         actions={actionsExportCopie({
                           fichier: 'verrous-selection.csv',
-                          entetes: ['Dossier', 'Nom', 'Etat', 'Detenu par', 'Depuis (jours)'],
+                          entetes: ['Dossier', 'Nom', 'État', 'Détenu par', 'Depuis (jours)'],
                           lignes: () => coches.map((v) => [v.dossier, v.nom, v.etat, v.utilisateur, String(v.age)]),
                         })} />
 
         <PiedListe aide="Clic sur une ligne pour ouvrir l'affaire.">
-          <span><b>{affiches.length}</b>{' dossier(s) affiche(s)'}</span>
+          <span><b>{affiches.length}</b>{' dossier(s) affiché(s)'}</span>
         </PiedListe>
       </ListeModerne>
       )}

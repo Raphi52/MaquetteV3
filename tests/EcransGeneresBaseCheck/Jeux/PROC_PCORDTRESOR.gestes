@@ -18,4 +18,4 @@ ids: 2470005,2470006
 resultat: refuse
 message: 2 procédures refusées, en rouge : rien n'est demandé au Trésor.
 erreur: ligne 2470005 = Une ou plusieurs écritures de cette procédure n'ont pas été comptabilisées.
-erreur: ligne 2470006 = Cette procédure est créditrice pour le TPG. Il peut s'agir d'une anomalie. Edition bloquée.
+erreur: ligne 2470006 = Cette procédure est créditrice pour le TPG. Il peut s'agir d'une anomalie. Édition bloquée.

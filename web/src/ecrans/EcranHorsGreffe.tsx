@@ -40,14 +40,14 @@ export function EcranHorsGreffe({ vue, plan }: ProprietesEcranHorsGreffe) {
                   <button type="button" className="rig-bouton" onClick={() => plan('ouvrirNumero', vue.numero)}>Ouvrir le dossier</button>
                 )}
                 <button type="button" className="rig-bouton rig-bouton--plat" onClick={copierSiren}>
-                  {copie ? 'SIREN copie' : 'Copier le SIREN'}
+                  {copie ? 'SIREN copié' : 'Copier le SIREN'}
                 </button>
               </div>
             </>
           : <>
-              <div className="rig-nonmaq__titre">Aucune societe choisie</div>
+              <div className="rig-nonmaq__titre">Aucune société choisie</div>
               <p className="rig-nonmaq__texte">
-                Cherche une societe dans la barre de recherche (ou Ctrl K), puis clique une de ses lignes « Hors du greffe ».
+                Cherche une société dans la barre de recherche (ou Ctrl K), puis clique une de ses lignes « Hors du greffe ».
               </p>
             </>}
         </Bloc></Mosaique>
@@ -56,10 +56,10 @@ export function EcranHorsGreffe({ vue, plan }: ProprietesEcranHorsGreffe) {
           {vue.sources.map((s) => (
             <li key={s.code} className="rig-hg__source"
                 aria-current={s.code === vue.choisie ? 'true' : undefined}>
-              <Bloc titre={s.nom} teinte="ardoise" compte="a brancher" actif={s.code === vue.choisie}>
+              <Bloc titre={s.nom} teinte="ardoise" compte="à brancher" actif={s.code === vue.choisie}>
               <div className="rig-nonmaq__texte rig-hg__objet">{s.objet}</div>
               <div className="rig-nonmaq__texte rig-nonmaq__texte--sourd">
-                Pas encore branche : RIG V3 n interroge pas ce fichier{societe ? ' pour cette societe' : ''}.
+                Pas encore branché : RIG V3 n'interroge pas ce fichier{societe ? ' pour cette société' : ''}.
               </div>
               {s.ecran && (
                 <div className="rig-hg__ecran">

@@ -36,7 +36,7 @@ describe('Arrivée', () => {
     })
     return { ...monterAvecSaisie(<EcranArrivee ouvrirDemande={() => {}} />), pont, repondre: (r: unknown) => { reponse = r } }
   }
-  const expediteur = () => screen.getByPlaceholderText<HTMLInputElement>('expediteur')
+  const expediteur = () => screen.getByPlaceholderText<HTMLInputElement>('expéditeur')
 
   it('le pli commencé revient, ses demandes et les filtres aussi ; un refus le garde, enregistré il est effacé', async () => {
     const { pont, garde, enCours, rouvrir, tenue, repondre } = ouvrir()
@@ -110,26 +110,26 @@ describe('Encaissements', () => {
     await screen.findByText('Affaire 1')
     await screen.findByDisplayValue('2026-12-22')
     expect([enCours(), garde()]).toEqual([false, null])
-    saisir('Montant encaisse', '100')
+    saisir('Montant encaissé', '100')
     expect(enCours()).toBe(true)
-    saisir('Montant encaisse', '300.00')   // la valeur lue : plus rien de saisi
+    saisir('Montant encaissé', '300.00')   // la valeur lue : plus rien de saisi
     expect(enCours()).toBe(false)
     saisir('Payeur', 'MARTIN')
     saisir('Mode', 'VI')
     saisir('Date de virement', '2026-12-19')
     saisir('Banque', 'BNP')
-    saisir('N de titre', 'VIR-77')
-    saisir('Montant encaisse', '100')
+    saisir('N° de titre', 'VIR-77')
+    saisir('Montant encaissé', '100')
     saisir('Montant pour Affaire 1', '100')
     fireEvent.click(screen.getByText('Affaire 2'))
-    saisir('Adresse du recu', '9 rue Neuve')
+    saisir('Adresse du reçu', '9 rue Neuve')
     saisir('Commentaire', 'premier versement')
 
     rouvrir()
     expect(tenue()).toBe(true)
     await screen.findByText('Affaire 1')
     await attendreReponses()
-    expect(['Payeur', 'Mode', 'Date de virement', 'Banque', 'N de titre', 'Montant encaisse', 'Montant pour Affaire 1', 'Adresse du recu', 'Commentaire'].map(valeur))
+    expect(['Payeur', 'Mode', 'Date de virement', 'Banque', 'N° de titre', 'Montant encaissé', 'Montant pour Affaire 1', 'Adresse du reçu', 'Commentaire'].map(valeur))
       .toEqual(['MARTIN', 'VI', '2026-12-19', 'BNP', 'VIR-77', '100', '100', '9 rue Neuve', 'premier versement'])
     expect(screen.queryByLabelText('Montant pour Affaire 2')).toBeNull()   // decochee, elle le reste
     expect([valider().disabled, depliee()]).toEqual([false, true])   // le panneau ou elle a ete saisie est deplie
@@ -138,10 +138,10 @@ describe('Encaissements', () => {
   it('sans reçu : le choix revient', async () => {
     const { rouvrir } = ouvrir(ligne(1, 24000))
     await screen.findByText('Affaire 1')
-    cliquer('Emettre un recu')
+    cliquer('Émettre un reçu')
     rouvrir()
     await screen.findByText('Affaire 1')
-    expect(screen.getByRole('button', { name: 'Emettre un recu' }).getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByRole('button', { name: 'Émettre un reçu' }).getAttribute('aria-pressed')).toBe('false')
   })
 
   it('déjà réglé entre-temps : l\'agent le lit, rien ne part en double', async () => {
@@ -160,7 +160,7 @@ describe('Encaissements', () => {
   it('en partie réglé entre-temps : « Valider » attend que l\'agent ait vérifié', async () => {
     const { envois, relire, rouvrir } = ouvrir(ligne(1, 24000))
     await screen.findByText('Affaire 1')
-    saisir('Montant encaisse', '100')
+    saisir('Montant encaissé', '100')
     relire(ligne(1, 14000))
     rouvrir()
     expect((await screen.findByText(/a changé depuis votre saisie/)).textContent).toMatch(/240,00 €.*140,00 €/)
@@ -175,15 +175,15 @@ describe('Encaissements', () => {
   it('un refus garde la saisie ; enregistrée, elle est effacée', async () => {
     const { garde, repondre, relire } = ouvrir(ligne(1, 24000))
     await screen.findByText('Affaire 1')
-    saisir('Montant encaisse', '100')
-    cliquer('Emettre un recu')
+    saisir('Montant encaissé', '100')
+    cliquer('Émettre un reçu')
     fireEvent.click(valider())
     await screen.findByText(/Refus du greffe/)
     expect(garde()).toContain('100')
     relire(ligne(1, 14000))
     repondre(fait())
     fireEvent.click(valider())
-    await waitFor(() => expect(valeur('Montant encaisse')).toBe('140.00'))
+    await waitFor(() => expect(valeur('Montant encaissé')).toBe('140.00'))
     expect(garde()).toBeNull()
     expect(screen.queryByText(/a changé depuis votre saisie/)).toBeNull()
   })
@@ -192,12 +192,12 @@ describe('Encaissements', () => {
     const { garde } = ouvrir(ligne(1, 24000))
     await screen.findByText('Affaire 1')
     saisir('Banque', 'BNP')
-    saisir('N de titre', '4970 1000 0000 0055')   // un numero de carte, quel que soit le mode choisi
+    saisir('N° de titre', '4970 1000 0000 0055')   // un numero de carte, quel que soit le mode choisi
     saisir('Commentaire', 'payé avec 4970100000000055')
     expect(garde()).toContain('BNP')
     expect(garde()).not.toContain('4970')
     saisir('Mode', 'CB')
-    saisir('N de titre', '0055')
+    saisir('N° de titre', '0055')
     expect(garde()).not.toContain('0055')
   })
 })
@@ -218,8 +218,8 @@ describe('Factures', () => {
     await screen.findByText('Immatriculation lue')
     await screen.findByDisplayValue('2026-12-22')
     expect([enCours(), garde()]).toEqual([false, null])
-    const saisies = { 'N de demande': 'D9', 'Tiers payeur': 'Debiteur', 'References client': 'R-12', "A l'attention de": 'Mme PETIT', 'Montant encaisse': '50.25',
-      "Date d'encaissement": '2026-12-19', 'Mode de paiement': 'Cheque', Banque: 'BNP', 'N de titre': 'CH-9', Commentaire: 'acompte' }
+    const saisies = { 'N° de demande': 'D9', 'Tiers payeur': 'Débiteur', 'Références client': 'R-12', "A l'attention de": 'Mme PETIT', 'Montant encaissé': '50.25',
+      "Date d'encaissement": '2026-12-19', 'Mode de paiement': 'Chèque', Banque: 'BNP', 'N° de titre': 'CH-9', Commentaire: 'acompte' }
     for (const [libelle, v] of Object.entries(saisies)) saisir(libelle, v)
     fireEvent.click(screen.getByText('Copie').closest('tr')!)
     cliquer('Tarifer')
@@ -230,7 +230,7 @@ describe('Factures', () => {
     await attendreReponses()
     expect(Object.fromEntries(Object.keys(saisies).map((l) => [l, valeur(l)]))).toEqual(saisies)
     expect(depliee()).toBe(true)
-    expect(screen.getByText('Copie').closest('tr')!.textContent).toContain('Retire')
+    expect(screen.getByText('Copie').closest('tr')!.textContent).toContain('Retiré')
     expect(screen.getByRole('button', { name: 'Tarifer' }).className).toContain('actif')
     expect(screen.queryByText(/a changé depuis votre saisie/)).toBeNull()
   })
@@ -242,21 +242,21 @@ describe('Factures', () => {
   ])('%s entre-temps : l\'agent le lit, « Valider la facture » attend', async (_cas, partiel, message) => {
     const { pont, relire, rouvrir } = ouvrir()
     await screen.findByText('Immatriculation lue')
-    saisir('Montant encaisse', '50.25')
+    saisir('Montant encaissé', '50.25')
     relire(partiel)
     rouvrir()
     expect((await screen.findByText(/a changé depuis votre saisie/)).textContent).toMatch(message)
     expect(screen.queryByRole<HTMLButtonElement>('button', { name: 'Valider la facture' })?.disabled ?? true).toBe(true)
     expect(pont.appels.mock.calls.some(([n]) => n === 'EcranFactures.Facturer')).toBe(false)
     cliquer('J’ai vérifié, garder ma saisie')
-    expect([valeur('Montant encaisse'), screen.queryByText(/a changé depuis votre saisie/)]).toEqual(['50.25', null])
+    expect([valeur('Montant encaissé'), screen.queryByText(/a changé depuis votre saisie/)]).toEqual(['50.25', null])
   })
 
   it('facture validée : la saisie est effacée ; le numéro de carte n\'est jamais gardé', async () => {
     const { garde } = ouvrir()
     await screen.findByText('Immatriculation lue')
     saisir('Mode de paiement', 'Carte bancaire')
-    saisir('N de titre', '4970100000000055')
+    saisir('N° de titre', '4970100000000055')
     expect(garde()).toContain('Carte bancaire')
     expect(garde()).not.toContain('4970')
     cliquer('Valider la facture')
@@ -335,21 +335,21 @@ describe('Coffre-fort', () => {
   it('le coffre par défaut saisi, les filtres et la liste choisie reviennent ; l\'arrivée des dépôts n\'y change rien', async () => {
     installerFauxPont({ 'EcranCoffreFort.Depots': () => ({ mode: 'serveur', message: null, depots: [], total: 0 }) })
     const { enCours, rouvrir, tenue, depliee } = monterAvecSaisie(<EcranCoffreFort />)
-    await screen.findByRole('button', { name: /^Deja transmis/, pressed: true })
+    await screen.findByRole('button', { name: /^Déjà transmis/, pressed: true })
     cliquer(/^A transmettre/)
     saisir('Du', '2026-12-01')
     cliquer('Audience')
     saisir("Nombre de lignes d'historique", '35')
     expect(enCours()).toBe(false)   // des criteres ne sont pas une saisie
-    saisir('Coffre par defaut', 'COFFRE_BLANC')
+    saisir('Coffre par défaut', 'COFFRE_BLANC')
     rouvrir()
     expect(tenue()).toBe(true)
     await attendreReponses()
-    expect(['Coffre par defaut', 'Du', "Nombre de lignes d'historique"].map(valeur)).toEqual(['COFFRE_BLANC', '2026-12-01', '35'])
+    expect(['Coffre par défaut', 'Du', "Nombre de lignes d'historique"].map(valeur)).toEqual(['COFFRE_BLANC', '2026-12-01', '35'])
     expect(screen.getByRole('button', { name: /^A transmettre/ }).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByRole('button', { name: 'Audience' }).className).toContain('actif')
     expect(depliee()).toBe(true)
-    saisir('Coffre par defaut', 'COFFRE_LEROY')
+    saisir('Coffre par défaut', 'COFFRE_LEROY')
     expect(enCours()).toBe(false)
   })
 })

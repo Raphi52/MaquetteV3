@@ -126,7 +126,7 @@ public sealed class PreferencesServeur : IDepotPreferences
         catch (Exception e) when (EstPanne(e))
         {
             // Les documents restent au serveur : ils partiront a la prochaine ouverture (CA04).
-            panne = $"Session non declaree au serveur ({e.Message}) : les documents en attente partiront a la prochaine ouverture.";
+            panne = $"Session non déclarée au serveur ({e.Message}) : les documents en attente partiront à la prochaine ouverture.";
         }
         depot.Recevoir(documents);
         return new OuverturePreferences(reprises, documents, panne);
@@ -157,7 +157,7 @@ public sealed class PreferencesServeur : IDepotPreferences
         => minuteur = new Timer(async _ =>
         {
             try { await ReleverAsync(); }
-            catch (Exception e) { Trace.WriteLine($"RigV3 SOC-013 : releve des documents en echec ({e.GetType().Name} : {e.Message})."); }
+            catch (Exception e) { Trace.WriteLine($"RigV3 SOC-013 : relevé des documents en échec ({e.GetType().Name} : {e.Message})."); }
         }, null, intervalle, intervalle);
 
     /// <summary>Fin de session (fermeture de la fenetre) : les reglages changes partent, la releve s'arrete.</summary>
@@ -260,7 +260,7 @@ public sealed class PreferencesServeur : IDepotPreferences
                 enVol = null;
                 DernierEchec = e.Message;
             }
-            Trace.WriteLine($"RigV3 SOC-013 : preferences non envoyees au serveur ({e.Message}).");
+            Trace.WriteLine($"RigV3 SOC-013 : préférences non envoyées au serveur ({e.Message}).");
         }
     }
 

@@ -99,16 +99,16 @@ public static partial class BaseGreffe
             await using var r = await cmd.ExecuteReaderAsync(ct);
             if (!await r.ReadAsync(ct))
                 throw new InvalidOperationException(
-                    $"La base V2 {baseV2} n'est pas sur cette instance : la base V3 se cree A COTE d'elle, et nulle part ailleurs (SOC-008 CA01).");
+                    $"La base V2 {baseV2} n'est pas sur cette instance : la base V3 se crée À CÔTÉ d'elle, et nulle part ailleurs (SOC-008 CA01).");
             collation = r.GetString(0);
             recuperation = r.GetString(1);
         }
         if (!CollationValide().IsMatch(collation) || recuperation is not ("FULL" or "SIMPLE" or "BULK_LOGGED"))
-            throw new InvalidOperationException($"Collation ou mode de recuperation inattendu pour {baseV2} : {collation} / {recuperation}.");
+            throw new InvalidOperationException($"Collation ou mode de récupération inattendu pour {baseV2} : {collation} / {recuperation}.");
 
         if (await ScalaireAsync(master, $"SELECT DB_ID(N'{Litteral(nom)}');", ct) is not null)
             throw new InvalidOperationException(
-                $"La base {nom} existe deja : elle ne se recree pas par-dessus (verifier son etat avec VerifierAsync).");
+                $"La base {nom} existe déjà : elle ne se recrée pas par-dessus (vérifier son état avec VerifierAsync).");
 
         var donnees = (string)(await ScalaireAsync(master, "SELECT CONVERT(nvarchar(260), SERVERPROPERTY('InstanceDefaultDataPath'));", ct))!;
         var journal = (string)(await ScalaireAsync(master, "SELECT CONVERT(nvarchar(260), SERVERPROPERTY('InstanceDefaultLogPath'));", ct))!;
@@ -288,11 +288,11 @@ public static partial class BaseGreffe
         var problemes = new List<string>();
         // Une base creee avant que CreerAsync ne le pose (21/12/2026), ou restauree d'ailleurs.
         if (!lectureSansAttente)
-            problemes.Add($"lecture sans attente desactivee : ALTER DATABASE {Crochets(nom)} SET READ_COMMITTED_SNAPSHOT ON " +
+            problemes.Add($"lecture sans attente désactivée : ALTER DATABASE {Crochets(nom)} SET READ_COMMITTED_SNAPSHOT ON " +
                           "(sans autre connexion a la base), comme la V2");
         var (jouees, derniere) = await EtatAsync(connexionBase, ct);
         if (derniere != derniereMigrationAttendue)
-            problemes.Add($"version de schema : derniere migration {derniere ?? "(aucune)"}, attendue {derniereMigrationAttendue ?? "(aucune)"}");
+            problemes.Add($"version de schéma : dernière migration {derniere ?? "(aucune)"}, attendue {derniereMigrationAttendue ?? "(aucune)"}");
 
         // Table par table, les lignes au-dela (ou en deca) de la version livree. Les migrations
         // posent des donnees de reference (SOC-002 : le role des habilitations ; SOC-016 : les
@@ -307,14 +307,14 @@ public static partial class BaseGreffe
             .ToList();
         var enPlus = ecarts.Where(t => t.Lignes > t.Livrees).Sum(t => t.Lignes - t.Livrees);
         if (ecarts.Count > 0)
-            problemes.Add($"la base n'est pas vide : {enPlus} ligne(s) de plus que la version livree, sur {ecarts.Count} table(s)" +
+            problemes.Add($"la base n'est pas vide : {enPlus} ligne(s) de plus que la version livrée, sur {ecarts.Count} table(s)" +
                           $" ; ex. {ecarts[0].Table} : {ecarts[0].Lignes} ligne(s) au lieu de {ecarts[0].Livrees}");
 
         var schema = await SchemaAsync(connexionBase, ct);
         var enTrop = schema.Except(schemaLivre, StringComparer.Ordinal).ToList();
         var manquants = schemaLivre.Except(schema, StringComparer.Ordinal).ToList();
         if (enTrop.Count + manquants.Count > 0)
-            problemes.Add($"schema different de la version livree : {enTrop.Count} en trop, {manquants.Count} manquant(s)" +
+            problemes.Add($"schéma différent de la version livrée : {enTrop.Count} en trop, {manquants.Count} manquant(s)" +
                           (enTrop.Count > 0 ? $" ; ex. en trop « {enTrop[0]} »" : "") +
                           (manquants.Count > 0 ? $" ; ex. manquant « {manquants[0]} »" : ""));
         return new VerificationBaseV3(true, ecarts.Count == 0, jouees, derniere, problemes);
@@ -393,7 +393,7 @@ public static partial class BaseGreffe
 
         await using var cible = await OuvrirAsync(connexionCible, "master", ct);
         if (await ScalaireAsync(cible, $"SELECT DB_ID(N'{Litteral(nomEssai)}');", ct) is not null)
-            throw new InvalidOperationException($"La base d'essai {nomEssai} existe deja sur l'instance cible : choisir un autre nom.");
+            throw new InvalidOperationException($"La base d'essai {nomEssai} existe déjà sur l'instance cible : choisir un autre nom.");
         var donnees = (string)(await ScalaireAsync(cible, "SELECT CONVERT(nvarchar(260), SERVERPROPERTY('InstanceDefaultDataPath'));", ct))!;
         var journal = (string)(await ScalaireAsync(cible, "SELECT CONVERT(nvarchar(260), SERVERPROPERTY('InstanceDefaultLogPath'));", ct))!;
         var deplacements = new List<string>();

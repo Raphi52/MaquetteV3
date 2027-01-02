@@ -359,7 +359,7 @@ public sealed partial class SessionPlanTravail
             || RecherchePalette.TravailDuDossier(d.Numero, EstValide)
                    .FirstOrDefault(t => t.Nature == g.Nature && t.Numero == g.Numero) is not { } ligne) return;
         var proc = EcranDuTravail(ligne.Ecran)
-            ?? throw new InvalidOperationException($"La ligne {g.Numero} n'ouvre aucun ecran pour l'affaire {d.Numero}.");
+            ?? throw new InvalidOperationException($"La ligne {g.Numero} n'ouvre aucun écran pour l'affaire {d.Numero}.");
         OuvrirProcDepuisAffaire(proc);
     }
 

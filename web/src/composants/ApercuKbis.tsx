@@ -60,18 +60,18 @@ export function ApercuKbis({ vue }: ProprietesApercuKbis) {
       <div className="rig-kbis__entete">
         <div className="rig-kbis__greffe-libelle">{vue.greffeLibelle}</div>
         {' '}
-        <div className="rig-kbis__greffe-libelle">{'Registre du Commerce et des Societes'}</div>
+        <div className="rig-kbis__greffe-libelle">{'Registre du Commerce et des Sociétés'}</div>
         {vue.greffeAdresse.length > 0 && (
           <div>{vue.greffeAdresse}</div>
         )}
-        <div className="rig-kbis__gestion">Numero de gestion {vue.gestion}</div>
+        <div className="rig-kbis__gestion">Numéro de gestion {vue.gestion}</div>
       </div>
       {' '}
       <div className="rig-kbis__kbis">Extrait Kbis</div>
       {' '}
       <div className="rig-kbis__titre">EXTRAIT D'IMMATRICULATION PRINCIPALE AU REGISTRE DU COMMERCE ET DES SOCIETES</div>
       {' '}
-      <div className="rig-kbis__fraicheur">a jour au {vue.fraicheur}</div>
+      <div className="rig-kbis__fraicheur">à jour au {vue.fraicheur}</div>
       {' '}
       <table className="rig-kbis__corps">
         <colgroup><col className="rig-kbis__col-titre" /><col /></colgroup>

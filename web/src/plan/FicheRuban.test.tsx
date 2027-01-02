@@ -27,7 +27,7 @@ function rendre(n: number, { mention = '', avisCopie = '' } = {}) {
 
 describe('La fiche a droite du ruban', () => {
   it('quatre lignes tiennent : tout est montre, sans menu ; la mention et l\'avis de copie suivent les puces', () => {
-    const { container, montrees } = rendre(8, { mention: 'Radié', avisCopie: 'SIREN copie' })
+    const { container, montrees } = rendre(8, { mention: 'Radié', avisCopie: 'SIREN copié' })
     expect(montrees()).toEqual(LIBELLES.slice(0, 8))
     expect(container.querySelector('details')).toBeNull()
     expect(container.querySelector('.rig-vged__puces > .rig-vged__mention')!.textContent).toBe('Radié')
@@ -35,7 +35,7 @@ describe('La fiche a droite du ruban', () => {
   })
 
   it('une cinquieme ligne : trois lignes, le reste sous « Fiche +3 », aucun champ perdu ; la mention et l\'avis restent en vue', () => {
-    const { container, montrees, rangees } = rendre(9, { mention: 'Radié', avisCopie: 'SIREN copie' })
+    const { container, montrees, rangees } = rendre(9, { mention: 'Radié', avisCopie: 'SIREN copié' })
     expect(montrees()).toEqual(LIBELLES.slice(0, 6))
     expect(rangees()).toEqual(LIBELLES.slice(6))
     expect(container.querySelector('summary')!.textContent).toBe('Fiche +3')
@@ -43,7 +43,7 @@ describe('La fiche a droite du ruban', () => {
     // Les puces rangees gardent leur place (la mesure ne bouge pas), la hauteur s'arrete a la troisieme ligne : 3 x 24, moins l'ecart.
     expect(container.querySelector<HTMLElement>('.rig-vged__puces')!.style.height).toBe('68px')
     expect(container.querySelector('.rig-ruban__pied > .rig-vged__mention')!.textContent).toBe('Radié')
-    expect(within(container.querySelector<HTMLElement>('.rig-ruban__pied')!).getByRole('status').textContent).toBe('SIREN copie')
+    expect(within(container.querySelector<HTMLElement>('.rig-ruban__pied')!).getByRole('status').textContent).toBe('SIREN copié')
   })
 
   it('un lien range ouvre encore son dossier, et referme le menu', () => {

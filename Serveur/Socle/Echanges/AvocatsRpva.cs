@@ -359,7 +359,7 @@ public static class AvocatsRpva
             courriels.Add(CourrielsEchanges.RenvoiParDate(greffe, geste.Base.Database, id, affaire, V("audienceInitiale/numeroAudience"), geste.Maintenant));
         }
         foreach (var a in vises.Where(a => a.Note?.Contains(note, StringComparison.Ordinal) != true))
-            await geste.EcrireAsync("UPDATE pcol.AppelAffaire SET NoteAudience = @n WHERE Id = @id", ct, new SqlParameter("@n", string.IsNullOrEmpty(a.Note) ? note : a.Note + "\r\n" + note), new SqlParameter("@id", a.Id));
+            await geste.EcrireSansRenvoiAsync("RPJCRenEdiEntrant.cs:404 : l'appel seul", "UPDATE pcol.AppelAffaire SET NoteAudience = @n WHERE Id = @id", ct, new SqlParameter("@n", string.IsNullOrEmpty(a.Note) ? note : a.Note + "\r\n" + note), new SqlParameter("@id", a.Id));
         return (null, vises[^1].Note);
     }
 

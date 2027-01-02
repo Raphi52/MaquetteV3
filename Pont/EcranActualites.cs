@@ -236,7 +236,7 @@ public sealed partial class SessionActualites
                 break;
             case "Publier": Publier(); break;
             case "Retirer": Retirer(Liste[valeur.GetInt32()]); break;
-            default: throw new ArgumentException($"Geste inconnu de l'ecran des actualites : {geste}.", nameof(geste));
+            default: throw new ArgumentException($"Geste inconnu de l'écran des actualités : {geste}.", nameof(geste));
         }
     }
 
@@ -262,7 +262,7 @@ public sealed partial class SessionActualites
     /// il tient. Sans elle, le code couleur reste a deviner.</summary>
     private static string Aide(TypeActualite t) => t.Code switch
     {
-        TypeActualite.Fraude => "Vigilance nominative — reste affichee jusqu'a retrait",
+        TypeActualite.Fraude => "Vigilance nominative — reste affichée jusqu'à retrait",
         TypeActualite.Panne => "Un service tiers est hors service — 30 jours",
         TypeActualite.Procedure => "Consigne de travail temporaire — 14 jours",
         TypeActualite.Retabli => "Fin d'une panne — 1 jour",
@@ -293,7 +293,7 @@ public sealed partial class SessionActualites
             Expire: Jours > 0 ? maintenant.AddDays(Jours) : null,
             Type: Type));
         // Un echec garde le texte : rien n'est parti, l'agent le renvoie sans le retaper.
-        if (!Ecrire("Actualite publiee : elle s'affichera sur l'accueil des postes."))
+        if (!Ecrire("Actualité publiée : elle s'affichera sur l'accueil des postes."))
         {
             Liste.RemoveAt(0);
             return;
@@ -306,7 +306,7 @@ public sealed partial class SessionActualites
     private void Retirer(Actualite b)
     {
         Liste.Remove(b);
-        Ecrire("Actualite retiree de l'accueil.");
+        Ecrire("Actualité retirée de l'accueil.");
     }
 
     // L'echec d'ecriture ne se tait pas : sans ce retour, le redacteur croit
@@ -321,7 +321,7 @@ public sealed partial class SessionActualites
         }
         else
         {
-            Compte_rendu = "ECHEC : la source partagee n'a pas pu etre ecrite. "
+            Compte_rendu = "ECHEC : la source partagée n'a pas pu être écrite. "
                          + "Rien n'est parti vers les autres postes.";
             StatutRendu = "alerte";
             return false;

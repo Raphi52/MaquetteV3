@@ -35,7 +35,7 @@ export interface ProprietesSuivi {
 /** « 4 en cours, dont 1 hors delai » : l'infobulle du nombre d'« En cours ». */
 export function titreEnCours(e: EnCoursDossierVue): string {
   const n = e.travail.length
-  return n + ' en cours' + (e.horsDelai > 0 ? ', dont ' + e.horsDelai + ' hors delai' : '')
+  return n + ' en cours' + (e.horsDelai > 0 ? ', dont ' + e.horsDelai + ' hors délai' : '')
 }
 
 const titreMessages = (n: number) => n + (n === 1 ? ' message' : ' messages')
@@ -87,7 +87,7 @@ export function EnCoursDossier({ enCours, plan }: { enCours: EnCoursDossierVue, 
         )}
       {activite.length > 0 && (
         <>
-          <Intitule className="rig-suivi__titre rig-encours__sous-titre">Dernieres actions</Intitule>
+          <Intitule className="rig-suivi__titre rig-encours__sous-titre">Dernières actions</Intitule>
           <ol className="rig-encours__activite">
             {activite.map((a, i) => (
               <li key={i} className="rig-encours__geste">
@@ -123,7 +123,7 @@ function LigneEnCours({ t, plan }: { t: TravailDossierVue, plan: GestePlan }) {
             ecran ouvrable ici (perimetre du login, onglet sorti), la ligne se lit seulement. */}
         {t.ecranLibelle
           ? (
-            <button type="button" className="rig-encours__ouvrir" title={'Ouvrir l\'ecran ' + t.ecranLibelle + ' pour ce dossier'}
+            <button type="button" className="rig-encours__ouvrir" title={'Ouvrir l\'écran ' + t.ecranLibelle + ' pour ce dossier'}
                     onClick={() => plan('enCoursOuvrir', { nature: t.nature, numero: t.numero })}>
               {corps}
             </button>
@@ -132,7 +132,7 @@ function LigneEnCours({ t, plan }: { t: TravailDossierVue, plan: GestePlan }) {
         <div className="rig-encours__pied">
           {t.qui
             ? (
-              <span className="rig-encours__qui" title={t.aMoi ? 'A moi' : t.qui.nom + ' s\'en occupe'}>
+              <span className="rig-encours__qui" title={t.aMoi ? 'À moi' : t.qui.nom + ' s\'en occupe'}>
                 <span className={'rig-encours__avatar' + (t.aMoi ? ' rig-encours__avatar--moi' : '')} aria-hidden="true">{t.qui.initiales}</span>
                 {t.qui.signature}
               </span>
@@ -153,10 +153,10 @@ function LigneEnCours({ t, plan }: { t: TravailDossierVue, plan: GestePlan }) {
 /** RESTE A FAIRE : les points a corriger, une ligne par etape ; un clic ouvre l'etape. Deroule sous la pastille de l'entete. */
 export function ResteAFaire({ liens, plan }: { liens: LienDefautVue[], plan: GestePlan }) {
   return (
-    <section className="rig-reste" aria-label="Reste a faire">
-      <Intitule className="rig-suivi__titre">Reste a faire · {liens.length}</Intitule>
+    <section className="rig-reste" aria-label="Reste à faire">
+      <Intitule className="rig-suivi__titre">Reste à faire · {liens.length}</Intitule>
       {liens.length === 0
-        ? <div className="rig-suivi__vide">Rien a corriger.</div>
+        ? <div className="rig-suivi__vide">Rien à corriger.</div>
         : (
           <ul className="rig-reste__liste">
             {liens.map((l, i) => (

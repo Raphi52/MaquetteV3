@@ -27,6 +27,9 @@ internal static partial class Programme
         "Judiciaire",
         // Le format d'une pièce, au-dessus de son aperçu : celui d'une pièce de VidiGED (LectureDossierJudiciaire.cs) comme d'une pièce du jeu.
         "PDF",
+        // Les branches de l'arbre et les libellés de la fiche, écrits comme sur un dossier du greffe depuis que la démonstration porte ses accents (02/01/2027).
+        "Désignation", "Civilité", "Création", "Société à responsabilité limitée", "Pièces jointes", "Dépôts d'actes", "Informations des dépôts", "Dépôts des comptes annuels", "Formalités",
+        "Informations des formalités", "Inscriptions privilèges",
     };
 
     /// <summary>Les textes de la page qu'un agent lit : tout, sauf les identifiants, les largeurs, la barre d'actions et les réglages de saisie.</summary>

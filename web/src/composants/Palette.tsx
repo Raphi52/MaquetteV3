@@ -155,7 +155,7 @@ type Element =
 /** Les sources, en onglets au-dessus de la liste (Verre liquide) : chaque groupe en a une. */
 type Source = 'tout' | 'tr' | 'af' | 'ec' | 'ho' | 'pi' | 'bo'
 const SOURCES: ReadonlyArray<readonly [Source, string]> = [
-  ['tout', 'Partout'], ['tr', 'Mon travail'], ['af', 'Dossiers et affaires'], ['ec', 'Ecrans'], ['ho', 'Hors du greffe'], ['pi', 'Texte des pieces'],
+  ['tout', 'Partout'], ['tr', 'Mon travail'], ['af', 'Dossiers et affaires'], ['ec', 'Écrans'], ['ho', 'Hors du greffe'], ['pi', 'Texte des pièces'],
   ['bo', 'BODACC'],
 ]
 
@@ -169,7 +169,7 @@ interface Groupe {
 
 interface Geste { groupe: string, libelle: string, detail?: string, touche?: string, faire: () => void }
 
-const NATURES: Record<string, string> = { dem: 'la demande', aff: 'l affaire', cou: 'le dossier du courrier', doc: 'le dossier de l acte' }
+const NATURES: Record<string, string> = { dem: 'la demande', aff: 'l\'affaire', cou: 'le dossier du courrier', doc: 'le dossier de l\'acte' }
 
 export interface ProprietesPalette {
   vue: PaletteVue
@@ -257,20 +257,20 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
     tous.push({ titre: 'Sur ce dossier', source: null, compte: vue.actions.length, elements: vue.actions.map((a) => ({ sorte: 'action', a })) })
   }
   if (texte.length === 0) {
-    tous.push({ titre: 'A traiter maintenant', source: 'tr', compte: vue.travailTrouve, elements: vue.travail.map((t) => ({ sorte: 'travail', t })) })
+    tous.push({ titre: 'À traiter maintenant', source: 'tr', compte: vue.travailTrouve, elements: vue.travail.map((t) => ({ sorte: 'travail', t })) })
   } else {
     if (vue.travail.length > 0) {
-      tous.push({ titre: 'Le plus urgent d abord', source: 'tr', compte: vue.travailTrouve, elements: vue.travail.map((t) => ({ sorte: 'travail', t })) })
+      tous.push({ titre: 'Le plus urgent d\'abord', source: 'tr', compte: vue.travailTrouve, elements: vue.travail.map((t) => ({ sorte: 'travail', t })) })
     }
     if (trouves.length > 0) {
       tous.push({ titre: 'Dossiers, affaires et instances', source: 'af', compte: trouves.length, elements: trouves.map((d) => ({ sorte: 'trouve', d })) })
     }
-    if (vue.ecrans.length > 0) tous.push({ titre: 'Ecrans', source: 'ec', compte: vue.ecrans.length, elements: vue.ecrans.map((e) => ({ sorte: 'ecran', e })) })
+    if (vue.ecrans.length > 0) tous.push({ titre: 'Écrans', source: 'ec', compte: vue.ecrans.length, elements: vue.ecrans.map((e) => ({ sorte: 'ecran', e })) })
     if (vue.elements.length > 0) {
-      tous.push({ titre: 'Dans l arbre du dossier', source: 'pi', compte: vue.elements.length, elements: vue.elements.map((el) => ({ sorte: 'element', el })) })
+      tous.push({ titre: 'Dans l\'arbre du dossier', source: 'pi', compte: vue.elements.length, elements: vue.elements.map((el) => ({ sorte: 'element', el })) })
     }
     const pieces = vue.pieces.filter((p) => !p.annonce)
-    if (pieces.length > 0) tous.push({ titre: 'Dans le texte des pieces', source: 'pi', compte: pieces.length, elements: pieces.map((p) => ({ sorte: 'piece', p })) })
+    if (pieces.length > 0) tous.push({ titre: 'Dans le texte des pièces', source: 'pi', compte: pieces.length, elements: pieces.map((p) => ({ sorte: 'piece', p })) })
     const avis = vue.pieces.filter((p) => p.annonce)
     if (avis.length + annonces.length > 0) {
       tous.push({
@@ -335,45 +335,45 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
     switch (e.sorte) {
       case 'action': {
         const a = e.a
-        return [{ groupe: 'Sur ce dossier', libelle: a.libelle, detail: a.detail, touche: 'Entree',
-                  faire: () => jouerAction(a, plan, (texte, quoi) => copierAvecAvis(texte, quoi + ' copie')) }]
+        return [{ groupe: 'Sur ce dossier', libelle: a.libelle, detail: a.detail, touche: 'Entrée',
+                  faire: () => jouerAction(a, plan, (texte, quoi) => copierAvecAvis(texte, quoi + ' copié')) }]
       }
       case 'travail': {
         const t = e.t
         const g: Geste[] = []
-        if (t.cle) g.push({ groupe: 'Ouvrir', libelle: 'Ouvrir ' + NATURES[t.nature], detail: t.cle, touche: 'Entree', faire: () => aller(t.nature, t.cle) })
-        if (t.ecran && t.ecranLibelle) g.push({ groupe: 'Ouvrir', libelle: 'Ouvrir l ecran ' + t.ecranLibelle, ...(t.cle ? {} : { touche: 'Entree' }), faire: () => aller('ecran', t.ecran) })
+        if (t.cle) g.push({ groupe: 'Ouvrir', libelle: 'Ouvrir ' + NATURES[t.nature], detail: t.cle, touche: 'Entrée', faire: () => aller(t.nature, t.cle) })
+        if (t.ecran && t.ecranLibelle) g.push({ groupe: 'Ouvrir', libelle: 'Ouvrir l\'écran ' + t.ecranLibelle, ...(t.cle ? {} : { touche: 'Entrée' }), faire: () => aller('ecran', t.ecran) })
         if (t.nature === 'dem' && t.enCours) {
           if (t.attribuable) {
             // Les memes mots que la colonne de suivi (« M'attribuer », Suivi.tsx) et, plus bas,
             // que la barre du dossier (« Copier le n° ») : parcours du lot 6, 20/11/2026.
-            g.push({ groupe: 'Mon travail', libelle: "M'attribuer", detail: t.qui ? 'aujourd hui ' + t.qui.signature : 'personne ne s en occupe', touche: 'Ctrl M', faire: () => plan('paletteAttribuer', { numero: t.numero, signature: null }) })
+            g.push({ groupe: 'Mon travail', libelle: "M'attribuer", detail: t.qui ? 'aujourd\'hui ' + t.qui.signature : 'personne ne s\'en occupe', touche: 'Ctrl M', faire: () => plan('paletteAttribuer', { numero: t.numero, signature: null }) })
           }
           for (const a of vue.agents) {
             if (a.signature === vue.moi.signature || a.signature === t.qui?.signature) continue
             g.push({ groupe: 'Mon travail', libelle: 'Attribuer a ' + a.nom, detail: a.signature, faire: () => plan('paletteAttribuer', { numero: t.numero, signature: a.signature }) })
           }
         }
-        g.push({ groupe: 'Copier', libelle: 'Copier le n°', detail: t.numero, touche: 'Ctrl C', faire: () => copierAvecAvis(t.numero, 'n° copie') })
-        if (t.siren) g.push({ groupe: 'Copier', libelle: 'Copier le SIREN', detail: t.siren, faire: () => copierAvecAvis(t.siren, 'SIREN copie') })
+        g.push({ groupe: 'Copier', libelle: 'Copier le n°', detail: t.numero, touche: 'Ctrl C', faire: () => copierAvecAvis(t.numero, 'n° copié') })
+        if (t.siren) g.push({ groupe: 'Copier', libelle: 'Copier le SIREN', detail: t.siren, faire: () => copierAvecAvis(t.siren, 'SIREN copié') })
         return g
       }
       case 'ecran':
-        return [{ groupe: 'Ouvrir', libelle: 'Ouvrir l ecran ' + e.e.libelle, touche: 'Entree', faire: () => aller('ecran', e.e.code) }]
+        return [{ groupe: 'Ouvrir', libelle: 'Ouvrir l\'écran ' + e.e.libelle, touche: 'Entrée', faire: () => aller('ecran', e.e.code) }]
       case 'element': {
         const el = e.el
         return [
-          { groupe: 'Ouvrir', libelle: el.piece ? 'Ouvrir la piece' : 'Ouvrir dans l arbre', detail: el.lieu, touche: 'Entree', faire: () => plan('palettePiece', el.chemin) },
-          { groupe: 'Copier', libelle: 'Copier le libelle', detail: el.libelle, touche: 'Ctrl C', faire: () => copierAvecAvis(el.libelle, 'libelle copie') },
+          { groupe: 'Ouvrir', libelle: el.piece ? 'Ouvrir la pièce' : 'Ouvrir dans l\'arbre', detail: el.lieu, touche: 'Entrée', faire: () => plan('palettePiece', el.chemin) },
+          { groupe: 'Copier', libelle: 'Copier le libellé', detail: el.libelle, touche: 'Ctrl C', faire: () => copierAvecAvis(el.libelle, 'libellé copié') },
         ]
       }
       case 'piece': {
         const p = e.p
         const passage = (p.avant + p.trouve + p.apres).replace(/^…|…$/g, '')
         return [
-          { groupe: 'Cette piece', libelle: 'Ouvrir la piece', detail: p.libelle, touche: 'Entree', faire: () => plan('palettePiece', p.chemin) },
-          { groupe: 'Cette piece', libelle: 'Ouvrir le dossier ' + vue.numeroDesPieces, faire: () => aller('aff', vue.numeroDesPieces) },
-          { groupe: 'Copier', libelle: 'Copier le passage', touche: 'Ctrl C', faire: () => copierAvecAvis(passage, 'passage copie') },
+          { groupe: 'Cette pièce', libelle: 'Ouvrir la pièce', detail: p.libelle, touche: 'Entrée', faire: () => plan('palettePiece', p.chemin) },
+          { groupe: 'Cette pièce', libelle: 'Ouvrir le dossier ' + vue.numeroDesPieces, faire: () => aller('aff', vue.numeroDesPieces) },
+          { groupe: 'Copier', libelle: 'Copier le passage', touche: 'Ctrl C', faire: () => copierAvecAvis(passage, 'passage copié') },
         ]
       }
       case 'annonce': {
@@ -381,33 +381,33 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
         // Le clic ouvre son DOSSIER, comme un clic sur l'annonce dans l'ecran BODACC ; l'ecran ne vient qu'apres : il ne montre
         // que la periode de RIG v2, la recherche trouve aussi les annonces plus anciennes. Sans dossier, l'ecran.
         const g: Geste[] = []
-        if (a.dossier) g.push({ groupe: 'Ouvrir', libelle: 'Ouvrir le dossier', detail: a.dossier, touche: 'Entree', faire: () => aller('aff', a.dossier) })
-        g.push({ groupe: 'Ouvrir', libelle: 'Ouvrir l ecran BODACC', detail: a.numAnnonce, ...(a.dossier ? {} : { touche: 'Entree' }), faire: () => aller('ecran', 'BODACC') })
-        g.push({ groupe: 'Copier', libelle: 'Copier le n° d annonce', detail: a.numAnnonce, touche: 'Ctrl C', faire: () => copierAvecAvis(a.numAnnonce, 'n° copie') })
+        if (a.dossier) g.push({ groupe: 'Ouvrir', libelle: 'Ouvrir le dossier', detail: a.dossier, touche: 'Entrée', faire: () => aller('aff', a.dossier) })
+        g.push({ groupe: 'Ouvrir', libelle: 'Ouvrir l\'écran BODACC', detail: a.numAnnonce, ...(a.dossier ? {} : { touche: 'Entrée' }), faire: () => aller('ecran', 'BODACC') })
+        g.push({ groupe: 'Copier', libelle: 'Copier le n° d\'annonce', detail: a.numAnnonce, touche: 'Ctrl C', faire: () => copierAvecAvis(a.numAnnonce, 'n° copié') })
         return g
       }
       case 'hors': {
         // Le clic ouvre la page « Hors du greffe » sur cette societe : rien n'y est branche, elle le dit et donne ce qui se
         // fait deja ; le dossier de la societe, quand la recherche le connait, reste a un geste.
         const h = e.h
-        const g: Geste[] = [{ groupe: 'Ouvrir', libelle: 'Ouvrir la consultation ' + h.source, detail: h.sujet, touche: 'Entree',
+        const g: Geste[] = [{ groupe: 'Ouvrir', libelle: 'Ouvrir la consultation ' + h.source, detail: h.sujet, touche: 'Entrée',
                               faire: () => ouvrirHorsGreffe(h, plan) }]
         if (h.numero) g.push({ groupe: 'Ouvrir', libelle: 'Ouvrir le dossier', detail: h.numero, faire: () => aller('aff', h.numero) })
-        g.push({ groupe: 'Copier', libelle: 'Copier le SIREN', detail: h.siren, touche: 'Ctrl C', faire: () => copierAvecAvis(h.siren, 'SIREN copie') })
+        g.push({ groupe: 'Copier', libelle: 'Copier le SIREN', detail: h.siren, touche: 'Ctrl C', faire: () => copierAvecAvis(h.siren, 'SIREN copié') })
         return g
       }
       case 'trouve': {
         // Entree ouvre sa page par le numero qui la porte (le dossier judiciaire d'une PC ou d'une instance, le dossier de l'affaire).
         const d = e.d
         const g: Geste[] = []
-        if (d.aOuvrir) g.push({ groupe: 'Ouvrir', libelle: d.nature === 'affaire' ? 'Ouvrir son dossier' : 'Ouvrir la page', detail: d.aOuvrir, touche: 'Entree', faire: () => aller('aff', d.aOuvrir!) })
-        g.push({ groupe: 'Copier', libelle: 'Copier le n°', detail: d.numero, touche: d.aOuvrir ? 'Ctrl C' : 'Entree', faire: () => copierAvecAvis(d.numero, 'n° copie') })
+        if (d.aOuvrir) g.push({ groupe: 'Ouvrir', libelle: d.nature === 'affaire' ? 'Ouvrir son dossier' : 'Ouvrir la page', detail: d.aOuvrir, touche: 'Entrée', faire: () => aller('aff', d.aOuvrir!) })
+        g.push({ groupe: 'Copier', libelle: 'Copier le n°', detail: d.numero, touche: d.aOuvrir ? 'Ctrl C' : 'Entrée', faire: () => copierAvecAvis(d.numero, 'n° copié') })
         return g
       }
       case 'siren':
         return [
-          { groupe: 'Faire', libelle: 'Ouvrir un dossier pour ce SIREN', detail: 'le SIREN est deja rempli', touche: 'Entree', faire: () => aller('siren', e.siren) },
-          { groupe: 'Copier', libelle: 'Copier le SIREN', detail: e.siren, touche: 'Ctrl C', faire: () => copierAvecAvis(e.siren, 'SIREN copie') },
+          { groupe: 'Faire', libelle: 'Ouvrir un dossier pour ce SIREN', detail: 'le SIREN est déjà rempli', touche: 'Entrée', faire: () => aller('siren', e.siren) },
+          { groupe: 'Copier', libelle: 'Copier le SIREN', detail: e.siren, touche: 'Ctrl C', faire: () => copierAvecAvis(e.siren, 'SIREN copié') },
         ]
       case 'fiche': {
         const f = e.f
@@ -415,13 +415,13 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
         // Le clic (et Entree) : le dossier de la ligne, ou la recherche recentree sur son SIREN (clicFiche) ; sans l'un
         // ni l'autre (une fiche seule, le serveur ne regroupe que par SIREN), la copie de son nom. Les copies ensuite.
         const clic = clicFiche(f, plan, chercher)
-        if (clic) g.push({ groupe: 'Ouvrir', libelle: clic.libelle, detail: clic.detail, touche: 'Entree', faire: clic.faire })
+        if (clic) g.push({ groupe: 'Ouvrir', libelle: clic.libelle, detail: clic.detail, touche: 'Entrée', faire: clic.faire })
         // Entree joue le premier geste, Ctrl C la premiere copie : les touches qui restent aux copies, dans l'ordre.
-        const touches = clic ? ['Ctrl C'] : ['Entree', 'Ctrl C']
-        if (f.siren) g.push({ groupe: 'Copier', libelle: 'Copier le SIREN', detail: sirenLisible(f.siren), touche: touches.shift()!, faire: () => copierAvecAvis(f.siren!, 'SIREN copie') })
+        const touches = clic ? ['Ctrl C'] : ['Entrée', 'Ctrl C']
+        if (f.siren) g.push({ groupe: 'Copier', libelle: 'Copier le SIREN', detail: sirenLisible(f.siren), touche: touches.shift()!, faire: () => copierAvecAvis(f.siren!, 'SIREN copié') })
         const toucheNom = touches.shift()
-        g.push({ groupe: 'Copier', libelle: 'Copier le nom', detail: f.libelle, ...(toucheNom ? { touche: toucheNom } : {}), faire: () => copierAvecAvis(f.libelle, 'nom copie') })
-        if (f.numero) g.push({ groupe: 'Copier', libelle: 'Copier le n°', detail: f.numero, faire: () => copierAvecAvis(f.numero!, 'n° copie') })
+        g.push({ groupe: 'Copier', libelle: 'Copier le nom', detail: f.libelle, ...(toucheNom ? { touche: toucheNom } : {}), faire: () => copierAvecAvis(f.libelle, 'nom copié') })
+        if (f.numero) g.push({ groupe: 'Copier', libelle: 'Copier le n°', detail: f.numero, faire: () => copierAvecAvis(f.numero!, 'n° copié') })
         return g
       }
     }
@@ -510,12 +510,12 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
     <input ref={champ} className={ancree ? 'rig-recherche__saisie' : 'rig-palette__champ'} value={enGestes ? filtreGestes : saisie}
            onChange={(e) => changerSaisie(e.target.value)} spellCheck={false} autoComplete="off"
            aria-label={enGestes ? 'Filtrer les gestes' : 'Rechercher'}
-           placeholder={enGestes ? 'Filtrer les gestes…' : ancree ? ATTENTE_BARRE : 'Rechercher un SIREN, une société, un n° de demande, un mot dans les pieces…'} />
+           placeholder={enGestes ? 'Filtrer les gestes…' : ancree ? ATTENTE_BARRE : 'Rechercher un SIREN, une société, un n° de demande, un mot dans les pièces…'} />
   )
   const avisCopie = copie && <span className="rig-palette__copie">{copie}</span>
   // La meme recherche dans un onglet, avec la liseuse des pieces (ecrans/EcranRecherche.tsx).
   const enPage = (
-    <button type="button" tabIndex={-1} className="rig-palette__enpage" title="La meme recherche dans un onglet, avec la liseuse des pieces"
+    <button type="button" tabIndex={-1} className="rig-palette__enpage" title="La même recherche dans un onglet, avec la liseuse des pièces"
             onClick={() => plan('paletteEnPage')}>Ouvrir en page</button>
   )
 
@@ -530,7 +530,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
         {' '}
         {deroulee && <>
           {enPage}
-          <Touche>Echap</Touche>
+          <Touche>Échap</Touche>
           <div ref={boite} className="rig-palette rig-palette--ancree rig-panneau" role="dialog" aria-label="Rechercher partout">
             {panneau()}
           </div>
@@ -550,7 +550,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
           {saisieChamp}
           {avisCopie}
           {enPage}
-          <Touche>Echap</Touche>
+          <Touche>Échap</Touche>
         </div>
         {panneau()}
       </div>
@@ -580,7 +580,7 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
           {/* Le bilan du jour : branchee a un serveur, un chiffre que la base ne sert pas est null et ne se montre pas (lot 46). */}
           {(vue.bilan.horsDelai !== null || vue.bilan.mAttendent !== null) && (
             <span className="rig-palette__mini">
-              {vue.bilan.horsDelai !== null && <span><b className={vue.bilan.horsDelai > 0 ? 'rig-palette__al' : ''}>{vue.bilan.horsDelai}</b>hors delai</span>}
+              {vue.bilan.horsDelai !== null && <span><b className={vue.bilan.horsDelai > 0 ? 'rig-palette__al' : ''}>{vue.bilan.horsDelai}</b>hors délai</span>}
               {vue.bilan.mAttendent !== null && <span><b>{vue.bilan.mAttendent}</b>m attendent</span>}
             </span>
           )}
@@ -603,11 +603,11 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
             )}
 
             {/* ---- La liste : resultats, ou gestes du resultat choisi ---- */}
-            <div className="rig-palette__liste" ref={liste} role="listbox" aria-label={enGestes ? 'Gestes du resultat' : 'Resultats'}
+            <div className="rig-palette__liste" ref={liste} role="listbox" aria-label={enGestes ? 'Gestes du résultat' : 'Résultats'}
                  onScroll={marquerDebord}>
               <i className="rig-palette__plaque" ref={plaque} data-ton={ton} aria-hidden="true"></i>
               {!enGestes && rien && source === 'tout' && (
-                <div className="rig-palette__rien"><Picto nom="loupe" /><span>Aucun resultat pour <b>« {texte} »</b></span></div>
+                <div className="rig-palette__rien"><Picto nom="loupe" /><span>Aucun résultat pour <b>« {texte} »</b></span></div>
               )}
               {!enGestes && groupes.map((g) => (
                 <div key={g.titre} className="rig-palette__groupe">
@@ -632,8 +632,8 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
               {!enGestes && elements.length === 0 && !groupes.some((g) => g.etat) && !(rien && source === 'tout') && (
                 <div className="rig-palette__rien"><span>{
                   (source === 'pi' || source === 'bo') && !troisCaracteres
-                    ? (source === 'pi' ? 'Le texte des pieces se cherche' : 'Les annonces BODACC se cherchent') + ' a partir de trois caracteres.'
-                    : texte.length === 0 && (source === 'tout' || source === 'tr') ? 'Rien a traiter avec ce filtre.'
+                    ? (source === 'pi' ? 'Le texte des pièces se cherche' : 'Les annonces BODACC se cherchent') + ' à partir de trois caractères.'
+                    : texte.length === 0 && (source === 'tout' || source === 'tr') ? 'Rien à traiter avec ce filtre.'
                     : texte.length === 0 ? `Tape ce que tu cherches dans « ${nomSource} ».`
                     : <>Rien dans « {nomSource} » pour <b>« {texte} »</b></>
                 }</span></div>
@@ -661,18 +661,18 @@ export function Palette({ vue, plan, ancree = false }: ProprietesPalette) {
               ? <Apercu element={courant} vue={vue} plan={plan} chercher={chercher} gestes={gestes.filter((g) => g.touche)} />
               : nationale && nationale.etat !== 'pret' && (source === 'tout' || source === 'ho') ? <ApercuNationale nationale={nationale} />
               : texte.length > 0 && source === 'tout' ? <ApercuRien />
-              : <Intitule className="rig-palette__titre">Apercu</Intitule>}
+              : <Intitule className="rig-palette__titre">Aperçu</Intitule>}
           </div>
         </div>
 
         {/* ---- Le pied des raccourcis ---- */}
         <div className="rig-palette__pied">
           {enGestes
-            ? <><Touche>↑ ↓</Touche>choisir <Touche>Entree</Touche>lancer <Touche>←</Touche>ou <Touche>Echap</Touche>revenir aux resultats</>
-            : <><Touche>↑ ↓</Touche>choisir <Touche>Entree</Touche>ouvrir <Touche>Tab</Touche>source suivante{' '}
+            ? <><Touche>↑ ↓</Touche>choisir <Touche>Entrée</Touche>lancer <Touche>←</Touche>ou <Touche>Échap</Touche>revenir aux résultats</>
+            : <><Touche>↑ ↓</Touche>choisir <Touche>Entrée</Touche>ouvrir <Touche>Tab</Touche>source suivante{' '}
                 <span className={'rig-palette__raccourci' + (choisiTravail?.attribuable ? '' : ' rig-palette__raccourci--off')}><Touche>Ctrl M</Touche>m'attribuer</span>{' '}
                 <span className={'rig-palette__raccourci' + (copiable ? '' : ' rig-palette__raccourci--off')}><Touche>Ctrl C</Touche>copier</span>{' '}
-                <Touche>Echap</Touche>{saisie.length > 0 ? 'effacer' : 'fermer'}</>}
+                <Touche>Échap</Touche>{saisie.length > 0 ? 'effacer' : 'fermer'}</>}
         </div>
     </>
   }
@@ -745,7 +745,7 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
         <IconeMenu ecran={e.e.code} classe="rig-palette__vue" />
         <span className="rig-palette__texte">
           <span className="rig-palette__t1"><Surligne texte={e.e.libelle} saisie={saisie} /></span>
-          <span className="rig-palette__t2">Ecran de RIG</span>
+          <span className="rig-palette__t2">Écran de RIG</span>
         </span>
       </>
       break
@@ -775,7 +775,7 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
           <span className="rig-palette__t1"><span className="rig-palette__num">{e.a.numAnnonce}</span><Surligne texte={e.a.texte} saisie={saisie} /></span>
           <span className="rig-palette__t2">{e.exemple && <><Exemple />{' '}</>}{e.a.typeAnnonce} · dossier {e.a.dossier}</span>
         </span>
-        <span className={'rig-palette__etat' + (e.a.envoyee ? ' rig-palette__etat--ok' : '')}>{e.a.envoyee ? 'Envoyee' : 'A envoyer'}</span>
+        <span className={'rig-palette__etat' + (e.a.envoyee ? ' rig-palette__etat--ok' : '')}>{e.a.envoyee ? 'Envoyée' : 'À envoyer'}</span>
       </>
       break
     case 'hors':
@@ -785,7 +785,7 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
           <span className="rig-palette__t1"><Surligne texte={titreHors(e.h)} saisie={saisie} /></span>
           <span className="rig-palette__t2"><Surligne texte={detailHors(e.h)} saisie={saisie} /></span>
         </span>
-        <span className="rig-palette__etat">a brancher</span>
+        <span className="rig-palette__etat">à brancher</span>
       </>
       break
     case 'siren':
@@ -793,7 +793,7 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
         <Picto nom="siren" />
         <span className="rig-palette__texte">
           <span className="rig-palette__t1"><span className="rig-palette__num">{e.siren}</span>Ouvrir un dossier pour ce SIREN</span>
-          <span className="rig-palette__t2">le SIREN {e.siren} est deja rempli</span>
+          <span className="rig-palette__t2">le SIREN {e.siren} est déjà rempli</span>
         </span>
       </>
       break
@@ -828,7 +828,7 @@ function Ligne({ element: e, saisie, choisie, survoler, ouvrir, gestes, deplie =
       {/* Chaque ligne a son filet (maquette Verre liquide) : le travail selon son urgence, le reste a l'accent du theme. */}
       {e.sorte !== 'travail' && <span className="rig-palette__filet rig-palette__filet--source"></span>}
       {corps}
-      <button type="button" tabIndex={-1} className="rig-palette__vers" title="Gestes du resultat"
+      <button type="button" tabIndex={-1} className="rig-palette__vers" title="Gestes du résultat"
               onClick={(ev) => { ev.stopPropagation(); gestes() }}>›</button>
     </div>
   )
@@ -853,9 +853,9 @@ function ApercuNationale({ nationale }: { nationale: NationalePaletteVue }) {
 
 function ApercuRien() {
   return <>
-    <Intitule className="rig-palette__titre">Rien trouve</Intitule>
-    <p className="rig-palette__para">Verifie l orthographe, ou tape un numero : SIREN, n° de demande, de depot, d affaire.</p>
-    <p className="rig-palette__para">Le texte des pieces se cherche a partir de trois lettres.</p>
+    <Intitule className="rig-palette__titre">Rien trouvé</Intitule>
+    <p className="rig-palette__para">Vérifie l'orthographe, ou tape un numéro : SIREN, n° de demande, de dépôt, d'affaire.</p>
+    <p className="rig-palette__para">Le texte des pièces se cherche à partir de trois lettres.</p>
   </>
 }
 
@@ -895,10 +895,10 @@ function Apercu({ element: e, vue, plan, chercher, gestes }: {
         <div className="rig-palette__aw">
           {t.qui
             ? <><span title={t.qui.signature}><Avatar initiales={t.qui.initiales} moi={t.aMoi} /></span>{t.qui.nom}</>
-            : <><span className="rig-palette__avatar rig-palette__avatar--vide"></span>Personne ne s en occupe</>}
+            : <><span className="rig-palette__avatar rig-palette__avatar--vide"></span>Personne ne s'en occupe</>}
         </div>
         {t.activite.length > 0 && <>
-          <Intitule className="rig-palette__titre rig-palette__sep">Activite</Intitule>
+          <Intitule className="rig-palette__titre rig-palette__sep">Activité</Intitule>
           {t.activite.map((a, i) => (
             <div key={i} className="rig-palette__activite">
               <span className="rig-palette__point"></span>
@@ -911,7 +911,7 @@ function Apercu({ element: e, vue, plan, chercher, gestes }: {
       break
     }
     case 'ecran':
-      tete = { picto: 'ecran', vue: e.e.code, quoi: e.e.libelle, detail: 'Ecran de RIG' }
+      tete = { picto: 'ecran', vue: e.e.code, quoi: e.e.libelle, detail: 'Écran de RIG' }
       break
     case 'element':
       tete = { picto: e.el.piece ? 'doc' : 'aff', quoi: e.el.libelle, detail: `${e.el.lieu ? `${e.el.lieu} · ` : ''}${vue.dossierDesPieces}` }
@@ -923,12 +923,12 @@ function Apercu({ element: e, vue, plan, chercher, gestes }: {
         detail: <>{p.lieu} · {vue.dossierDesPieces}<br />{p.pages > 0 && `${p.pages} ${p.pages > 1 ? 'pages' : 'page'} · `}{p.date} · {p.origine}</>,
       }
       corps = <>
-        <div className="rig-palette__page" aria-label="Passage trouve dans la piece">
+        <div className="rig-palette__page" aria-label="Passage trouvé dans la pièce">
           <i></i><i className="rig-palette__l2"></i>
           <span>{p.avant}<mark>{p.trouve}</mark>{p.apres}</span>
           <i></i><i className="rig-palette__l2"></i><i className="rig-palette__l3"></i>
         </div>
-        <div className="rig-palette__para rig-palette__centre">{p.passages > 1 ? `${p.passages} passages trouves` : '1 passage trouve'}</div>
+        <div className="rig-palette__para rig-palette__centre">{p.passages > 1 ? `${p.passages} passages trouvés` : '1 passage trouvé'}</div>
       </>
       break
     }
@@ -936,41 +936,41 @@ function Apercu({ element: e, vue, plan, chercher, gestes }: {
       const a = e.a
       tete = { picto: 'annonce', num: a.numAnnonce, quoi: a.typeAnnonce, detail: <>{a.texte}<br />Dossier {a.dossier}{a.numPc ? ` · ${a.numPc}` : ''}</> }
       const etat = a.envoyee
-        ? (a.envoi ? `Envoyee le ${dateCourte(a.envoi)}` : 'Envoyee')
-        : (a.prevueEnvoi ? `Envoi prevu le ${dateCourte(a.prevueEnvoi)}` : 'A envoyer')
+        ? (a.envoi ? `Envoyée le ${dateCourte(a.envoi)}` : 'Envoyée')
+        : (a.prevueEnvoi ? `Envoi prévu le ${dateCourte(a.prevueEnvoi)}` : 'À envoyer')
       corps = <div className="rig-palette__para">{etat}</div>
       break
     }
     case 'hors':
       tete = { picto: 'hors', quoi: titreHors(e.h), detail: detailHors(e.h) }
-      corps = <div className="rig-palette__para rig-palette__pale">Pas encore branche : RIG V3 n interroge aucun fichier exterieur pour l instant.</div>
+      corps = <div className="rig-palette__para rig-palette__pale">Pas encore branché : RIG V3 n'interroge aucun fichier extérieur pour l'instant.</div>
       break
     case 'siren':
-      tete = { picto: 'siren', num: e.siren, quoi: 'Ouvrir un dossier pour ce SIREN', detail: `le SIREN ${e.siren} est deja rempli` }
+      tete = { picto: 'siren', num: e.siren, quoi: 'Ouvrir un dossier pour ce SIREN', detail: `le SIREN ${e.siren} est déjà rempli` }
       break
     case 'trouve':
       tete = { picto: 'aff', num: e.d.numero, quoi: e.d.nom || LibelleNature[e.d.nature], detail: e.d.detail }
       corps = <div className="rig-palette__para rig-palette__pale">
-        {e.d.aOuvrir ? `${LibelleNature[e.d.nature]} de la base du greffe : Entree ouvre sa page (${e.d.aOuvrir}).`
-                     : `${LibelleNature[e.d.nature]} de la base du greffe, sans dossier ni instance a ouvrir.`}
+        {e.d.aOuvrir ? `${LibelleNature[e.d.nature]} de la base du greffe : Entrée ouvre sa page (${e.d.aOuvrir}).`
+                     : `${LibelleNature[e.d.nature]} de la base du greffe, sans dossier ni instance à ouvrir.`}
       </div>
       break
     case 'fiche': {
       const f = e.f
       tete = { picto: 'hors', quoi: f.libelle, detail: detailFiche(f) }
       corps = <>
-        <div className="rig-palette__para">{f.regroupe.length > 0 ? 'Societe' : 'Fiche'} du greffe <b>{f.greffe}</b> · correspondance <b>{correspondanceLisible(f.correspondance)}</b> : {correspondanceExpliquee(f.correspondance)}</div>
+        <div className="rig-palette__para">{f.regroupe.length > 0 ? 'Société' : 'Fiche'} du greffe <b>{f.greffe}</b> · correspondance <b>{correspondanceLisible(f.correspondance)}</b> : {correspondanceExpliquee(f.correspondance)}</div>
         {f.regroupe.length > 0 && <>
           <Intitule className="rig-palette__titre rig-palette__sep">Regroupe · {regroupeLisible(f)}</Intitule>
           <DetailGroupe fiche={f} saisie="" Surligne={Surligne} plan={plan} chercher={chercher} />
         </>}
-        <div className="rig-palette__para rig-palette__pale">Trouvee dans l index des greffes que ton greffe peut voir.</div>
+        <div className="rig-palette__para rig-palette__pale">Trouvée dans l'index des greffes que ton greffe peut voir.</div>
       </>
       break
     }
   }
   return <>
-    <Intitule className="rig-palette__titre">Apercu</Intitule>
+    <Intitule className="rig-palette__titre">Aperçu</Intitule>
     <div className="rig-palette__an">{tete.vue ? <IconeMenu ecran={tete.vue} classe="rig-palette__vue" /> : <Picto nom={tete.picto} />}{tete.num && <span className="rig-palette__num">{tete.num}</span>}</div>
     <div className="rig-palette__aq">{tete.quoi}{tete.pour && <b>{tete.pour}</b>}</div>
     {tete.detail && <div className="rig-palette__ad">{tete.detail}</div>}

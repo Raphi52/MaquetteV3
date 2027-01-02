@@ -24,7 +24,7 @@ export const TOUCHES_DE_LA_PAGE: [string, string][] = [
   ['+', 'Toutes les actions du greffe, ce dossier d’abord'],
   ['Ctrl K', 'Rechercher partout, et agir sur ce dossier'],
   ['?', 'Afficher ou fermer cette aide'],
-  ['Echap', 'Fermer : cette aide, un menu, la liste des points, puis l affaire'],
+  ['Échap', 'Fermer : cette aide, un menu, la liste des points, puis l\'affaire'],
 ]
 
 export interface ProprietesRaccourcis {
@@ -100,7 +100,7 @@ export function AideClavier({ verbes, numero, toutesActions = false, fermer }: P
            aria-label="Raccourcis clavier" tabIndex={-1} onKeyDown={touche} onMouseDown={retenir}>
         <div className="rig-vged__aide-tete">
           <Intitule className="rig-kicker">Raccourcis clavier · dossier {numero}</Intitule>
-          <button type="button" className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer (Echap)"
+          <button type="button" className="rig-bouton rig-bouton--icone rig-bouton--plat" title="Fermer (Échap)"
                   aria-label="Fermer l'aide" onClick={fermer}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6L6 18"></path></svg>
           </button>
@@ -118,8 +118,8 @@ export function AideClavier({ verbes, numero, toutesActions = false, fermer }: P
           <ul>{TOUCHES_DE_LA_PAGE.filter(([t]) => t !== '+' || toutesActions).map(([t, libelle]) => ligne(t, libelle))}</ul>
         </section>
         <p className="rig-vged__aide-note">
-          Une lettre ne joue rien pendant une saisie (un champ, une liste, le filtre de l arbre, une note)
-          ni sous une fenetre ouverte.
+          Une lettre ne joue rien pendant une saisie (un champ, une liste, le filtre de l'arbre, une note)
+          ni sous une fenêtre ouverte.
         </p>
       </div>
     </div>

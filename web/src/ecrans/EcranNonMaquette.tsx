@@ -25,8 +25,8 @@ export function EcranNonMaquette({ libelle, motif }: ProprietesEcranNonMaquette)
     <div className="rig-nonmaq">
       <div className="rig-proc__corps rig-proc__corps--simple">
         <section className="rig-zone rig-panneau">
-          <Mosaique><Bloc titre={libelle} teinte="ardoise" compte="Ecran a venir" large>
-          <p className="rig-nonmaq__texte">{motif?.trim() ? motif : "Cet ecran n'est pas encore disponible."}</p>
+          <Mosaique><Bloc titre={libelle} teinte="ardoise" compte="Écran à venir" large>
+          <p className="rig-nonmaq__texte">{motif?.trim() ? motif : "Cet écran n'est pas encore disponible."}</p>
           </Bloc></Mosaique>
         </section>
       </div>

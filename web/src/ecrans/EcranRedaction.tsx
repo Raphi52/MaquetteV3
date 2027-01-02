@@ -111,8 +111,8 @@ function champsDe(dec: Decision, listes: readonly ListeDecision[]): Record<strin
 }
 
 const caracteres = (d: Decision): Array<[string, boolean]> => [
-  ['Debats publics', d.debatsPublics],
-  ['Decision publique', d.decisionPublique],
+  ['Débats publics', d.debatsPublics],
+  ['Décision publique', d.decisionPublique],
   ['Mesure d\'instruction', d.mesureInstruction],
 ]
 
@@ -231,9 +231,9 @@ export function EcranRedaction() {
 
         <div className="rig-onglets">
           <button className={`rig-onglet${surDelibere ? ' rig-onglet--actif' : ''}`}
-                  onClick={() => setSurDelibere(true)}>Delibere</button>
+                  onClick={() => setSurDelibere(true)}>Délibéré</button>
           <button className={`rig-onglet${!surDelibere ? ' rig-onglet--actif' : ''}`}
-                  onClick={() => setSurDelibere(false)}>Prononce</button>
+                  onClick={() => setSurDelibere(false)}>Prononcé</button>
         </div>
 
         <div className="rig-criteres__bloc">
@@ -248,7 +248,7 @@ export function EcranRedaction() {
             // Messages repris mot pour mot de la v2.
             <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-3)' }}>
               {recherche.trim() !== '' ? `Aucune décision ne contient « ${recherche.trim()} ».`
-                : surDelibere ? 'Aucun appel d\'affaire delibere' : 'Aucun appel d\'affaire prononce'}
+                : surDelibere ? 'Aucun appel d\'affaire délibéré' : 'Aucun appel d\'affaire prononcé'}
             </div>
           )}
         </div>
@@ -256,9 +256,9 @@ export function EcranRedaction() {
 
       <section className="rig-resultats-proc rig-panneau rig-zone--defile">
         <div className="rig-resultats-proc__entete">
-          <Intitule className="rig-kicker">Decision judiciaire</Intitule>
+          <Intitule className="rig-kicker">Décision judiciaire</Intitule>
           <span className="rig-resultats-proc__compte">
-            {d ? `Decision judiciaire liee a ${d.documents} documents` : 'aucune decision selectionnee'}
+            {d ? `Décision judiciaire liée à ${d.documents} documents` : 'aucune décision sélectionnée'}
           </span>
         </div>
 
@@ -316,22 +316,22 @@ export function EcranRedaction() {
               </Bloc>
             )}
 
-            <Bloc titre="Decision judiciaire" teinte="orange" large>
-              <ZoneLire titre="Decision judiciaire">
-                <TuileLue libelle="Type de decision" valeur={d.typeDecision} />
-                <TuileLue libelle="Sens general" valeur={d.sensGeneral} />
+            <Bloc titre="Décision judiciaire" teinte="orange" large>
+              <ZoneLire titre="Décision judiciaire">
+                <TuileLue libelle="Type de décision" valeur={d.typeDecision} />
+                <TuileLue libelle="Sens général" valeur={d.sensGeneral} />
                 <TuileLue libelle="Ressort" valeur={d.ressort} />
-                <TuileLue libelle="Execution provisoire" valeur={d.executionProvisoire} />
+                <TuileLue libelle="Exécution provisoire" valeur={d.executionProvisoire} />
                 <TuileLue libelle="Avant dire droit" valeur={d.avantDireDroit} />
                 <TuileLue libelle="Contradictoire" valeur={d.contradictoire} />
                 <TuileLue libelle="Date" valeur={d.date} />
-                <TuileLue libelle="Date prevue" valeur={d.datePrevue} />
-                <TuileLue libelle="Mise en delibere le" valeur={d.miseEnDelibere} />
-                <TuileLue libelle="Prononce le" valeur={d.prononce} />
+                <TuileLue libelle="Date prévue" valeur={d.datePrevue} />
+                <TuileLue libelle="Mise en délibéré le" valeur={d.miseEnDelibere} />
+                <TuileLue libelle="Prononcé le" valeur={d.prononce} />
               </ZoneLire>
             </Bloc>
 
-            <Bloc titre="Caracteres de la decision" teinte="violet">
+            <Bloc titre="Caractères de la décision" teinte="violet">
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--rig-esp-2)' }}>
                 {caracteres(d).map(([libelle, oui]) => (
                   <span key={libelle} className={`rig-etat rig-etat--${oui ? 'ok' : 'attente'}`}>{libelle}</span>
@@ -339,15 +339,15 @@ export function EcranRedaction() {
               </div>
             </Bloc>
 
-            <Bloc titre="Mesures d'instruction liees" teinte="cyan">
+            <Bloc titre="Mesures d'instruction liées" teinte="cyan">
               {d.mesures.length === 0
-                ? <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-3)' }}>Aucune mesure liee a cette decision.</div>
+                ? <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-3)' }}>Aucune mesure liée à cette décision.</div>
                 : d.mesures.map((m) => <div key={m} className="rig-table__mono">{m}</div>)}
             </Bloc>
           </Mosaique></div>
         ) : (
           <div className="rig-table__vide" style={{ padding: 'var(--rig-esp-4)' }}>
-            {vue === null ? 'Lecture des decisions…'
+            {vue === null ? 'Lecture des décisions…'
               : disparue ? 'La décision que vous modifiiez n’est plus dans la liste. Votre saisie n’est reportée sur aucune autre : « Repartir à vide » l’efface.'
               : 'Choisissez un appel d\'affaire dans la liste de gauche.'}
           </div>

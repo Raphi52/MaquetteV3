@@ -134,7 +134,7 @@ Exiger(!ouvertPont.Bloquant && ouvertPont.Ouverts.Any(o => o.Siren == "512345678
     "l'ecran d'ouverture ouvre le dossier pour ce SIREN");
 Exiger(RigV3Desktop.Pont.EcranOuvertureDossier.OuvrirExemple(new RigV3Desktop.Pont.FicheOuverture(
            "Guichet unique (INPI)", "512345678", null, "SOCIETE Z BIS", "SAS", 1000m, "EUR")) is { Bloquant: true } refus
-       && refus.Message.StartsWith("Ce SIREN a deja un dossier ouvert"),
+       && refus.Message.StartsWith("Ce SIREN a déjà un dossier ouvert"),
     "l'ecran d'ouverture refuse un second dossier pour le meme SIREN, et le dit");
 
 if (File.Exists(etatBanc)) File.Delete(etatBanc);

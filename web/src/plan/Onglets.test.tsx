@@ -18,7 +18,7 @@ const onglets: OngletBarreVue[] = [
     verbe: { titre: 'Audiences', teinte: 'jud' } },
   { code: 'PROC_TARIF', libelle: 'Tarifs', actif: false, detache: false, glisse: false,
     verbe: { titre: 'Tarifs', teinte: 'compta' } },
-  { code: 'PROC_TACHES_LOT', libelle: 'Taches en lot', actif: false, detache: false, glisse: false, verbe: null },
+  { code: 'PROC_TACHES_LOT', libelle: 'Tâches en lot', actif: false, detache: false, glisse: false, verbe: null },
 ]
 
 function rendre() {
@@ -77,7 +77,7 @@ describe('Onglets : le dessin de l\'operation', () => {
     const { container } = rendre()
     const arrivee = container.querySelector('[data-rig-onglet="PROC_DEMANDE"]')!
     expect(arrivee.querySelector('.rig-vonglet__verbe')!.getAttribute('title')).toBe('Formalités')
-    expect(arrivee.getAttribute('title')).toContain('Glissez l onglet')
+    expect(arrivee.getAttribute('title')).toContain('Glissez l\'onglet')
   })
 
   it('une vue hors du menu a son dessin, sans nom d\'operation au survol', () => {

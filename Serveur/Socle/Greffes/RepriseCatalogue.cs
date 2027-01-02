@@ -35,7 +35,7 @@ public static class RepriseCatalogue
         if (sansBase.Count > 0)
             throw new InvalidOperationException(
                 "Greffe(s) exploite(s) sans base ou sans serveur dans COMMUN_RIG.dbo.GREFFE : " +
-                string.Join(", ", sansBase.Select(l => l.Code)) + ". Rien n'est repris : la fiche V2 est a completer.");
+                string.Join(", ", sansBase.Select(l => l.Code)) + ". Rien n'est repris : la fiche V2 est à compléter.");
 
         await using var tx = (SqlTransaction)await communeV3.BeginTransactionAsync(ct);
         foreach (var l in lignes)

@@ -174,7 +174,7 @@ internal sealed class EcrivainControleCreances : IEcrivainEcran
     public IReadOnlyCollection<TypeGeste> Gestes { get; } = [TypeGeste.Agir];
 
     internal const string Valider = "Valider le contrôle", Refuser = "Refuser";
-    internal const string ParamPc = "N° de PC", ParamEtat = "Etat créance", ParamDateActe = "Date acte introductif";
+    internal const string ParamPc = "N° de PC", ParamEtat = "État créance", ParamDateActe = "Date acte introductif";
     internal const string RefuseeAuControle = "Créance refusée lors du contrôle";
 
     public async Task<IssueGeste> JouerAsync(GesteEnCours geste, CancellationToken ct)
@@ -546,9 +546,9 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
                 await DemandesRcs.SupprimerDecisionsAsync(geste, i, ct);
                 if (idDepot is { } dep) await geste.EcrireAsync("DELETE FROM pcol.DepotProcedure WHERE Id = @d", ct, new SqlParameter("@d", dep));
                 await DemandesRcs.SupprimerEvenementsAsync(geste, "IdInstance = @id", i, ct);
-                await geste.EcrireAsync("DELETE FROM pcol.Partie WHERE IdInstance = @i", ct, new SqlParameter("@i", i));
+                await geste.EcrireSansRenvoiAsync(DemandesRcs.AffaireEffacee, "DELETE FROM pcol.Partie WHERE IdInstance = @i", ct, new SqlParameter("@i", i));
                 foreach (var (table, sql) in Dependances)
-                    if (await DemandeClotureeV2.TableAsync(geste, table, ct)) await geste.EcrireAsync(sql, ct, new SqlParameter("@i", i));
+                    if (await DemandeClotureeV2.TableAsync(geste, table, ct)) await geste.EcrireSansRenvoiAsync(DemandesRcs.AffaireEffacee, sql, ct, new SqlParameter("@i", i));
                 await DemandesRcs.SupprimerInstanceAsync(geste, i, ct);
             }
             if (creance is { } c)

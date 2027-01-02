@@ -673,7 +673,7 @@ public sealed class DomaineExpressoEncaissements : IDomaineEcrans
                 Marche("Affaire", "Un numéro de demande (D…), de facture (avec un tiret, complété comme dans RIG v2) ou d'affaire. Les clients : ceux " +
                     "des articles de l'affaire, puis ceux de ses versements ; un nom abrégé n'en garde qu'un, vide : tous (la case « Tous » de RIG v2).",
                     true, "N° d'affaire, de facture ou de demande", "Nom abrégé du client"),
-                Marche("Imprimer", "« Etat de l'affaire n° … » (Expresso_Etat_Affaire.rpt pour un client, Expresso_Etat_AffaireMulti.rpt pour " +
+                Marche("Imprimer", "« État de l'affaire n° … » (Expresso_Etat_Affaire.rpt pour un client, Expresso_Etat_AffaireMulti.rpt pour " +
                     "plusieurs) est posé dans la file des éditions, sans écriture.", true),
             ],
             Lignes =

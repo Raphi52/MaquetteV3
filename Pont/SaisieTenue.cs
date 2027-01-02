@@ -23,7 +23,7 @@ internal static class SaisieTenue
         try { return (JsonSerializer.Deserialize<T>(gardee.Contenu, Json), gardee.Le); }
         catch (JsonException e)
         {
-            Trace.WriteLine($"RigV3 SOC-030 : saisie gardee illisible ({ecran}, {e.GetType().Name}).");
+            Trace.WriteLine($"RigV3 SOC-030 : saisie gardée illisible ({ecran}, {e.GetType().Name}).");
             return (null, gardee.Le);
         }
     }

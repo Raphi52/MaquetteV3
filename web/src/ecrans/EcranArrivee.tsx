@@ -151,7 +151,7 @@ function memesCriteres(a: CriteresArrivee, b: CriteresArrivee): boolean {
 /** Les vues toujours la : les criteres de l'ecran, preposes. */
 export const VuesPrereglees: VueEnregistree<CriteresArrivee>[] = [
   { cle: 'toutes', libelle: 'Toutes', criteres: SansCritere },
-  { cle: 'a-numeriser', libelle: 'Reste a numeriser', criteres: { ...SansCritere, critNonNumerise: true } },
+  { cle: 'a-numeriser', libelle: 'Reste à numériser', criteres: { ...SansCritere, critNonNumerise: true } },
   { cle: 'paiement', libelle: 'Paiement joint', criteres: { ...SansCritere, critPaiement: true } },
   { cle: 'edi', libelle: 'Teletransmises', criteres: { ...SansCritere, critMode: 'EDI' } },
 ]
@@ -172,8 +172,8 @@ export function teinteModeArrivee(libelle: string): Teinte {
 const NbColonnes = 8
 
 const EntetesArrivees = [
-  'N Arrivee', 'Date et heure', 'Mode', 'Nom', 'References', 'Case', 'Paiement', 'N Demande', 'Type de demande',
-  'Utilisateur designe', 'Numerisation', 'Attestation',
+  'N° Arrivée', 'Date et heure', 'Mode', 'Nom', 'Références', 'Case', 'Paiement', 'N° Demande', 'Type de demande',
+  'Utilisateur désigné', 'Numérisation', 'Attestation',
 ] as const
 
 const ligneArriveeCsv = (a: LigneArrivee) => [
@@ -334,28 +334,28 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
         <Intitule className="rig-kicker" style={{ marginBottom: 'var(--rig-esp-3)' }}>Filtres</Intitule>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Arrivee</span>
-          <input className="rig-saisie-champ__saisie" placeholder="n arrivee ou n demande"
+          <span className="rig-saisie-champ__libelle">Arrivée</span>
+          <input className="rig-saisie-champ__saisie" placeholder="n° arrivée ou n° demande"
                  value={critNumArrivee} onChange={(e) => setCritNumArrivee(e.target.value)} />
           <span className="rig-saisie-champ__colonne">ARRV_NUM_ARRIVEE</span>
         </label>
 
         <label className="rig-saisie-champ">
           <span className="rig-saisie-champ__libelle">Nom</span>
-          <input className="rig-saisie-champ__saisie" placeholder="expediteur"
+          <input className="rig-saisie-champ__saisie" placeholder="expéditeur"
                  value={critNomArrivee} onChange={(e) => setCritNomArrivee(e.target.value)} />
           <span className="rig-saisie-champ__colonne">ARRV_NOM</span>
         </label>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">References</span>
-          <input className="rig-saisie-champ__saisie" placeholder="n de suivi, reference"
+          <span className="rig-saisie-champ__libelle">Références</span>
+          <input className="rig-saisie-champ__saisie" placeholder="n de suivi, référence"
                  value={critReferences} onChange={(e) => setCritReferences(e.target.value)} />
           <span className="rig-saisie-champ__colonne">ARRV_REFERENCES</span>
         </label>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Mode d arrivee</span>
+          <span className="rig-saisie-champ__libelle">Mode d'arrivée</span>
           <select className="rig-saisie-champ__saisie" value={critMode} onChange={(e) => setCritMode(e.target.value)}>
             <option value="">Tous</option>
             {(vue?.modes ?? []).map((m) => (
@@ -366,7 +366,7 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
         </label>
 
         <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Date d arrivee</Intitule>
+          <Intitule className="rig-kicker">Date d'arrivée</Intitule>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Du</span>
@@ -395,12 +395,12 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
           <button className={`rig-bascule${critNonNumerise ? ' rig-bascule--actif' : ''}`}
                   onClick={() => setCritNonNumerise(!critNonNumerise)}>
             <span className="rig-bascule__temoin"></span>
-            <span>Reste a numeriser</span>
+            <span>Reste à numériser</span>
           </button>
         </div>
 
         <label className="rig-saisie-champ">
-          <span className="rig-saisie-champ__libelle">Nombre maxi. d arrivees affichees</span>
+          <span className="rig-saisie-champ__libelle">Nombre maxi. d'arrivées affichées</span>
           <input className="rig-saisie-champ__saisie" type="number" min="1" max="500"
                  value={topMax.texte} onChange={(e) => topMax.saisir(e.target.value)} />
         </label>
@@ -410,18 +410,18 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
         </div>
       </aside>
 
-      <ListeModerne etiquette="Courrier arrive">
-        <EnteteListe titre="Courrier arrive"
-                     synthese={vue && <>{affichees.length}{' affichee(s) sur '}{vue.total}{' · '}<b>{aNumeriser}</b>{' a numeriser · '}
+      <ListeModerne etiquette="Courrier arrivé">
+        <EnteteListe titre="Courrier arrivé"
+                     synthese={vue && <>{affichees.length}{' affichée(s) sur '}{vue.total}{' · '}<b>{aNumeriser}</b>{' à numériser · '}
                        <b>{avecPaiement}</b>{' avec paiement'}</>}
-                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller a une arrivee…',
+                     filtre={{ valeur: filtreRapide, changer: setFiltreRapide, indication: 'Aller à une arrivée…',
                                valider: () => { if (affichees.length === 1) ouvrir(affichees[0]!) } }} />
 
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Arrivées" />}
 
         {vue && (
           <CartesChiffrees cartes={[
-            { cle: 'modes', titre: 'Modes d arrivee', valeur: affichees.length, complement: affichees.length > 1 ? 'arrivees' : 'arrivee',
+            { cle: 'modes', titre: 'Modes d\'arrivée', valeur: affichees.length, complement: affichees.length > 1 ? 'arrivées' : 'arrivée',
               ...(critMode !== '' ? { choisir: () => setCritMode(''), indication: 'Tous les modes' } : {}),
               // Seuls les modes presents (ou le mode choisi) : la legende des huit modes noierait la carte.
               segments: modes.filter((m) => parMode(m.libelle) > 0 || m.code === critMode).map((m) => ({
@@ -429,14 +429,14 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
                 valeur: parMode(m.libelle), texte: String(parMode(m.libelle)),
                 actif: critMode === m.code, choisir: () => setCritMode(critMode === m.code ? '' : m.code),
               })) },
-            { cle: 'a-numeriser', titre: 'Reste a numeriser', valeur: aNumeriser, complement: `sur ${affichees.length}`,
+            { cle: 'a-numeriser', titre: 'Reste à numériser', valeur: aNumeriser, complement: `sur ${affichees.length}`,
               teinte: 'orange',
               actif: critNonNumerise, choisir: () => setCritNonNumerise(!critNonNumerise),
-              indication: critNonNumerise ? 'Toutes les arrivees' : 'Seulement les arrivees a numeriser' },
+              indication: critNonNumerise ? 'Toutes les arrivées' : 'Seulement les arrivées à numériser' },
             { cle: 'paiement', titre: 'Paiement joint', valeur: avecPaiement, complement: `sur ${affichees.length}`,
               teinte: 'vert',
               actif: critPaiement, choisir: () => setCritPaiement(!critPaiement),
-              indication: critPaiement ? 'Toutes les arrivees' : 'Seulement les arrivees avec paiement joint' },
+              indication: critPaiement ? 'Toutes les arrivées' : 'Seulement les arrivées avec paiement joint' },
           ]} />
         )}
 
@@ -460,14 +460,14 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
               { titre: 'Le pli', champs: 2, teinte: 'bleu', contenu: (
                 <div className="rig-bloc__champs">
                   <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">Mode d arrivee</span>
+                    <span className="rig-saisie-champ__libelle">Mode d'arrivée</span>
                     <select className="rig-saisie-champ__saisie" aria-label="Mode du pli" value={saisie.mode}
                             onChange={(e) => setPli((avant) => avecChamp(avant, 'mode', e.target.value, modePropose))}>
                       {modes.map((m) => <option key={m.code} value={m.code}>{m.libelle}</option>)}
                     </select>
                   </label>
                   <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">Date d arrivee (vide : aujourd hui)</span>
+                    <span className="rig-saisie-champ__libelle">Date d'arrivée (vide : aujourd'hui)</span>
                     <input className="rig-saisie-champ__saisie" type="date" aria-label="Date du pli" value={saisie.date}
                            onChange={(e) => setPli((avant) => avecChamp(avant, 'date', e.target.value, ''))} />
                   </label>
@@ -489,18 +489,18 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
                            onChange={(e) => changerDemande(i, { nom: e.target.value })} />
                   </label>
                   <label className="rig-saisie-champ">
-                    <span className="rig-saisie-champ__libelle">N dossier (gestion)</span>
+                    <span className="rig-saisie-champ__libelle">N° dossier (gestion)</span>
                     <input className="rig-saisie-champ__saisie" aria-label={`Dossier de la demande ${i + 1}`} placeholder="2020B00030" value={d.dossier}
                            onChange={(e) => changerDemande(i, { dossier: e.target.value })} />
                   </label>
                   <label className="rig-eg-case">
                     <input type="checkbox" aria-label={`Numérisation de la demande ${i + 1}`} checked={d.numerisation}
                            disabled={!numerisable(d.typeDemande)} onChange={(e) => changerDemande(i, { numerisation: e.target.checked })} />
-                    <span>Numerisation</span>
+                    <span>Numérisation</span>
                   </label>
                   {d.numerisation && (
                     <label className="rig-saisie-champ">
-                      <span className="rig-saisie-champ__libelle">Utilisateur designe</span>
+                      <span className="rig-saisie-champ__libelle">Utilisateur désigné</span>
                       <select className="rig-saisie-champ__saisie" aria-label={`Utilisateur désigné de la demande ${i + 1}`} value={d.utilisateurDesigne}
                               onChange={(e) => changerDemande(i, { utilisateurDesigne: e.target.value })}>
                         <option value="">—</option>
@@ -511,7 +511,7 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
                   <label className="rig-eg-case">
                     <input type="checkbox" aria-label={`Attestation de dépôt de la demande ${i + 1}`} checked={d.attestationDepot}
                            onChange={(e) => changerDemande(i, { attestationDepot: e.target.checked })} />
-                    <span>Attestation de depot</span>
+                    <span>Attestation de dépôt</span>
                   </label>
                 </div>
                 {saisie.demandes.length > 1 && (
@@ -542,11 +542,11 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
             <thead>
               <tr>
                 <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={affichees.length === 0} />
-                <th aria-label="Deplier"></th>
-                <th>Expediteur</th>
+                <th aria-label="Déplier"></th>
+                <th>Expéditeur</th>
                 <th>Mode</th>
-                <th>N Demande</th>
-                <th>Numerisation</th>
+                <th>N° Demande</th>
+                <th>Numérisation</th>
                 <th>Date et heure</th>
                 <th aria-label="Actions"></th>
               </tr>
@@ -562,7 +562,7 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
                 return (
                   <Fragment key={cle}>
                   <tr className={classe || undefined}
-                      title={liee ? `Ouvrir la demande ${a.numDemande}` : 'Aucune demande rattachee a cette arrivee'}
+                      title={liee ? `Ouvrir la demande ${a.numDemande}` : 'Aucune demande rattachée à cette arrivée'}
                       onClick={() => ouvrir(a)}>
                     <CelluleCase cochee={cochee} basculer={(plage) => selection.basculer(cle, plage)} libelle={`Cocher l'arrivée ${a.numero}`} />
                     <CelluleChevron ouverte={estOuverte} basculer={() => setOuverte(estOuverte ? null : cle)} />
@@ -570,26 +570,26 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
                                      objet={<>{a.typeDemande}{a.typeDemande !== '' ? ' · ' : ''}<span>{a.numero}</span></>} />
                     <td title={a.modeLisible}><Pastille teinte={teinteModeArrivee(a.modeLisible)}>{a.modeLisible}</Pastille></td>
                     <td className="rig-table__mono">
-                      {liee ? a.numDemande : <span className="rig-table__sans">non rattachee</span>}
+                      {liee ? a.numDemande : <span className="rig-table__sans">non rattachée</span>}
                     </td>
                     <td>{a.numerise ? <PointEtat teinte="vert">faite</PointEtat> : <PointEtat teinte="orange">a faire</PointEtat>}</td>
                     <td className="rig-table__mono">{a.horodatage}</td>
                     <td className="rig-lm-cellule-menu">
-                      <MenuLigne libelle={`Actions de l'arrivee ${a.numero}`} actions={[
+                      <MenuLigne libelle={`Actions de l'arrivée ${a.numero}`} actions={[
                         actionDemande,
-                        { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
+                        { libelle: estOuverte ? 'Replier la ligne' : 'Déplier la ligne', agir: () => setOuverte(estOuverte ? null : cle) },
                       ]} />
                     </td>
                   </tr>
                   {estOuverte && (
                     <LigneDetail nom={a.nom} precisions={a.numero} fermer={() => setOuverte(null)}
                                  colonnes={NbColonnes} actions={[actionDemande]} champs={[
-                      { libelle: 'N Arrivee', valeur: a.numero },
-                      { libelle: 'References', valeur: a.references },
+                      { libelle: 'N° Arrivée', valeur: a.numero },
+                      { libelle: 'Références', valeur: a.references },
                       { libelle: 'Case', valeur: a.case },
                       { libelle: 'Paiement joint', valeur: a.paiementJoint ? 'oui' : 'non' },
                       { libelle: 'Type de demande', valeur: a.typeDemande },
-                      { libelle: 'Utilisateur designe', valeur: a.utilisateur },
+                      { libelle: 'Utilisateur désigné', valeur: a.utilisateur },
                       { libelle: 'Attestation', valeur: a.attestation ? 'oui' : 'non' },
                     ]} />
                   )}
@@ -599,13 +599,13 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
               {vue && trouvees.length === 0 && (
                 <tr>
                   <td colSpan={NbColonnes} className="rig-table__vide">
-                    Aucune arrivee ne repond a ces filtres.
+                    Aucune arrivée ne répond à ces filtres.
                   </td>
                 </tr>
               )}
               {trouvees.length > 0 && affichees.length === 0 && (
                 <tr><td colSpan={NbColonnes} className="rig-table__vide">
-                  {`Aucune des ${trouvees.length} arrivees ne contient « ${cherche} ».`}
+                  {`Aucune des ${trouvees.length} arrivées ne contient « ${cherche} ».`}
                 </td></tr>
               )}
             </tbody>
@@ -615,9 +615,9 @@ export function EcranArrivee({ ouvrirDemande }: ProprietesEcranArrivee) {
         <BarreSelection nombre={cochees.length} vider={selection.vider}
                         actions={actionsExportCopie({ fichier: 'arrivees-selection.csv', entetes: EntetesArrivees, lignes: () => cochees.map(ligneArriveeCsv) })} />
 
-        <PiedListe aide="Clic sur une arrivee pour ouvrir sa demande.">
-          <span><b>{affichees.length}</b>{affichees.length > 1 ? ' arrivees affichees' : ' arrivee affichee'}</span>
-          <span>A numeriser <b>{aNumeriser}</b></span>
+        <PiedListe aide="Clic sur une arrivée pour ouvrir sa demande.">
+          <span><b>{affichees.length}</b>{affichees.length > 1 ? ' arrivées affichées' : ' arrivée affichée'}</span>
+          <span>À numériser <b>{aNumeriser}</b></span>
           <span>Paiement joint <b>{avecPaiement}</b></span>
         </PiedListe>
       </ListeModerne>

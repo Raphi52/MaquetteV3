@@ -42,8 +42,8 @@ public static class EcritureRequisitions
     public static string SansDocument(int numero) => $"La commande n°{numero} ne contient aucun article. Veuillez vérifier votre saisie, ou supprimer cette commande si elle est inutile.";
 
     /// <summary>frmGestionImprimante.cs, btnValider_Click, au mot près.</summary>
-    public const string SansClientFacture = "Vous devez selectionner un client de facturation ou cocher la case 'Non facturable'.";
-    public const string SansClient = "Vous devez selectionner un client ou cocher la case 'Guichet'.";
+    public const string SansClientFacture = "Vous devez sélectionner un client de facturation ou cocher la case 'Non facturable'.";
+    public const string SansClient = "Vous devez sélectionner un client ou cocher la case 'Guichet'.";
 
     /// <summary>frmREQUI.cs, LancerTarification : un article inexistant ou en sommeil arrête la validation.</summary>
     public static string ArticleIntrouvable(string code)

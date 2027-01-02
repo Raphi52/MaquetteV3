@@ -26,7 +26,7 @@ NOMS = {
     'PROC_ACCUEIL': "Accueil de l'ancien RIG",
     'PROC_ACCUEIL_PARAM': "Parametres de l'accueil",
     'PROC_ACTES_NUM': 'Actes numerises',
-    'PROC_ACTREJ': 'Actes rejetes par Infogreffe',
+    'PROC_ACTREJ': 'Actes rejetés par Infogreffe',
     'PROC_ACTREJ_CMD_WEB': 'Commandes web rejetees',
     'PROC_ACTRET': "Retention d'actes",
     'PROC_BATCH': 'Traitements en lot (batch)',
@@ -96,7 +96,7 @@ NOMS = {
     'PROC_TABLEAU_LOT_2': 'Tableau des lots',
     'PROC_TRAITEMENTNPAI': 'Courriers revenus (NPAI)',
     'PROC_VDOSSIER': 'Dossier RCS',
-    'PROC_VDRSM': "Suivi d'un depot RSM dematerialise",  # RIG_DEV VDRSM (« Visualisation du suivi d'une demat RSM »)
+    'PROC_VDRSM': "Suivi d'un dépôt RSM dématérialisé",  # RIG_DEV VDRSM (« Visualisation du suivi d'une demat RSM »)
     'PROC_VGED': 'Dossier et sa GED',
     'PROC_VNOTIF': 'Notifications',
     'PROC_VTRID': 'Tribunal digital',

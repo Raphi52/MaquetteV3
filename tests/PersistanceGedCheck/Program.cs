@@ -99,7 +99,7 @@ Exiger(dossierPieces == Path.Combine(dossierTemp, "accueil-pieces"),
 // Un vrai PDF de deux pages (deux objets /Type /Page sous un /Type /Pages).
 var pdf = "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R >> endobj\n4 0 obj << /Type /Page /Parent 2 0 R >> endobj\n%%EOF\n"u8.ToArray();
 var arbreJ = ArbreDemo.Racine("004176", "SCI DU PARC", "812 445 901");
-var pjJ = arbreJ.Descendants().First(n => n.Libelle == "Pieces jointes");
+var pjJ = arbreJ.Descendants().First(n => n.Libelle == "Pièces jointes");
 var jointe = PiecesJointes.Ranger(dossierPieces, "004176", "Attestation URSSAF.pdf", pdf, new DateTime(2026, 11, 20));
 Exiger(jointe is { Libelle: "Attestation URSSAF", Extension: "PDF", Date: "20/11/2026", Pages: 2, EstPiece: true, APdf: true }
        && jointe.Origine == PiecesJointes.Origine
@@ -121,20 +121,20 @@ var arbreJ2 = ArbreDemo.Racine("004176", "SCI DU PARC", "812 445 901");
 var ajoutsJ2 = AccesGed.NouveauxAjouts();
 var masquesJ2 = AccesGed.NouveauxMasques();
 PersistanceGed.Appliquer(arbreJ2, AccueilEtat.Charger().ArbreGedDe("004176"), ajoutsJ2, masquesJ2, AccesGed.NouveauxLibelles());
-var pjJ2 = arbreJ2.Descendants().First(n => n.Libelle == "Pieces jointes");
+var pjJ2 = arbreJ2.Descendants().First(n => n.Libelle == "Pièces jointes");
 var reposee = AccesGed.EnfantsVisibles(pjJ2, tousDomaines, ajoutsJ2, masquesJ2).LastOrDefault();
 Exiger(reposee is { Libelle: "Attestation URSSAF", Pages: 2, APdf: true } && reposee.Fichier == jointe.Fichier
        && reposee.Origine == PiecesJointes.Origine && File.Exists(surDisque),
-    "apres redemarrage : la piece jointe est toujours dans « Pieces jointes », avec son fichier sur disque");
+    "apres redemarrage : la piece jointe est toujours dans « Pièces jointes », avec son fichier sur disque");
 
 // IMPRIMER UN DOSSIER ENTIER (_Print recursif de RIG v2) : toutes ses pieces, sous-dossiers compris.
 string[] PiecesDe(NoeudGed n) => [.. AccesGed.PiecesSous(n, tousDomaines, ajoutsJ2, masquesJ2).Select(p => p.Libelle)];
 Exiger(PiecesDe(pjJ2).Length == 5 && PiecesDe(pjJ2)[^1] == "Attestation URSSAF",
-    $"imprimer « Pieces jointes » : ses 4 pieces et la piece jointe ({PiecesDe(pjJ2).Length})");
-var actesJ2 = arbreJ2.Descendants().First(n => n.Libelle == "Depots d'actes");
-Exiger(PiecesDe(actesJ2).SequenceEqual(["Bail commercial", "Extrait de proces-verbal du conseil de surveillance du 03/10/2024",
-                                         "Certificat de depot d'actes"]),
-    "imprimer « Depots d'actes » : ses 3 pieces sur deux niveaux de sous-dossiers, dans l'ordre de l'arbre, sans la fiche");
+    $"imprimer « Pièces jointes » : ses 4 pieces et la piece jointe ({PiecesDe(pjJ2).Length})");
+var actesJ2 = arbreJ2.Descendants().First(n => n.Libelle == "Dépôts d'actes");
+Exiger(PiecesDe(actesJ2).SequenceEqual(["Bail commercial", "Extrait de procès-verbal du conseil de surveillance du 03/10/2024",
+                                         "Certificat de dépôt d'actes"]),
+    "imprimer « Dépôts d'actes » : ses 3 pieces sur deux niveaux de sous-dossiers, dans l'ordre de l'arbre, sans la fiche");
 var rcsJ2 = arbreJ2.Enfants.First(e => e.Libelle == "Dossier RCS");
 Exiger(PiecesDe(rcsJ2).Length == rcsJ2.NbPieces + 1, $"imprimer le domaine « Dossier RCS » : ses {rcsJ2.NbPieces} pieces et la jointe");
 masquesJ2.Add(actesJ2.Descendants().First(n => n.Libelle == "Bail commercial"));
@@ -147,7 +147,7 @@ Exiger(AccesGed.PiecesSous(arbreJ2, [ArbreDemo.DomaineJudiciaire], ajoutsJ2, mas
     "un login sans le domaine RCS n'imprime aucune de ses pieces ; une piece ne range aucune piece");
 
 // Les REFUS, et le jumeau accepte de chacun (meme regle que refusFichier de ClasseurArbre.tsx).
-Exiger(PiecesJointes.Refus("notes.docx", pdf) == "« notes.docx » n'est pas joint : seuls les PDF et les images JPG ou PNG sont acceptes."
+Exiger(PiecesJointes.Refus("notes.docx", pdf) == "« notes.docx » n'est pas joint : seuls les PDF et les images JPG ou PNG sont acceptés."
        && PiecesJointes.Refus("notes.pdf", pdf) is null,
     "un type non accepte est refuse en clair ; le meme contenu en .pdf passe");
 Exiger(PiecesJointes.Refus("faux.pdf", "<html></html>"u8.ToArray()) == "« faux.pdf » n'est pas un vrai PDF : il n'est pas joint."
@@ -170,12 +170,12 @@ Exiger(image is { Libelle: "Carte d'identite", Extension: "PNG", Pages: 1 } && A
     "une image jointe : son nom sans chemin, une page, la nature lue dans son nom, l'icone d'image sinon");
 
 // « Copier le n° » d'un dossier : le numero que porte son libelle.
-Exiger(AccesGed.NumeroDe("Depot n A2024/038654") == "A2024/038654"
+Exiger(AccesGed.NumeroDe("Dépôt n A2024/038654") == "A2024/038654"
        && AccesGed.NumeroDe("Instance n 2022J00114 - AMIENS BILLARDS / SCI DU PARC") == "2022J00114"
-       && AccesGed.NumeroDe("Formalite n J00092709138") == "J00092709138"
+       && AccesGed.NumeroDe("Formalité n J00092709138") == "J00092709138"
        // Les libelles de la base d'un greffe collent le numero au signe.
        && AccesGed.NumeroDe("Actes du dépôt n°A2024/038654") == "A2024/038654"
-       && AccesGed.NumeroDe("Pieces jointes") is null && AccesGed.NumeroDe("Jonctions et disjonctions") is null,
+       && AccesGed.NumeroDe("Pièces jointes") is null && AccesGed.NumeroDe("Jonctions et disjonctions") is null,
     "le numero d'un dossier numerote se lit dans son libelle ; un dossier sans numero n'en a pas");
 
 // ---------- L'arbre revenu a l'etat d'origine n'encombre pas le fichier ----------
@@ -242,7 +242,7 @@ var saisieKbis = new Dictionary<(string, string), string>
     [("IDENTITE", "DSSRC_TYPE_RCS")] = "Personne morale",
 };
 string LireKbis(string etape, string colonne) => saisieKbis.TryGetValue((etape, colonne), out var v) ? v : "";
-var extrait = RigV3Desktop.Pont.ApercuKbis.Vue("004176", "812 445 906", "SCI DU PARC", "Societe civile immobiliere", LireKbis);
+var extrait = RigV3Desktop.Pont.ApercuKbis.Vue("004176", "812 445 906", "SCI DU PARC", "Société civile immobilière", LireKbis);
 string? Ligne(string titre) => extrait.Sections.SelectMany(x => x.Lignes).FirstOrDefault(l => l.Titre == titre)?.Libelle;
 Exiger(extrait.GreffeLibelle == Greffes.Trouver("7501 - PARIS").Libelle && extrait.VilleRcs == "PARIS"
        && Ligne("Immatriculation au RCS, numero") == "812 445 906 R.C.S. PARIS",
@@ -251,7 +251,7 @@ Exiger(Ligne("Denomination ou raison sociale") == "NOUVELLE SAS"
        && Ligne("Adresse du siege") == "3 rue de Rivoli 75001 PARIS"
        && Ligne("Date d'immatriculation") == "12/03/2014",
     "le Kbis calcule imprime la denomination, l'adresse et la date saisies (execute)");
-Exiger(Ligne("Forme juridique") == "Societe civile immobiliere",
+Exiger(Ligne("Forme juridique") == "Société civile immobilière",
     $"le Kbis imprime la forme juridique de l'affaire, pas le type de dossier saisi (execute ; lu : « {Ligne("Forme juridique")} »)");
 Exiger(Ligne("Capital social") == 10000m.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) + " EUR"
        && extrait.Gestion == "—"

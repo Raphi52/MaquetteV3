@@ -24,7 +24,7 @@ public static class Greffes
         new("8001", "AMIENS", "Greffe du Tribunal de Commerce d'Amiens",
             "14 rue Robert de Luzarches 80000 AMIENS"),
         new("7501", "PARIS", "Greffe du Tribunal de Commerce de Paris", ""),
-        new("5910", "LILLE METROPOLE", "Greffe du Tribunal de Commerce de Lille Metropole", ""),
+        new("5910", "LILLE METROPOLE", "Greffe du Tribunal de Commerce de Lille Métropole", ""),
         new("6901", "LYON", "Greffe du Tribunal de Commerce de Lyon", ""),
         new("3801", "GRENOBLE", "Greffe du Tribunal de Commerce de Grenoble", ""),
     ];

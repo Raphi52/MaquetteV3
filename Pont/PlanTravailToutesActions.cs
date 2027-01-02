@@ -78,7 +78,7 @@ public sealed partial class SessionPlanTravail
     {
         // L'affaire a ete fermee entre le clic et son traitement : il n'y a plus rien ou agir.
         if (DossierOuvert is not { } depuis || ModeFenetreVue) return;
-        if (EntreeDeCode(g.Code) is null) throw new InvalidOperationException($"L'ecran {g.Code} n'est pas au menu.");
+        if (EntreeDeCode(g.Code) is null) throw new InvalidOperationException($"L'écran {g.Code} n'est pas au menu.");
         if (!PerimetreProfil.Visible(g.Code, Domaines) || RefuserEcran(g.Code)) return;
         ToutesActionsDe = null;
         // La fiche qu'un geste avait fait ouvrir dans cet ecran (ResultatGeste.Ouvrir) est celle d'un autre objet.

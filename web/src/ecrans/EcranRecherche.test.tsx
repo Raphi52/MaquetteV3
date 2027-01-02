@@ -7,15 +7,15 @@ import type { FicheNationale, PaletteVue, PiecePaletteVue } from '../plan/types'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
-const TEXTE = 'DECLARATION SUR L\'HONNEUR\n\nJe soussigne DUPONT Jean, ne le 4 avril 1978. DUPONT declare n\'avoir fait l\'objet d\'aucune condamnation.'
+const TEXTE = 'DECLARATION SUR L\'HONNEUR\n\nJe soussigne DUPONT Jean, ne le 4 avril 1978. DUPONT déclare n\'avoir fait l\'objet d\'aucune condamnation.'
 const premier = TEXTE.indexOf('DUPONT')
 const second = TEXTE.indexOf('DUPONT', premier + 6)
 
 function piece(partiel: Partial<PiecePaletteVue> = {}): PiecePaletteVue {
   return {
-    libelle: 'Declaration de non-condamnation', chemin: ['Dossier RCS', 'Formalites', 'Formalite n 2024/00218', 'Declaration de non-condamnation'],
-    lieu: 'Formalites > Formalite n 2024/00218', avant: '… Je soussigne ', trouve: 'DUPONT', apres: ' Jean, ne le 4 avril 1978…',
-    passages: 2, pages: 1, date: '12/03/2024', origine: 'Teletransmission', annonce: false,
+    libelle: 'Déclaration de non-condamnation', chemin: ['Dossier RCS', 'Formalités', 'Formalité n 2024/00218', 'Déclaration de non-condamnation'],
+    lieu: 'Formalités > Formalité n 2024/00218', avant: '… Je soussigne ', trouve: 'DUPONT', apres: ' Jean, ne le 4 avril 1978…',
+    passages: 2, pages: 1, date: '12/03/2024', origine: 'Télétransmission', annonce: false,
     texte: TEXTE, positions: [premier, second], longueurs: [6, 6], fichier: '', pagesDesPassages: [1, 1], nbPages: 1,
     ...partiel,
   }
@@ -36,7 +36,7 @@ function rendre(v: Partial<PaletteVue> = {}) {
   return { ...r, plan, courant, marques, appels }
 }
 
-describe('EcranRecherche (la palette en page, liseuse des pieces)', () => {
+describe('EcranRecherche (la palette en page, liseuse des pièces)', () => {
   it('sépare saisie, résultats et liseuse, conserve saisie et focus en naviguant dans la pièce', () => {
     const p = rendre()
     expect([...p.container.querySelectorAll('.rig-panneau')].map(e => e.classList[0]))
@@ -71,17 +71,17 @@ describe('EcranRecherche (la palette en page, liseuse des pieces)', () => {
     expect(p.appels()).toEqual([['rechercheTexte', 'a'], ['rechercheTexte', 'actes']])
   })
 
-  it('la piece choisie s affiche en entier, chaque passage surligne, le premier courant', () => {
+  it('la pièce choisie s affiche en entier, chaque passage surligne, le premier courant', () => {
     const p = rendre()
-    expect(p.container.querySelector('.rig-rp__som')!.textContent).toBe('2 resultats pour « dupont » · 0 a traiter · 2 pieces')
-    expect(p.container.querySelector('.rig-palette__ligne--choisie')!.textContent).toContain('Declaration de non-condamnation')
+    expect(p.container.querySelector('.rig-rp__som')!.textContent).toBe('2 résultats pour « dupont » · 0 à traiter · 2 pièces')
+    expect(p.container.querySelector('.rig-palette__ligne--choisie')!.textContent).toContain('Déclaration de non-condamnation')
     expect(p.container.querySelector('.rig-rp__feuille')!.textContent).toBe(TEXTE)
     expect(p.marques().map((m) => m.textContent)).toEqual(['DUPONT', 'DUPONT'])
     expect(p.courant()).toBe(p.marques()[0])
     expect(p.container.querySelector('.rig-rp__nav')!.textContent).toContain('passage 1 sur 2')
   })
 
-  it('N, Maj N, F3 et les fleches passent d un passage a l autre, en boucle', () => {
+  it('N, Maj N, F3 et les flèches passent d un passage a l autre, en boucle', () => {
     const p = rendre()
     const racine = p.container.querySelector('.rig-rp')!
     fireEvent.keyDown(racine, { key: 'n' })
@@ -96,64 +96,64 @@ describe('EcranRecherche (la palette en page, liseuse des pieces)', () => {
     expect(p.courant()).toBe(p.marques()[1])
     fireEvent.keyDown(champ, { key: 'F3' })
     expect(p.courant()).toBe(p.marques()[0])
-    fireEvent.click(p.getByTitle('Passage precedent (Maj N)'))
+    fireEvent.click(p.getByTitle('Passage précédent (Maj N)'))
     expect(p.courant()).toBe(p.marques()[1])
   })
 
-  it('une autre piece de la liste s affiche a son tour ; Entree ou le bouton l ouvre dans son affaire', () => {
+  it('une autre pièce de la liste s affiche a son tour ; Entrée ou le bouton l ouvre dans son affaire', () => {
     const p = rendre()
     fireEvent.click(p.getAllByRole('option')[1]!)
     expect(p.container.querySelector('.rig-rp__feuille')!.textContent).toBe('LISTE DES SOUSCRIPTEURS\nDUPONT Jean 600')
     expect(p.container.querySelector('.rig-rp__nav')!.textContent).toContain('passage 1 sur 1')
     fireEvent.keyDown(p.container.querySelector('.rig-rp')!, { key: 'Enter' })
-    fireEvent.click(p.getByText('Ouvrir la piece'))
+    fireEvent.click(p.getByText('Ouvrir la pièce'))
     expect(p.appels()).toEqual([
       ['rechercheOuvrir', { chemin: ['Dossier RCS', 'Liste des souscripteurs'], page: 1 }],
       ['rechercheOuvrir', { chemin: ['Dossier RCS', 'Liste des souscripteurs'], page: 1 }],
     ])
   })
 
-  it('la barre cherche a chaque frappe ; le travail, les ecrans et l arbre s ouvrent d un clic', () => {
+  it('la barre cherche à chaque frappe ; le travail, les écrans et l arbre s ouvrent d un clic', () => {
     const p = rendre({
       travail: [{
-        nature: 'dem', numero: '004151', cle: '004151', ecran: 'CODE_DEMANDES', ecranLibelle: 'Demandes', titre: 'Depot de bilan - TRANSNORD SA',
+        nature: 'dem', numero: '004151', cle: '004151', ecran: 'CODE_DEMANDES', ecranLibelle: 'Demandes', titre: 'Dépôt de bilan - TRANSNORD SA',
         detail: 'Demande du 29/08/2026', etat: 'J+11', ton: 'al', filet: 'alerte', qui: null, aMoi: false, enCours: true, attribuable: true,
         delai: null, jours: 11, delaiLegal: 0, siren: '318 552 004', activite: [],
       }],
       travailTrouve: 1,
-      ecrans: [{ code: 'CODE_TELETRANS', libelle: 'Teletransmissions (EDI)' }],
-      elements: [{ libelle: 'Depot n 2024/0141', chemin: ['Dossier RCS', 'Depots d\'actes', 'Depot n 2024/0141'], lieu: 'Depots d\'actes', piece: false }],
+      ecrans: [{ code: 'CODE_TELETRANS', libelle: 'Télétransmissions (EDI)' }],
+      elements: [{ libelle: 'Dépôt n 2024/0141', chemin: ['Dossier RCS', 'Dépôts d\'actes', 'Dépôt n 2024/0141'], lieu: 'Dépôts d\'actes', piece: false }],
     })
     fireEvent.change(p.container.querySelector('.rig-lm-cherche__saisie')!, { target: { value: 'dupont jean' } })
-    fireEvent.click(p.getByText('Depot de bilan - TRANSNORD SA'))
-    fireEvent.click(p.getByText('Teletransmissions (EDI)'))
-    fireEvent.click(p.getByText('Depot n 2024/0141'))
+    fireEvent.click(p.getByText('Dépôt de bilan - TRANSNORD SA'))
+    fireEvent.click(p.getByText('Télétransmissions (EDI)'))
+    fireEvent.click(p.getByText('Dépôt n 2024/0141'))
     expect(p.appels()).toEqual([
       ['rechercheTexte', 'dupont jean'],
       ['paletteAller', { nature: 'dem', cle: '004151' }],
       ['paletteAller', { nature: 'ecran', cle: 'CODE_TELETRANS' }],
-      ['palettePiece', ['Dossier RCS', 'Depots d\'actes', 'Depot n 2024/0141']],
+      ['palettePiece', ['Dossier RCS', 'Dépôts d\'actes', 'Dépôt n 2024/0141']],
     ])
   })
 
-  it('rien dans les pieces : la liseuse le dit ; un SIREN inconnu propose d ouvrir un dossier', () => {
+  it('rien dans les pièces : la liseuse le dit ; un SIREN inconnu propose d ouvrir un dossier', () => {
     const p = rendre({ texte: '552 100 554', pieces: [], sirenInconnu: '552 100 554' })
-    expect(p.container.querySelector('.rig-rp__som')!.textContent).toBe('Aucun resultat pour « 552 100 554 »')
-    expect(p.container.querySelector('.rig-rp__vide')!.textContent).toBe('Aucune piece ne contient « 552 100 554 ».')
+    expect(p.container.querySelector('.rig-rp__som')!.textContent).toBe('Aucun résultat pour « 552 100 554 »')
+    expect(p.container.querySelector('.rig-rp__vide')!.textContent).toBe('Aucune pièce ne contient « 552 100 554 ».')
     fireEvent.click(p.getByText('Ouvrir un dossier pour ce SIREN'))
     expect(p.appels()).toEqual([['paletteAller', { nature: 'siren', cle: '552 100 554' }]])
   })
 
   it('un vrai document se lit par page : la page du passage courant, en texte ou en PDF', () => {
     // Trois pages ; « commandite » en page 1 et en page 3.
-    const texte = 'Synthese de depot\nSociete en commandite par actions\fPage deux sans rien\fGerant de la commandite'
+    const texte = 'Synthèse de depot\nSociete en commandite par actions\fPage deux sans rien\fGerant de la commandite'
     const pdf = piece({
-      libelle: 'Synthese de depot au Guichet unique', fichier: 'documents/synthese.pdf', nbPages: 3, pages: 3,
+      libelle: 'Synthèse de dépôt au Guichet unique', fichier: 'documents/synthese.pdf', nbPages: 3, pages: 3,
       texte, positions: [texte.indexOf('commandite'), texte.lastIndexOf('commandite')], longueurs: [10, 10], pagesDesPassages: [1, 3],
     })
     const p = rendre({ texte: 'commandite', pieces: [pdf] })
     expect(p.container.querySelector('.rig-rp__page')!.textContent).toBe('page 1 sur 3')
-    expect(p.container.querySelector('.rig-rp__feuille')!.textContent).toBe('Synthese de depot\nSociete en commandite par actions')
+    expect(p.container.querySelector('.rig-rp__feuille')!.textContent).toBe('Synthèse de depot\nSociete en commandite par actions')
     fireEvent.keyDown(p.container.querySelector('.rig-rp')!, { key: 'n' })
     expect(p.container.querySelector('.rig-rp__page')!.textContent).toBe('page 3 sur 3')
     expect(p.container.querySelector('.rig-rp__feuille')!.textContent).toBe('Gerant de la commandite')
@@ -164,7 +164,7 @@ describe('EcranRecherche (la palette en page, liseuse des pieces)', () => {
     fireEvent.click(p.getByText('Texte'))
     expect(p.container.querySelector('iframe')).toBeNull()
     // « Ouvrir la piece » : la visionneuse a la page du passage lu (3), pas a la premiere.
-    fireEvent.click(p.getByText('Ouvrir la piece'))
+    fireEvent.click(p.getByText('Ouvrir la pièce'))
     expect(p.appels()).toEqual([['rechercheOuvrir', { chemin: pdf.chemin, page: 3 }]])
   })
 
@@ -176,24 +176,24 @@ describe('EcranRecherche (la palette en page, liseuse des pieces)', () => {
     expect(morceauxDeLaPage(pc, 3)).toEqual([{ t: 'X', k: 2 }])
   })
 
-  it('« Joindre a ce depot » : le depot choisi, la piece jointe, l avis ; deja dedans, le bouton le dit', () => {
+  it('« Joindre à ce dépôt » : le dépôt choisi, la pièce jointe, l avis ; déjà dedans, le bouton le dit', () => {
     const depots = [
-      { libelle: 'Depot n 2024/0141', chemin: ['Dossier RCS', 'Depots d\'actes', 'Depot n 2024/0141'], lieu: 'Depots d\'actes', pieces: ['Bail commercial'], choisi: false },
-      { libelle: 'Depot n B2024/061077', chemin: ['Dossier RCS', 'Depots des comptes annuels', 'Depot n B2024/061077'], lieu: 'Depots des comptes annuels', pieces: ['Declaration de non-condamnation'], choisi: false },
+      { libelle: 'Dépôt n 2024/0141', chemin: ['Dossier RCS', 'Dépôts d\'actes', 'Dépôt n 2024/0141'], lieu: 'Dépôts d\'actes', pieces: ['Bail commercial'], choisi: false },
+      { libelle: 'Dépôt n B2024/061077', chemin: ['Dossier RCS', 'Dépôts des comptes annuels', 'Dépôt n B2024/061077'], lieu: 'Dépôts des comptes annuels', pieces: ['Déclaration de non-condamnation'], choisi: false },
     ]
     const p = rendre({ depots, avis: null })
     const choix = p.container.querySelector<HTMLSelectElement>('.rig-rp__depots')!
-    expect([...choix.options].map((o) => o.textContent)).toEqual(['Depot n 2024/0141 · Depots d\'actes', 'Depot n B2024/061077 · Depots des comptes annuels'])
-    fireEvent.click(p.getByText('Joindre a ce depot'))
+    expect([...choix.options].map((o) => o.textContent)).toEqual(['Dépôt n 2024/0141 · Dépôts d\'actes', 'Dépôt n B2024/061077 · Dépôts des comptes annuels'])
+    fireEvent.click(p.getByText('Joindre à ce dépôt'))
     expect(p.appels()).toEqual([['rechercheJoindre', { piece: piece().chemin, depot: depots[0]!.chemin }]])
     fireEvent.change(choix, { target: { value: depots[1]!.chemin.join('/') } })
-    expect((p.getByText('Deja dans ce depot') as HTMLButtonElement).disabled).toBe(true)
+    expect((p.getByText('Déjà dans ce dépôt') as HTMLButtonElement).disabled).toBe(true)
     cleanup()
-    const p2 = rendre({ depots, avis: '« Declaration de non-condamnation » jointe a Depot n 2024/0141.' })
-    expect(p2.getByRole('status').textContent).toBe('« Declaration de non-condamnation » jointe a Depot n 2024/0141.')
+    const p2 = rendre({ depots, avis: '« Déclaration de non-condamnation » jointe à Dépôt n 2024/0141.' })
+    expect(p2.getByRole('status').textContent).toBe('« Déclaration de non-condamnation » jointe à Dépôt n 2024/0141.')
   })
 
-  it('la copie jointe arrive en tete de liste : la liseuse reste sur la piece lue, au meme passage', () => {
+  it('la copie jointe arrive en tete de liste : la liseuse reste sur la pièce lue, au même passage', () => {
     const souscripteurs = piece({ libelle: 'Liste des souscripteurs', chemin: ['Dossier RCS', 'Liste des souscripteurs'], lieu: 'Dossier RCS',
       texte: 'LISTE DES SOUSCRIPTEURS\nDUPONT Jean 600', positions: [24], longueurs: [6], pagesDesPassages: [1], passages: 1 })
     const plan = vi.fn<(nom: string, valeur?: unknown) => void>()
@@ -203,16 +203,16 @@ describe('EcranRecherche (la palette en page, liseuse des pieces)', () => {
     fireEvent.keyDown(r.container.querySelector('.rig-rp')!, { key: 'n' })
     expect(r.container.querySelector('.rig-rp__nav')!.textContent).toContain('passage 2 sur 2')
     // Le plan de travail renvoie la liste avec la copie jointe en tete.
-    const copie = piece({ chemin: ['Dossier RCS', 'Depots d\'actes', 'Depot n 2024/0141', 'Declaration de non-condamnation'] })
+    const copie = piece({ chemin: ['Dossier RCS', 'Dépôts d\'actes', 'Dépôt n 2024/0141', 'Déclaration de non-condamnation'] })
     r.rerender(<EcranRecherche vue={{ ...avant, pieces: [copie, souscripteurs, piece()], avis: 'jointe' }} plan={plan} />)
-    expect(r.container.querySelector('.rig-palette__ligne--choisie')!.textContent).toContain('Declaration de non-condamnation')
+    expect(r.container.querySelector('.rig-palette__ligne--choisie')!.textContent).toContain('Déclaration de non-condamnation')
     expect(r.getAllByRole('option')[2]!.getAttribute('aria-selected')).toBe('true')
     expect(r.container.querySelector('.rig-rp__nav')!.textContent).toContain('passage 2 sur 2')
   })
 
   // Le garde-fou de la page, comme celui de la palette (Palette.test.tsx) : avant le lot 20 du plan « RIG v3 100 %
   // fonctionnel », la page filtrait la constante d'exemple AnnoncesBodacc meme branchee au serveur.
-  it('annonces BODACC : celles de la base branchee au serveur, sans « exemple » ; sans serveur, l exemple marque (lot 20)', async () => {
+  it('annonces BODACC : celles de la base branchée au serveur, sans « exemple » ; sans serveur, l exemple marque (lot 20)', async () => {
     const base = {
       numAnnonce: '7', numPc: '2001RJ0004', typeAnnonce: 'Création', codeEvePro: '1RJ', dateEvePro: '2001-03-02', prevueEnvoi: '2001-03-05',
       envoi: '2001-03-05', numParution: '', parution: null, numBord: 'B1', numFact: '', texte: 'Jugement d ouverture de redressement judiciaire',
@@ -239,7 +239,7 @@ describe('EcranRecherche (la palette en page, liseuse des pieces)', () => {
     expect(demo.container.querySelector('.rig-tcw__exemple')!.textContent).toBe('exemple')
   })
 
-  it('« Dans tous les greffes » : une ligne ouvre son dossier ou cherche son SIREN ; une sous-ligne depliee aussi ; sans rien, inerte', () => {
+  it('« Dans tous les greffes » : une ligne ouvre son dossier ou cherche son SIREN ; une sous-ligne dépliée aussi ; sans rien, inerte', () => {
     const fiche = (partiel: Partial<FicheNationale>): FicheNationale => ({
       id: 'x', greffe: 'RECETTE', type: 'entreprise', libelle: 'MARTIN', siren: null, numero: null, ville: null, correspondance: 'exact',
       regroupe: [], detail: [], ...partiel,
@@ -275,17 +275,17 @@ describe('EcranRecherche (la palette en page, liseuse des pieces)', () => {
     ])
   })
 
-  it('hors du greffe : le clic ouvre la page de consultation sur la societe (avant : ligne inerte)', () => {
+  it('hors du greffe : le clic ouvre la page de consultation sur la société (avant : ligne inerte)', () => {
     const p = rendre({
       pieces: [],
-      horsGreffe: [{ code: 'RBE', source: 'Beneficiaires effectifs', objet: 'registre des beneficiaires effectifs',
+      horsGreffe: [{ code: 'RBE', source: 'Bénéficiaires effectifs', objet: 'registre des bénéficiaires effectifs',
                      sujet: 'TRANSNORD SA · 318 552 004', nom: 'TRANSNORD SA', siren: '318 552 004', numero: '004151' }],
     })
-    fireEvent.click(p.container.querySelector('[title="Ouvrir la consultation Beneficiaires effectifs"]')!)
+    fireEvent.click(p.container.querySelector('[title="Ouvrir la consultation Bénéficiaires effectifs"]')!)
     expect(p.appels()).toEqual([['paletteHorsGreffe', { code: 'RBE', nom: 'TRANSNORD SA', siren: '318 552 004', numero: '004151' }]])
   })
 
-  it('avant la reponse du plan de travail, le cadre seul', () => {
+  it('avant la réponse du plan de travail, le cadre seul', () => {
     const plan = vi.fn()
     const { container } = render(<EcranRecherche vue={null} plan={plan} />)
     expect(container.innerHTML).toBe('<div class="rig-rp"></div>')

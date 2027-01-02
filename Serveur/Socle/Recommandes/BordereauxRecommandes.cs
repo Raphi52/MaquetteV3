@@ -39,7 +39,7 @@ internal static class BordereauxRecommandes
     internal const string Parametre = "BORD_LRAR";
 
     /// <summary>Les messages de RIG v2, au mot pres (en tete).</summary>
-    internal const string RienAEditer = "Validation inutile vous n'avez rien a éditer. Cliquez sur le bouton Quitter.";
+    internal const string RienAEditer = "Validation inutile vous n'avez rien à éditer. Cliquez sur le bouton Quitter.";
     internal const string TropDePlis = "Impossible  de lancer l'édition nombre de recommandé supérieur à 1000.";
 
     /// <summary>Le refus sans parametre BORD_LRAR dans le greffe.</summary>

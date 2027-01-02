@@ -22,10 +22,10 @@ public static partial class EcranGestionAudiences
     /// <summary>Les cinq audiences de demonstration (celles que l'ecran declarait), sans serveur.</summary>
     public static VueGestionAudiences Exemple() => new(
     [
-        new("Lundi", "14/09/2026", "09h00", "Audience de procedure", "CAB-01", "Cabinet du president", "Mme LEROY", "1re section", "1re chambre", "M. PETIT", "Renvoi", true, "", "", ""),
-        new("Lundi", "14/09/2026", "10h30", "Audience publique", "CAB-01", "Cabinet du president", "Mme LEROY", "1re section", "1re chambre", "M. PETIT", "Mise en delibere", true, "", "", ""),
+        new("Lundi", "14/09/2026", "09h00", "Audience de procédure", "CAB-01", "Cabinet du président", "Mme LEROY", "1re section", "1re chambre", "M. PETIT", "Renvoi", true, "", "", ""),
+        new("Lundi", "14/09/2026", "10h30", "Audience publique", "CAB-01", "Cabinet du président", "Mme LEROY", "1re section", "1re chambre", "M. PETIT", "Mise en délibéré", true, "", "", ""),
         new("Mardi", "15/09/2026", "14h00", "Cabinet du juge", "CAB-03", "Cabinet du rapporteur", "M. DUVAL", "2e section", "2e chambre", "Mme FAURE", "Renvoi", false, "", "", ""),
-        new("Jeudi", "17/09/2026", "09h30", "Audience publique", "", "", "M. DUVAL", "2e section", "2e chambre", "", "Radiation", true, "rvilain", "02/09/2026", "Envoye"),
-        new("Vendredi", "18/09/2026", "11h00", "Audience de procedure", "CAB-02", "Cabinet du president", "Mme LEROY", "3e section", "1re chambre", "M. PETIT", "Clos", true, "", "", ""),
+        new("Jeudi", "17/09/2026", "09h30", "Audience publique", "", "", "M. DUVAL", "2e section", "2e chambre", "", "Radiation", true, "rvilain", "02/09/2026", "Envoyé"),
+        new("Vendredi", "18/09/2026", "11h00", "Audience de procédure", "CAB-02", "Cabinet du président", "Mme LEROY", "3e section", "1re chambre", "M. PETIT", "Clos", true, "", "", ""),
     ], LectureEcransMain.Demo, null, 5);
 }

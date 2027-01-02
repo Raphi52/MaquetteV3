@@ -195,7 +195,7 @@ public static class RepriseDroits
         await using (var deja = new SqlCommand(
             $"SELECT (SELECT COUNT(*) FROM soc.EvenementTechnique WHERE Code = {CodeEvenementReprise}) + (SELECT COUNT(*) FROM soc.Compte);", cn, tx))
             if ((int)(await deja.ExecuteScalarAsync(ct))! > 0)
-                throw new InvalidOperationException("Base V3 deja reprise ou deja peuplee : la reprise des comptes et des droits ne se joue qu'une fois, sur une base neuve.");
+                throw new InvalidOperationException("Base V3 déjà reprise ou déjà peuplée : la reprise des comptes et des droits ne se joue qu'une fois, sur une base neuve.");
 
         // Services, puis comptes rattaches, par leur identifiant V2.
         var services = Table(("IdV2", typeof(int)), ("CodeGreffe", typeof(string)), ("Abrege", typeof(string)), ("Nom", typeof(string)),
@@ -264,7 +264,7 @@ public static class RepriseDroits
                 {
                     if (DegreAncien(v2, degres, f.Code) is > 2 and var degre)
                     {
-                        directs.Rows.Add(comptesV3[u.Id], f.Code, "ancien", $"degre {degre} (ancien systeme)");
+                        directs.Rows.Add(comptesV3[u.Id], f.Code, "ancien", $"degré {degre} (ancien système)");
                         ancien++;
                     }
                 }

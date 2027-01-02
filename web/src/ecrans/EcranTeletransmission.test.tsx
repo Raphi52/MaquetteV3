@@ -18,14 +18,14 @@ const vue = (mode: unknown): VueTeletransmission => mode === 'EDI'
 const synthese = (c: HTMLElement) => c.querySelector('.rig-lm-synthese')!.textContent
 
 describe('EcranTeletransmission', () => {
-  it('« Canal au vert » quand des flux EDI sont arrives, et le flux rattache ouvre son affaire', async () => {
+  it('« Canal au vert » quand des flux EDI sont arrivés, et le flux rattache ouvre son affaire', async () => {
     installerFauxPont({ 'EcranTeletransmission.Flux': vue })
     const ouvrirDossier = vi.fn()
     const { container } = render(<EcranTeletransmission ouvrirDossier={ouvrirDossier} />)
 
     await screen.findByText('Canal au vert')
     expect(container.querySelector('.rig-alerte__titre + .rig-alerte__detail')?.textContent).toBe('dernier flux : 09/09/2026 09:30')
-    expect(synthese(container)).toBe('2 flux · 1 a numeriser · 1 sans demande')
+    expect(synthese(container)).toBe('2 flux · 1 à numériser · 1 sans demande')
     fireEvent.click(screen.getByText('A7'))
     expect(ouvrirDossier).toHaveBeenCalledWith('004151')
     fireEvent.click(screen.getByText('A8'))
@@ -38,7 +38,7 @@ describe('EcranTeletransmission', () => {
     await screen.findByText('Canal au vert')
     const tousAvant = pont.appels.mock.calls.filter((a) => a[1] === 'TOUS').length
     fireEvent.change(screen.getByLabelText('Mode'), { target: { value: 'TOUS' } })
-    await screen.findByText('Aucun flux recu')
+    await screen.findByText('Aucun flux reçu')
     await waitFor(() => expect(pont.appels).toHaveBeenLastCalledWith('EcranTeletransmission.Flux', 'TOUS'))
     // La liste du mode choisi est bien redemandee (en plus des comptes des vues).
     expect(pont.appels.mock.calls.filter((a) => a[1] === 'TOUS').length).toBeGreaterThan(tousAvant + 1)
@@ -47,7 +47,7 @@ describe('EcranTeletransmission', () => {
 })
 
 describe('EcranTeletransmission en liste moderne', () => {
-  it('une ligne par flux : emetteur, reference et numero ; mode en pastille ; numerise en point d\'etat', async () => {
+  it('une ligne par flux : émetteur, référence et numéro ; mode en pastille ; numerise en point d\'état', async () => {
     installerFauxPont({ 'EcranTeletransmission.Flux': vue })
     const { container } = render(<EcranTeletransmission ouvrirDossier={vi.fn()} />)
     await screen.findByText('Canal au vert')
@@ -61,30 +61,30 @@ describe('EcranTeletransmission en liste moderne', () => {
     expect(premiere.querySelector('.rig-lm-etat')!.className).toBe('rig-lm-etat rig-lm-t-orange')
     expect(premiere.querySelector('.rig-lm-etat')!.textContent).toBe('non')
     expect(container.querySelector('.rig-lm-pied')!.textContent)
-      .toBe('2 flux affichesA numeriser 1Sans demande 1Clic sur un flux pour ouvrir son affaire.')
+      .toBe('2 flux affichésÀ numériser 1Sans demande 1Clic sur un flux pour ouvrir son affaire.')
   })
 
-  it('les vues sont les deux modes, avec leur compte ; en choisir une change le critere', async () => {
+  it('les vues sont les deux modes, avec leur compte ; en choisir une change le critère', async () => {
     const pont = installerFauxPont({ 'EcranTeletransmission.Flux': vue })
     render(<EcranTeletransmission ouvrirDossier={vi.fn()} />)
     await screen.findByText('Canal au vert')
     const edi = await screen.findByRole('button', { name: 'Teletransmis (EDI) 2' })
     expect(edi.getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: 'Tous les modes 0' }))
-    await screen.findByText('Aucun flux recu')
+    await screen.findByText('Aucun flux reçu')
     expect((screen.getByLabelText('Mode') as HTMLSelectElement).value).toBe('TOUS')
     expect(pont.appels).toHaveBeenCalledWith('EcranTeletransmission.Flux', 'TOUS')
   })
 
-  it('« Aller a un flux… » filtre la liste affichee ; Entree ouvre l\'affaire du seul flux restant', async () => {
+  it('« Aller à un flux… » filtre la liste affichée ; Entrée ouvre l\'affaire du seul flux restant', async () => {
     installerFauxPont({ 'EcranTeletransmission.Flux': vue })
     const ouvrirDossier = vi.fn()
     const { container } = render(<EcranTeletransmission ouvrirDossier={ouvrirDossier} />)
     await screen.findByText('Canal au vert')
-    const champ = screen.getByRole('textbox', { name: 'Aller a un flux…' })
+    const champ = screen.getByRole('textbox', { name: 'Aller à un flux…' })
     fireEvent.change(champ, { target: { value: 'infogreffe' } })
     expect(container.querySelectorAll('tbody tr')).toHaveLength(1)
-    expect(synthese(container)).toBe('1 flux · 1 a numeriser · 0 sans demande')
+    expect(synthese(container)).toBe('1 flux · 1 à numériser · 0 sans demande')
     fireEvent.keyDown(champ, { key: 'Enter' })
     expect(ouvrirDossier).toHaveBeenCalledWith('004151')
     // Sans accents, comme l'ecran modele : « infogréffe » trouve l'emetteur « INFOGREFFE ».
@@ -105,13 +105,13 @@ describe('EcranTeletransmission ouvert depuis une affaire', () => {
     const { container } = render(<EcranTeletransmission ouvrirDossier={vi.fn()} dossier={contexteDossier({ numero: '004151' })} />)
     await screen.findByText('Canal au vert')
     expect(nombre(container)).toBe(1)
-    expect(synthese(container)).toBe('1 flux · 1 a numeriser · 0 sans demande')
+    expect(synthese(container)).toBe('1 flux · 1 à numériser · 0 sans demande')
     // Le compte de la vue suit le meme filtre que la liste.
     expect((await screen.findByRole('button', { name: 'Teletransmis (EDI) 1' })).getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByText('A7')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Dossier 004151 seulement' }))
     expect(nombre(container)).toBe(2)
-    expect(synthese(container)).toBe('2 flux · 1 a numeriser · 1 sans demande')
+    expect(synthese(container)).toBe('2 flux · 1 à numériser · 1 sans demande')
   })
 
   it('une affaire sans flux le dit, canal toujours au vert ; sans affaire, ni bascule ni filtre', async () => {
@@ -141,7 +141,7 @@ describe('EcranTeletransmission et la base du greffe', () => {
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
-  it('la demonstration (sans serveur) porte la mention « exemple »', async () => {
+  it('la démonstration (sans serveur) porte la mention « exemple »', async () => {
     installerFauxPont({ 'EcranTeletransmission.Flux': (m: unknown): VueTeletransmission => ({ ...vue(m), mode: 'demo', message: null }) })
     const { container } = render(<EcranTeletransmission ouvrirDossier={vi.fn()} />)
     await screen.findByText('Canal au vert')
@@ -150,7 +150,7 @@ describe('EcranTeletransmission et la base du greffe', () => {
 
   it('aucun greffe ouvert : le motif, et aucun flux', async () => {
     installerFauxPont({ 'EcranTeletransmission.Flux': (): VueTeletransmission => ({
-      flux: [], dernier: 'verifier le connecteur du greffe', mode: 'sans-greffe',
+      flux: [], dernier: 'vérifier le connecteur du greffe', mode: 'sans-greffe',
       message: 'Aucun greffe n’est ouvert dans cette session.' }) })
     const { container } = render(<EcranTeletransmission ouvrirDossier={vi.fn()} />)
     expect((await screen.findByRole('alert')).textContent).toBe('Aucun greffe ouvert Aucun greffe n’est ouvert dans cette session.')
@@ -177,7 +177,7 @@ async function copierLaSelection(): Promise<string> {
 }
 
 describe('EcranTeletransmission — sélection multiple', () => {
-  it('la case n\'ouvre pas l\'affaire ; « Tout cocher » ; Copier ; le filtre resserre la selection', async () => {
+  it('la case n\'ouvre pas l\'affaire ; « Tout cocher » ; Copier ; le filtre resserre la sélection', async () => {
     installerFauxPont({ 'EcranTeletransmission.Flux': vue })
     const ouvrirDossier = vi.fn()
     const { container } = render(<EcranTeletransmission ouvrirDossier={ouvrirDossier} />)
@@ -187,11 +187,11 @@ describe('EcranTeletransmission — sélection multiple', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tout cocher' }))
     expect(container.querySelectorAll('tbody tr.rig-lm-cochee')).toHaveLength(2)
     expect((await copierLaSelection()).split('\r\n')).toEqual([
-      'N Flux\tEmetteur\tReferences\tMode\tDemande\tNumerise\tRecu le',
+      'N° Flux\tÉmetteur\tRéférences\tMode\tDemande\tNumérisé\tReçu le',
       'A7\tINFOGREFFE\tR1\tEdi\t004151\tnon\t09/09/2026 09:12',
       'A8\tINPI\tR2\tEdi\t\toui\t09/09/2026 09:30',
     ])
-    fireEvent.change(screen.getByRole('textbox', { name: 'Aller a un flux…' }), { target: { value: 'inpi' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Aller à un flux…' }), { target: { value: 'inpi' } })
     expect(barreSelection().textContent).toContain('1sélectionnée')
   })
 })

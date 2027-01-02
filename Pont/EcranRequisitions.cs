@@ -644,7 +644,7 @@ public sealed partial class SessionRequisitions
 
             default:
                 if (AgirSurLesPieces(geste, valeur) || Envoi.Agir(geste, valeur)) break;
-                throw new ArgumentException($"Geste inconnu de l'ecran des requisitions : « {geste} ».", nameof(geste));
+                throw new ArgumentException($"Geste inconnu de l'écran des réquisitions : « {geste} ».", nameof(geste));
         }
     }
 
@@ -665,7 +665,7 @@ public sealed partial class SessionRequisitions
             case nameof(CritAdresse): CritAdresse = texte; break;
             case nameof(CritCodePostal): CritCodePostal = texte; break;
             case nameof(CritVille): CritVille = texte; break;
-            default: throw new ArgumentException($"Critere inconnu : « {champ} ».", nameof(champ));
+            default: throw new ArgumentException($"Critère inconnu : « {champ} ».", nameof(champ));
         }
     }
 

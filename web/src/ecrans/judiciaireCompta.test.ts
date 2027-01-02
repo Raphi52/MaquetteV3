@@ -7,12 +7,12 @@ import { petitsTextesDe } from '../test/textes'
 const BLOCS: Record<string, readonly string[]> = {
   EcranGedJud: ['Modifier le document', 'Lier à une décision judiciaire', 'Envoyer par e-mail', 'Insérer un document', 'Historique'],
   EcranRequisitions: ['Client et envoi', 'Documents', 'Certificats', 'Non-opposition', 'BE et SCI', 'Travail', 'Inscriptions'],
-  EcranAudiences: ["Creation d'une audience", 'Types de classement admis'],
+  EcranAudiences: ["Création d'une audience", 'Types de classement admis'],
   EcranConsultationJud: ['Saisie de la demande', 'Détail de'],
-  EcranDepotsJud: ['Nouvel evenement survenu'],
-  EcranFactures: ['Informations client', 'Mode', 'Infos complementaires', 'Encaissement'],
+  EcranDepotsJud: ['Nouvel évènement survenu'],
+  EcranFactures: ['Informations client', 'Mode', 'Infos complémentaires', 'Encaissement'],
   EcranEncaissements: ["Saisie d'encaissement"],
-  EcranCloture: ["Enrolement sur saisine d'office", 'Enrôlement sur requête'],
+  EcranCloture: ["Enrôlement sur saisine d'office", 'Enrôlement sur requête'],
   EcranCoffreFort: ['Historique de'],
   EcranRecommandes: ['Le dossier', 'Type de lettre', 'Adresse', 'Références', 'Bordereau La Poste', "Retour d'un pli", 'Courrier revenu (NPAI)'],
 }

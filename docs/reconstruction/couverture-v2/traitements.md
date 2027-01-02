@@ -1185,11 +1185,27 @@ Les sources du commit de référence ae2c2f5fe et de la version livrée 2026.6.5
 
 Écarts nommés :
 - les préventions et leurs dépôts sont extraits mais ne partent pas le soir : RIG v2 n'en a jamais envoyé ;
-- une procédure modifiée après son envoi se reconnaît à sa date de modification, le déclencheur de RIG v2 n'étant pas repris : au premier soir après l'import, 953 procédures du greffe 3801 repartent une fois ;
+- RIG v2 renvoie une ligne remise à envoyer même si son contenu n'a pas changé ; la V3 ne prépare pas deux fois un contenu identique ;
 - un contenu identique ne repart pas une seconde fois le même soir ;
 - la V3 n'écrit que ses marques d'envoi, RIG v2 réenregistre toute la ligne ; à égalité de tri, l'identifiant départage ;
 - un dossier dont le numéro n'a pas d'année fait échouer RIG v2 ; la V3 laisse le champ vide ;
 - la liste J32 et les libellés du site, vides au greffe 3801, ne sont pas repris.
+
+### Ce qu'un agent modifie après l'envoi (lot 29 du plan-30d57fd7, 02/01/2027)
+
+Une audience, une affaire ou une procédure modifiée dans la V3 repart le soir, comme par les déclencheurs et les Sauve() de RIG v2 2026.6.6. Une prévention ou un dépôt modifié ne repart pas : RIG v2 ne les envoie
+qu'à leur création. La règle est à un seul endroit (`Serveur/Socle/EcransGeneres/RemiseAEnvoyer.cs`), appelée par la porte d'écriture des écrans. Chaque écriture, avec sa règle : [ecritures-renvoyees.md](ecritures-renvoyees.md).
+
+**La preuve** : `EchangesCheck --interjct SOIR` modifie par les vrais gestes des écrans des lignes déjà parties, puis rejoue le soir ; `EchangesCheck --renvoi`, sans base, confronte la liste au code.
+
+**Les listes de codes, juges, parquetiers et greffiers** : RIG v2 les remet à envoyer par des déclencheurs ; la V3 compare le libellé à celui du dernier envoi (`edi.EnvoiListe`), ce qui suffit : rien d'autre ne part.
+
+**Les autres envois du soir** :
+- inscriptions (T_INSCRIPTION_MAJ_ETAT_TRANSMISSION) : refait par le lot 28 (`SuretesRcs.AEnvoyerAsync`) ;
+- Kbis des inscrits : refait dès qu'une demande est validée, sans déclencheur dans RIG v2 non plus ; non-inscrits : par la marque Infogreffe de la procédure, remise par la même porte ;
+- registre, dépôts, actes et exercices (T_DOSSIER_RCS_, T_DEPOT_RCS_, T_ACTE_DEPOSE_, T_EXERCICE_ et T_PROCEDURE_COLLECTIVE_MAJ_ETAT_TRANSMISSION) : **non repris**. Ils ne servent qu'à l'ancien fichier Serpent des dossiers, produit par un programme VB6
+  (`VB6/Amitransgreffe/ProducteurSerpent`) que la V3 n'a pas refait ;
+- mentions (T_MENTION_OBSERVATION_ARTICLE60_A_ENVOYER) : **non repris** ; dans les sources de RIG v2, aucun programme ne lit cette marque.
 
 ## Hypothèques maritimes (lot 19 du plan-30d57fd7, 31/12/2026)
 

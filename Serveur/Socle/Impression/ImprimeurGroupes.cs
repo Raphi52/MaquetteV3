@@ -101,7 +101,7 @@ internal static class ImprimeurGroupes
         var traces = new List<TraceGeste>();
         var produites = new List<EditionGeste>();
         var groupe = await GroupeAsync(geste, numero, ct)
-                     ?? throw new InvalidOperationException($"Groupe d'impression {numero} introuvable : l'appelant le controle avant.");
+                     ?? throw new InvalidOperationException($"Groupe d'impression {numero} introuvable : l'appelant le contrôle avant.");
         var editions = (await EditionsAsync(geste, numero, ct)).Where(e => e.Impression && (tout || e.Phase != PhasesImpression.Emis)).ToList();
         var titre = $"Lot {(groupe.Lot.Length > 0 ? groupe.Lot : "direct")}";
         var utilisateur = editions.Select(e => e.Utilisateur).FirstOrDefault(u => u.Length > 0) ?? geste.Agent.CompteWindows;

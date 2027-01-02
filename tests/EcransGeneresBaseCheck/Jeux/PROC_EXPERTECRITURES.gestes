@@ -7,9 +7,9 @@
 geste: Agir Réceptionner la consignation
 ids: 2626081,2626082
 resultat: refuse
-message: Attention, il ne s'agit pas du même type, on ne peut pas selectionner la ligne en multiselection !
-erreur: ligne 2626081 = Attention, il ne s'agit pas du même type, on ne peut pas selectionner la ligne en multiselection !
-erreur: ligne 2626082 = Attention, il ne s'agit pas du même type, on ne peut pas selectionner la ligne en multiselection !
+message: Attention, il ne s'agit pas du même type, on ne peut pas sélectionner la ligne en multiselection !
+erreur: ligne 2626081 = Attention, il ne s'agit pas du même type, on ne peut pas sélectionner la ligne en multiselection !
+erreur: ligne 2626082 = Attention, il ne s'agit pas du même type, on ne peut pas sélectionner la ligne en multiselection !
 ---
 # 2. Réceptionner la DCI le 01/10/2001 (mnuRCI_Click -> frmRecConsign.frm en « CreAssist ») : la partie de la demande (GAMMA), le montant qui
 #    lui manque (400 : la consignation sans demande du 15/09 ne la sert pas, ModEcritures.bas CalculRepartition), RCI liée à la demande
@@ -81,8 +81,8 @@ geste: Agir Modifier l'écriture
 ids: 2626062
 valeur: Montant = 1
 resultat: refuse
-message: Ecriture pointée - non modifiable (pointée « REL26 »).
-erreur: ligne 2626062 = Ecriture pointée - non modifiable (pointée « REL26 »).
+message: Écriture pointée - non modifiable (pointée « REL26 »).
+erreur: ligne 2626062 = Écriture pointée - non modifiable (pointée « REL26 »).
 ---
 # 10. Modifier la taxation : 1 200 ; la TVA se recalcule (19,6 % en 2001 : 196,66, txtMontant_LostFocus :397-408), le type aussi (les
 #     taxations, 1 200, n'atteignent plus les consignations, 1 400 : TAXEINF, m_Modif :368-395).
@@ -109,7 +109,7 @@ geste: Agir Supprimer l'écriture
 ids: 2626090,2626062
 resultat: fait
 message: Écriture supprimée de la mesure 2001E26015 : ordre de paiement de 600,00 € (OP). 1 ligne refusée, en rouge.
-erreur: ligne 2626062 = Ecriture pointée - non modifiable (pointée « REL26 ») : RIG v2 ne propose pas de la supprimer.
+erreur: ligne 2626062 = Écriture pointée - non modifiable (pointée « REL26 ») : RIG v2 ne propose pas de la supprimer.
 controle: SELECT COUNT(*) FROM jeu.OperationMesureV2 WHERE CPTME_ID_CPTME IN (2626090, 2626062) => 1
 ---
 # 13. Supprimer la déconsignation : son évènement EXDECONS reste, détaché (EVNPR_ID_CPTME vidé avant le DELETE ; m_GererEP « S » :906-911 ne

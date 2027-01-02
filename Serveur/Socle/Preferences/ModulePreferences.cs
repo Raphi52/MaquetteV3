@@ -106,7 +106,7 @@ internal sealed class ModulePreferences : IModuleServeur
         => string.IsNullOrWhiteSpace(serveur) || string.IsNullOrWhiteSpace(session)
             ? "Le serveur RDS et la session sont obligatoires."
             : serveur.Trim().Length > LongueurSession || session.Trim().Length > LongueurSession
-                ? $"Le serveur RDS et la session tiennent en {LongueurSession} caracteres."
+                ? $"Le serveur RDS et la session tiennent en {LongueurSession} caractères."
                 : null;
 
     /// <summary>

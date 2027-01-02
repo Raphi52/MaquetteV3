@@ -185,7 +185,7 @@ public sealed class IndexNational
                     $"Recherche nationale indisponible : l'index {AnalyseurIndex.Index} n'existe pas sur {moteur} (le charger : recherche-nationale.ps1).");
             if (!reponse.IsSuccessStatusCode)
                 throw new IndexNationalInjoignable(
-                    $"Recherche nationale indisponible : {moteur} a repondu HTTP {(int)reponse.StatusCode} ({corps[..Math.Min(corps.Length, 300)]}).");
+                    $"Recherche nationale indisponible : {moteur} a répondu HTTP {(int)reponse.StatusCode} ({corps[..Math.Min(corps.Length, 300)]}).");
             using var doc = JsonDocument.Parse(corps);
             return lire(doc.RootElement);
         }
@@ -196,11 +196,11 @@ public sealed class IndexNational
         catch (TaskCanceledException e) when (!ct.IsCancellationRequested)
         {
             throw new IndexNationalInjoignable(
-                $"Recherche nationale indisponible : {moteur} n'a pas repondu en {Delai.TotalSeconds:0} s.", e);
+                $"Recherche nationale indisponible : {moteur} n'a pas répondu en {Delai.TotalSeconds:0} s.", e);
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException)
         {
-            throw new IndexNationalInjoignable($"Recherche nationale indisponible : reponse illisible de {moteur} ({e.Message}).", e);
+            throw new IndexNationalInjoignable($"Recherche nationale indisponible : réponse illisible de {moteur} ({e.Message}).", e);
         }
     }
 }

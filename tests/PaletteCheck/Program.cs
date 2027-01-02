@@ -54,8 +54,8 @@ internal static class Programme
         // --- 0. Les briques de comparaison.
         Exiger(RecherchePalette.Plier("Dépôt 318.552-004") == "DEPOT318552004",
             "le pli retire accents, casse et separateurs");
-        Exiger(RecherchePalette.Correspond("transnord bilan", "Depot de bilan - TRANSNORD SA")
-               && !RecherchePalette.Correspond("transnord actes", "Depot de bilan - TRANSNORD SA"),
+        Exiger(RecherchePalette.Correspond("transnord bilan", "Dépôt de bilan - TRANSNORD SA")
+               && !RecherchePalette.Correspond("transnord actes", "Dépôt de bilan - TRANSNORD SA"),
             "chaque mot tape doit se retrouver dans la ligne");
         Exiger(RecherchePalette.Correspond("318 552 004", "318 552 004")
                && !RecherchePalette.Correspond("552 318", "318 552 004"),
@@ -80,7 +80,7 @@ internal static class Programme
             "avant de taper : le travail encore ouvert (demandes en cours, courrier a rattacher)");
         Exiger(p.Actions.Length == 0, "hors affaire : pas de section « Sur ce dossier »");
         Exiger(p.Travail[0] is { Numero: "004151", Etat: "J+11", Ton: "al", Filet: "alerte" }
-               && p.Travail[0].Delai == "Delai legal de 7 jours depasse de 4 jours",
+               && p.Travail[0].Delai == "Délai légal de 7 jours dépassé de 4 jours",
             $"le plus urgent d'abord : 004151 hors delai J+11 en tete ({p.Travail[0].Numero} {p.Travail[0].Etat} · {p.Travail[0].Delai})");
         Exiger(p.Travail[0].EcranLibelle == "Demandes" && !p.Travail.Any(t => t.EcranLibelle.Contains("PROC_")),
             "l'ecran du traitement est nomme par le menu, jamais par son code");
@@ -115,7 +115,7 @@ internal static class Programme
         Exiger(Nombre("tout") == P().TravailTrouve && Nombre("moi") == 0 && Nombre("horsDelai") == 1,
             "les filtres comptent ce qu'ils garderaient (Tout, A moi = 0, Hors delai = 1)");
         Agir("paletteFiltre", "horsDelai");
-        Exiger(P().Travail.Length == 1 && P().Travail[0].Numero == "004151", "« Hors delai » ne garde que 004151");
+        Exiger(P().Travail.Length == 1 && P().Travail[0].Numero == "004151", "« Hors délai » ne garde que 004151");
         Agir("paletteFiltre", "nimportequoi");
         Exiger(P().Filtre == "tout", "un filtre inconnu retombe sur « Tout »");
 
@@ -124,7 +124,7 @@ internal static class Programme
         p = P();
         var l = p.Travail.Single(t => t.Numero == "004151");
         Exiger(l is { AMoi: true, Attribuable: false, Qui.Initiales: "RV" } && Nombre("moi") == 1,
-            "« Me l'attribuer » confie la demande au login courant ; « A moi » la compte");
+            "« Me l'attribuer » confie la demande au login courant ; « À moi » la compte");
         var ecran = EcranDemandes.Exemple(new CriteresDemandes("004151", "", "", null, null, [], false, false, 100), []);
         Exiger(ecran.Lignes.Single().Utilisateur == "R. VILAIN",
             "l'ecran Demandes montre le nouvel agent : une seule liste de demandes");
@@ -136,16 +136,16 @@ internal static class Programme
             "« Attribuer a… » confie la demande a un autre compte");
 
         // --- 5. Le texte des pieces.
-        Agir("paletteTexte", "soussigné dupont");
+        Agir("paletteTexte", "soussigne dupont");
         p = P();
-        Exiger(p.Pieces.Length >= 1 && p.Pieces[0] is { Libelle: "Declaration de non-condamnation", Trouve: "soussigne DUPONT" }
+        Exiger(p.Pieces.Length >= 1 && p.Pieces[0] is { Libelle: "Déclaration de non-condamnation", Trouve: "soussigné DUPONT" }
                && p.Pieces[0].Avant.EndsWith("NON-CONDAMNATION · Je ") && p.Pieces[0].Chemin[0] == "Dossier RCS"
-               && p.Pieces.Skip(1).All(x => x.Libelle != "Declaration de non-condamnation"),
+               && p.Pieces.Skip(1).All(x => x.Libelle != "Déclaration de non-condamnation"),
             $"le texte des pieces se cherche, accents ignores, la phrase exacte en tete ({string.Join(", ", p.Pieces.Select(x => x.Libelle))})");
         // Recherche assouplie (09/12/2026) : les mots dans le desordre trouvent la piece, chaque mot y est un passage.
         Agir("paletteTexte", "dupont soussigné");
         p = P();
-        var desordre = p.Pieces.FirstOrDefault(x => x.Libelle == "Declaration de non-condamnation");
+        var desordre = p.Pieces.FirstOrDefault(x => x.Libelle == "Déclaration de non-condamnation");
         Exiger(desordre is { Passages: >= 2 } && desordre.Positions.Length == desordre.Longueurs.Length
                && desordre.Positions.Zip(desordre.Positions.Skip(1)).All(z => z.First < z.Second),
             $"les mots tapes dans le desordre trouvent la piece, chaque mot surligne ({string.Join(", ", p.Pieces.Select(x => $"{x.Libelle}:{x.Passages}"))})");
@@ -274,11 +274,11 @@ internal static class Programme
         Exiger(p.Texte == "trans" && p.Ecrans.Any(e => e.Code == "PROC_TRA_INS") && p.Travail.Any(t => t.Numero == "004151"),
             "une frappe dans la barre de l'accueil ouvre la palette avec ce texte : ecrans du menu et travail");
         Agir("paletteTexte", "teletrans");
-        Exiger(P().Ecrans.Any(e => e is { Code: "PROC_TELETRANS", Libelle: "Teletransmissions (EDI)" }), "« teletrans » trouve les Teletransmissions");
+        Exiger(P().Ecrans.Any(e => e is { Code: "PROC_TELETRANS", Libelle: "Télétransmissions (EDI)" }), "« teletrans » trouve les Teletransmissions");
         Agir("paletteTexte", "2024 0141");
         p = P();
-        var depot = p.Elements.FirstOrDefault(e => e.Libelle == "Depot n 2024/0141");
-        Exiger(depot is { Piece: false, Lieu: "Depots d'actes" } && depot.Chemin[0] == "Dossier RCS",
+        var depot = p.Elements.FirstOrDefault(e => e.Libelle == "Dépôt n 2024/0141");
+        Exiger(depot is { Piece: false, Lieu: "Dépôts d'actes" } && depot.Chemin[0] == "Dossier RCS",
             $"un n° de depot trouve son dossier dans l'arbre, separateurs ignores ({string.Join(", ", p.Elements.Select(e => e.Libelle))})");
         Agir("paletteTexte", "bail commercial");
         p = P();
@@ -289,7 +289,7 @@ internal static class Programme
         Exiger(P().Elements.Length == 0, "un login sans le domaine RCS ne trouve pas les elements de la branche RCS");
         plan.SurGesteAccueil(new GesteIle("login", Valeur("rvilain")));
         Agir("paletteTexte", "2024 0141");
-        Agir("palettePiece", P().Elements.First(e => e.Libelle == "Depot n 2024/0141").Chemin);
+        Agir("palettePiece", P().Elements.First(e => e.Libelle == "Dépôt n 2024/0141").Chemin);
         vue = plan.Vue();
         Exiger(vue.Palette is null && vue.Dossier is { Numero: "2026B01067" },
             "Entree sur un element de l'arbre ouvre son affaire");
@@ -403,28 +403,28 @@ internal static class Programme
         Exiger(page!.Pieces.Length >= 2 && page.Pieces.All(x => x.Positions.Length == x.Passages && x.Longueurs.All(l => l == 6)
                && x.Positions.Select((i, k) => x.Texte.Substring(i, x.Longueurs[k])).All(t => t.Equals("DUPONT", StringComparison.OrdinalIgnoreCase))),
             "chaque piece porte son texte entier et la place exacte de CHAQUE passage, pour la liseuse");
-        var decl = page.Pieces.First(x => x.Libelle == "Declaration de non-condamnation");
-        Agir("rechercheTexte", "soussigné dupont");
+        var decl = page.Pieces.First(x => x.Libelle == "Déclaration de non-condamnation");
+        Agir("rechercheTexte", "soussigne dupont");
         page = plan.Vue().Proc!.Ecran.Recherche!;
         var d2 = page.Pieces.Single(x => x.Libelle == decl.Libelle);
-        Exiger(page.Texte == "soussigné dupont" && d2.Texte.Substring(d2.Positions[0], d2.Longueurs[0]) == "soussigne DUPONT",
+        Exiger(page.Texte == "soussigne dupont" && d2.Texte.Substring(d2.Positions[0], d2.Longueurs[0]) == "soussigné DUPONT",
             "la barre de la page cherche a son tour, accents ignores, passage exact");
         Agir("palettePiece", d2.Chemin);
         vue = plan.Vue();
         Exiger(vue.Dossier is { Numero: "2026B01067" } && vue.Dossier.Apercu?.Apercu?.Libelle == decl.Libelle,
-            "« Ouvrir la piece » ouvre son affaire avec la piece a l'apercu");
+            "« Ouvrir la pièce » ouvre son affaire avec la piece a l'apercu");
         Exiger(plan.Vue().Proc is null || plan.Vue().Proc!.Code != "RECHERCHE" || plan.Vue().Dossier is not null,
             "l'affaire passe devant la page");
         Agir("echap");
         Agir("ongletActiver", "RECHERCHE");
-        Exiger(plan.Vue().Proc?.Ecran.Recherche is { Texte: "soussigné dupont" },
+        Exiger(plan.Vue().Proc?.Ecran.Recherche is { Texte: "soussigne dupont" },
             "revenu sur l'onglet, la page a garde sa recherche");
 
         // --- 14. Les VRAIS documents (PDF) se cherchent par leur texte, page par page
         // (wwwroot/documents/*.pdf.txt, tires par extraire-texte-pdf.ps1).
         Agir("rechercheTexte", "commandite");
         page = plan.Vue().Proc!.Ecran.Recherche!;
-        var synthese = page.Pieces.FirstOrDefault(x => x.Libelle == "Synthese de depot au Guichet unique");
+        var synthese = page.Pieces.FirstOrDefault(x => x.Libelle == "Synthèse de dépôt au Guichet unique");
         Exiger(synthese is { Fichier: "documents/formalite-synthese-guichet-unique.pdf", NbPages: 13 }
                && synthese.PagesDesPassages.SequenceEqual([1, 2, 4]) && synthese.Texte.Split('\f').Length == 13,
             $"un vrai PDF se trouve par son texte, chaque passage avec sa page ({string.Join(", ", page.Pieces.Select(x => x.Libelle))})");
@@ -467,22 +467,22 @@ internal static class Programme
         // --- 15. « Joindre a ce depot » : une copie de la piece dans un depot de l'affaire.
         Agir("rechercheTexte", "commandite");
         page = plan.Vue().Proc!.Ecran.Recherche!;
-        var depotActes = page.Depots.FirstOrDefault(d => d.Libelle == "Depot n 2024/0141");
-        Exiger(page.Depots.Length >= 3 && depotActes is { Lieu: "Depots d'actes" } && !depotActes.Pieces.Contains(synthese.Libelle),
+        var depotActes = page.Depots.FirstOrDefault(d => d.Libelle == "Dépôt n 2024/0141");
+        Exiger(page.Depots.Length >= 3 && depotActes is { Lieu: "Dépôts d'actes" } && !depotActes.Pieces.Contains(synthese.Libelle),
             $"la liseuse connait les depots de l'affaire ({string.Join(", ", page.Depots.Select(d => d.Libelle))})");
         plan.SurGesteAccueil(new GesteIle("login", Valeur("astagiaire")));
         Agir("rechercheJoindre", new { piece = synthese.Chemin, depot = depotActes!.Chemin });
         page = plan.Vue().Proc!.Ecran.Recherche!;
-        Exiger(page.Avis!.StartsWith("Envoye en validation") && !page.Depots.Single(d => d.Libelle == depotActes.Libelle).Pieces.Contains(synthese.Libelle),
+        Exiger(page.Avis!.StartsWith("Envoyé en validation") && !page.Depots.Single(d => d.Libelle == depotActes.Libelle).Pieces.Contains(synthese.Libelle),
             "un login soumis a validation : la piece n'est jointe qu'une fois la demande validee");
         plan.SurGesteAccueil(new GesteIle("login", Valeur("rvilain")));
         Agir("rechercheJoindre", new { piece = synthese.Chemin, depot = depotActes.Chemin });
         page = plan.Vue().Proc!.Ecran.Recherche!;
-        Exiger(page.Avis == $"« {synthese.Libelle} » jointe a {depotActes.Libelle}." && page.Depots.Single(d => d.Libelle == depotActes.Libelle).Pieces.Contains(synthese.Libelle),
-            "« Joindre a ce depot » pose la piece dans le depot, et le dit");
+        Exiger(page.Avis == $"« {synthese.Libelle} » jointe à {depotActes.Libelle}." && page.Depots.Single(d => d.Libelle == depotActes.Libelle).Pieces.Contains(synthese.Libelle),
+            "« Joindre à ce dépôt » pose la piece dans le depot, et le dit");
         Agir("rechercheJoindre", new { piece = synthese.Chemin, depot = depotActes.Chemin });
-        Exiger(plan.Vue().Proc!.Ecran.Recherche!.Avis!.Contains("est deja dans"), "une piece deja dans le depot n'y est pas posee deux fois");
-        var copie = plan.Vue().Proc!.Ecran.Recherche!.Pieces.FirstOrDefault(x => x.Chemin.Contains("Depot n 2024/0141"));
+        Exiger(plan.Vue().Proc!.Ecran.Recherche!.Avis!.Contains("est déjà dans"), "une piece deja dans le depot n'y est pas posee deux fois");
+        var copie = plan.Vue().Proc!.Ecran.Recherche!.Pieces.FirstOrDefault(x => x.Chemin.Contains("Dépôt n 2024/0141"));
         Exiger(copie is { Fichier: "documents/formalite-synthese-guichet-unique.pdf", NbPages: 13 },
             "la piece jointe garde son PDF et son texte (enregistres avec l'arbre de l'affaire)");
         Agir("ouvrirNumero", "2026B01067");
@@ -494,8 +494,8 @@ internal static class Programme
         Agir("rechercheTexte", "commandite");
         Agir("rechercheOuvrir", new { chemin = synthese.Chemin, page = 4 });
         var ouvert = plan.Vue().Dossier?.Apercu?.Apercu;
-        Exiger(ouvert is { Libelle: "Synthese de depot au Guichet unique", Pdf: true, Page: 4 },
-            $"« Ouvrir la piece » ouvre le PDF a la page du passage lu ({ouvert?.Libelle}, page {ouvert?.Page})");
+        Exiger(ouvert is { Libelle: "Synthèse de dépôt au Guichet unique", Pdf: true, Page: 4 },
+            $"« Ouvrir la pièce » ouvre le PDF a la page du passage lu ({ouvert?.Libelle}, page {ouvert?.Page})");
         Agir("ongletActiver", "RECHERCHE");
         Agir("rechercheOuvrir", new { chemin = synthese.Chemin, page = 99 });
         Exiger(plan.Vue().Dossier?.Apercu?.Apercu?.Page == 13, "une page au-dela du document s'arrete a sa derniere (13)");
@@ -730,7 +730,7 @@ internal static class Programme
             Agir("paletteTexte", "D2635699999");
             plan.RechercheDemande.GetAwaiter().GetResult();
             Exiger(P() is { Travail.Length: 0, Pieces.Length: 0, Elements.Length: 0 } && serveur.Requetes.Count == 2,
-                $"TRA-005 CA06 jumeau : une demande inconnue de la base ne propose rien, « Aucun resultat » ({P().Travail.Length} ligne(s), {serveur.Requetes.Count} appel(s))");
+                $"TRA-005 CA06 jumeau : une demande inconnue de la base ne propose rien, « Aucun résultat » ({P().Travail.Length} ligne(s), {serveur.Requetes.Count} appel(s))");
             Agir("paletteTexte", "D2635699999");
             Exiger(serveur.Requetes.Count == 2, "une demande inconnue ne repart pas vers la base");
 
@@ -970,7 +970,7 @@ internal static class Programme
         Agir("paletteTexte", "index en panne");
         Agir("paletteNationale", "index en panne");
         Attendre();
-        Exiger(N() is { Etat: "indisponible", Fiches.Length: 0, Motif: "Recherche dans les greffes indisponible : l index ne repond pas" } p
+        Exiger(N() is { Etat: "indisponible", Fiches.Length: 0, Motif: "Recherche dans les greffes indisponible : l'index ne répond pas" } p
                && p.Cause!.Contains("127.0.0.1:9200 est injoignable", StringComparison.Ordinal),
             $"index muet : une ligne qui le dit, avec la cause du serveur ({N()?.Motif} / {N()?.Cause})");
         Agir("paletteNationale", "index en panne");
@@ -981,7 +981,7 @@ internal static class Programme
         Agir("paletteTexte", "serveur muet");
         Agir("paletteNationale", "serveur muet");
         Attendre();
-        Exiger(N() is { Etat: "indisponible", Motif: "Recherche dans les greffes indisponible : le serveur ne repond pas", Fiches.Length: 0 },
+        Exiger(N() is { Etat: "indisponible", Motif: "Recherche dans les greffes indisponible : le serveur ne répond pas", Fiches.Length: 0 },
             $"serveur injoignable : une ligne qui le dit ({N()?.Motif})");
 
         // --- F2. Toutes les lignes, page par page (10/12/2026) : le total des le debut, chaque suite s'ajoute a la fin.
@@ -1011,14 +1011,14 @@ internal static class Programme
         Attendre();
         Agir("paletteNationaleSuite");
         Attendre();
-        Exiger(N() is { Etat: "pret", Suite: true, SuiteEnCours: false, MotifSuite: "Recherche dans les greffes indisponible : le serveur ne repond pas" } pp
+        Exiger(N() is { Etat: "pret", Suite: true, SuiteEnCours: false, MotifSuite: "Recherche dans les greffes indisponible : le serveur ne répond pas" } pp
                && pp.Fiches.Length == page1,
             $"une suite en panne garde les lignes deja la et dit pourquoi ({N()?.Fiches.Length} lignes ; {N()?.MotifSuite})");
         var avantReessai = serveur.Requetes.Count;
         Agir("paletteNationaleSuite");
         Attendre();
         Exiger(serveur.Requetes.Count == avantReessai + 1 && serveur.Requetes.Last().EndsWith($"&depuis={page1}", StringComparison.Ordinal),
-            $"« Reessayer » redemande la meme suite ({serveur.Requetes.LastOrDefault()})");
+            $"« Réessayer » redemande la meme suite ({serveur.Requetes.LastOrDefault()})");
 
         // --- G. La page « Recherche » porte la meme section.
         Agir("paletteTexte", "rognart myriame");

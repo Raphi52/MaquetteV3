@@ -89,7 +89,7 @@ internal sealed class EcrivainCategoriesArticles : IEcrivainEcran
     {
         var saisi = (geste.Demande.Valeurs.TryGetValue(ColLibelle, out var v) ? v : "").Trim();
         if (saisi.Length == 0) return ("", new ChampEnErreur(ColLibelle, LibelleVide));
-        if (saisi.Length > 50) return ("", new ChampEnErreur(ColLibelle, $"« {ColLibelle} » : 50 caractères au plus (Libelle), la saisie en a {saisi.Length}."));
+        if (saisi.Length > 50) return ("", new ChampEnErreur(ColLibelle, $"« {ColLibelle} » : 50 caractères au plus (Libellé), la saisie en a {saisi.Length}."));
         await using (var r = await geste.LireAsync("""
             SELECT COUNT(*) FROM fac.CategorieArticle WHERE UPPER(LTRIM(RTRIM(Libelle))) = UPPER(@l) AND (@sauf IS NULL OR Id <> @sauf)
             """, ct, new SqlParameter("@l", saisi), new SqlParameter("@sauf", (object?)sauf ?? DBNull.Value)))

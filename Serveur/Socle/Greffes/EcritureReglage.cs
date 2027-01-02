@@ -93,7 +93,7 @@ public abstract record ReglageEcrit
     {
         /// <summary>La ligne du journal des gestes : famille « reglage », « a modifie », la valeur avant et apres. Le code d'un
         /// reglage va jusqu'a 58 caracteres dans RIG_DEV (soc.Journal.IdObjet en tient 40) : il est dans l'objet, ecrit en entier.</summary>
-        public TraceGeste Trace => new(ModuleGreffes.FamilleReglage, $"le reglage {Apres.Code}", null, "a modifie",
+        public TraceGeste Trace => new(ModuleGreffes.FamilleReglage, $"le réglage {Apres.Code}", null, "a modifie",
             new { valeur = Avant.Valeur }, new { valeur = Apres.Valeur });
     }
 }

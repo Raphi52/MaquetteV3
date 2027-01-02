@@ -13,7 +13,7 @@ import { installerFauxPont, retirerFauxPont } from '../../test/faux-pont'
 
 afterEach(() => { cleanup(); retirerFauxPont() })
 
-const QUESTION_ANNULER = 'Etes-vous sûr de vouloir annuler les travaux sélectionnés ?'
+const QUESTION_ANNULER = 'Êtes-vous sûr de vouloir annuler les travaux sélectionnés ?'
 
 function descripteur(partiel: Partial<DescripteurEcranVue>): DescripteurEcranVue {
   return {
@@ -66,7 +66,7 @@ describe('File : un geste que RIG v2 fait confirmer', () => {
     await cocher(container)
     fireEvent.click(bouton(container, 'Relancer')!)
     await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Geste', 'ECRAN_TEST', 'Impressions', 'Agir', 'Relancer', ['300021'], {}))
-    expect(container.textContent).not.toContain('Etes-vous sûr')
+    expect(container.textContent).not.toContain('Êtes-vous sûr')
   })
 
   it('le menu de la ligne passe aussi par la question', async () => {
@@ -84,13 +84,13 @@ describe('File : un geste que RIG v2 fait confirmer', () => {
     const d = descripteur({
       gestes: ['Relancer autre imprimante'], etatsGestes: { 'Relancer autre imprimante': ['Rejetee'] },
       parametres: [{ libelle: 'Autre imprimante', type: 'Texte', options: [] }],
-      confirmations: { 'Relancer autre imprimante': "Etes-vous sûr de vouloir imprimer sur l'imprimante {Autre imprimante} ? " },
+      confirmations: { 'Relancer autre imprimante': "Êtes-vous sûr de vouloir imprimer sur l'imprimante {Autre imprimante} ? " },
     })
     const { container } = render(<EcranGenere descripteur={d} />)
     await cocher(container)
     fireEvent.change(container.querySelector('input[aria-label="Autre imprimante"]')!, { target: { value: 'IMP-ETAGE' } })
     fireEvent.click(bouton(container, 'Relancer autre imprimante')!)
-    expect(container.textContent).toContain("Etes-vous sûr de vouloir imprimer sur l'imprimante IMP-ETAGE ?")
+    expect(container.textContent).toContain("Êtes-vous sûr de vouloir imprimer sur l'imprimante IMP-ETAGE ?")
     fireEvent.click(bouton(container, 'Oui')!)
     await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Geste', 'ECRAN_TEST', 'Impressions', 'Agir',
       'Relancer autre imprimante', ['300021'], { 'Autre imprimante': 'IMP-ETAGE' }))
@@ -108,11 +108,11 @@ describe('File : un geste que RIG v2 fait confirmer', () => {
     })
     const d = descripteur({
       groupes: ['Imprimantes'], gestes: ['Imprimer', 'Vider'], etatsGestes: {},
-      confirmations: { Vider: "Etes-vous sûr de vouloir vider le papercut de l'imprimante : {lignes}" },
+      confirmations: { Vider: "Êtes-vous sûr de vouloir vider le papercut de l'imprimante : {lignes}" },
     })
     const { container } = render(<EcranGenere descripteur={d} />)
     await cocher(container)
     fireEvent.click(bouton(container, 'Vider')!)
-    expect(container.textContent).toContain("Etes-vous sûr de vouloir vider le papercut de l'imprimante : IMP-GREFFE")
+    expect(container.textContent).toContain("Êtes-vous sûr de vouloir vider le papercut de l'imprimante : IMP-GREFFE")
   })
 })

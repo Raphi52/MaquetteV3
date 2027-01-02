@@ -313,7 +313,7 @@ try
     var refusAbsente = await AncienRig.OuvrirAsync("004168", client, Passe, EcranRechAffaires.CreationDe, new PosteFactice { ExeLa = false },
                                                    @"C:\RIG\exe\RigClientAccueil.exe", TimeSpan.FromSeconds(5), attendreLaV2: true);
     Exiger(refusV3 is { Fait: false, Geste: "refuse" } && refusV3.Message.Contains("se traite dans la V3") && posteV3.Journal.Count == 0
-           && refusNumero is { Fait: false } && refusAbsente is { Fait: false } && refusAbsente.Message.Contains("pas installe"),
+           && refusNumero is { Fait: false } && refusAbsente is { Fait: false } && refusAbsente.Message.Contains("pas installé"),
         "SOC-015 CA02 (jumeaux) : une affaire de la V3 n'ouvre pas l'ancien RIG (rien copie, rien lance) ; un numero portant « | » est refuse ; " +
         "une V2 absente du poste est dite, sans lancement");
 
@@ -340,7 +340,7 @@ try
         $"SOC-015 CA02 : des sa fenetre prete, la V2 recoit par WM_COPYDATA le message de ses raccourcis « Envoyer vers » " +
         $"(dwData 1, UTF-16 termine par zero) : « {premier?.Texte} » -> processus RECHAFF, NoAffaire=004168");
     Exiger(posteReel.Copies.SequenceEqual(["004168"]) && posteReel.Ordre.IndexOf("copier") < posteReel.Ordre.IndexOf("lancer")
-           && lancee.Message.Contains("Le numero 004168 est copie"),
+           && lancee.Message.Contains("Le numéro 004168 est copié"),
         $"SOC-015 CA03 : le numero 004168 est copie AVANT que la V2 s'affiche, et dit a l'agent (« {lancee.Message} »)");
 
     var processusAvant = fausseV2Lancees.Count;

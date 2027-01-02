@@ -186,8 +186,8 @@ internal static class CompteMesure
 
     /// <summary>Le message de RIG v2 (« Veuillez selectionner une partie valide ») pour une saisie qui désigne <paramref name="trouvees"/> parties.</summary>
     internal static string PartieInvalide(string saisie, string role, int trouvees) => trouvees == 0
-        ? $"Veuillez selectionner une partie valide : « {saisie} » n'est pas une partie de l'instance {role}."
-        : $"Veuillez selectionner une partie valide : plusieurs parties de l'instance {role} s'appellent « {saisie} ».";
+        ? $"Veuillez sélectionner une partie valide : « {saisie} » n'est pas une partie de l'instance {role}."
+        : $"Veuillez sélectionner une partie valide : plusieurs parties de l'instance {role} s'appellent « {saisie} ».";
 
     /// <summary>Le nom d'une partie par son identifiant (une écriture qui la porte déjà).</summary>
     internal static async Task<Personne?> PartieAsync(GesteEnCours geste, int? id, CancellationToken ct)
@@ -447,14 +447,14 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
         if (mode is not ("CH" or "VI" or "CB" or "ES" or "REG"))
             erreurs.Add(new ChampEnErreur(ParamMode, $"Mode de paiement inconnu : {string.Join(", ", RigV3Modes)}."));
         var partieSaisie = GestesExpertises.Saisie(geste, ParamPartie);
-        if (partieSaisie is null) erreurs.Add(new ChampEnErreur(ParamPartie, "Veuillez selectionner une partie valide"));
+        if (partieSaisie is null) erreurs.Add(new ChampEnErreur(ParamPartie, "Veuillez sélectionner une partie valide"));
         var recu = Expertises.Coche(GestesExpertises.Saisie(geste, ParamRecu));
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
         erreurs.AddRange(refusees);
 
         var banque = await CompteMesure.BanqueDefautAsync(geste, ct);
         var parties = await PartiesAsync(geste, ids, mesures, partieSaisie!, erreurs, ct);
-        if (parties.Count == 0) return GestesExpertises.Refus(erreurs, "Veuillez selectionner une partie valide");
+        if (parties.Count == 0) return GestesExpertises.Refus(erreurs, "Veuillez sélectionner une partie valide");
 
         var date = GestesExpertises.Horodater(jour!.Value, geste.Maintenant);
         var traces = new List<TraceGeste>();
@@ -512,12 +512,12 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
         var jourLimite = limiteSaisie is null ? geste.Maintenant.Date.AddDays(15) : CriteresConsultation.Date(limiteSaisie);
         if (jourLimite is null) erreurs.Add(new ChampEnErreur(ParamDateLimite, $"La date « {limiteSaisie} » n'est pas une date."));
         var partieSaisie = GestesExpertises.Saisie(geste, ParamPartie);
-        if (partieSaisie is null) erreurs.Add(new ChampEnErreur(ParamPartie, "Veuillez selectionner une partie valide"));
+        if (partieSaisie is null) erreurs.Add(new ChampEnErreur(ParamPartie, "Veuillez sélectionner une partie valide"));
         if (erreurs.Count > 0) return IssueGeste.Refuser([.. erreurs]);
         erreurs.AddRange(refusees);
 
         var parties = await PartiesAsync(geste, ids, mesures, partieSaisie!, erreurs, ct);
-        if (parties.Count == 0) return GestesExpertises.Refus(erreurs, "Veuillez selectionner une partie valide");
+        if (parties.Count == 0) return GestesExpertises.Refus(erreurs, "Veuillez sélectionner une partie valide");
         var acquittee =Expertises.Coche(GestesExpertises.Saisie(geste, ParamAcquittee));
         var malgre = Expertises.Coche(GestesExpertises.Saisie(geste, ParamMalgre));
         var date = GestesExpertises.Horodater(jour!.Value, geste.Maintenant);
@@ -584,7 +584,7 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
             else
                 erreurs.Add(ids.Length == 1
                     ? new ChampEnErreur(ParamPartie, CompteMesure.PartieInvalide(partieSaisie, m.Role, trouvees.Count))
-                    : IssueGeste.Ligne(Id(id), $"Veuillez selectionner une partie valide : « {partieSaisie} » {(trouvees.Count == 0 ? "n'est pas une partie" : "désigne plusieurs parties")} de l'instance {m.Role}."));
+                    : IssueGeste.Ligne(Id(id), $"Veuillez sélectionner une partie valide : « {partieSaisie} » {(trouvees.Count == 0 ? "n'est pas une partie" : "désigne plusieurs parties")} de l'instance {m.Role}."));
         }
         return parties;
     }
@@ -647,7 +647,7 @@ internal sealed class EcrivainComptesExpertises : IEcrivainEcran
             if (banqueChoisie is null) champs.Add(new ChampEnErreur(ParamBanqueExpertise, code is null ? "Aucune banque d'expertise : créez-en une dans « Banques d'expertises »." : $"Aucune banque d'expertise « {code} »."));
         }
         var partieSaisie = GestesExpertises.Saisie(geste, ParamPartie);
-        if (nom is Ordonner or Deconsigner && partieSaisie is null) champs.Add(new ChampEnErreur(ParamPartie, "Veuillez selectionner une partie valide"));
+        if (nom is Ordonner or Deconsigner && partieSaisie is null) champs.Add(new ChampEnErreur(ParamPartie, "Veuillez sélectionner une partie valide"));
         if (champs.Count > 0) return IssueGeste.Refuser([.. champs]);
 
         var erreurs = new List<ChampEnErreur>(refusees);
@@ -916,12 +916,12 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
             var demandes = groupe.OrderBy(e => e.Date ?? DateTime.MinValue).ThenBy(e => e.Id).ToList();
             if (demandes.Count > 2)
             {
-                erreurs.AddRange(demandes.Select(d => IssueGeste.Ligne(Id(d.Id), "Attention, vous ne pouvez pas selectionner plus de deux lignes !")));
+                erreurs.AddRange(demandes.Select(d => IssueGeste.Ligne(Id(d.Id), "Attention, vous ne pouvez pas sélectionner plus de deux lignes !")));
                 continue;
             }
             if (demandes.Select(d => d.Type).Distinct().Count() > 1)
             {
-                erreurs.AddRange(demandes.Select(d => IssueGeste.Ligne(Id(d.Id), "Attention, il ne s'agit pas du même type, on ne peut pas selectionner la ligne en multiselection !")));
+                erreurs.AddRange(demandes.Select(d => IssueGeste.Ligne(Id(d.Id), "Attention, il ne s'agit pas du même type, on ne peut pas sélectionner la ligne en multiselection !")));
                 continue;
             }
             var lignes = await CompteMesure.LignesAsync(geste, groupe.Key, ct);
@@ -1080,7 +1080,7 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
         var ecrits = new List<string>();
         foreach (var e in ecritures)
         {
-            if (e.Reference.Length > 0) { erreurs.Add(IssueGeste.Ligne(Id(e.Id), $"Ecriture pointée - non modifiable (pointée « {e.Reference} »).")); continue; }
+            if (e.Reference.Length > 0) { erreurs.Add(IssueGeste.Ligne(Id(e.Id), $"Écriture pointée - non modifiable (pointée « {e.Reference} »).")); continue; }
             var avecPartie = CompteMesure.EstDemande(e.Type) || e.Type is "RCI" or "RCC" or "DECONS" or "OP";
             var avecExpert = CompteMesure.EstTaxation(e.Type) || CompteMesure.EstPaiement(e.Type) || e.Type is "OP" or "DVA" or "VA";
             var avecTireur = e.Type is "RCI" or "RCC" or "VA" or "DECONS" or "DEBIT" or "CREDIT" || CompteMesure.EstPaiement(e.Type);
@@ -1098,7 +1098,7 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
                     partie = trouvees[0];
                 }
                 else partie = await CompteMesure.PartieAsync(geste, e.Partie, ct);
-                if (partie is null) { erreurs.Add(Erreur(e.Id, EcrivainComptesExpertises.ParamPartie, "Veuillez selectionner une partie valide")); continue; }
+                if (partie is null) { erreurs.Add(Erreur(e.Id, EcrivainComptesExpertises.ParamPartie, "Veuillez sélectionner une partie valide")); continue; }
                 set["IdPartie"] = partie.Id;
             }
             if (avecExpert)
@@ -1191,7 +1191,7 @@ internal sealed class EcrivainEcrituresExpertises : IEcrivainEcran
         var ecrits = new List<string>();
         foreach (var e in ecritures)
         {
-            if (e.Reference.Length > 0) { erreurs.Add(IssueGeste.Ligne(Id(e.Id), $"Ecriture pointée - non modifiable (pointée « {e.Reference} ») : RIG v2 ne propose pas de la supprimer.")); continue; }
+            if (e.Reference.Length > 0) { erreurs.Add(IssueGeste.Ligne(Id(e.Id), $"Écriture pointée - non modifiable (pointée « {e.Reference} ») : RIG v2 ne propose pas de la supprimer.")); continue; }
             await using (var r = await geste.LireAsync("SELECT COUNT(*) FROM pcol.OperationMesure WHERE IdOperationLiee = @id OR IdSecondeOperationLiee = @id", ct, new SqlParameter("@id", e.Id)))
             {
                 await r.ReadAsync(ct);
@@ -1553,7 +1553,7 @@ internal sealed class EcrivainTransfertsExpertises : IEcrivainEcran
         var depart = Banque(ChampDepart);
         var destination = Banque(ChampDestination);
         if (depart is { } d1 && destination is { } d2 && d1.Id == d2.Id)
-            erreurs.Add(IssueGeste.Champ(Etape, ChampDestination, "La banque de départ et la banque de destination sont identiques. Transfert impossible. Veuillez selectionner 2 banques différentes pour le transfert."));
+            erreurs.Add(IssueGeste.Champ(Etape, ChampDestination, "La banque de départ et la banque de destination sont identiques. Transfert impossible. Veuillez sélectionner 2 banques différentes pour le transfert."));
         var montant = CriteresConsultation.Montant(V(ChampMontant) ?? "0");
         if (montant is null || montant.Value == 0m)
             erreurs.Add(IssueGeste.Champ(Etape, ChampMontant, "Le montant n'est pas rempli. Transfert impossible. Veuillez saisir un montant valide."));

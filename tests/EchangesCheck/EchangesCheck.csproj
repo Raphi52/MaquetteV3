@@ -46,6 +46,8 @@
     <Compile Include="ObservatoireActivite.cs" />
     <Compile Include="InterJuridictions.cs" />
     <Compile Include="InterJuridictionsSoir.cs" />
+    <Compile Include="InterJuridictionsRenvoi.cs" />
+    <Compile Include="RenvoiRegistre.cs" />
     <Compile Include="ArchivageDepotsRecus.cs" />
     <Compile Include="ChiffresClesRecus.cs" />
     <Compile Include="RecusFabriques.cs" />

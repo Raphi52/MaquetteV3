@@ -210,6 +210,8 @@ internal sealed class EcrivainMiseAuPointChambres : IEcrivainEcran
         foreach (var a in appels)
         {
             ids.Add(a.Id.ToString(CultureInfo.InvariantCulture));
+            // La PC de l'affaire est enregistree avec elle, sauf par la seule validation d'un resultat (Sauvegarde, PROC_MPCS.cs:1296-1307) : elle repart le soir.
+            if (compositions.ContainsKey(a.Id) || prochaine is not null || saisiType.Length > 0) await RemiseAEnvoyer.ProcedureEnregistreeAsync(geste, a.IdInstance, ct, RemiseAEnvoyer.DeLAffaire);
             if (compositions.TryGetValue(a.Id, out var idComposition)) traces.Add(await PoserCompositionAsync(geste, a, idComposition, ct));
             if (code is not null) traces.Add(await PoserResultatAsync(geste, a, code, ct));
             if (prochaine is { } p && !await EcrivainRetourAudience.AppelAVenirAsync(geste, a.IdInstance, ct))

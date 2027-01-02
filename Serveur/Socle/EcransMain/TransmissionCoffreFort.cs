@@ -113,7 +113,7 @@ public static class TransmissionCoffreFort
             var (type, entite, nature, libelle, redaction) = (T("TypeEntite"), Convert.ToInt32(r["IdEntite"], CultureInfo.InvariantCulture), T("Nature"), T("LibelleNature"), Convert.ToInt32(r["Redaction"], CultureInfo.InvariantCulture));
             var document = r["Document"] as Guid?;
             // remplitTreeview : l'etat de la redaction l'emporte, puis le document, puis la nature.
-            var erreur = redaction < 5 ? $"Etat rédaction : {redaction}" : document is null ? type == "DECISION_JUDICIAIRE" ? "Pas de copie générée" : "Document non numérisé" : libelle.Length == 0 ? "Nature Doc Ged non paramétré" : "";
+            var erreur = redaction < 5 ? $"État rédaction : {redaction}" : document is null ? type == "DECISION_JUDICIAIRE" ? "Pas de copie générée" : "Document non numérisé" : libelle.Length == 0 ? "Nature Doc Ged non paramétré" : "";
             var (destinataire, id) = (T("TypeDestinataire"), Convert.ToInt32(r["IdDestinataire"], CultureInfo.InvariantCulture));
             lignes.Add(new(new DepotATransmettre(string.Create(CultureInfo.InvariantCulture, $"{type}|{entite}|{destinataire}|{id}"), T("Numero"), T("Affaire"), nature, libelle, T("Objet"), Convert.ToDateTime(r["Jour"], CultureInfo.InvariantCulture),
                 destinataire, T("NomDestinataire"), T("NomCoffre"), erreur), document));

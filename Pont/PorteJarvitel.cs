@@ -138,7 +138,7 @@ public sealed class PorteJarvitel : IAsyncDisposable
     /// <summary>Ouvre la porte de cette application (rien n'ecoute : le transport est l'abonnement au serveur). Une seule a la fois.</summary>
     public static PorteJarvitel Ouvrir(OptionsPorteJarvitel options)
     {
-        if (Ouverte is not null) throw new InvalidOperationException("La porte de Jarvitel est deja ouverte dans cette application.");
+        if (Ouverte is not null) throw new InvalidOperationException("La porte de Jarvitel est déjà ouverte dans cette application.");
         return Ouverte = new PorteJarvitel(options);
     }
 
@@ -237,7 +237,7 @@ public sealed class PorteJarvitel : IAsyncDisposable
         try { noter(fil, new MessageEchange(MessageEchange.Ecriture, demande.Plan.Resume, DateTimeOffset.Now, resultat)); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
         {
-            Debug.WriteLine($"[jarvitel] conversation {fil} non notee : {e.Message}");
+            Debug.WriteLine($"[jarvitel] conversation {fil} non notée : {e.Message}");
             _ = SignalementErreurs.SignalerDepuisLePontAsync("PorteJarvitel.Conversations", e);
         }
     }

@@ -51,7 +51,7 @@ public static partial class EcranDemandes
                 var valide = EstValide(dem.Dossier);
                 return new LigneDemande(
                     dem.Numero, dem.Nom, dem.Dossier, dem.Siren, dem.Client, dem.Traitement,
-                    Etat: valide ? "Validee" : dem.Etat,
+                    Etat: valide ? "Validée" : dem.Etat,
                     Statut: valide ? "ok" : dem.Statut,
                     EnCours: !valide && dem.EnCours,
                     dem.Creation,
@@ -89,7 +89,7 @@ public static partial class EcranDemandes
     {
         var CritEtats = new HashSet<string>(c.CritEtats ?? []);
         // L etat affiche : la validation au controle final prime.
-        string EtatReel(DemandeRcs d) => EstValide(d.Dossier) ? "Validee" : d.Etat;
+        string EtatReel(DemandeRcs d) => EstValide(d.Dossier) ? "Validée" : d.Etat;
 
         IEnumerable<DemandeRcs> q = JeuDemo.Demandes;
 

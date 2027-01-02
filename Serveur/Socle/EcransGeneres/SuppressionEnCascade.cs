@@ -191,6 +191,9 @@ internal static class SuppressionEnCascade
         }
     }
 
+    /// <summary>Instance.DeleteCascade efface chaque ligne sans enregistrer l'affaire : ses audiences ne repartent pas le soir.</summary>
+    private const string Effacees = "Instance.cs:4255-4590 : ce qui s'efface n'est pas enregistré";
+
     /// <summary>Range puis efface tout ce que le plan condamne ; détache le reste.</summary>
     internal static async Task AppliquerAsync(GesteEnCours geste, Plan plan, CancellationToken ct)
     {
@@ -203,7 +206,7 @@ internal static class SuppressionEnCascade
         foreach (var e in plan.Effacees)
         {
             if (!e.Table.Equals(Demandes, StringComparison.OrdinalIgnoreCase)) foreach (var ligne in e.Ids) await geste.RangerSupprimeeAsync(e.Table, ligne, ct);
-            var effacees = await geste.EcrireAsync($"DELETE FROM {e.Table} WHERE Id IN {DansLaListe}", ct, Liste(e.Ids));
+            var effacees = await geste.EcrireSansRenvoiAsync(Effacees, $"DELETE FROM {e.Table} WHERE Id IN {DansLaListe}", ct, Liste(e.Ids));
             if (effacees != e.Ids.Length) throw new InvalidOperationException($"Suppression : {effacees} ligne(s) de {e.Table} effacée(s) au lieu de {e.Ids.Length}.");
         }
     }

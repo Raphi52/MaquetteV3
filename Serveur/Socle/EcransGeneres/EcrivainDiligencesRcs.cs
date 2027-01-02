@@ -163,7 +163,7 @@ internal sealed class EcrivainDiligencesRcs : IEcrivainEcran
         {
             var touchees = await geste.EcrireAsync($"UPDATE rcs.Diligence SET {string.Join(", ", affectations)} WHERE Id = @id",
                                                    ct, [.. parametres]);
-            if (touchees != 1) throw new InvalidOperationException($"Diligence {n} : {touchees} ligne(s) mise(s) a jour au lieu d'une.");
+            if (touchees != 1) throw new InvalidOperationException($"Diligence {n} : {touchees} ligne(s) mise(s) à jour au lieu d'une.");
         }
         if (changesAction.Count > 0)
         {

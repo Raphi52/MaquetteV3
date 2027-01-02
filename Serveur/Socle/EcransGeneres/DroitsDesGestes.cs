@@ -237,9 +237,9 @@ public static class DroitsDesGestes
     /// <summary>Les ecrans dont aucune fonction du menu V2 n'ouvre la fenetre : la route n'exige que l'agent admis (rien d'invente).</summary>
     public static readonly IReadOnlyDictionary<string, string> SansFonctionV2 = new Dictionary<string, string>(StringComparer.Ordinal)
     {
-        ["PROC_BODACCGESTION"] = @"Expresso : cle BODACC (VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:953 et :1320), droit du seul menu d'Expresso (EXPRESSO_DROITS) ; BODACC n'est pas au menu de RIG v2.",
-        ["PROC_MOULINETTEPC"] = @"Expresso : cle MOULINETTEPC (frmLeft.frm:977), ni au menu de RIG v2 ni au menu d'Expresso (aucun AjouterMenu).",
-        ["PROC_VERIFBASE"] = @"Expresso : cle VERIFBASE (frmLeft.frm:633), ni au menu de RIG v2 ni au menu d'Expresso (aucun AjouterMenu).",
+        ["PROC_BODACCGESTION"] = @"Expresso : clé BODACC (VB6\Exe\Rig\RIG_Factu_Expresso\frmLeft.frm:953 et :1320), droit du seul menu d'Expresso (EXPRESSO_DROITS) ; BODACC n'est pas au menu de RIG v2.",
+        ["PROC_MOULINETTEPC"] = @"Expresso : clé MOULINETTEPC (frmLeft.frm:977), ni au menu de RIG v2 ni au menu d'Expresso (aucun AjouterMenu).",
+        ["PROC_VERIFBASE"] = @"Expresso : clé VERIFBASE (frmLeft.frm:633), ni au menu de RIG v2 ni au menu d'Expresso (aucun AjouterMenu).",
     };
 
     /// <summary>Le refus de la V2, au mot pres (FormRigClientAccueil.cs:1947).</summary>

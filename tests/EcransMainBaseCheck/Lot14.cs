@@ -143,7 +143,7 @@ internal sealed record BancLot14(Func<string, (string Nom, object? Valeur)[], Ta
                && LectureClients.TypeClient(false, true, "", "PC") == "PC" && LectureClients.TypeClient(true, true, "", "") == "",
             "Clients : les cinq types de RIG v2 (greffe, prevention, PC), et rien hors de ses cas");
         var pontListe = await EcranClients.ClientsAsync(Client, Greffe);
-        Exiger(pontListe is { Mode: "serveur" } && pontListe.Clients.FirstOrDefault(c => c.Id == 2400702) is { Statut: "Bloque", Type: "Web" }
+        Exiger(pontListe is { Mode: "serveur" } && pontListe.Clients.FirstOrDefault(c => c.Id == 2400702) is { Statut: "Bloqué", Type: "Web" }
                && pontListe.Clients.FirstOrDefault(c => c.Id == 2400701) is { Statut: "Actif" },
             "pont Clients branche : statut et type aux libelles des criteres de l'ecran");
         Exiger((await EcranClients.ClientsAsync(null, null)) is { Mode: "demo", Clients.Length: 0 }

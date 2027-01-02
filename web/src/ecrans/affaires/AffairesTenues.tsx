@@ -72,10 +72,10 @@ export function AffairesTenues({ utilisateur, moiCompris }: { utilisateur: strin
   }
 
   return (
-    <ListeModerne etiquette="Affaires verrouillees">
-      <EnteteListe titre="Affaires verrouillees"
+    <ListeModerne etiquette="Affaires verrouillées">
+      <EnteteListe titre="Affaires verrouillées"
                    synthese={vue && <>{affichees.length}{' affaire(s)'}{affichees.length > 0 && <>{' · '}<b>{detenteurs}</b>{' agent(s)'}</>}</>}
-                   filtre={{ valeur: rapide, changer: setRapide, indication: 'Aller a une affaire…' }} />
+                   filtre={{ valeur: rapide, changer: setRapide, indication: 'Aller à une affaire…' }} />
       {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Affaires verrouillées" />}
       <Annonce texte={annonce} />
 
@@ -129,13 +129,13 @@ export function AffairesTenues({ utilisateur, moiCompris }: { utilisateur: strin
           agir: () => { void liberer(cochees.map((a) => String(a.id))) } },
         ...actionsExportCopie({
           fichier: 'affaires-verrouillees.csv',
-          entetes: ['Affaire', 'Libelle', 'Tenue par', 'Compte', 'Demandes'],
+          entetes: ['Affaire', 'Libellé', 'Tenue par', 'Compte', 'Demandes'],
           lignes: () => cochees.map((a) => [String(a.id), a.libelle, a.tenuePar, a.compte, a.demandes.join(', ')]),
         }),
       ]} />
 
       <PiedListe aide="« Libérer » rend l'affaire libre pour tous les postes.">
-        <span><b>{affichees.length}</b>{' affaire(s) affichee(s)'}</span>
+        <span><b>{affichees.length}</b>{' affaire(s) affichée(s)'}</span>
       </PiedListe>
     </ListeModerne>
   )

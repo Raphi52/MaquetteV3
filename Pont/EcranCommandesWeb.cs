@@ -926,9 +926,9 @@ public sealed partial class SessionCommandesWeb
             // ---- zones
             case "RelancerRapprochement": RelancerRapprochement(); break;
             case "Proposer": Proposer(Texte(valeur)); break;
-            case "Comparer": Comparer(Entite(Texte(valeur)) ?? throw new ArgumentException($"Entite inconnue : « {Texte(valeur)} ».")); break;
+            case "Comparer": Comparer(Entite(Texte(valeur)) ?? throw new ArgumentException($"Entité inconnue : « {Texte(valeur)} ».")); break;
             case "Retenir": Retenir(Entite(Texte(valeur))
-                                    ?? throw new ArgumentException($"Entite inconnue : « {Texte(valeur)} ».")); break;
+                                    ?? throw new ArgumentException($"Entité inconnue : « {Texte(valeur)} ».")); break;
             // « Créer le non-inscrit… » de l'encart « Que faire ? » : la confirmation, puis « Créer » (EcranCommandesWebPropositions.cs) ;
             // en base, « Créer » part au serveur avant la session (EcranCommandesWebBase.cs, AgirAsync).
             case "OuvrirCreationNonInscrit": OuvrirCreationNonInscrit(); break;
@@ -968,7 +968,7 @@ public sealed partial class SessionCommandesWeb
             case "EnregistrerAdresse": EnregistrerAdresse(); break;
             case "RevenirAdresseRecue": RevenirAdresseRecue(); break;
 
-            default: throw new ArgumentException($"Geste inconnu de l'ecran des commandes web : « {geste} ».", nameof(geste));
+            default: throw new ArgumentException($"Geste inconnu de l'écran des commandes web : « {geste} ».", nameof(geste));
         }
     }
 

@@ -75,10 +75,10 @@ interface Annonce {
 
 const Lignes: Annonce[] = [
   { numAnnonce: 'A2026-1188', numPc: 'PC2026-041', typeAnnonce: 'Immatriculation', codeEvePro: 'IMM', dateEvePro: '2026-09-02', prevueEnvoi: '2026-09-08', envoyee: false, envoi: null, numParution: '', parution: null, numBord: '', numFact: '', texte: 'Immatriculation SARL LES TILLEULS', dossier: '2026B00811', transmission: null },
-  { numAnnonce: 'A2026-1189', numPc: '', typeAnnonce: 'Modification', codeEvePro: 'MOD', dateEvePro: '2026-09-03', prevueEnvoi: '2026-09-09', envoyee: false, envoi: null, numParution: '', parution: null, numBord: '', numFact: '', texte: 'Changement de gerant', dossier: '2019B00233', transmission: null },
-  { numAnnonce: 'A2026-1190', numPc: 'PC2026-042', typeAnnonce: 'Procedure collective', codeEvePro: 'PCO', dateEvePro: '2026-09-01', prevueEnvoi: '2026-09-04', envoyee: false, envoi: null, numParution: '', parution: null, numBord: '', numFact: '', texte: 'Ouverture de redressement', dossier: '2026B00790', transmission: null },
+  { numAnnonce: 'A2026-1189', numPc: '', typeAnnonce: 'Modification', codeEvePro: 'MOD', dateEvePro: '2026-09-03', prevueEnvoi: '2026-09-09', envoyee: false, envoi: null, numParution: '', parution: null, numBord: '', numFact: '', texte: 'Changement de gérant', dossier: '2019B00233', transmission: null },
+  { numAnnonce: 'A2026-1190', numPc: 'PC2026-042', typeAnnonce: 'Procédure collective', codeEvePro: 'PCO', dateEvePro: '2026-09-01', prevueEnvoi: '2026-09-04', envoyee: false, envoi: null, numParution: '', parution: null, numBord: '', numFact: '', texte: 'Ouverture de redressement', dossier: '2026B00790', transmission: null },
   { numAnnonce: 'A2026-1150', numPc: '', typeAnnonce: 'Radiation', codeEvePro: 'RAD', dateEvePro: '2026-08-12', prevueEnvoi: '2026-08-18', envoyee: true, envoi: '2026-08-18', numParution: '2026-171', parution: '2026-08-24', numBord: 'BD-2610', numFact: 'FA-45120', texte: 'Radiation EURL LE PETIT CAFE', dossier: '2004B01344', transmission: '2026-08-19' },
-  { numAnnonce: 'A2026-1151', numPc: '', typeAnnonce: 'Depot des comptes', codeEvePro: 'DCA', dateEvePro: '2026-08-14', prevueEnvoi: '2026-08-20', envoyee: true, envoi: '2026-08-20', numParution: '2026-172', parution: '2026-08-26', numBord: 'BD-2610', numFact: 'FA-45121', texte: 'Depot des comptes 2025', dossier: '2011B00512', transmission: '2026-08-21' },
+  { numAnnonce: 'A2026-1151', numPc: '', typeAnnonce: 'Dépôt des comptes', codeEvePro: 'DCA', dateEvePro: '2026-08-14', prevueEnvoi: '2026-08-20', envoyee: true, envoi: '2026-08-20', numParution: '2026-172', parution: '2026-08-26', numBord: 'BD-2610', numFact: 'FA-45121', texte: 'Dépôt des comptes 2025', dossier: '2011B00512', transmission: '2026-08-21' },
 ]
 
 /** Ce que le pont rend (Pont/EcranBodacc.cs, VueBodacc). */
@@ -101,7 +101,7 @@ const date = (d: string | null): string => (d === null ? '' : dateCourte(d))
 
 /** La teinte d'un type d'annonce ; un type inconnu reste gris. */
 const TeinteType: Record<string, Teinte> = {
-  Immatriculation: 'vert', Modification: 'bleu', 'Procedure collective': 'orange', Radiation: 'rouge', 'Depot des comptes': 'ardoise',
+  Immatriculation: 'vert', Modification: 'bleu', 'Procédure collective': 'orange', Radiation: 'rouge', 'Dépôt des comptes': 'ardoise',
 }
 
 /** Les colonnes de « a envoyer » (case + 6) et de « deja envoye » (case, chevron, Annonce, Type, Date envoi, Date parution, Num parution, menu). */
@@ -186,7 +186,7 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
         </label>
 
         <div className="rig-criteres__bloc">
-          <Intitule className="rig-kicker">Date prevue d'envoi</Intitule>
+          <Intitule className="rig-kicker">Date prévue d'envoi</Intitule>
           <div className="rig-criteres__paire">
             <label className="rig-saisie-champ">
               <span className="rig-saisie-champ__libelle">Du</span>
@@ -218,16 +218,16 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
       <ListeModerne etiquette="Annonces BODACC">
         <EnteteListe titre="Annonces BODACC"
                      synthese={aujourdhui === null ? undefined : (aEnvoyer
-                       ? <>{trouvees.length}{' annonce(s) a envoyer · '}<b>{enRetard}</b>{' en retard'}{periode}</>
-                       : <>{trouvees.length}{' annonce(s) envoyee(s) · '}<b>{parues}</b>{' parue(s)'}{periode}</>)}
-                     filtre={{ valeur: critTexte, changer: setCritTexte, indication: 'Aller a une annonce…' }} />
+                       ? <>{trouvees.length}{' annonce(s) à envoyer · '}<b>{enRetard}</b>{' en retard'}{periode}</>
+                       : <>{trouvees.length}{' annonce(s) envoyée(s) · '}<b>{parues}</b>{' parue(s)'}{periode}</>)}
+                     filtre={{ valeur: critTexte, changer: setCritTexte, indication: 'Aller à une annonce…' }} />
 
         {vue && <ProvenanceEcran mode={vue.mode} message={vue.message} quoi="Annonces" />}
 
         {/* Les deux onglets v2 : une puce par grille, avec le nombre d'annonces qu'elle montre pour ces criteres. */}
         <VuesListe vues={[
-                     { cle: 'a-envoyer', libelle: 'BODACC a envoyer', compte: filtrees(true).length },
-                     { cle: 'envoye', libelle: 'BODACC deja envoye', compte: filtrees(false).length },
+                     { cle: 'a-envoyer', libelle: 'BODACC à envoyer', compte: filtrees(true).length },
+                     { cle: 'envoye', libelle: 'BODACC déjà envoyé', compte: filtrees(false).length },
                    ]}
                    active={aEnvoyer ? 'a-envoyer' : 'envoye'}
                    choisir={(cle) => { setAEnvoyer(cle === 'a-envoyer'); setOuverte(null) }} />
@@ -250,18 +250,18 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
                 // Colonnes de BodaccToSendRigDataGridView.cs (RIG v2).
                 <tr>
                   <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={aujourdhui === null || trouvees.length === 0} />
-                  <th>Num PC ou prevention</th>
+                  <th>Num PC ou prévention</th>
                   <th>Code eve pro</th>
                   <th>Date eve pro</th>
                   <th>Texte Bodacc</th>
-                  <th>Date prevue d'envoi</th>
+                  <th>Date prévue d'envoi</th>
                   <th>Type annonce</th>
                 </tr>
               ) : (
                 // Colonnes de BodaccAlreadySentRigDataGridView.cs (RIG v2) : les secondaires sont dans la ligne depliee.
                 <tr>
                   <EnteteCase etat={selection.etat} basculer={selection.basculerToutes} desactive={aujourdhui === null || trouvees.length === 0} />
-                  <th aria-label="Deplier"></th>
+                  <th aria-label="Déplier"></th>
                   <th>Texte Bodacc</th>
                   <th>Type annonce</th>
                   <th>Date envoi</th>
@@ -309,7 +309,7 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
                       <td className="rig-lm-cellule-menu">
                         <MenuLigne libelle={`Actions de l'annonce ${ligne.numAnnonce}`} actions={[
                           ouvrir,
-                          { libelle: estOuverte ? 'Replier la ligne' : 'Deplier la ligne', agir: () => setOuverte(estOuverte ? null : ligne.numAnnonce) },
+                          { libelle: estOuverte ? 'Replier la ligne' : 'Déplier la ligne', agir: () => setOuverte(estOuverte ? null : ligne.numAnnonce) },
                         ]} />
                       </td>
                     </tr>
@@ -318,7 +318,7 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
                                    colonnes={NbColonnesEnvoye} actions={[ouvrir]} champs={[
                         { libelle: 'Num ann.', valeur: ligne.numAnnonce },
                         { libelle: 'Dossier', valeur: ligne.dossier },
-                        { libelle: 'Num PC ou prevention', valeur: ligne.numPc },
+                        { libelle: 'Num PC ou prévention', valeur: ligne.numPc },
                         { libelle: 'Code eve pro', valeur: ligne.codeEvePro },
                         { libelle: 'Date eve pro', valeur: dateCourte(ligne.dateEvePro) },
                         { libelle: 'Date trans.', valeur: date(ligne.transmission) },
@@ -330,7 +330,7 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
                 )
               })}
               {aujourdhui !== null && trouvees.length === 0 && (
-                <tr><td colSpan={aEnvoyer ? NbColonnesAEnvoyer : NbColonnesEnvoye} className="rig-table__vide">Aucune annonce ne repond a ces filtres.</td></tr>
+                <tr><td colSpan={aEnvoyer ? NbColonnesAEnvoyer : NbColonnesEnvoye} className="rig-table__vide">Aucune annonce ne répond à ces filtres.</td></tr>
               )}
             </tbody>
           </table>
@@ -339,13 +339,13 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
         <BarreSelection nombre={cochees.length} vider={selection.vider}
                         actions={actionsExportCopie(aEnvoyer ? {
                           fichier: 'bodacc-a-envoyer-selection.csv',
-                          entetes: ['Num ann.', 'Dossier', 'Num PC ou prevention', 'Code eve pro', 'Date eve pro', 'Texte Bodacc', 'Date prevue d\'envoi', 'Type annonce'],
+                          entetes: ['Num ann.', 'Dossier', 'Num PC ou prévention', 'Code eve pro', 'Date eve pro', 'Texte Bodacc', 'Date prévue d\'envoi', 'Type annonce'],
                           lignes: () => cochees.map((l) => [
                             l.numAnnonce, l.dossier, l.numPc, l.codeEvePro, dateCourte(l.dateEvePro), l.texte, dateCourte(l.prevueEnvoi), l.typeAnnonce,
                           ]),
                         } : {
                           fichier: 'bodacc-envoyees-selection.csv',
-                          entetes: ['Num ann.', 'Dossier', 'Num PC ou prevention', 'Code eve pro', 'Date eve pro', 'Texte Bodacc', 'Type annonce',
+                          entetes: ['Num ann.', 'Dossier', 'Num PC ou prévention', 'Code eve pro', 'Date eve pro', 'Texte Bodacc', 'Type annonce',
                                     'Date envoi', 'Date trans.', 'Date parution', 'Num parution', 'Num bord.', 'Num fact.'],
                           lignes: () => cochees.map((l) => [
                             l.numAnnonce, l.dossier, l.numPc, l.codeEvePro, dateCourte(l.dateEvePro), l.texte, l.typeAnnonce,
@@ -354,7 +354,7 @@ export function EcranBodacc({ ouvrirDossier, dossier = null }: ProprietesEcranBo
                         })} />
 
         <PiedListe aide="Clic sur une annonce pour ouvrir son dossier.">
-          <span><b>{trouvees.length}</b>{trouvees.length > 1 ? ' annonces affichees' : ' annonce affichee'}</span>
+          <span><b>{trouvees.length}</b>{trouvees.length > 1 ? ' annonces affichées' : ' annonce affichée'}</span>
           {aEnvoyer ? <span>En retard <b>{enRetard}</b></span> : <span>Parues <b>{parues}</b></span>}
         </PiedListe>
       </ListeModerne>

@@ -17,7 +17,7 @@ const champ = (libelle: string, type: TypeChampVue = 'Texte', options: string[] 
 // Un descripteur de test : le code n'est PAS une procedure du menu (aucun PROC_ dans web/src). Forme File par defaut.
 function descripteur(partiel: Partial<DescripteurEcranVue> = {}): DescripteurEcranVue {
   return {
-    code: 'ECRAN_TEST', titre: 'Ecran test', forme: 'File', sujet: 'dossiers', recherche: 'Rechercher un dossier…',
+    code: 'ECRAN_TEST', titre: 'Écran test', forme: 'File', sujet: 'dossiers', recherche: 'Rechercher un dossier…',
     criteres: ['Numéro', 'Date'], valider: 'Relancer', rang: 1,
     etats: [
       { code: 'AFaire', libelle: 'À relancer', icone: 'a-traiter' },
@@ -90,7 +90,7 @@ describe('Forme File : une file de travail', () => {
   }
   const vider = (c: HTMLElement) => fireEvent.click(c.querySelector('button[aria-label="Vider la sélection"]')!)
 
-  it('une tuile par etat compte et filtre ; la presser a nouveau la relache', async () => {
+  it('une tuile par état compte et filtre ; la presser à nouveau la relache', async () => {
     const { tuiles, container, noms } = await monter()
     expect(tuiles()).toEqual([['À relancer', '1'], ['En cours', '1'], ['Relancé', '1']])
     fireEvent.click(container.querySelector('.rig-lm-carte')!)
@@ -99,13 +99,13 @@ describe('Forme File : une file de travail', () => {
     expect(noms()).toHaveLength(3)
   })
 
-  it('le champ de recherche filtre a chaque frappe, sans casse ni accents', async () => {
+  it('le champ de recherche filtre à chaque frappe, sans casse ni accents', async () => {
     const { container, noms } = await monter()
     fireEvent.change(container.querySelector('.rig-lm-cherche__saisie')!, { target: { value: 'beta' } })
     expect(noms()).toEqual(['Bêta SAS'])
   })
 
-  it('cases a cocher + geste en lot : le geste dit « Demonstration » et ne change aucun etat (jamais un faux succes)', async () => {
+  it('cases à cocher + geste en lot : le geste dit « Démonstration » et ne change aucun état (jamais un faux succès)', async () => {
     const { container, bouton, annonce, tuiles, ligne } = await monter()
     expect(selection(container)).toBeNull()
     fireEvent.click(ligne('Alpha SARL').querySelector('input[type=checkbox]')!)
@@ -116,14 +116,14 @@ describe('Forme File : une file de travail', () => {
     expect(tuiles()).toEqual([['À relancer', '1'], ['En cours', '1'], ['Relancé', '1']])
   })
 
-  it('une ligne figee ne se coche pas ; « tout cocher » ne prend que les lignes a traiter', async () => {
+  it('une ligne figée ne se coche pas ; « tout cocher » ne prend que les lignes à traiter', async () => {
     const { container, ligne } = await monter()
     expect((ligne('Gamma SARL').querySelector('input[type=checkbox]') as HTMLInputElement).disabled).toBe(true)
     fireEvent.click(container.querySelector('input[aria-label="Tout cocher"]')!)
     expect(selection(container)).toBe('2 sélectionnées')
   })
 
-  it('une action grisee dit pourquoi : des lignes dans un etat qu’elle ne vise pas ; rien de coche, aucune action (pas de barre)', async () => {
+  it('une action grisée dit pourquoi : des lignes dans un état qu’elle ne vise pas ; rien de coche, aucune action (pas de barre)', async () => {
     const d = descripteur({ gestes: ['Désactiver', 'Relancer'], etatsGestes: { Désactiver: ['Validee'] } })
     const { bouton, ligne, container } = await monter(d)
     expect(selection(container)).toBeNull()
@@ -136,7 +136,7 @@ describe('Forme File : une file de travail', () => {
   // Lot 16 du plan « RIG v3 100 % fonctionnel » (27/11/2026, decision du chef) : un geste de RIG v2 qui vise une ligne hors « a
   // faire » et « en cours » -- « Désactiver » une demande FNIG ENVOYEE, « Renvoyer » une demande EN ERREUR (OPE_EDITION.cs:296-305)
   // -- declare ses etats (etatsGestes) : la ligne se coche, ce geste part sur elle ; un geste qui ne les declare pas reste fige.
-  it('un geste qui declare ses etats se joue sur une ligne figee ; un geste sans declaration reste fige sur elle', async () => {
+  it('un geste qui déclare ses états se joue sur une ligne figée ; un geste sans déclaration reste fige sur elle', async () => {
     const d = descripteur({ gestes: ['Désactiver', 'Relancer'], etatsGestes: { Désactiver: ['Validee'] } })
     const { bouton, ligne, annonce, container } = await monter(d)
     const gamma = ligne('Gamma SARL').querySelector('input[type=checkbox]') as HTMLInputElement
@@ -164,7 +164,7 @@ describe('Forme File : une file de travail', () => {
 
   // Lot 8 (26/11/2026), mesure sur le bureau cache : une relance faite sortait des 200 lignes lues, et la recherche, qui ne
   // filtrait que ces lignes, ne la retrouvait pas. Comme les autres formes (useRecherche) : le texte part dans la base.
-  it('la recherche part dans la base quand un lecteur de la file sait chercher ; ses lignes cherchees ne sont pas refiltrees', async () => {
+  it('la recherche part dans la base quand un lecteur de la file sait chercher ; ses lignes cherchées ne sont pas refiltrees', async () => {
     const trouvee: LigneEcranVue = { nom: 'SANS LE MOT', precisions: 'Relance 1 du 26/11/2026', groupe: 'Fond', etat: 'Validee', faites: [0], id: '164779' }
     const pont = installerFauxPont({
       'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: lignesDeLaBase, exemples: [], recherche: true }),
@@ -184,7 +184,7 @@ describe('Forme File : une file de travail', () => {
   // sans parametre n'a pas ce panneau.
   // fix-ok: mesure le 26/11/2026 -- les lignes du test portent un Id (sans Id, un geste ne part pas a la base : Demonstration), et
   // l'acces lignesDeLaBase[0]! satisfait TypeScript strict (compiler.ps1 : TS2532 sur aEnjoindre[0]) ; rouge sans la retouche de FormeFile.
-  it('les saisies de l’action (Parametres) partent avec le geste en lot ; une file sans parametre n’en montre aucune', async () => {
+  it('les saisies de l’action (Paramètres) partent avec le geste en lot ; une file sans paramètre n’en montre aucune', async () => {
     const aEnjoindre: LigneEcranVue[] = lignesDeLaBase.map((l, k) => ({ ...l, id: `dossier:${k + 1}` }))
     const pont = installerFauxPont({
       'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: aEnjoindre, exemples: [] }),
@@ -230,7 +230,7 @@ describe('Forme Fiche : retrouver, corriger, Enregistrer', () => {
   // Une fiche CORRIGE un objet qui existe : un champ laisse vide garde la valeur de la base. Une section
   // obligatoire n'y manque donc jamais -- la regle de la creation (Saisie) la redemandait : « Corriger une affaire »
   // ouverte sur une affaire repondait « Instance est obligatoire » (controle final du lot 1, 25/11/2026).
-  it('Enregistrer : un champ vide garde la valeur de la base, rien n’est redemande ; puis « Demonstration »', async () => {
+  it('Enregistrer : un champ vide garde la valeur de la base, rien n’est redemande ; puis « Démonstration »', async () => {
     const { container, ligne, bouton, annonce } = await monter(descripteur({ forme: 'Fiche' }))
     fireEvent.doubleClick(ligne('Alpha SARL'))
     fireEvent.click(bouton('Enregistrer'))
@@ -242,7 +242,7 @@ describe('Forme Fiche : retrouver, corriger, Enregistrer', () => {
     expect((container.querySelector('input[aria-label="Code affaire"]') as HTMLInputElement).value).toBe('2026J00201')
   })
 
-  it('« ← Résultats » revient aux resultats ; une ligne figee s’ouvre en lecture seule, sans pied d’enregistrement', async () => {
+  it('« ← Résultats » revient aux résultats ; une ligne figée s’ouvre en lecture seule, sans pied d’enregistrement', async () => {
     const { container, ligne, bouton, noms } = await monter(descripteur({ forme: 'Fiche' }))
     fireEvent.doubleClick(ligne('Gamma SARL'))
     // fix-ok: mesure (vitest, TypeError sur .disabled de null) -- une fiche figee se lit (dl), elle ne pose aucun champ desactive.
@@ -255,7 +255,7 @@ describe('Forme Fiche : retrouver, corriger, Enregistrer', () => {
     expect(noms()).toHaveLength(3)
   })
 
-  it('les criteres de la fiche RIG v2 filtrent les resultats', async () => {
+  it('les critères de la fiche RIG v2 filtrent les résultats', async () => {
     const { container, noms } = await monter(descripteur({ forme: 'Fiche' }))
     fireEvent.change(container.querySelector('aside input[aria-label="Numéro"]')!, { target: { value: 'Rôle 2' } })
     expect(noms()).toEqual(['Bêta SAS'])
@@ -263,7 +263,7 @@ describe('Forme Fiche : retrouver, corriger, Enregistrer', () => {
 })
 
 describe('Forme Consultation : une fiche en lecture seule', () => {
-  it('la fiche ouverte n’a aucun champ de saisie ; ses gestes disent « Demonstration »', async () => {
+  it('la fiche ouverte n’a aucun champ de saisie ; ses gestes disent « Démonstration »', async () => {
     const { container, ligne, bouton, annonce } = await monter(descripteur({ forme: 'Consultation', gestes: ['Exporter'] }))
     fireEvent.doubleClick(ligne('Bêta SAS'))
     expect(container.querySelectorAll('.rig-eg-sections input, .rig-eg-sections select, .rig-eg-sections textarea')).toHaveLength(0)
@@ -280,7 +280,7 @@ describe('Forme Consultation : une fiche en lecture seule', () => {
   // Entree qui le fait echouer si la correction est fausse : un resultat fait AVEC un fichier (sans telechargement, aucun clic).
   // fix-ok: pas un correctif a l'aveugle -- trois tests NEUFS ou recrits pour le lot 16 (deux ecarts mesures a la reception des lots 2 et
   // 4), chacun vu rouge sur le code d'avant (vitest : « Chèque : Journal… Espèces : Journal… », puis « expected [] » sans telechargement).
-  it('un geste fait qui rend un fichier l’enregistre sur le poste (nom et texte exacts) ; sans fichier, rien n’est telecharge', async () => {
+  it('un geste fait qui rend un fichier l’enregistre sur le poste (nom et texte exacts) ; sans fichier, rien n’est télécharge', async () => {
     const d = descripteur({ forme: 'Consultation', gestes: ['Exporter'] })
     const lue: LigneEcranVue = { nom: 'Liste des instances par évènement futur', precisions: '', groupe: 'Instances', etat: 'Validee', faites: [], id: '3200101' }
     const script = "IF NOT EXISTS(SELECT PRMLS_VALEUR FROM PARAMETRAGE_LISTE WHERE PRMLS_VALEUR = 'IEF') \r\nINSERT INTO PARAMETRAGE_LISTE (PRMLS_VALEUR) VALUES ('IEF')\r\n"
@@ -317,7 +317,7 @@ describe('Forme Consultation : une fiche en lecture seule', () => {
   // Lot 21 du plan-f4fb097f : l'« Export Excel » rend un CLASSEUR (.xlsx, un zip) en base64 (FichierGeste.EnBase64) ; l'ecran enregistre
   // ses OCTETS, pas le texte base64. Entree qui le fait echouer si la correction est fausse : des octets hors ASCII (0xFF, 0x00), qu'un
   // enregistrement du texte rendrait en « UEsDBP8A ».
-  it('un fichier rendu en base64 (le classeur de l’Export Excel) est enregistre octet pour octet', async () => {
+  it('un fichier rendu en base64 (le classeur de l’Export Excel) est enregistré octet pour octet', async () => {
     const d = descripteur({ forme: 'Consultation', gestes: ['Exporter'] })
     const lue: LigneEcranVue = { nom: 'Liste des instances', precisions: '', groupe: 'Instances', etat: 'EnCours', faites: [], id: 'INS~~~F|19680301|19680331' }
     installerFauxPont({
@@ -344,9 +344,9 @@ describe('Forme Consultation : une fiche en lecture seule', () => {
   })
 })
 
-describe('Forme Saisie : creer en etapes, aux vrais champs', () => {
+describe('Forme Saisie : créer en étapes, aux vrais champs', () => {
   const saisie = () => descripteur({ forme: 'Saisie', marches: descripteur().sections, sections: [], valider: 'Enregistrer l’instance' })
-  it('la frise montre les etapes ; chacune porte ses champs ; Creer controle les etapes obligatoires', async () => {
+  it('la frise montre les étapes ; chacune porte ses champs ; Créer contrôle les étapes obligatoires', async () => {
     const { container, bouton, annonce } = await monter(saisie())
     expect([...container.querySelectorAll('.rig-frise__libelle')].map((e) => e.textContent)).toEqual(['Instance', 'Parties', 'Décision'])
     expect(container.querySelector('input[aria-label="Aide juridictionnelle"]')).not.toBeNull()
@@ -365,7 +365,7 @@ describe('Forme Saisie : creer en etapes, aux vrais champs', () => {
   })
 })
 
-describe('Forme Referentiel : une grille editable', () => {
+describe('Forme Référentiel : une grille editable', () => {
   const ref = () => descripteur({
     forme: 'Referentiel', colonnes: [champ('Code'), champ('Libellé'), champ('Actif', 'Case')],
     lignes: [
@@ -373,7 +373,7 @@ describe('Forme Referentiel : une grille editable', () => {
       { nom: 'Chèque', precisions: 'CHQ · remise en banque', groupe: 'Fond', etat: 'Validee', faites: [0] },
     ],
   })
-  it('les colonnes de la fiche, les cellules de chaque ligne (sans valeurs : le nom, puis ses precisions)', async () => {
+  it('les colonnes de la fiche, les cellules de chaque ligne (sans valeurs : le nom, puis ses précisions)', async () => {
     const { container } = await monter(ref())
     // En tete, la case « Tout cocher » (plan-d19f5870, lot 2), puis les colonnes de la fiche et celle du menu.
     const entetes = [...container.querySelectorAll('thead th')]
@@ -387,7 +387,7 @@ describe('Forme Referentiel : une grille editable', () => {
   // Lecteur*.cs) ne rendent que nom, precisions, groupe et etat (Contrats/EcransGeneres/LignesEcran.cs, LigneLue) ; le
   // pont les recopie avec des valeurs vides (Pont/EcranGenere.cs). « Mandataires » branche sur la base montrait le nom
   // puis « — » partout : l'abrege, le SIREN et le CNBF, visibles avant les formes, ne restaient qu'au survol.
-  it('une ligne lue dans la base (sans cellules) montre son nom puis ses precisions, jamais des colonnes de « — »', async () => {
+  it('une ligne lue dans la base (sans cellules) montre son nom puis ses précisions, jamais des colonnes de « — »', async () => {
     const d = descripteur({ forme: 'Referentiel', colonnes: [champ('Désignation'), champ('Abrégé'), champ('SIREN'), champ('Actif', 'Case')] })
     const lue = { nom: 'Me Irène Ardoise', precisions: 'abrégé ARD · SIREN 412 000 001 · CNBF 7788', groupe: 'Fond', etat: 'Validee', faites: [0], valeurs: [] }
     const { container } = await monter(d, vueExemple(d, { mode: 'base', greffe: '3801', lignes: [lue], exemples: [] }))
@@ -400,7 +400,7 @@ describe('Forme Referentiel : une grille editable', () => {
     const r = await monter(seule, vueExemple(seule, { mode: 'base', greffe: '3801', lignes: [lue], exemples: [] }))
     expect(premiereDonnee(r.container)!.textContent).toBe('Me Irène Ardoise abrégé ARD · SIREN 412 000 001 · CNBF 7788')
   })
-  it('Ajouter ouvre une ligne de champs ; Enregistrer dit « Demonstration » et la ligne reste a l’ecran', async () => {
+  it('Ajouter ouvre une ligne de champs ; Enregistrer dit « Démonstration » et la ligne reste à l’écran', async () => {
     const { container, bouton, annonce } = await monter(ref())
     fireEvent.click(bouton('Ajouter'))
     const saisies = container.querySelectorAll('tr.rig-eg-ligne--edition input')
@@ -414,7 +414,7 @@ describe('Forme Referentiel : une grille editable', () => {
   })
   // Controle final du lot 14 (27/11/2026) : « Dates de travail » offrait « Ajouter » (une demonstration) alors que la V2
   // n'ajoute ni ne supprime de date (ETP_CATEGORIE.cs:10-12), et « Cabinets » offrait « Supprimer », absent de PROC_CABINET.
-  it('sans ajout ni suppression V2 (descripteur.ajout / suppression faux), ni « Ajouter » ni « Supprimer » ; par defaut, les deux', async () => {
+  it('sans ajout ni suppression V2 (descripteur.ajout / suppression faux), ni « Ajouter » ni « Supprimer » ; par défaut, les deux', async () => {
     const actions = (container: HTMLElement) => {
       fireEvent.click(container.querySelector('tbody tr .rig-lm-menu')!)
       return [...container.querySelectorAll('[role=menuitem]')].map((b) => b.textContent)
@@ -437,7 +437,7 @@ describe('Forme Referentiel : une grille editable', () => {
   // Controle final du lot 1 (25/11/2026, 4e passage) : une ligne lue sans cellules, ouverte en modification (double-clic
   // ou menu « Modifier »), s'ouvrait en [nom, '', ...] : sur « Mandataires », Abrege et SIREN vides, et ses precisions
   // ne se voyaient plus nulle part. Elles restent affichees, en lecture, sous les champs.
-  it('une ligne lue dans la base, ouverte en modification, garde ses precisions visibles en lecture', async () => {
+  it('une ligne lue dans la base, ouverte en modification, garde ses précisions visibles en lecture', async () => {
     const d = descripteur({ forme: 'Referentiel', colonnes: [champ('Désignation'), champ('Abrégé'), champ('SIREN')] })
     const lue = { nom: 'Me Irène Ardoise', precisions: 'abrégé ARD · SIREN 412 000 001 · CNBF 7788', groupe: 'Fond', etat: 'Validee', faites: [0], valeurs: [] }
     const { container, bouton } = await monter(d, vueExemple(d, { mode: 'base', greffe: '3801', lignes: [lue], exemples: [] }))
@@ -452,7 +452,7 @@ describe('Forme Referentiel : une grille editable', () => {
   })
 })
 
-describe('Forme Etat : parametres, tableau, totaux', () => {
+describe('Forme État : paramètres, tableau, totaux', () => {
   const etat = () => descripteur({
     forme: 'Etat', gestes: ['Éditer'], groupes: ['Espèces', 'Chèque'],
     parametres: [champ('Période', 'Periode'), champ('Caissier')],
@@ -470,7 +470,7 @@ describe('Forme Etat : parametres, tableau, totaux', () => {
     expect(pied(container)).toContain('Chèque 950,00 €')
     expect(pied(container)).toContain('Total montant 1 172,50 €')
   })
-  it('la periode borne le tableau sur sa colonne date, et les totaux suivent', async () => {
+  it('la période borne le tableau sur sa colonne date, et les totaux suivent', async () => {
     const { container } = await monter(etat())
     fireEvent.change(container.querySelector('input[aria-label="Période : au"]')!, { target: { value: '2026-03-13' } })
     expect(container.querySelectorAll('tbody tr')).toHaveLength(2)
@@ -480,7 +480,7 @@ describe('Forme Etat : parametres, tableau, totaux', () => {
   // 01/10/2025 au 31/12/2025 » et ses onglets « Tout 60 / Transmission FIBEN 2 / Relevé BODACC 58 », pour 1 ligne a l'ecran.
   // Entrees qui le font echouer si la correction est fausse : E3, hors de la periode (compter toutes les lignes donne 3 et
   // « Espèces 2 ») ; puis l'onglet « Espèces » choisi (compter les lignes de l'onglet seul met « Chèque » a 0).
-  it('l’en-tete et les onglets comptent les lignes de la periode, chaque onglet ce qu’il montre', async () => {
+  it('l’en-tete et les onglets comptent les lignes de la période, chaque onglet ce qu’il montre', async () => {
     const { container } = await monter(etat())
     fireEvent.change(container.querySelector('input[aria-label="Période : au"]')!, { target: { value: '2026-03-13' } })
     const onglets = () => [...container.querySelectorAll('button.rig-lm-vue')].map((b) => b.textContent)
@@ -496,7 +496,7 @@ describe('Forme Etat : parametres, tableau, totaux', () => {
     expect(annonce()).toBe('Démonstration : rien n’est enregistré — « Éditer » : aucun état n’est produit (3 lignes à l’écran).')
   })
   // Le meme defaut sur un Etat branche sur la base (« Bordereaux de lettres recommandées », LecteurBordereauxLr.cs).
-  it('une ligne lue dans la base (sans cellules) montre son nom puis ses precisions, et le total reste « — »', async () => {
+  it('une ligne lue dans la base (sans cellules) montre son nom puis ses précisions, et le total reste « — »', async () => {
     const d = etat()
     const lue = { nom: 'Bordereau 2026-014', precisions: 'édité le 03/03/2026 · 12 plis', groupe: 'Espèces', etat: 'Validee', faites: [], valeurs: [] }
     const { container } = await monter(d, vueExemple(d, { mode: 'base', greffe: '3801', lignes: [lue], exemples: [] }))
@@ -507,8 +507,8 @@ describe('Forme Etat : parametres, tableau, totaux', () => {
   })
 })
 
-describe('Formes Audience, Operation', () => {
-  it('Audience : la date et la chambre se choisissent, le geste vise les affaires cochees', async () => {
+describe('Formes Audience, Opération', () => {
+  it('Audience : la date et la chambre se choisissent, le geste vise les affaires cochées', async () => {
     const { container, ligne, bouton, annonce } = await monter(descripteur({
       forme: 'Audience', gestes: ['Renvoyer'], parametres: [champ('Date d’audience', 'Date'), champ('Chambre')] }))
     expect(container.querySelector('aside input[aria-label="Date d’audience"]')!.getAttribute('type')).toBe('date')
@@ -517,7 +517,7 @@ describe('Formes Audience, Operation', () => {
     expect(annonce()).toBe('Démonstration : rien n’est enregistré — « Renvoyer » sur 1 affaire : le rôle n’est pas modifié.')
   })
 
-  it('Operation : choisir, voir les consequences, confirmer -- trois temps, pas un de plus', async () => {
+  it('Opération : choisir, voir les conséquences, confirmer -- trois temps, pas un de plus', async () => {
     const { container, ligne, bouton, annonce } = await monter(descripteur({ forme: 'Operation', valider: 'Supprimer l’instance' }))
     expect([...container.querySelectorAll('.rig-frise__libelle')].map((e) => e.textContent)).toEqual(['Choisir', 'Conséquences', 'Confirmer'])
     // Rien de coche : pas de « Suivant » -- il est dans la barre de selection sous la liste, qui n'est la qu'avec un objet coche
@@ -536,7 +536,7 @@ describe('Formes Audience, Operation', () => {
   // (OPE_DOC_DEMAT.cs:818) et se joue en deux temps, lancement puis restitution (proc_ia.md:151-156). Aucune liste : la
   // liasse se designe par son numero ; le resultat ne vient qu'apres le lancement, et tout de suite pour une liasse deja
   // analysee, qui n'a plus de bouton (PROC_IA.cs:60-64, ETP_ENTETE.cs:36-37).
-  describe('Operation sur UN objet recu : son numero, le lancement, puis le resultat', () => {
+  describe('Opération sur UN objet reçu : son numéro, le lancement, puis le résultat', () => {
     const lignes = [
       { nom: '2026-001', precisions: 'Liasse CFE · analysée', groupe: 'Fond', etat: 'Validee', faites: [0] },
       { nom: '2026-002', precisions: 'Liasse CFE · à analyser', groupe: 'Fond', etat: 'AFaire', faites: [] },
@@ -552,7 +552,7 @@ describe('Formes Audience, Operation', () => {
     const temps = (container: HTMLElement, libelle: string) => [...container.querySelectorAll<HTMLButtonElement>('.rig-frise__bouton')]
       .find((b) => b.querySelector('.rig-frise__libelle')?.textContent === libelle)!
 
-    it('aucune liste : ni ligne ni case a cocher, un seul champ, le numero', async () => {
+    it('aucune liste : ni ligne ni case à cocher, un seul champ, le numéro', async () => {
       const { container } = await monter(ia())
       expect(container.querySelector('tbody tr')).toBeNull()
       expect(container.querySelector('input[type=checkbox]')).toBeNull()
@@ -560,7 +560,7 @@ describe('Formes Audience, Operation', () => {
       expect(container.querySelector('input[aria-label="Numéro de liasse"]')).not.toBeNull()
     })
 
-    it('a analyser : d’abord le lancement, confirme ; le resultat reste ferme', async () => {
+    it('à analyser : d’abord le lancement, confirme ; le résultat reste ferme', async () => {
       const { container, bouton, annonce } = await monter(ia())
       saisir(container, '2026-002')
       expect(section(container, 'Pièces envoyées')).not.toBeNull()
@@ -574,7 +574,7 @@ describe('Formes Audience, Operation', () => {
       expect(section(container, 'Synthèse')).toBeNull()
     })
 
-    it('deja analysee : elle s’ouvre sur son resultat, sans bouton de lancement', async () => {
+    it('déjà analysée : elle s’ouvre sur son résultat, sans bouton de lancement', async () => {
       const { container, bouton } = await monter(ia())
       saisir(container, '2026-001')
       expect(section(container, 'Synthèse')).not.toBeNull()
@@ -585,7 +585,7 @@ describe('Formes Audience, Operation', () => {
       expect(bouton('Lancer l’analyse')).toBeUndefined()
     })
 
-    it('un numero que rien ne porte le dit, sans rien ouvrir', async () => {
+    it('un numéro que rien ne porte le dit, sans rien ouvrir', async () => {
       const { container, annonce } = await monter(ia())
       saisir(container, '2026-999')
       expect(annonce()).toBe('Aucune ligne ne porte le numéro « 2026-999 ».')
@@ -597,7 +597,7 @@ describe('Formes Audience, Operation', () => {
   // court, les trois temps tombaient au pied de la carte sous un grand vide. La frise horizontale partagee se colle au BAS
   // de sa carte (.rig-frise--h, margin-top: auto, rig-accueil.css, faite pour l'escalier). Entree qui ferait echouer ce
   // test : une feuille ou la frise de l'Operation garde ce margin-top: auto.
-  it('Operation : au temps « Confirmer », les trois temps restent en tete, pas colles au pied sous un vide', async () => {
+  it('Opération : au temps « Confirmer », les trois temps restent en tete, pas colles au pied sous un vide', async () => {
     const retirer = poserFeuilles()
     try {
       const { container, ligne, bouton } = await monter(descripteur({ forme: 'Operation', valider: 'Lancer l’analyse' }))
@@ -700,7 +700,7 @@ describe('EcranGenere : lignes de la base ou exemples', () => {
     expect(provenance(container)).toBe('exemple Lignes d’exemple : noms fictifs, aucun dossier réel. La base du greffe 3801 ne répond pas.')
   })
 
-  it('le pont qui echoue (erreur du C#) laisse aussi les exemples marques : jamais un ecran vide sans le dire', async () => {
+  it('le pont qui échoué (erreur du C#) laisse aussi les exemples marques : jamais un écran vide sans le dire', async () => {
     installerFauxPont({ 'EcranGenere.Lignes': () => { throw new Error('ECRAN_TEST n\'a pas de descripteur') } })
     const { container } = render(<EcranGenere descripteur={descripteur()} />)
     await waitFor(() => expect(container.querySelector('.rig-eg-note')).not.toBeNull())
@@ -709,7 +709,7 @@ describe('EcranGenere : lignes de la base ou exemples', () => {
     expect(mentions(container)).toBe(1)
   })
 
-  it('avant la reponse : aucun nom fictif, la liste dit qu\'elle lit', async () => {
+  it('avant la réponse : aucun nom fictif, la liste dit qu\'elle lit', async () => {
     let repondre: (v: VueLignesEcran) => void = () => {}
     installerFauxPont({ 'EcranGenere.Lignes': () => new Promise<VueLignesEcran>((r) => { repondre = r }) })
     const { container } = render(<EcranGenere descripteur={descripteur()} />)
@@ -722,7 +722,7 @@ describe('EcranGenere : lignes de la base ou exemples', () => {
     expect(noms()).toHaveLength(2)
   })
 
-  it('un groupe sans lecteur (mode mixte) : ses lignes restent des exemples, l’ecran le dit', async () => {
+  it('un groupe sans lecteur (mode mixte) : ses lignes restent des exemples, l’écran le dit', async () => {
     const d = descripteur()
     const reelle = { nom: 'HKO DUPRAT SARL · SIREN 412 000 001', precisions: 'reçu le 02/03/2026', groupe: 'Fond', etat: 'AFaire', faites: [] }
     const exemple = d.lignes.filter((l) => l.groupe === 'Référé')
@@ -733,16 +733,16 @@ describe('EcranGenere : lignes de la base ou exemples', () => {
     expect(ligne('Bêta SAS').querySelector('.rig-tcw__exemple')).not.toBeNull()
   })
 
-  it('en mode mixte, les tuiles et la synthese ne comptent que les lignes de la base, pas les exemples', async () => {
+  it('en mode mixte, les tuiles et la synthèse ne comptent que les lignes de la base, pas les exemples', async () => {
     const d = descripteur()
     const reelle = { nom: 'HKO DUPRAT SARL · SIREN 412 000 001', precisions: 'reçu le 02/03/2026', groupe: 'Fond', etat: 'AFaire', faites: [] }
     const exemple = d.lignes.filter((l) => l.groupe === 'Référé') // 1 ligne fictive, a l'etat EnCours
     const { container, tuiles } = await monter(d, { mode: 'mixte', message: null, greffe: '3801', lignes: [reelle, ...exemple], exemples: ['Référé'] })
     expect(tuiles()[0]).toEqual(['À relancer', '1'])
-    expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('1 dossiers · 1 en exemple')
+    expect(container.querySelector('.rig-lm-synthese')!.textContent).toBe('1 dossier · 1 en exemple')
   })
 
-  it('un redessin de la racine (descripteur neuf, meme procedure) ne relit pas la base et garde la fiche ouverte', async () => {
+  it('un redessin de la racine (descripteur neuf, même procédure) ne relit pas la base et garde la fiche ouverte', async () => {
     const d = descripteur({ forme: 'Fiche' })
     const { container, pont, rendu, ligne } = await monter(d, { mode: 'base', message: null, greffe: '3801', lignes: lignesDeLaBase, exemples: [] })
     fireEvent.doubleClick(ligne('HKO DUPRAT SARL · SIREN 412 000 001'))
@@ -758,7 +758,7 @@ describe('EcranGenere : lignes de la base ou exemples', () => {
 // SA fiche lue, Enregistrer n'envoie que les champs changes a l'ecrivain, puis l'ecran relit fiche et lignes ; un refus de
 // RIG v2 garde la saisie avec son message ; une instance verrouillee s'ouvre en lecture seule avec le message de RIG v2 ;
 // sans ecrivain, la demonstration. Le faux pont joue le C# (Pont/EcranGenere.cs).
-describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
+describe('socle fonctionnel : fiche lue, geste écrit puis relu', () => {
   const instance: DescripteurEcranVue = descripteur({
     forme: 'Fiche', titre: 'Modifier une instance', groupes: ['Contentieux'],
     sections: [
@@ -802,7 +802,7 @@ describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
   }
   const saisine = (container: HTMLElement) => container.querySelector('input[aria-label="Saisine tribunal"]') as HTMLInputElement | null
 
-  it('la fiche lue : chaque champ porte sa valeur, seul le champ que l’ecrivain enregistre se saisit, un champ non lu le dit', async () => {
+  it('la fiche lue : chaque champ porte sa valeur, seul le champ que l’écrivain enregistre se saisit, un champ non lu le dit', async () => {
     const { container, pont } = await ouvrir({ 'EcranGenere.Fiche': () => fiche('2026-03-10') })
     expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Fiche', 'ECRAN_TEST', 'Contentieux', '1200001')
     expect(saisine(container)!.value).toBe('2026-03-10')
@@ -812,7 +812,7 @@ describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
     expect(container.querySelector('section[aria-label="Facturation"]')!.textContent).toContain('Non lu dans la base par la V3')
   })
 
-  it('Enregistrer n’envoie que le champ change ; ecrit, la fiche et les lignes sont relues dans la base', async () => {
+  it('Enregistrer n’envoie que le champ change ; écrit, la fiche et les lignes sont relues dans la base', async () => {
     let enBase = '2026-03-10'
     const { container, pont, bouton, annonce } = await ouvrir({
       'EcranGenere.Fiche': () => fiche(enBase),
@@ -834,7 +834,7 @@ describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
     await waitFor(() => expect(saisine(container)!.value).toBe('2026-02-01'))
   })
 
-  it('un controle de RIG v2 refuse : son message, la saisie reste, rien n’est relu', async () => {
+  it('un contrôle de RIG v2 refuse : son message, la saisie reste, rien n’est relu', async () => {
     const motif = 'La date de saisine du Tribunal doit être inférieure ou égale à la date d’enrôlement.'
     const { container, pont, bouton, annonce } = await ouvrir({
       'EcranGenere.Fiche': () => fiche('2026-03-10'),
@@ -851,7 +851,7 @@ describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
     expect(pont.appels.mock.calls.filter((c) => c[0] === 'EcranGenere.Lignes')).toHaveLength(1)
   })
 
-  it('sans ecrivain : la demonstration, jamais un faux succes', async () => {
+  it('sans écrivain : la démonstration, jamais un faux succès', async () => {
     const { container, bouton, annonce } = await ouvrir({
       'EcranGenere.Fiche': () => fiche('2026-03-10'),
       'EcranGenere.Geste': () => ({ fait: false, message: 'Aucun écrivain', sansEcrivain: true, ids: [] }),
@@ -861,7 +861,7 @@ describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
     await waitFor(() => expect(annonce()).toBe('Démonstration : rien n’est enregistré — « Enregistrer » : « DUPONT c/ MARTIN » n’est pas modifiée dans la base, la fiche reste ouverte.'))
   })
 
-  it('une instance verrouillee par un autre utilisateur s’ouvre en lecture seule, avec le message de RIG v2', async () => {
+  it('une instance verrouillée par un autre utilisateur s’ouvre en lecture seule, avec le message de RIG v2', async () => {
     const motif = 'Instance bloquée (26001200001), demande "En cours" : MJUD par M. AUTRE'
     const { container, bouton } = await ouvrir({ 'EcranGenere.Fiche': () => fiche('2026-03-10', { lectureSeule: true, motif }) })
     expect(container.textContent).toContain(`Fiche en lecture seule : ${motif}.`)
@@ -886,7 +886,7 @@ describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
     expect(rendu.container.textContent).not.toContain('Fiche figée')
   })
 
-  it('la recherche part dans la base quand le lecteur sait chercher ; ses lignes ne sont pas refiltrees a l’ecran', async () => {
+  it('la recherche part dans la base quand le lecteur sait chercher ; ses lignes ne sont pas refiltrees a l’écran', async () => {
     const trouvee: LigneEcranVue = { nom: 'SANS LE MOT', precisions: 'Rôle 2026J09999', groupe: 'Contentieux', etat: 'AFaire', faites: [], id: '1200099' }
     const pont = installerFauxPont({
       'EcranGenere.Lignes': () => ({ mode: 'base', message: null, greffe: '3801', lignes: [ligneBase()], exemples: [], recherche: true }),
@@ -907,7 +907,7 @@ describe('socle fonctionnel : fiche lue, geste ecrit puis relu', () => {
 // aucune fiche. Un lot d'ecran (audiences, referentiels...) qui pose IRechercheEcran / IFicheEcran sur son lecteur doit
 // voir son ecran chercher et lire, sans toucher aux formes. fix-ok: mesure (26/11/2026) -- les trois formes remises a
 // leur version d'avant (commit 14f3478), ces 7 tests sortent rouges (7 failed | 59 passed) ; branchees, 66/66.
-describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Operation', () => {
+describe('socle fonctionnel : recherche et fiche sur Référentiel, Audience et Opération', () => {
   const base = (lignes: LigneEcranVue[], partiel: Partial<VueLignesEcran> = {}): VueLignesEcran =>
     ({ mode: 'base', message: null, greffe: '3801', lignes, exemples: [], ...partiel })
   const lu = (libelle: string, valeur: string, modifiable = false) => ({ libelle, valeur, modifiable, colonnes: [], lignes: [] })
@@ -925,7 +925,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
       colonnes: [champ('Rôle'), champ("Date d'acte", 'Date')],
     })
     const ligne = (id: string, groupe: string): LigneEcranVue => ({ nom: `Rôle ${id}`, precisions: '', groupe, etat: 'Validee', faites: [], id })
-    it("lu en base, « Impression » envoie toutes les lignes affichees a l'ecrivain en un geste, et dit ce qui est ecrit", async () => {
+    it("lu en base, « Impression » envoie toutes les lignes affichées a l'écrivain en un geste, et dit ce qui est écrit", async () => {
       const pont = installerFauxPont({
         'EcranGenere.Lignes': () => base([ligne('G-1', 'Répertoire général'), ligne('G-2', 'Répertoire général'), ligne('I-7', 'Injonctions de payer')]),
         'EcranGenere.Geste': () => ({ fait: true, message: '2 registres placés dans la file des éditions.', sansEcrivain: false, ids: ['9', '10'] }),
@@ -944,7 +944,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
     // titre de la periode SAISIE (JournalCaisse.cs:186, dateDebut/dateFin d'OPE_CRITERESGENERAUX) : un geste, toutes les lignes
     // affichees, et les parametres saisis (la periode, le tri) que l'ecrivain lit (EcrivainJournalCaisse.cs).
     // Entree qui le fait echouer si la correction est fausse : deux groupes affiches a la fois (Espèces ET Chèque).
-    it('journal de caisse en « Tout » : un seul « Éditer », toutes les lignes affichees, la periode et le tri saisis', async () => {
+    it('journal de caisse en « Tout » : un seul « Éditer », toutes les lignes affichées, la période et le tri saisis', async () => {
       const journal = descripteur({
         forme: 'Etat', titre: 'Journal de caisse', gestes: ['Éditer'], groupes: ['Espèces', 'Chèque'],
         colonnes: [champ('Encaissement'), champ('Date', 'Date'), champ('Montant', 'Montant')],
@@ -972,7 +972,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
     // Lot 13 du plan « RIG v3 100 % fonctionnel » : un geste ECRIT sur un Etat (« Lettrer » du lettrage) change les chiffres de la
     // base ; l'Etat les relit, comme une File. Mesure sur le bureau cache (27/11/2026) : « 6 lettrages écrits » s'affichait, et la
     // ligne restait a 0,00 € tant qu'on ne retouchait pas la recherche.
-    it('un geste ecrit relit les lignes : les cellules et les totaux suivent la base', async () => {
+    it('un geste écrit relit les lignes : les cellules et les totaux suivent la base', async () => {
       const lettrage = descripteur({
         forme: 'Etat', titre: 'Lettrage', gestes: ['Lettrer'], groupes: ['Compte hors PC'],
         colonnes: [champ('Client'), champ('Facturé', 'Montant')],
@@ -993,7 +993,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
 
     // RIG v2 imprime le registre ENTIER avec le total de sa requete (OPE_RESULTATS.cs:35-39 et :65-73, « ALL » ;
     // OPE_REGISTRE_GENERAL.cs:221) : une liste coupee au plafond du serveur n'est pas le registre, son titre compterait faux.
-    it('liste coupee au plafond : « Impression » refuse et ne part pas, le message dit pourquoi', async () => {
+    it('liste coupée au plafond : « Impression » refuse et ne part pas, le message dit pourquoi', async () => {
       const pont = installerFauxPont({
         'EcranGenere.Lignes': () => base([ligne('G-1', 'Répertoire général'), ligne('G-2', 'Répertoire général'), ligne('I-7', 'Injonctions de payer')],
           { message: 'Les 3 premières lignes sur 1194.', plafonnees: ['Répertoire général', 'Injonctions de payer'] }),
@@ -1012,7 +1012,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
     // Lot 22 du plan-0b5d53ce (09/12/2026) : un Etat dont l'ecrivain relit TOUTES les lignes de ses parametres (ParametresCherchent : le
     // journal des ventes, le journal de caisse) imprime une liste coupee entiere, comme RIG v2 qui relance sa requete (frmJournalVente.frm,
     // cmdImprimer_Click) : le geste part avec les parametres, l'ecrivain dit combien de lignes il a mises dans l'etat.
-    it('liste coupee, ecrivain qui relit ses parametres : « Imprimer » part quand meme, avec les parametres', async () => {
+    it('liste coupée, écrivain qui relit ses paramètres : « Imprimer » part quand même, avec les paramètres', async () => {
       const journal = descripteur({
         forme: 'Etat', titre: 'Journal des ventes', gestes: ['Imprimer'], groupes: ['Articles facturés'], parametresCherchent: true,
         colonnes: [champ('Article')], parametres: [champ('Période', 'Periode')],
@@ -1038,7 +1038,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
       forme: 'Etat', titre: 'Registres', gestes: ['Impression'], groupes: ['Répertoire général', 'Injonctions de payer'],
       colonnes: [champ('Rôle'), champ("Date d'acte", 'Date')], parametres: [champ("Dates d'acte", 'Periode')],
     })
-    it('lecteur qui cherche : les parametres cherchent dans la base, la periode ne refiltre pas ses lignes', async () => {
+    it('lecteur qui cherche : les paramètres cherchent dans la base, la période ne refiltre pas ses lignes', async () => {
       // La date d'acte de la V2 (INSTN_DATE_ACTE) n'est pas la date montree (la saisine) : une ligne choisie par la base peut
       // montrer une date hors de la periode saisie.
       const trouvee: LigneEcranVue = { ...ligne('G-9', 'Répertoire général'), valeurs: ['2025R00009', '2025-03-05'] }
@@ -1054,7 +1054,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
       await waitFor(() => expect(premiereDonnee(container)?.textContent).toBe('2025R00009'))
     })
 
-    it('lecteur qui cherche, registre coupe : le refus propose de resserrer les parametres ; un registre complet s’imprime par son onglet', async () => {
+    it('lecteur qui cherche, registre coupe : le refus propose de resserrer les paramètres ; un registre complet s’imprime par son onglet', async () => {
       const pont = installerFauxPont({
         'EcranGenere.Lignes': () => base([ligne('G-1', 'Répertoire général'), ligne('I-7', 'Injonctions de payer')],
           { recherche: true, message: 'Répertoire général : les 1 premières lignes sur 1194.', plafonnees: ['Répertoire général'] }),
@@ -1087,7 +1087,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
       [{ titre: 'Mode', champs: [lu('Code', 'CHQ'), lu('Libellé', 'Chèque', true), lu('Actif', 'oui', true), lu('Compte comptable', '512000')] }], partiel)
     const edition = (container: HTMLElement) => container.querySelector('tr.rig-eg-ligne--edition:not(.rig-eg-edition-lu)')!
 
-    it('une ligne de la base ouverte en modification lit sa fiche ; Modifier n’envoie que la colonne changee, puis relit', async () => {
+    it('une ligne de la base ouverte en modification lit sa fiche ; Modifier n’envoie que la colonne changée, puis relit', async () => {
       const pont = installerFauxPont({
         'EcranGenere.Lignes': () => base([cheque]),
         'EcranGenere.Fiche': () => fiche(),
@@ -1143,7 +1143,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
     })
     const affaire: LigneEcranVue = { nom: 'DUPONT c/ MARTIN', precisions: 'Rôle 2026J01201', groupe: 'Fond', etat: 'AFaire', faites: [], id: '1200601' }
 
-    it('les parametres de l’audience et le texte choisissent le role dans la base', async () => {
+    it('les paramètres de l’audience et le texte choisissent le role dans la base', async () => {
       const autre: LigneEcranVue = { ...affaire, nom: 'ALPHA c/ BETA', id: '1200602' }
       const pont = installerFauxPont({
         'EcranGenere.Lignes': () => base([affaire], { recherche: true }),
@@ -1166,7 +1166,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
       const { container, } = render(<EcranGenere descripteur={aud} />)
       const o = outils(container)
       await waitFor(() => expect(o.noms()).toEqual(['DUPONT c/ MARTIN']))
-      fireEvent.click(o.ligne('DUPONT c/ MARTIN').querySelector('button[aria-label="Deplier la ligne"]')!)
+      fireEvent.click(o.ligne('DUPONT c/ MARTIN').querySelector('button[aria-label="Déplier la ligne"]')!)
       await waitFor(() => expect(container.querySelector('.rig-eg-detail [aria-label="Code affaire"]')?.textContent).toBe('2026J01201'))
       expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Fiche', 'ECRAN_TEST', 'Fond', '1200601')
       expect(container.querySelector('.rig-eg-detail section[aria-label="Parties"]')!.textContent).toContain('Non lu dans la base par la V3')
@@ -1190,11 +1190,11 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
       fireEvent.change(container.querySelector('aside input[aria-label="Numéro"]')!, { target: { value: '9999' } })
       await waitFor(() => expect(pont.appels).toHaveBeenCalledWith('EcranGenere.Chercher', 'ECRAN_TEST', '', { 'Numéro': '9999' }))
       await waitFor(() => expect(o.noms()).toEqual(['SANS LE MOT']))
-      fireEvent.click(o.ligne('SANS LE MOT').querySelector('button[aria-label="Deplier la ligne"]')!)
+      fireEvent.click(o.ligne('SANS LE MOT').querySelector('button[aria-label="Déplier la ligne"]')!)
       await waitFor(() => expect(container.querySelector('.rig-eg-detail [aria-label="Code affaire"]')?.textContent).toBe('2026J09999'))
     })
 
-    it('sur UN objet : son numero se cherche dans la base, hors des lignes deja lues, et sa fiche lue s’affiche', async () => {
+    it('sur UN objet : son numéro se cherche dans la base, hors des lignes déjà lues, et sa fiche lue s’affiche', async () => {
       const ia = descripteur({
         forme: 'Operation', valider: 'Lancer l’analyse', objetUnique: true, criteres: ['Numéro de liasse'], groupes: ['Fond'],
         sections: [{ titre: 'Liasse', consigne: '', obligatoire: false, champs: [champ('Forme juridique')] }],
@@ -1244,7 +1244,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
       await waitFor(() => expect(container.querySelector('[aria-label="Extrait Kbis"] .rig-kbis')).not.toBeNull())
       expect(pont.appels).toHaveBeenCalledWith('ApercuKbis.Dossier', 'ECRAN_TEST', 'Fond', '2300601')
       expect(container.querySelector('.rig-kbis')!.textContent).toContain('Société à responsabilité limitée')
-      expect(container.querySelector('.rig-kbis')!.textContent).toContain('Numero de gestion 2013B60001')
+      expect(container.querySelector('.rig-kbis')!.textContent).toContain('Numéro de gestion 2013B60001')
       // Dans SA feuille A4, comme l'apercu du plan de travail : .rig-kbis s'y place en absolu (rig-accueil.css).
       // fix-ok: mesure a l'ecran le 27/11/2026 (copie de dev, 2001D00693, capture k11) : sans la feuille, l'extrait recouvrait l'ecran.
       expect(container.querySelector('.rig-kbis')!.parentElement!.className).toBe('rig-apercu__feuille rig-apercu__feuille--kbis')
@@ -1272,7 +1272,7 @@ describe('socle fonctionnel : recherche et fiche sur Referentiel, Audience et Op
 // elle en PANNEAU (.rig-panneau) que la portee de rig-panneaux.css, chargee la derniere, peint de la matiere choisie dans les reglages
 // (selon le theme, Clair, Sombre, Verre). On monte chaque forme avec ses donnees, y compris les deux listes de la saisie.
 // Les regles sont lues dans les feuilles et jouees sur le vrai DOM (src/test/feuille.ts), comme pour le dossier (Visionneuse.test.tsx).
-describe('EcranGenere : la peinture du theme derriere chaque forme, ses zones en panneaux (habit des references)', () => {
+describe('EcranGenere : la peinture du thème derrière chaque forme, ses zones en panneaux (habit des références)', () => {
   const regles = ['wwwroot/rig-accueil.css', 'wwwroot/rig-listes.css', 'wwwroot/rig-ecrans-generes.css', 'wwwroot/rig-blocs.css'].flatMap((f) => lireRegles(lireDepot(f)))
   const PEINT = /(?:^|[;\s])(background(?:-color|-image)?|box-shadow|backdrop-filter):/
   /** Les regles plus precises qu'une classe seule qui peindraient le panneau : elles passeraient devant la portee .rig-panneau. */
@@ -1306,14 +1306,14 @@ describe('EcranGenere : la peinture du theme derriere chaque forme, ses zones en
     expect(racine.querySelectorAll('.rig-panneau .rig-panneau')).toHaveLength(0)
   })
 
-  it.each(formes)('$forme : seule une regle d\'une classe seule peut poser le fond, l\'ombre ou le flou d\'un panneau', async ({ d }) => {
+  it.each(formes)('$forme : seule une règle d\'une classe seule peut poser le fond, l\'ombre ou le flou d\'un panneau', async ({ d }) => {
     const { container } = await monter(d)
     const panneaux = [...container.querySelectorAll('.rig-eg > .rig-panneau')]
     expect(panneaux.length).toBeGreaterThan(0)
     for (const p of panneaux) expect(devant(p), p.className).toEqual([])
   })
 
-  it('jumeau : la regle de la barre qui laissait la liste transparente (rig-listes.css), remise telle quelle, serait vue', async () => {
+  it('jumeau : la règle de la barre qui laissait la liste transparente (rig-listes.css), remise telle quelle, serait vue', async () => {
     const { container } = await monter(descripteur())
     const liste = container.querySelector('.rig-eg > .rig-lm')!
     expect(liste.querySelector(':scope > .rig-lm-tete')).not.toBeNull()
@@ -1332,7 +1332,7 @@ describe('EcranGenere : la peinture du theme derriere chaque forme, ses zones en
     for (const r of fonds) expect(r.declarations, r.selecteur).toMatch(/background:\s*transparent/)
   })
 
-  it('la peinture est celle de Commandes web et du dossier ; sous elle, le fond du theme (un theme sans peinture n\'est pas transparent)', async () => {
+  it('la peinture est celle de Commandes web et du dossier ; sous elle, le fond du thème (un thème sans peinture n\'est pas transparent)', async () => {
     for (const p of ['::before', '::after']) {
       expect(regles.find((r) => r.selecteur === `.rig-eg${p}`)!.declarations).toBe(regles.find((r) => r.selecteur === `.rig-tcw${p}`)!.declarations)
     }
@@ -1508,7 +1508,7 @@ describe('EcranGenere : la peinture du theme derriere chaque forme, ses zones en
     expect(horsDuPanneau(liste, [{ selecteur: '.rig-eg .rig-lm-tete', declarations: 'box-shadow: inset 0 0 0 1px var(--rig-or);' }], permis)).toHaveLength(1)
   })
 
-  it('les formes des references : panneaux a 18 px, recherche en pilule, geste premier cerclé d\'accent', async () => {
+  it('les formes des références : panneaux a 18 px, recherche en pilule, geste premier cerclé d\'accent', async () => {
     const { container } = await monter(descripteur({ forme: 'Referentiel', ...exemples.Referentiel }))
     const posees = (e: Element) => auRepos(e, regles).map((r) => r.declarations).join(';')
     expect(posees(container.querySelector('.rig-eg > .rig-lm')!)).toContain('border-radius: 18px')

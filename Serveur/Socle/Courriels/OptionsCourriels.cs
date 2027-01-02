@@ -71,12 +71,12 @@ public sealed class OptionsCourriels
         if (Remise is not (RemiseDepot or RemiseSmtp))
             throw new InvalidOperationException($"Courriels:Remise vaut « {Remise} » : « {RemiseDepot} » ou « {RemiseSmtp} » seulement.");
         if (Remise == RemiseSmtp && SmtpHote is null)
-            throw new InvalidOperationException("Courriels:Remise vaut « smtp » sans Courriels:Smtp:Hote : aucun serveur de messagerie n'est nomme.");
+            throw new InvalidOperationException("Courriels:Remise vaut « smtp » sans Courriels:Smtp:Hote : aucun serveur de messagerie n'est nommé.");
         // Un serveur de production qui rangerait tout dans un dossier n'enverrait rien, sans erreur : refuse au demarrage.
         if (Production && Remise != RemiseSmtp)
             throw new InvalidOperationException("Courriels:Production vaut vrai mais Courriels:Remise n'est pas « smtp » : aucun courriel ne partirait.");
         if (ConservationJours <= 0)
-            throw new InvalidOperationException($"Courriels:ConservationJours vaut {ConservationJours} : une duree en jours, positive, est attendue.");
+            throw new InvalidOperationException($"Courriels:ConservationJours vaut {ConservationJours} : une durée en jours, positive, est attendue.");
     }
 
     /// <summary>
@@ -91,7 +91,7 @@ public sealed class OptionsCourriels
             if (EstBoucleLocale(hote)) return new(true, hote, SmtpPort, "serveur de messagerie jetable du poste");
             return new(false, null, null, $"hors production : {hote} n'est pas un serveur du poste, le courriel n'y est pas remis");
         }
-        return new(false, null, null, "hors production : boite de depot");
+        return new(false, null, null, "hors production : boîte de dépôt");
     }
 
     /// <summary>Une adresse de bouclage ecrite en clair (127.x, ::1, localhost) ; un nom n'est jamais resolu.</summary>

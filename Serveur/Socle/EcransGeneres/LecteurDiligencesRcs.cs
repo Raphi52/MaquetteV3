@@ -247,7 +247,7 @@ internal sealed class LecteurDiligencesRcs : IRechercheEcran, IFicheEcran
                 lignes.Add(["Avec astreinte", Ouinon("AAstreinte")]);
                 lignes.Add(["Taux d'astreinte", FormeLigne.Texte(r, "TauxAstreinte")]);
                 lignes.Add(["Traitement NPAI", Ouinon("Npai")]);
-                lignes.Add(["Editions en différé", Ouinon("AEditionsDifferees")]);
+                lignes.Add(["Éditions en différé", Ouinon("AEditionsDifferees")]);
             }
         }
         return new ChampFiche(ChampParametres, "") { Colonnes = ["Paramètre", "Valeur"], Lignes = [.. lignes] };

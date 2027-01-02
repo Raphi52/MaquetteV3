@@ -24,7 +24,7 @@ describe('pose des tuiles', () => {
     expect(deplacer({ ...depart, largeur: 12 }, 500, 0, 100).colonne).toBe(1)
   })
 
-  it('dimensionner : 3 colonnes au moins, jamais au-dela du bord droit, 1 ligne au moins', () => {
+  it('dimensionner : 3 colonnes au moins, jamais au-delà du bord droit, 1 ligne au moins', () => {
     expect(dimensionner(depart, -10_000, -10_000, 100)).toEqual({ ...depart, largeur: 3, hauteur: 1 })
     expect(dimensionner(depart, 10_000, pasLigne * 3, 100)).toEqual({ ...depart, largeur: 13 - depart.colonne, hauteur: 5 })
     expect(dimensionner({ ...depart, colonne: 12, largeur: 3 }, 0, 0, 100).largeur).toBe(3)

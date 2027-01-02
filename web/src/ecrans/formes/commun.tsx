@@ -1924,6 +1924,19 @@ export function GroupesVides({ vue }: { vue: VueLignesEcran | null }) {
   return <p className="rig-eg-note">Aucune ligne dans la base du greffe{vue?.greffe ? ` ${vue.greffe}` : ''} pour : {vides.join(' · ')}.</p>
 }
 
+/** Les pluriels que « ôter le s » ne rend pas. */
+const Singuliers: Record<string, string> = { journaux: 'journal', bateaux: 'bateau', dus: 'dû', taux: 'taux', avis: 'avis', remis: 'remis', émis: 'émis' }
+
+/** Le sujet d'un écran, écrit au pluriel (« lots de surveillances »), accordé au nombre : les mots jusqu'au premier complément
+ *  (« de », « à », « en »…), « et » compris (« mentions et radiations d'office »). */
+export function auSingulier(sujet: string, nombre: number): string {
+  if (nombre >= 2) return sujet
+  const mots = sujet.split(' ')
+  const fin = mots.findIndex((m) => /^(de|des|du|à|au|aux|en|sur|par|avec|dans|non)$|^d['’]/.test(m))
+  const un = (m: string) => Singuliers[m] ?? (/[sx]$/.test(m) ? m.slice(0, -1) : m)
+  return mots.map((m, k) => (fin >= 0 && k >= fin && !(mots[k - 1] === 'non') ? m : m.split('-').map(un).join('-'))).join(' ')
+}
+
 /** La synthese d'une liste : les lignes reelles, et a part celles en exemple ; puis « À corriger : N », les lignes en rouge -- lues en
  *  erreur ou refusees par un geste (erreurs, par ligne), plus enPlus (la ligne en edition d'un Referentiel dont une cellule est refusee) :
  *  decision du chef du plan-0b5d53ce, « une liste avec des lignes rouges montre aussi leur nombre » (lot 10, 03/12/2026).
@@ -1934,7 +1947,7 @@ export function synthese(d: DescripteurEcranVue, vue: VueLignesEcran | null, lig
   const rouges = lignes.filter((l) => !enExemple(vue, l) && erreurDeLigne(l, erreurs)).length + enPlus
   return (
     <>
-      {montrees !== undefined ? <><b>{montrees}</b> sur {lignes.length}</> : <><b>{lignes.length - exemples}</b> {d.sujet}</>}
+      {montrees !== undefined ? <><b>{montrees}</b> sur {lignes.length}</> : <><b>{lignes.length - exemples}</b> {auSingulier(d.sujet, lignes.length - exemples)}</>}
       {exemples > 0 && <> · {exemples} en exemple</>}{rouges > 0 && <> · À corriger : {rouges}</>}
     </>
   )

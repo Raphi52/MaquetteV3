@@ -234,6 +234,8 @@ internal static partial class DepotsPcV2
         // ajoute a la PC AVANT la renumerotation, comme AddEvenementProcedureFuturOuExpire.
         var futur = avecFutur ? await FuturLieAsync(geste, idPc, code.Code, date.Date, numeroSource, texte, ct, porteur) : null;
         await RenumeroterAsync(geste, idPc, ct, porteur);
+        // RIG v2 enregistre la PC avec son evenement (OPE_ENTITE_JUD_RECHERCHE_DEPPCM.cs:416, OPE_LISTE_ORDONNANCES.cs:3321, EvenementProcedureEnAttente.cs:615) : elle repart le soir.
+        if (porteur == PorteurPc) await RemiseAEnvoyer.ProcedureEnregistreeAsync(geste, idPc, ct);
         return new SurvenuEcrit(evenement, numeroSource, futur?.Id, futur?.Code);
     }
 

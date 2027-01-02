@@ -387,8 +387,8 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
         </button>
       </aside>
 
-      <ListeModerne etiquette="Enrolements">
-        <EnteteListe titre="Enrolements"
+      <ListeModerne etiquette="Enrôlements">
+        <EnteteListe titre="Enrôlements"
                      synthese={<>{trouves.length}{trouves.length > 1 ? ' affaires · ' : ' affaire · '}<b>{enAttente}</b>
                        {' en attente · '}<b>{rejets}</b>{rejets > 1 ? ' rejets' : ' rejet'}</>}
                      filtre={{ valeur: critTexte, changer: setCritTexte, indication: 'Aller à une affaire…',
@@ -429,7 +429,7 @@ export function EcranConsultationJud({ ouvrirDossier, dossier = null }: Propriet
             <thead>
               <tr>
                 <EnteteCase etat={selectionLot.etat} basculer={selectionLot.basculerToutes} desactive={trouves.length === 0} />
-                <th aria-label="Deplier"></th>
+                <th aria-label="Déplier"></th>
                 <th>Affaire</th>
                 <th>État démat.</th>
                 <th>État traitement</th>
