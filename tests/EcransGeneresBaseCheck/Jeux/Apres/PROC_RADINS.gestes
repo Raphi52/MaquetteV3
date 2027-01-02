@@ -69,8 +69,8 @@ valeur: Décision › Demande reçue par le flux RSM = 26911020622
 resultat: fait
 contient: formalité RSM 26911020622 : sa réclamation posée pour Infogreffe
 controle: SELECT CONCAT(d.Etat, '|', d.NumeroIndicatif, '|', d.IdSurete, '|', LEFT(d.Nom, 9)) FROM rcs.DemandeLiee AS d WHERE d.Id = 1102622 => N|2022C910021|1102021|RAD26FC22
-controle: SELECT STRING_AGG(CONCAT(m.MAJFO_SENS, '|', m.MAJFO_EMETTEUR, '|', CONVERT(int, m.MAJFO_CLOTUREE), '|', IIF(m.MAJFO_ID_EVATDT IS NULL, 'sans detail', 'detail')), ' / ') FROM v2.DEMAT_MAJFO AS m WHERE m.MAJFO_ID_DMTRSM = 1102922 => S|IFG_RSM_RECLAM|0|detail
-controle: SELECT CONCAT(DMTLOG_TYPE_MOUVEMENT, '|', DMTLOG_ETAT_DEMANDE) FROM v2.DEMAT_RSM_LOG WHERE DMTLOG_ID_DMTRSM = 1102922 => Reclamation|N
+controle: SELECT STRING_AGG(CONCAT(m.MAJFO_SENS, '|', m.MAJFO_EMETTEUR, '|', CONVERT(int, m.MAJFO_CLOTUREE), '|', IIF(m.MAJFO_ID_EVATDT IS NULL, 'sans detail', 'detail')), ' / ') FROM jeu.MessageFormaliteV2 AS m WHERE m.MAJFO_ID_DMTRSM = 1102922 => S|IFG_RSM_RECLAM|0|detail
+controle: SELECT CONCAT(l.TypeMouvement, '|', l.EtatDemande) FROM edi.EchangeDepot AS l WHERE l.IdDepotDemat = (SELECT d.Id FROM edi.DepotDemat AS d WHERE d.Nature = 'Surete' AND d.NumeroDossier = 1102922) AND l.TypeMouvement IS NOT NULL => Reclamation|N
 ---
 # La valider sans saisir d'acte : la mainlevée reçue devient l'acte de la radiation, l'acte qui ne radie pas ce type est passé ; facturée au compte du déclarant ; pièces à archiver.
 geste: Enregistrer
@@ -81,5 +81,5 @@ resultat: fait
 contient: Infogreffe visait l'inscription 2022C910099
 controle: SELECT CONCAT(d.Etat, '|', d.IdSurete, '|', d.Nom) FROM rcs.DemandeLiee AS d WHERE d.Id = 1102621 => V|1102021|RAD26FC21 - Radiation de l'inscription 2022C910021 prise à l'encontre de DEBITEUR 21
 controle: SELECT STRING_AGG(CONCAT(a.TypeActe, '|', CONVERT(varchar(8), a.DateActe, 112), '|', a.IdPieceDemat, '|', f.Nature), ' / ') FROM rcs.ActeSurete AS a LEFT JOIN rcs.FormaliteSurete AS f ON f.Id = a.IdFormalite WHERE a.IdSurete = 1102021 => BR|20251215|1102931|Radiation
-controle: SELECT CONCAT(r.DMTRSM_ARCHIVAGE_ETAT, '|', m.MAJFO_EMETTEUR, '|', CONVERT(int, m.MAJFO_CLOTUREE)) FROM v2.DEMAT_RSM AS r JOIN v2.DEMAT_MAJFO AS m ON m.MAJFO_ID_DMTRSM = r.DMTRSM_ID_DMTRSM WHERE r.DMTRSM_ID_DMTRSM = 1102921 => 1|IFG_RSM_FIN|1
+controle: SELECT CONCAT(r.DMTRSM_ARCHIVAGE_ETAT, '|', m.MAJFO_EMETTEUR, '|', CONVERT(int, m.MAJFO_CLOTUREE)) FROM jeu.SureteRecueV2 AS r JOIN jeu.MessageFormaliteV2 AS m ON m.MAJFO_ID_DMTRSM = r.DMTRSM_ID_DMTRSM WHERE r.DMTRSM_ID_DMTRSM = 1102921 => 1|IFG_RSM_FIN|1
 controle: SELECT c.Abrege FROM fac.Facture AS f JOIN fac.Client AS c ON c.Id = f.IdClient WHERE f.NumeroDemande = '26911020621' => L3CPT

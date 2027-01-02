@@ -21,7 +21,7 @@ public delegate Task<Analyse> AnalyseDuGreffe(SqlConnection baseGreffe, string c
 /// formes : Contrats/Socle/AnalyseDepots.cs.
 ///
 ///  - POST <see cref="RoutesAnalyseDepots.Flux"/> : lance l'analyse du flux. Identifiant absent, non numerique, negatif ou nul : 400, rien
-///    d'ecrit. Flux inconnu (aucune ligne v2.DEMAT_DCA) : 404, rien d'ecrit. Sinon une ligne « EnCours » (une seule par flux, la seconde
+///    d'ecrit. Flux inconnu (aucune ligne edi.ComptesRecus) : 404, rien d'ecrit. Sinon une ligne « EnCours » (une seule par flux, la seconde
 ///    demande rend celle-ci : StockageAnalyses.OuvrirAsync) et le moteur tourne EN ARRIERE-PLAN (<see cref="ExecutionAnalyses"/>) : lire les
 ///    pieces d'un flux prend de quelques secondes a plusieurs minutes, la lecture IA jusqu'a son delai par dossier. L'ecran relit par GET.
 ///  - GET <see cref="RoutesAnalyseDepots.Flux"/> : la derniere analyse du flux, perimee ou non (StockageAnalyses.Peremption).
@@ -116,7 +116,7 @@ public sealed class ModuleAnalyseDepots : IModuleServeur
                 if (await StockageAnalyses.ParIdAsync(cn, avis.IdAnalyse, ct) is not { } analyse)
                     return Results.NotFound(new RefusGreffe($"analyse introuvable : aucune analyse n° {avis.IdAnalyse} dans ce greffe"));
                 if (await StockageAnalyses.EtatDuFluxAsync(cn, pieces, greffe, analyse.IdFlux, ct) is not { } etat)
-                    return Refus($"analyse périmée : le flux {analyse.IdFlux} n'existe plus dans v2.DEMAT_DCA");
+                    return Refus($"analyse périmée : le flux {analyse.IdFlux} n'existe plus dans edi.ComptesRecus");
                 var lue = await StockageAnalyses.EnregistreeAsync(cn, analyse, etat, ct);
                 if (lue.Perimee == true) return Refus($"analyse périmée : {lue.RaisonPerimee}. Relancez l'analyse avant de donner votre avis.");
                 if (!StockageAnalyses.Controles(analyse).Contains(controle))
@@ -131,7 +131,7 @@ public sealed class ModuleAnalyseDepots : IModuleServeur
     internal static (int Id, string? Refus) Identifiant(string? texte)
     {
         if (string.IsNullOrWhiteSpace(texte))
-            return (0, "identifiant du flux absent : l'adresse se termine par le numéro du flux v2.DEMAT_DCA (DMTDCA_ID_DMTDCA)");
+            return (0, "identifiant du flux absent : l'adresse se termine par le numéro du flux edi.ComptesRecus (Id)");
         if (!int.TryParse(texte.Trim(), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var id))
             return (0, $"identifiant du flux « {Court(texte)} » non numérique : un nombre entier est attendu");
         return id <= 0 ? (0, $"identifiant du flux {id} négatif ou nul : un nombre entier positif est attendu") : (id, null);
@@ -151,7 +151,7 @@ public sealed class ModuleAnalyseDepots : IModuleServeur
     private static IResult Refus(string motif) => Results.BadRequest(new RefusGreffe(motif));
 
     private static IResult FluxIntrouvable(int id)
-        => Results.NotFound(new RefusGreffe($"flux introuvable : aucune ligne v2.DEMAT_DCA ne porte l'identifiant {id}"));
+        => Results.NotFound(new RefusGreffe($"flux introuvable : aucune ligne edi.ComptesRecus ne porte l'identifiant {id}"));
 
     /// <summary>Le travail d'une route sur la base V3 du greffe, pour l'agent de la session dans CETTE base (comme ModulePreferences).</summary>
     private static async Task<IResult> PourLAgent(HttpContext http, CatalogueGreffes c, ServiceDroits droits, BaseRig commune, string greffe,

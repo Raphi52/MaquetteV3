@@ -122,6 +122,7 @@ internal static partial class BancDemat
             SET IDENTITY_INSERT rcs.Adresse ON; INSERT INTO rcs.Adresse (Id, NumeroVoie, ComplementNumero, NomVoie, Localite, CodePostal, CodeInsee) VALUES (990001, '4', 'bis', 'DU TEST', 'GRENOBLE', '38000', '38185'); SET IDENTITY_INSERT rcs.Adresse OFF;
             ALTER TABLE rcs.Etablissement NOCHECK CONSTRAINT ALL; INSERT INTO rcs.Etablissement (IdDossier, TypeAdresse, IdAdresse, Ordre) VALUES (@d, 'SPM', 990001, 1);
             SET IDENTITY_INSERT rcs.InscriptionRegistre ON; INSERT INTO rcs.InscriptionRegistre (Id, NumeroChrono, TypeInscription, DateFormalite) VALUES (990001, '4242', 'MODIF', '20260209'); SET IDENTITY_INSERT rcs.InscriptionRegistre OFF;
+            SET IDENTITY_INSERT rcs.PassageCfe ON; INSERT INTO rcs.PassageCfe (Id, CentreFormalites) VALUES (77, 'G'); SET IDENTITY_INSERT rcs.PassageCfe OFF;
             SET IDENTITY_INSERT rcs.Action ON; INSERT INTO rcs.Action (Id, IdDossier, IdInscriptionRegistre, IdPassageCfe, CodeProcessus, EtatAction) VALUES (990001, @d, 990001, 77, 'MB1B1', '1'); SET IDENTITY_INSERT rcs.Action OFF;
             UPDATE jeu.Demande SET IdAction = 990001 WHERE Id = @dmnd;
             INSERT INTO v2.NOTIFICATION_RCS_XML (NTFXML_ID_NTFXML, NTFXML_ID_ACTRC, NTFXML_CODE_GREFFE, NTFXML_TYPE_DESTINATAIRE, NTFXML_ETAT_TRAITMENT, NTFXML_DATE_GENERATION, NTFXML_TEXTE_MENTION, NTFXML_TYPE_NOTIFICATION) VALUES (990001, 990001, '9101', 'ASI', '2', '20260209', 'mention', 'TSS');
@@ -147,15 +148,16 @@ internal static partial class BancDemat
         var flux = (await Scalaire(edi, "SELECT Id FROM edi.FluxSortant"))!.ToString()!;
         exiger(await jouer("inconnue.zip", ZipReponse("987654", "T"), NotificationsReponses.Reception) == "" && (int)(await Scalaire(edi, "SELECT COUNT(*) FROM edi.FluxEntrant WHERE CodeEdi LIKE '%REP%' AND Etat = 7"))! == 1,
             "réponse à une notification que la V3 n'a pas émise : gardée en erreur");
-        exiger(await jouer("refus.zip", ZipReponse(flux, "R", rejet: "dossier clos"), NotificationsReponses.Reception) == ""
+        var refusee = await jouer("refus.zip", ZipReponse(flux, "R", rejet: "dossier clos"), NotificationsReponses.Reception);
+        exiger(refusee == ""
             && (int)(await Scalaire(cn, "SELECT COUNT(*) FROM v2.NOTIFICATION_RCS_XML WHERE NTFXML_ETAT_TRAITMENT = '5' AND NTFXML_LIBELLE_REJET = 'dossier clos' AND NTFXML_ID_ENCMT = -1"))! == 1
-            && (int)(await Scalaire(cn, "SELECT COUNT(*) FROM v2.DEMAT_NOTIF_CT c JOIN v2.DEMAT_NOTIF_CT_FICHIERS f ON f.DTCTFIC_ID_DMTCT = c.DMTCT_ID_DMTCT WHERE c.DMTCT_ID_PSSCF = 77 AND c.DMTCT_ARCHIVAGE_ETAT = '1'"))! == 1,
-            "réponse « refusée » : la notification le porte, avec le motif, sans encaissement ; sa pièce est rangée");
+            && (int)(await Scalaire(cn, "SELECT COUNT(*) FROM jeu.ReponseNotificationRecueV2 c JOIN jeu.FichierReponseV2 f ON f.DTCTFIC_ID_DMTCT = c.DMTCT_ID_DMTCT WHERE c.DMTCT_ID_PSSCF = 77 AND c.DMTCT_ARCHIVAGE_ETAT = '1'"))! == 1,
+            "réponse « refusée » : la notification le porte, avec le motif, sans encaissement ; sa pièce est rangée " + refusee);
         await Sql(edi, "UPDATE edi.FluxEntrant SET Etat = 1 WHERE CodeEdi = 'NOTIFICATIONS_REPRCS' AND Etat = 2");
         await NotificationsGreffes.IntegrerAsync(commune, greffe, Greffe, sortie, new(), default);
-        exiger((int)(await Scalaire(cn, "SELECT COUNT(*) FROM v2.DEMAT_NOTIF_CT"))! == 1, "coupure entre les deux bases : la réponse n'est pas rangée deux fois");
+        exiger((int)(await Scalaire(cn, "SELECT COUNT(*) FROM jeu.ReponseNotificationRecueV2"))! == 1, "coupure entre les deux bases : la réponse n'est pas rangée deux fois");
         // Notre réponse à une notification reçue.
-        await Sql(cn, "UPDATE v2.DEMAT_NOTIF SET DMTNTF_ETAT_TRAITEMENT = '2', DMTNTF_MOTIF_REJET = 'illisible' WHERE DMTNTF_ID_DMND = (SELECT DMND_ID_DMND FROM jeu.DemandeV2 WHERE DMND_ID_ACTRC = 990001); UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'O' WHERE DMND_ID_ACTRC = 990001");
+        await Sql(cn, "UPDATE jeu.NotificationRecueV2 SET DMTNTF_ETAT_TRAITEMENT = '2', DMTNTF_MOTIF_REJET = 'illisible' WHERE DMTNTF_ID_DMND = (SELECT DMND_ID_DMND FROM jeu.DemandeV2 WHERE DMND_ID_ACTRC = 990001); UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'O' WHERE DMND_ID_ACTRC = 990001");
         erreur = await Preparer();
         var rep = Directory.GetFiles(sortie, "*TARREPPNIGD.zip");
         exiger(erreur == "" && rep.Length == 1, "notre réponse : un zip de réponse " + erreur);
@@ -182,7 +184,7 @@ internal static partial class BancDemat
             if (v2["DMTNTF_NUM_GESTION"] is string gestion)
                 await Sql(cn, "UPDATE rcs.Dossier SET DateRadiation = NULL WHERE NumeroGestion = @g; IF @@ROWCOUNT = 0 INSERT INTO rcs.Dossier (TypeRcs, NumeroGestion, Siren, DateImmatriculation, MotifImmatriculation, ModifieLe, EtatDossier) VALUES ('B2', @g, @s, '20200101', '1', '20250101', '1')", ("@g", gestion.Trim()), ("@s", v2["DMTNTF_SIREN"]));
             var refus = await jouer($"jud-{c["id"]}.zip", ZipNotifications([.. Lue(c["x"]!).Root!.Elements("notification")]), null);
-            var v3 = (await Lignes(cn, "SELECT TOP (1) * FROM v2.DEMAT_NOTIF ORDER BY DMTNTF_ID_DMTNTF DESC")).Single();
+            var v3 = (await Lignes(cn, "SELECT TOP (1) * FROM jeu.NotificationRecueV2 ORDER BY DMTNTF_ID_DMTNTF DESC")).Single();
             var reference = (string)(await Scalaire(edi, "SELECT TOP (1) Reference FROM edi.FluxEntrant WHERE CodeEdi='NOTIFICATIONS_JUD' ORDER BY Id DESC"))!;
             static string? Net(object? v) => v?.ToString()?.ReplaceLineEndings("\n").Trim() is { Length: > 0 } t ? t : null;
             static string SansGed(string r) => string.Join(" / ", r.Split(" / ").Where(p => !p.StartsWith("VIDIGED")));

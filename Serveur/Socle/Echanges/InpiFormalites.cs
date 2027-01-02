@@ -298,11 +298,11 @@ public static class InpiFormalites
     private static async Task<Demande?> RapprocherAsync(GesteEnCours geste, Message m, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT l.DMTLCF_ID_DMTLCF, l.DMTLCF_NUM_CREFO, l.DMTLCF_NUMERO_NATIONAL_INPI, l.DMTLCF_ORIGINE,
+            SELECT l.Id, l.NumeroExterne, l.NumeroNational, l.Portail,
                    d.Id AS DMND_ID_DMND, d.IdAffaire AS DMND_ID_AFFRE, d.NumeroDemande AS DMND_NUM_DEMANDE, d.CodeFonction AS DMND_CODE_PROSS, d.Nom AS DMND_NOM, d.Etat AS DMND_ETAT_DEMANDE
-            FROM v2.DEMAT_LIASSE_CFE l WITH (UPDLOCK,HOLDLOCK)
-            LEFT JOIN rcs.Demande d ON d.Id=l.DMTLCF_ID_DMND
-            WHERE (l.DMTLCF_NUM_CREFO=@id AND l.DMTLCF_ORIGINE='INPI_FORMA') OR l.DMTLCF_NUMERO_NATIONAL_INPI=@nat
+            FROM edi.LiasseRecue l WITH (UPDLOCK,HOLDLOCK)
+            LEFT JOIN rcs.Demande d ON d.Id=l.IdDemande
+            WHERE (l.NumeroExterne=@id AND l.Portail='INPI_FORMA') OR l.NumeroNational=@nat
             """, ct, new SqlParameter("@id", m.Id), new SqlParameter("@nat", m.Numero));
         if (!await r.ReadAsync(ct)) return null;
         if (r[1].ToString()!.Trim() != m.Id || r[3].ToString()!.Trim() != Code)
@@ -319,8 +319,8 @@ public static class InpiFormalites
     private static async Task<bool> DejaIntegreAsync(GesteEnCours geste, int liasse, int flux, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT 1 FROM v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ID_DMTLCF=@l AND DMTLCF_ID_FLUENT=@f
-            UNION ALL SELECT 1 FROM v2.DEMAT_MAJFO WHERE MAJFO_ID_DMTLCF=@l AND MAJFO_ID_FLUENT=@f AND MAJFO_SENS='E'
+            SELECT 1 FROM edi.LiasseRecue WHERE Id=@l AND IdFluxEntrant=@f
+            UNION ALL SELECT 1 FROM edi.MessageFormalite WHERE IdDepotDemat=@l AND IdFluxEntrant=@f AND Sens='E'
             """, ct, new SqlParameter("@l", liasse), new SqlParameter("@f", flux));
         return await r.ReadAsync(ct);
     }
@@ -367,18 +367,18 @@ public static class InpiFormalites
             }, ct);
 
         var idf = m.Service.Element("IDF")!;
-        var liasse = await g.InsererAsync("v2.DEMAT_LIASSE_CFE", "DMTLCF_ID_DMTLCF", new Dictionary<string, object?>
+        var liasse = await g.InsererAsync("edi.LiasseRecue", "Id", new Dictionary<string, object?>
         {
-            ["DMTLCF_DATE_CREATION"] = g.Maintenant, ["DMTLCF_ETAT_TRAITEMENT"] = DematComptesAnnuels.EtatDematIntegre,
-            ["DMTLCF_XML"] = Texte(f.Flux!), ["DMTLCF_XMLT"] = Texte(f.Piece(Fonctionnel)!.Contenu),
-            ["DMTLCF_JSON_FONCTIONNEL"] = f.Piece(Json) is { } json ? Texte(json.Contenu) : null,
-            ["DMTLCF_CODE_EMETTEUR"] = m.Emetteur, ["DMTLCF_NUM_LIAISON_EMETTEUR"] = m.Liaison,
-            ["DMTLCF_AVEC_PAIEMENT"] = false, ["DMTLCF_DATE_SAISINE_C01"] = DematComptesAnnuels.Date(idf.Element("C01")?.Value),
-            ["DMTLCF_DATE_TRANSMISSION_C04"] = DematComptesAnnuels.Date(idf.Element("C04")?.Value),
-            ["DMTLCF_DATE_RECEP_EDI"] = g.Maintenant, ["DMTLCF_ID_FLUENT"] = f.Id, ["DMTLCF_ID_DMND"] = demande.Id,
-            ["DMTLCF_ID_DSRCS"] = q.Dossier, ["DMTLCF_NUM_GESTION"] = q.NumeroGestion,
-            ["DMTLCF_XML_COMPLEMENT"] = Complement(m, f, q), ["DMTLCF_ORIGINE"] = Code,
-            ["DMTLCF_NUM_CREFO"] = m.Id, ["DMTLCF_NUMERO_NATIONAL_INPI"] = m.Numero, ["DMTLCF_ARCHIVAGE_ETAT"] = "1"
+            ["RecuLe"] = g.Maintenant, ["Etat"] = DematComptesAnnuels.EtatDematIntegre,
+            ["Fonctionnel"] = Texte(f.Flux!), ["Technique"] = Texte(f.Piece(Fonctionnel)!.Contenu),
+            ["Json"] = f.Piece(Json) is { } json ? Texte(json.Contenu) : null,
+            ["Emetteur"] = m.Emetteur, ["NumeroLiaison"] = m.Liaison,
+            ["EstAvecPaiement"] = false, ["SaisiLe"] = DematComptesAnnuels.Date(idf.Element("C01")?.Value),
+            ["TransmisLe"] = DematComptesAnnuels.Date(idf.Element("C04")?.Value),
+            ["RecuEdiLe"] = g.Maintenant, ["IdFluxEntrant"] = f.Id, ["IdDemande"] = demande.Id,
+            ["IdDossier"] = q.Dossier, ["NumeroGestion"] = q.NumeroGestion,
+            ["Complement"] = Complement(m, f, q), ["Portail"] = Code,
+            ["NumeroExterne"] = m.Id, ["NumeroNational"] = m.Numero, ["EtatArchivage"] = "1"
         }, ct);
         return new(demande.Id, demande.IdAffaire, liasse, demande.Numero, processus, nom, q.EtatDemande);
     }
@@ -390,21 +390,21 @@ public static class InpiFormalites
     {
         int ordre;
         await using (var r = await g.LireAsync("""
-            SELECT ISNULL(MAX(MAJFO_NUM_ORDRE),1)+1 FROM v2.DEMAT_MAJFO WHERE MAJFO_ID_DMTLCF=@l AND MAJFO_SENS='E'
+            SELECT ISNULL(MAX(Ordre),1)+1 FROM edi.MessageFormalite WHERE IdDepotDemat=@l AND Sens='E'
             """, ct, new SqlParameter("@l", demande.Liasse)))
         {
             await r.ReadAsync(ct);
             ordre = r.GetInt32(0);
         }
         var q = await InpiLiasses.QualifierAsync(g, m.Regent, f.CodeGreffe, ct);
-        await g.InsererAsync("v2.DEMAT_MAJFO", "MAJFO_ID_MAJFO", new Dictionary<string, object?>
+        await g.InsererAsync("edi.MessageFormalite", "Id", new Dictionary<string, object?>
         {
-            ["MAJFO_ID_DMTLCF"] = demande.Liasse, ["MAJFO_ID_DMND"] = demande.Id, ["MAJFO_ID_FLUENT"] = f.Id,
-            ["MAJFO_SENS"] = "E", ["MAJFO_DATE_CREATION"] = g.Maintenant, ["MAJFO_CLOTUREE"] = false,
-            ["MAJFO_NUM_ORDRE"] = ordre, ["MAJFO_EMETTEUR"] = m.Emetteur, ["MAJFO_INDICE_TRANS"] = Requis(m.Forme, "id"),
-            ["MAJFO_XML_FONCTIONNEL"] = Texte(f.Flux!), ["MAJFO_XML_TECHNIQUE"] = Texte(f.Piece(Fonctionnel)!.Contenu),
-            ["MAJFO_XML_COMPLEMENT"] = Complement(m, f, q),
-            ["MAJFO_JSON_FONCTIONNEL"] = f.Piece(Json) is { } json ? Texte(json.Contenu) : null
+            ["IdDepotDemat"] = demande.Liasse, ["IdDemande"] = demande.Id, ["IdFluxEntrant"] = f.Id,
+            ["Sens"] = "E", ["CreeLe"] = g.Maintenant, ["EstCloture"] = false,
+            ["Ordre"] = ordre, ["Emetteur"] = m.Emetteur, ["IndiceTransmission"] = Requis(m.Forme, "id"),
+            ["Fonctionnel"] = Texte(f.Flux!), ["Technique"] = Texte(f.Piece(Fonctionnel)!.Contenu),
+            ["Complement"] = Complement(m, f, q),
+            ["Json"] = f.Piece(Json) is { } json ? Texte(json.Contenu) : null
         }, ct);
     }
 
@@ -415,27 +415,27 @@ public static class InpiFormalites
     internal static async Task DeposerAsync(GesteEnCours g, FluxEntrantAIntegrer f, int liasse, bool maj, string racine,
         List<string> fichiersCrees, CancellationToken ct, bool acte = false, bool occultation = false)
     {
-        var colonne = acte ? "DMCOPJ_ID_DMTDAS" : "DMCOPJ_ID_DMTLCF";
         var types = new List<TypePiece>();
         await using (var r = await g.LireAsync("""
-            SELECT RTRIM(t.R_TYPEPJCREF_VALEUR),t.R_TYPEPJCREF_INPI_PJ,t.R_TYPEPJCREF_CATEG_PJ,
-                   a.Ordre AS R_ABREGEPIEC_NUM_ORDRE,t.R_TYPEPJCREF_NUM_ORDRE
-            FROM v2.TYPE_PJ_CREFO t LEFT JOIN rcs.TypeActe a ON a.Code=t.R_TYPEPJCREF_ABREGE_PIECE
-            ORDER BY t.R_TYPEPJCREF_NUM_ORDRE, t.R_TYPEPJCREF_VALEUR
+            SELECT RTRIM(t.Code),t.LibelleInpi,t.Categorie,
+                   a.Ordre AS R_ABREGEPIEC_NUM_ORDRE,t.Ordre
+            FROM edi.TypePieceDepot t LEFT JOIN rcs.TypeActe a ON a.Code=t.TypeActe
+            ORDER BY t.Ordre, t.Code
             """, ct))
             while (await r.ReadAsync(ct))
                 types.Add(new(r.GetString(0), r[1].ToString()!.Split(';', StringSplitOptions.TrimEntries), r[2].ToString()!.Trim(),
                     r.IsDBNull(3) ? null : Convert.ToInt32(r[3]), r.IsDBNull(4) ? null : Convert.ToInt32(r[4])));
 
-        var dossier = Path.Combine(racine, f.CodeGreffe, acte ? DematActes.Code : Code, liasse.ToString("D10", CultureInfo.InvariantCulture));
+        var numero = await DepotsDemat.NumeroDossierAsync(g.Base, g.Transaction, liasse, ct);
+        var dossier = Path.Combine(racine, f.CodeGreffe, acte ? DematActes.Code : Code, numero.ToString("D10", CultureInfo.InvariantCulture));
         Directory.CreateDirectory(dossier);
         var anciennes = new Dictionary<string, int>();
         var rangs = new List<(int Id, TypePiece Type)>();
         if (maj)
         {
-            await using var r = await g.LireAsync($"""
-                SELECT DMCOPJ_ID_DMCOPJ,DMCOPJ_ID_INPI,DMCOPJ_INDICE,DMCOPJ_TYPE_PJ_CREFO FROM v2.DEMAT_CREFO_PJ
-                WHERE {colonne}=@l ORDER BY DMCOPJ_NUM_ORDRE
+            await using var r = await g.LireAsync("""
+                SELECT Id,ReferencePortail,Indice,TypePiece FROM edi.PieceDepot
+                WHERE IdDepotDemat=@l ORDER BY Ordre
                 """, ct, new SqlParameter("@l", liasse));
             while (await r.ReadAsync(ct))
             {
@@ -458,9 +458,9 @@ public static class InpiFormalites
             {
                 if (retire || (p.Conformite == "REPLACED" && liste[p.Id].Element("replacedBy") is not null))
                     await g.EcrireAsync("""
-                        UPDATE v2.DEMAT_CREFO_PJ SET DMCOPJ_ETAT_INFOGREFFE='Modification',
-                            DMCOPJ_SUPPRIME=CASE WHEN @retire=1 THEN 1 ELSE DMCOPJ_SUPPRIME END,
-                            DMCOPJ_DATE_SUPPRIME=CASE WHEN @retire=1 THEN @le ELSE DMCOPJ_DATE_SUPPRIME END WHERE DMCOPJ_ID_DMCOPJ=@id
+                        UPDATE edi.PieceDepot SET EtatPortail='Modification',
+                            EstSupprimee=CASE WHEN @retire=1 THEN 1 ELSE EstSupprimee END,
+                            SupprimeeLe=CASE WHEN @retire=1 THEN @le ELSE SupprimeeLe END WHERE Id=@id
                         """, ct, new SqlParameter("@retire", retire), new SqlParameter("@le", g.Maintenant), new SqlParameter("@id", ancien));
                 continue;
             }
@@ -474,22 +474,22 @@ public static class InpiFormalites
                 fichiersCrees.Add(chemin);
                 await sortie.WriteAsync(f.Piece(nom)!.Contenu, ct);
             }
-            var id = await g.InsererAsync("v2.DEMAT_CREFO_PJ", "DMCOPJ_ID_DMCOPJ", new Dictionary<string, object?>
+            var id = await g.InsererAsync("edi.PieceDepot", "Id", new Dictionary<string, object?>
             {
-                [colonne] = liasse, ["DMCOPJ_ID_INPI"] = cle, ["DMCOPJ_INDICE"] = indice, ["DMCOPJ_NUM_ORDRE"] = indice,
-                ["DMCOPJ_DATE_CREATION"] = DematComptesAnnuels.Date(liste[p.Id].Element("created")?.Value, true) ?? g.Maintenant,
-                ["DMCOPJ_TYPE_PJ_CREFO"] = type.Code, ["DMCOPJ_NOM_FICHIER"] = nom, ["DMCOPJ_SUPPRIME"] = retire,
-                ["DMCOPJ_DATE_SUPPRIME"] = retire ? g.Maintenant : null, ["DMCOPJ_ETAT_INFOGREFFE"] = retire ? "Modification" : maj ? "Nouvelle" : null
+                ["IdDepotDemat"] = liasse, ["ReferencePortail"] = cle, ["Indice"] = indice, ["Ordre"] = indice,
+                ["RecueLe"] = DematComptesAnnuels.Date(liste[p.Id].Element("created")?.Value, true) ?? g.Maintenant,
+                ["TypePiece"] = type.Code, ["NomFichier"] = nom, ["EstSupprimee"] = retire,
+                ["SupprimeeLe"] = retire ? g.Maintenant : null, ["EtatPortail"] = retire ? "Modification" : maj ? "Nouvelle" : null
             }, ct);
             rangs.Add((id, type));
         }
         foreach (var ancien in anciennes.Values)
             await g.EcrireAsync("""
-                UPDATE v2.DEMAT_CREFO_PJ SET DMCOPJ_SUPPRIME=1,DMCOPJ_DATE_SUPPRIME=@le WHERE DMCOPJ_ID_DMCOPJ=@id AND DMCOPJ_SUPPRIME=0
+                UPDATE edi.PieceDepot SET EstSupprimee=1,SupprimeeLe=@le WHERE Id=@id AND EstSupprimee=0
                 """, ct, new SqlParameter("@le", g.Maintenant), new SqlParameter("@id", ancien));
         int rang = 0;
         foreach (var p in rangs.OrderBy(t => t.Type.Categorie).ThenBy(t => t.Type.Abrege).ThenBy(t => t.Type.Ordre))
-            await g.EcrireAsync("UPDATE v2.DEMAT_CREFO_PJ SET DMCOPJ_NUM_ORDRE=@rang WHERE DMCOPJ_ID_DMCOPJ=@id", ct,
+            await g.EcrireAsync("UPDATE edi.PieceDepot SET Ordre=@rang WHERE Id=@id", ct,
                 new SqlParameter("@rang", ++rang), new SqlParameter("@id", p.Id));
     }
 }

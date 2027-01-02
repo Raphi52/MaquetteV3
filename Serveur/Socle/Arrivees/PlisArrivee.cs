@@ -307,28 +307,28 @@ public static class PlisArrivee
         string typeDemat;
         if (d.Type.Reference == "DAS")
         {
-            var colDas = await EditionsV2.ColonnesAsync(geste, "v2.DEMAT_DAS", ct);
+            var colDas = await EditionsV2.ColonnesAsync(geste, "edi.ActesRecus", ct);
             var das = new Dictionary<string, object?>
             {
-                ["DMTDAS_ID_DMND"] = idDemande, ["DMTDAS_NUM_CREFO"] = "0", ["DMTDAS_SIREN"] = null, ["DMTDAS_NUM_GESTION"] = d.Dossier?.NumeroGestion,
-                ["DMTDAS_ARCHIVAGE_ETAT"] = "1", ["DMTDAS_CODE_EMETTEUR"] = "ARRIVEE",
+                ["IdDemande"] = idDemande, ["NumeroExterne"] = "0", ["Siren"] = null, ["NumeroGestion"] = d.Dossier?.NumeroGestion,
+                ["EtatArchivage"] = "1", ["Emetteur"] = "ARRIVEE",
                 // DematDAS.CreateDematDAS (DematDAS.cs:92-97) : la date de création et l'état « intégrée » (eDematEtatTraitement.IntegreSucces).
-                ["DMTDAS_DATE_CREATION"] = geste.Maintenant, ["DMTDAS_ETAT_TRAITEMENT"] = "1",
+                ["RecuLe"] = geste.Maintenant, ["Etat"] = "1",
             };
-            idDemat = await CreationV2.InsererAsync(geste, "v2.DEMAT_DAS", "DMTDAS_ID_DMTDAS", das.Where(v => colDas.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            idDemat = await CreationV2.InsererAsync(geste, "edi.ActesRecus", "Id", das.Where(v => colDas.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             typeDemat = "DAS";
         }
         else
         {
-            var colCfe = await EditionsV2.ColonnesAsync(geste, "v2.DEMAT_LIASSE_CFE", ct);
+            var colCfe = await EditionsV2.ColonnesAsync(geste, "edi.LiasseRecue", ct);
             var cfe = new Dictionary<string, object?>
             {
-                ["DMTLCF_ID_DMND"] = idDemande, ["DMTLCF_ID_DSRCS"] = d.Dossier?.Id, ["DMTLCF_NUM_GESTION"] = d.Dossier?.NumeroGestion,
-                ["DMTLCF_ARCHIVAGE_ETAT"] = "1", ["DMTLCF_ORIGINE"] = "ARRIVEE",
+                ["IdDemande"] = idDemande, ["IdDossier"] = d.Dossier?.Id, ["NumeroGestion"] = d.Dossier?.NumeroGestion,
+                ["EtatArchivage"] = "1", ["Portail"] = "ARRIVEE",
                 // DematLiasseCfe.CreateDematLiasseCfe (DematLiasseCfe.cs:106-111) : la date de création et l'état « intégrée ».
-                ["DMTLCF_DATE_CREATION"] = geste.Maintenant, ["DMTLCF_ETAT_TRAITEMENT"] = "1",
+                ["RecuLe"] = geste.Maintenant, ["Etat"] = "1",
             };
-            idDemat = await CreationV2.InsererAsync(geste, "v2.DEMAT_LIASSE_CFE", "DMTLCF_ID_DMTLCF", cfe.Where(v => colCfe.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
+            idDemat = await CreationV2.InsererAsync(geste, "edi.LiasseRecue", "Id", cfe.Where(v => colCfe.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value), ct);
             // _GetParametresDemat (:415-429) : DCA a son type ; les autres types numérisés sont des formalités (FOR).
             typeDemat = d.Type.Reference == "DCA" ? "DCA" : "FOR";
         }

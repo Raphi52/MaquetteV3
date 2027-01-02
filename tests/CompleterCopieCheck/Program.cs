@@ -130,7 +130,7 @@ try
     }
     var premierImport = await Importer();
     Exiger(premierImport is null, $"le jeu du banc est importe dans les tables neuves ({premierImport ?? suivi.LastOrDefault()})");
-    if (premierImport is not null) foreach (var l in suivi.Where(l => l.Contains("rejet : ")).Take(12).Concat(suivi.Where(l => l.Contains("ecart : ")).Take(12))) Info(l);   // les rejets d'abord : ils disent la cause des ecarts
+    if (premierImport is not null) foreach (var l in suivi.Where(l => l.Contains("rejet : ")).Take(12).Concat(suivi.Where(l => l.Contains("ecart : ")).DistinctBy(l => l.Split(" — ")[0])).Concat(suivi.Where(l => l.Contains("pile")))) Info(l);   // les rejets d'abord : ils disent la cause des ecarts ; puis un ecart par table
 
     // ====================================================================================================
     // La vie apres la photo

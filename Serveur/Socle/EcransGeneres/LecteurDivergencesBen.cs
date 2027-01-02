@@ -57,7 +57,7 @@ internal sealed class LecteurDivergencesBen : IRechercheEcran
         FROM rcs.Divergence AS dv
         JOIN rcs.Dossier AS s ON s.Id = dv.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        OUTER APPLY (SELECT TOP (1) RTRIM(x.DIVDMT_NUM_DIV) AS Numero FROM v2.DIVERGENCE_DEMAT AS x WHERE x.DIVDMT_ID_DIVER = dv.Id ORDER BY x.DIVDMT_ID_DIVDMT DESC) AS m
+        OUTER APPLY (SELECT TOP (1) RTRIM(x.NumeroExterne) AS Numero FROM edi.DivergenceRecue AS x WHERE x.IdDivergence = dv.Id ORDER BY x.Id DESC) AS m
         OUTER APPLY (SELECT TOP (1) x.Id, x.TypeDivergence, x.IdBeneficiaireEffectif, x.NomSignale FROM rcs.DivergenceDetail AS x WHERE x.IdDivergence = dv.Id ORDER BY x.Id) AS v
         CROSS APPLY (SELECT CASE WHEN m.Numero IS NOT NULL AND dv.Statut = -1 THEN 0
                                  WHEN m.Numero IS NOT NULL AND dv.EtatAvancement IN ('Accepte', 'Refuse') AND dv.EtatTraitement = 'AEnvoyer' AND dv.DateTraitement IS NULL THEN 1

@@ -563,7 +563,7 @@ internal static class EtapesMjudV2
     /// DoVerifier, :1107-1216) ; null sans saisie de l'etape :
     ///   - la demande : une MJUD_TRIDIG qualifiee (l'etat que le flux lui donne, Demande.Cloturer(Qualifiee), FluxGeneriqueJud.cs:353-358),
     ///     en attente, en cours ou interrompue, dont la formalite n'est pas encore traitee
-    ///     (DTDCREFO_ETAT_TRAITEMENT_RIG vide) et porte sur CETTE instance (DematTriDigCREFO.Instance : DTDCREFO_ID_INSTN, que le flux pose
+    ///     (Suite vide) et porte sur CETTE instance (DematTriDigCREFO.Instance : IdInstance, que le flux pose
     ///     d'apres le numero d'affaire, FluxGeneriqueJud.cs:220-222 ; PROC_MJUD.cs:92-96 ouvre l'instance de la formalite) ;
     ///   - la reponse : « Accepter » (par defaut, OPE_TRIBUNAL_DIGITAL.cs:100-103) ou « Refuser » ;
     ///   - un refus : le motif (obligatoire, Designer :179) et le numero de dossier (obligatoire, 15 caracteres, :200-201), la reference
@@ -590,23 +590,23 @@ internal static class EtapesMjudV2
                 erreurs.Add(IssueGeste.Champ(e, autre.Item1, $"La réponse au tribunal digital se donne pour une formalité reçue : saisir « {e} › {ChampDemandeTribunalDigital} »."));
             return (null, erreurs);
         }
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_TRIBUNAL_DIGITAL_CREFO", ct))
+        if (!await DemandeClotureeV2.TableAsync(geste, "edi.DepotTribunalDigital", ct))
         {
             erreurs.Add(IssueGeste.Champ(e, ChampDemandeTribunalDigital, "La table des formalités du tribunal digital (DEMAT_TRIBUNAL_DIGITAL_CREFO) est absente de la base du greffe."));
             return (null, erreurs);
         }
         (int IdFormalite, int IdDemande, string Numero, string Nom, DateTime Arrivee, int? Instance, string Affaire)? f = null;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) f.DTDCREFO_ID_DTDCREFO, d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, ISNULL(d.Nom, '') AS Nom, f.DTDCREFO_DATE_CREATION,
-                   f.DTDCREFO_ID_INSTN, ISNULL(f.DTDCREFO_NUM_AFFAIRE, '') AS Affaire
-            FROM rcs.Demande AS d JOIN v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f ON f.DTDCREFO_ID_DMND = d.Id
+            SELECT TOP (1) f.Id, d.Id AS DMND_ID_DMND, d.NumeroDemande AS DMND_NUM_DEMANDE, ISNULL(d.Nom, '') AS Nom, f.RecuLe,
+                   f.IdInstance, ISNULL(f.NumeroAffaire, '') AS Affaire
+            FROM rcs.Demande AS d JOIN edi.DepotTribunalDigital AS f ON f.IdDemande = d.Id
             WHERE d.NumeroDemande = @n AND d.CodeFonction = @code AND d.Etat IN ('Q', 'W', 'I', 'C')
-                  AND NULLIF(LTRIM(RTRIM(f.DTDCREFO_ETAT_TRAITEMENT_RIG)), '') IS NULL
-            ORDER BY f.DTDCREFO_ID_DTDCREFO DESC
+                  AND NULLIF(LTRIM(RTRIM(f.Suite)), '') IS NULL
+            ORDER BY f.Id DESC
             """, ct, new SqlParameter("@n", numero), new SqlParameter("@code", CodeTribunalDigital)))
             if (await r.ReadAsync(ct))
                 f = (r.GetInt32(0), r.GetInt32(1), FormeLigne.Texte(r, "DMND_NUM_DEMANDE").Trim(), FormeLigne.Texte(r, "Nom"),
-                     FormeLigne.DateDe(r, "DTDCREFO_DATE_CREATION") ?? geste.Maintenant, r.IsDBNull(5) ? null : r.GetInt32(5), FormeLigne.Texte(r, "Affaire").Trim());
+                     FormeLigne.DateDe(r, "RecuLe") ?? geste.Maintenant, r.IsDBNull(5) ? null : r.GetInt32(5), FormeLigne.Texte(r, "Affaire").Trim());
         if (f is not { } formalite)
         {
             erreurs.Add(IssueGeste.Champ(e, ChampDemandeTribunalDigital,
@@ -712,9 +712,9 @@ internal static class EtapesMjudV2
         var (_, refusArrivee) = await CreationV2.EnregistrerDemandeAsync(geste, demande.Id, CodeTribunalDigital, t.Refus ? "O" : "V", ct);
         if (refusArrivee is not null) return (null, refusArrivee, traces);
         await geste.EcrireAsync("""
-            UPDATE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO SET DTDCREFO_ETAT_DEMAT = '2', DTDCREFO_DATE_TRAITEMENT_RIG = @maintenant,
-                   DTDCREFO_ETAT_TRAITEMENT_RIG = @etat, DTDCREFO_TYPE_REJET = @type, DTDCREFO_MOTIF_REJET = @motif, DTDCREFO_ID_INSTN = @i
-            WHERE DTDCREFO_ID_DTDCREFO = @f
+            UPDATE edi.DepotTribunalDigital SET Etat = '2', TraiteLe = @maintenant,
+                   Suite = @etat, TypeRejet = @type, MotifRejet = @motif, IdInstance = @i
+            WHERE Id = @f
             """, ct, new SqlParameter("@maintenant", geste.Maintenant), new SqlParameter("@etat", t.Refus ? "R" : "A"),
             new SqlParameter("@type", t.Refus ? EcrivainInjonctionsDePayer.TypeRejetGreffe : DBNull.Value),
             new SqlParameter("@motif", (object?)t.Motif ?? DBNull.Value), new SqlParameter("@i", i.Id), new SqlParameter("@f", t.IdFormalite));
@@ -746,7 +746,7 @@ internal static class EtapesMjudV2
     /// <summary>
     /// L'ETAPE « Tribunal digital » DE LA FICHE (ETP_TRIBUNAL_DIGITAL, OPE_TRIBUNAL_DIGITAL.DoInitZoneSaisie :86-105 et ses zones lues :
     /// Arrivée le, Etat du flux dématérialisé, Etat traitement, Traitée le, Type et Motif du rejet) : les formalites du tribunal digital de
-    /// l'instance -- rattachees par le flux (DTDCREFO_ID_INSTN, FluxGeneriqueJud.cs:412-430) ou par son traitement --, la plus recente
+    /// l'instance -- rattachees par le flux (IdInstance, FluxGeneriqueJud.cs:412-430) ou par son traitement --, la plus recente
     /// d'abord, avec le numero de leur demande ; « à traiter » pour une opposition (MJUD_TRIDIG) dont la demande attend et que le greffe
     /// n'a pas encore traitee, celle que l'agent designe par son numero. Les RETOURS que le flux EDI de RIG v2 ecrit apres l'envoi
     /// (_IntegrationMAJFO, FluxGeneriqueJud.cs:236-300 : accusé SES, acceptee ou rejetee par SES et son erreur, transmise, reçue par le
@@ -755,36 +755,29 @@ internal static class EtapesMjudV2
     /// </summary>
     internal static async Task<SectionFiche> SectionTribunalAsync(SqlConnection cn, InstanceMjud i, bool saisissable, CancellationToken ct)
     {
-        async Task<bool> TableAsync(string nom)
-        {
-            await using var c = new SqlCommand("SELECT OBJECT_ID(@t)", cn);
-            c.Parameters.AddWithValue("@t", nom);
-            return await c.ExecuteScalarAsync(ct) is not (null or DBNull);
-        }
         var lignes = new List<string[]>();
         var col = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        await using (var c = new SqlCommand("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(N'v2.DEMAT_TRIBUNAL_DIGITAL_CREFO')", cn))
+        await using (var c = new SqlCommand("SELECT name FROM sys.columns WHERE object_id = OBJECT_ID(N'edi.DepotTribunalDigital')", cn))
         await using (var rc = await c.ExecuteReaderAsync(ct))
             while (await rc.ReadAsync(ct)) col.Add(rc.GetString(0));
         // Une colonne absente (base partielle d'un banc) se lit vide : la copie de RIG_DEV les a toutes (DEMAT_TRIBUNAL_DIGITAL_CREFO.sql).
         string C(string colonne, string alias, bool texte = false)
             => col.Contains(colonne) ? (texte ? $"ISNULL(f.{colonne}, '') AS {alias}" : $"f.{colonne} AS {alias}")
                                      : (texte ? $"'' AS {alias}" : $"CAST(NULL AS datetime) AS {alias}");
-        if (col.Contains("DTDCREFO_ID_INSTN"))
+        if (col.Contains("IdInstance"))
         {
-            var etats = !col.Contains("DTDCREFO_ETAT_DEMAT") ? "''"
-                : !await TableAsync("v2.DEMAT_ETAT") ? "ISNULL(f.DTDCREFO_ETAT_DEMAT, '')"
-                : "ISNULL((SELECT TOP (1) e.R_DEMATETAT_LIBELLE_ECRAN FROM v2.DEMAT_ETAT AS e WHERE e.R_DEMATETAT_VALEUR = f.DTDCREFO_ETAT_DEMAT), ISNULL(f.DTDCREFO_ETAT_DEMAT, ''))";
+            var etats = !col.Contains("Etat") ? "''"
+                : $"COALESCE((SELECT e.Libelle FROM {ListeDeCodes.Fermees["DEMAT_ETAT"]} AS e WHERE e.Code = f.Etat), f.Etat, '')";
             await using var r = await LectureV2.LireAsync(cn, $"""
                 SELECT ISNULL(d.NumeroDemande, '') AS Numero, ISNULL(d.CodeFonction, '') AS Processus, ISNULL(d.Etat, '') AS EtatDemande,
-                       {C("DTDCREFO_TYPE_FORMALITE", "Type", true)}, {C("DTDCREFO_NUM_CREFO", "Formalite", true)}, f.DTDCREFO_DATE_CREATION AS Arrivee,
-                       {etats} AS Flux, {C("DTDCREFO_ETAT_TRAITEMENT_RIG", "Traitement", true)}, {C("DTDCREFO_DATE_TRAITEMENT_RIG", "TraiteeLe")},
-                       {C("DTDCREFO_TYPE_REJET", "TypeRejet", true)}, {C("DTDCREFO_MOTIF_REJET", "MotifRejet", true)},
-                       {C("DTDCREFO_DATE_SES_AR", "SesAr")}, {C("DTDCREFO_DATE_SES_ACCEPTEE", "SesAcceptee")}, {C("DTDCREFO_DATE_SES_REJETEE", "SesRejetee")},
-                       {C("DTDCREFO_DATE_SES_TRANSMISION_TRIDIG", "Transmise")}, {C("DTDCREFO_DATE_TRIDIG_RECU", "Recue")}, {C("DTDCREFO_ERREUR_SES", "ErreurSes", true)}
-                FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f LEFT JOIN rcs.Demande AS d ON d.Id = f.DTDCREFO_ID_DMND
-                WHERE f.DTDCREFO_ID_INSTN = @i
-                ORDER BY f.DTDCREFO_DATE_CREATION DESC, f.DTDCREFO_ID_DTDCREFO DESC
+                       {C("Type", "Type", true)}, {C("NumeroExterne", "Formalite", true)}, f.RecuLe AS Arrivee,
+                       {etats} AS Flux, {C("Suite", "Traitement", true)}, {C("TraiteLe", "TraiteeLe")},
+                       {C("TypeRejet", "TypeRejet", true)}, {C("MotifRejet", "MotifRejet", true)},
+                       {C("SesAccuseLe", "SesAr")}, {C("SesAccepteLe", "SesAcceptee")}, {C("SesRejeteLe", "SesRejetee")},
+                       {C("SesTransmisLe", "Transmise")}, {C("PortailRecuLe", "Recue")}, {C("ErreurSes", "ErreurSes", true)}
+                FROM edi.DepotTribunalDigital AS f LEFT JOIN rcs.Demande AS d ON d.Id = f.IdDemande
+                WHERE f.IdInstance = @i
+                ORDER BY f.RecuLe DESC, f.Id DESC
                 """, ct, new SqlParameter("@i", i.Id));
             while (await r.ReadAsync(ct))
             {

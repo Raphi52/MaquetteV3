@@ -56,7 +56,7 @@ internal static partial class BancDemat
             if (inconnues.Count == 0 || inconnues.Any(m => !m.Success)) break;
             foreach (var m in inconnues) await Jouer(v2, $"UPDATE dbo.[{m.Groups[1].Value}] SET [{m.Groups[2].Value}] = NULL");
             Console.WriteLine($"  colonnes sans règle d'import, vidées : {string.Join(", ", inconnues.Select(m => m.Value.Split(' ')[0]).Distinct())}");
-            rapport = await MoteurImport.ImporterAsync(new OptionsImport(v2, cn));
+            rapport = await MoteurImport.ImporterAsync(new OptionsImport(v2, cn) { Refaire = true });
         }
         Exiger(rapport.Etat == "Fini", "la base V3 remplie par l'import" + (rapport.Etat == "Fini" ? $" ({rapport.Tables.Sum(t => t.Ecrites)} lignes)" : " : " + rapport.Motif?[..Math.Min(1500, rapport.Motif.Length)] + "\n" + string.Join("\n", rapport.Ecarts.Take(15).Select(e => "    " + e.Texte).Concat(rapport.Rejets.Take(15).Select(r => "    " + r)))));
         if (rapport.Etat != "Fini") return;

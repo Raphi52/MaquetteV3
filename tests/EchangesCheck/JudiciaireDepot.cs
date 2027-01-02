@@ -27,7 +27,7 @@ internal static partial class BancJudiciaire
         {
             if ((int)(await Lire(cible, """
                 SELECT COUNT(*) n FROM pcol.Audience WHERE Id = @a AND EXISTS (SELECT 1 FROM jeu.AvocatNommeV2 WHERE MNDTR_NUMERO_CNBF = @c AND MNDTR_ACTIF = 1 AND MNDTR_ABREGE IS NOT NULL)
-                AND NOT EXISTS (SELECT 1 FROM v2.DEMAT_RPJC_ENR WHERE RPJCE_REFERENCE_DEMANDE = @r)
+                AND NOT EXISTS (SELECT 1 FROM jeu.EnrolementRecuV2 WHERE RPJCE_REFERENCE_DEMANDE = @r)
                 """, ("@a", e["a"]), ("@c", e["c"]), ("@r", e["r"])))[0]["n"]! == 0) continue;
             await File.WriteAllBytesAsync(Path.Combine(rpva, (string)e["n"]!), Fichier(FamilleRpva.Enrolement, (byte[])e["f"]!, client + abonne));
             enrolement = (string)e["r"]!;
@@ -43,7 +43,7 @@ internal static partial class BancJudiciaire
             WHERE c.DTDCREFO_DATE_CREATION >= '{Depuis}' AND c.DTDCREFO_TYPE_FORMALITE = 'TD_RQT_INJ_PAYER' AND c.DTDCREFO_NUM_AFFAIRE IS NULL ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), c.DTDCREFO_ID_DTDCREFO))
             """))
         {
-            if ((int)(await Lire(cible, "SELECT COUNT(*) n FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_NUM_CREFO = @n", ("@n", s["DTDCREFO_NUM_CREFO"])))[0]["n"]! > 0) continue;
+            if ((int)(await Lire(cible, "SELECT COUNT(*) n FROM jeu.DepotTribunalDigitalV2 WHERE DTDCREFO_NUM_CREFO = @n", ("@n", s["DTDCREFO_NUM_CREFO"])))[0]["n"]! > 0) continue;
             saisine = (string)s["DTDCREFO_NUM_CREFO"]!;
             await File.WriteAllBytesAsync(Path.Combine(td, $"C{client}A{abonne}L000001D20261223H090000TCREFOPJUDI.zip"), FichierSaisines(client + abonne, [(s, NomSaisine(s), null)]));
             break;

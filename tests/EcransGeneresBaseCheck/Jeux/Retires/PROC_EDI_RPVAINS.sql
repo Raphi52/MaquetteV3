@@ -2,47 +2,28 @@
 -- encore en exemple des 5 ecrans » (plan-f7ba4de2). Ce qui est retenu ou ecarte, et pourquoi : PROC_EDI_RPVAINS.attendu.
 --
 -- Le LECTEUR est controle sur les demandes du jeu PROC_EDI_RPJC_INS.sql, joue avant celui-ci (ordre des noms) : « EDI RPVA » lit
--- la meme table que « EDI RPJC inscriptions » (v2.DEMAT_RPJC_INS, deux ecrans de la V2 sur les memes demandes), et ce jeu-la
+-- la meme table que « EDI RPJC inscriptions » (jeu.AvocatRecuV2, deux ecrans de la V2 sur les memes demandes), et ce jeu-la
 -- porte deja chaque refus de ce filtre et son jumeau accepte (etat 1 contre etats 2, 4, 9 et sans etat ; Cnbf de structure ou non).
 -- Les deux demandes 2500101-2500102 posees plus bas (lot 15, pour « Traiter la demande ») sont en attente : elles entrent dans
 -- les deux listes, et leurs lignes sont dans PROC_EDI_RPVAINS.attendu ET PROC_EDI_RPJC_INS.attendu.
 --
 -- La table, si ce jeu passait seul : celle de PROC_EDI_RPJC_INS.sql, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de
 -- SQL-DEV\DEV, lu le 25/11/2026).
-IF OBJECT_ID(N'v2.DEMAT_RPJC_INS') IS NULL
-    CREATE TABLE v2.DEMAT_RPJC_INS (RPJCI_ID_RPJCI int NOT NULL PRIMARY KEY, RPJCI_DATE_CREATION datetime NULL,
-        RPJCI_ETAT varchar(2) NULL, RPJCI_ETAT_TRAITEMENT_RIG varchar(2) NULL, RPJCI_DATE_TRAITEMENT_RIG datetime NULL,
-        RPJCI_MOTIF_TRAITEMENT_RIG varchar(300) NULL, RPJCI_DATE_DEMANDE datetime NULL, RPJCI_TYPE_MAJ varchar(1) NULL,
-        RPJCI_NUMERO_CNBF varchar(6) NULL, RPJCI_NOM varchar(50) NULL, RPJCI_PRENOM varchar(50) NULL,
-        RPJCI_DENOMINATION varchar(200) NULL, RPJCI_USER_EN_COURS varchar(255) NULL, RPJCI_NUMERO_SIREN varchar(9) NULL,
-        RPJCI_NUMERO_CNBF_STRUCTURE varchar(6) NULL);
 
 -- Lot 15 du plan-676a4b19 : le REFUS (EcrivainInscriptionsRpva) ecrit aussi l'agent qui a traite (RPJCI_USER_TRAITEMENT_RIG,
 -- DataProcDemandeInscr.cs:222), colonne de RIG_DEV absente de la table du jeu PROC_EDI_RPJC_INS.sql. Les demandes refusees par
 -- PROC_EDI_RPVAINS.gestes sont celles de ce jeu (300101 a 300108).
-IF COL_LENGTH('v2.DEMAT_RPJC_INS', 'RPJCI_USER_TRAITEMENT_RIG') IS NULL
-    ALTER TABLE v2.DEMAT_RPJC_INS ADD RPJCI_USER_TRAITEMENT_RIG varchar(255) NULL;
 
 -- Lot 15 du plan-676a4b19 : « Traiter la demande » (l'ACCEPTATION, EcrivainInscriptionsRpva). Ce qu'elle lit et ecrit, aux types de
 -- la base V3 du greffe (INFORMATION_SCHEMA.COLUMNS de la copie de dev, lu le 27/11/2026) : les courriels, telephones et fax de la
 -- demande, les mandataires (MANDATAIRE), la correspondance des CNBF de structure, les instances et leurs parties (AideInstances.cs).
-IF COL_LENGTH('v2.DEMAT_RPJC_INS', 'RPJCI_MAIL') IS NULL ALTER TABLE v2.DEMAT_RPJC_INS ADD RPJCI_MAIL varchar(80) NULL;
-IF COL_LENGTH('v2.DEMAT_RPJC_INS', 'RPJCI_TELEPHONE') IS NULL ALTER TABLE v2.DEMAT_RPJC_INS ADD RPJCI_TELEPHONE varchar(30) NULL;
-IF COL_LENGTH('v2.DEMAT_RPJC_INS', 'RPJCI_TELEPHONE2') IS NULL ALTER TABLE v2.DEMAT_RPJC_INS ADD RPJCI_TELEPHONE2 varchar(30) NULL;
-IF COL_LENGTH('v2.DEMAT_RPJC_INS', 'RPJCI_TELEPHONE3') IS NULL ALTER TABLE v2.DEMAT_RPJC_INS ADD RPJCI_TELEPHONE3 varchar(30) NULL;
-IF COL_LENGTH('v2.DEMAT_RPJC_INS', 'RPJCI_FAX') IS NULL ALTER TABLE v2.DEMAT_RPJC_INS ADD RPJCI_FAX varchar(30) NULL;
-IF COL_LENGTH('v2.DEMAT_RPJC_INS', 'RPJCI_FAX2') IS NULL ALTER TABLE v2.DEMAT_RPJC_INS ADD RPJCI_FAX2 varchar(30) NULL;
-IF COL_LENGTH('v2.DEMAT_RPJC_INS', 'RPJCI_FAX3') IS NULL ALTER TABLE v2.DEMAT_RPJC_INS ADD RPJCI_FAX3 varchar(30) NULL;
-IF OBJECT_ID(N'v2.CNBF_CORRESP_STRUCTURE') IS NULL
-    CREATE TABLE v2.CNBF_CORRESP_STRUCTURE (CNBFC_ID_CNBFC int NOT NULL PRIMARY KEY, CNBFC_NUMERO_CNBF varchar(6) NULL,
-        CNBFC_NUMERO_CNBF_STRUCTURE varchar(6) NULL, CNBFC_ID_RPJCI int NULL, CNBFC_SIREN varchar(9) NULL);
 
 -- (sp_executesql : un lot compile apres les ALTER ci-dessus, T-SQL verifiant les colonnes d'un lot avant de l'executer.)
 -- 2500101 : la demande acceptee par PROC_EDI_RPVAINS.gestes -- en attente, une avocate et sa structure (SIREN et CNBF de
 -- structure : la grille des structures existe), un courriel, un telephone, un fax. 2500102 : en attente, SIREN sans CNBF de
 -- structure (la grille des structures n'existe pas), deux telephones (21 caracteres, plus que les 15 de MNDTR_TELEPHONE).
 EXEC sp_executesql N'
-INSERT INTO v2.DEMAT_RPJC_INS (RPJCI_ID_RPJCI, RPJCI_DATE_CREATION, RPJCI_ETAT, RPJCI_ETAT_TRAITEMENT_RIG, RPJCI_DATE_TRAITEMENT_RIG,
+INSERT INTO jeu.AvocatRecuV2 (RPJCI_ID_RPJCI, RPJCI_DATE_CREATION, RPJCI_ETAT, RPJCI_ETAT_TRAITEMENT_RIG, RPJCI_DATE_TRAITEMENT_RIG,
     RPJCI_MOTIF_TRAITEMENT_RIG, RPJCI_DATE_DEMANDE, RPJCI_TYPE_MAJ, RPJCI_NUMERO_CNBF, RPJCI_NOM, RPJCI_PRENOM, RPJCI_DENOMINATION,
     RPJCI_USER_EN_COURS, RPJCI_NUMERO_SIREN, RPJCI_NUMERO_CNBF_STRUCTURE, RPJCI_MAIL, RPJCI_TELEPHONE, RPJCI_TELEPHONE2,
     RPJCI_TELEPHONE3, RPJCI_FAX, RPJCI_FAX2, RPJCI_FAX3) VALUES

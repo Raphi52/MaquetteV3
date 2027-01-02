@@ -56,11 +56,11 @@ internal static class CorrectionDemandeV2
         }
         // ExisteFacture et ExisteDemat (ULT_CTRETADMD.cls) : la facture au numero de la demande, la liasse CFE par la demande ou par ses pieces.
         var liee = await Existe("fac.Facture", ["NumeroDemande"], "NumeroDemande = @numero")
-                   || await Existe("v2.DEMAT_LIASSE_CFE", ["DMTLCF_ORIGINE", "DMTLCF_ID_DMND", "DMTLCF_ID_DMND_PJ"],
-                                   "(DMTLCF_ORIGINE <> 'ARRIVEE' AND DMTLCF_ID_DMND = @id) OR DMTLCF_ID_DMND_PJ = @id");
-        var inpi = await Existe("v2.DEMAT_LIASSE_CFE", ["DMTLCF_CODE_EMETTEUR", "DMTLCF_ID_DMND"], "DMTLCF_CODE_EMETTEUR = 'J0001' AND DMTLCF_ID_DMND = @id")
-                   || await Existe("v2.DEMAT_DAS", ["DMTDAS_CODE_EMETTEUR", "DMTDAS_ID_DMND"], "DMTDAS_CODE_EMETTEUR = 'J0001' AND DMTDAS_ID_DMND = @id")
-                   || await Existe("v2.DEMAT_DCA", ["DMTDCA_DEPOT_EMETTEUR", "DMTDCA_ID_DMND"], "DMTDCA_DEPOT_EMETTEUR = 'INPI' AND DMTDCA_ID_DMND = @id");
+                   || await Existe("edi.LiasseRecue", ["Portail", "IdDemande", "IdDemandePieces"],
+                                   "(Portail <> 'ARRIVEE' AND IdDemande = @id) OR IdDemandePieces = @id");
+        var inpi = await Existe("edi.LiasseRecue", ["Emetteur", "IdDemande"], "Emetteur = 'J0001' AND IdDemande = @id")
+                   || await Existe("edi.ActesRecus", ["Emetteur", "IdDemande"], "Emetteur = 'J0001' AND IdDemande = @id")
+                   || await Existe("edi.ComptesRecus", ["Emetteur", "IdDemande"], "Emetteur = 'INPI' AND IdDemande = @id");
         return (liee, inpi);
     }
 

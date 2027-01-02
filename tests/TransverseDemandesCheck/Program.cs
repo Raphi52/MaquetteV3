@@ -91,11 +91,6 @@ await Sql("""
 
     INSERT INTO rcs.TypeReclamation (Code, Libelle, EstActif) VALUES ('RINFO', N'Demande d''informations', 1), ('VDA', N'Validation d''une demande', 1), ('VIEUX', N'Ancien', 0);
     INSERT INTO ref.Motif (Code, Libelle, LibelleDeveloppe, EstActif) VALUES ('9LIB', N'Motif libre', 'Veuillez', 1), ('TJOUIS', N'Titre de jouissance', 'Copie du justificatif', 1);
-    CREATE TABLE v2.DEMAT_LIASSE_CFE (DMTLCF_ID_DMTLCF int IDENTITY(1, 1) NOT NULL PRIMARY KEY, DMTLCF_ORIGINE varchar(20) NOT NULL, DMTLCF_CODE_EMETTEUR varchar(8) NULL,
-        DMTLCF_ID_DMND int NULL, DMTLCF_ID_DMND_PJ int NULL, DMTLCF_XML varchar(max) NULL, DMTLCF_XMLT varchar(max) NULL, DMTLCF_XML_PAIEMENT varchar(max) NULL,
-        DMTLCF_XML_COMPLEMENT varchar(max) NULL);
-    CREATE TABLE v2.DEMAT_MAJFO (MAJFO_ID_MAJFO int IDENTITY(1, 1) NOT NULL PRIMARY KEY, MAJFO_ID_DMTLCF int NULL, MAJFO_XML_FONCTIONNEL varchar(max) NULL, MAJFO_XML_TECHNIQUE varchar(max) NULL);
-    CREATE TABLE v2.DEMAT_DCA (DMTDCA_ID_DMTDCA int NOT NULL PRIMARY KEY, DMTDCA_ID_DMND int NULL);
     INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
     INSERT INTO num.Compteur (Type, Annee, Jour, Libelle, Structure, CodageAnnee, Lettre, Separateur, TailleChrono, Debut)
     VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), N'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
@@ -131,7 +126,7 @@ await Demande("D2600000016", "Arrivee - PI BANC", "A", false, "IMMAT", null, nul
 string Id(string numero) => $"(SELECT Id FROM rcs.DemandeLiee WHERE NumeroDemande = '{numero}')";
 await Sql($"""
     -- D2600000004 : une formalite dematerialisee (DEMAT_DCA) ; D2600000012 : un encaissement a elle seule ; 13 et 14 : un encaissement partage.
-    INSERT INTO v2.DEMAT_DCA VALUES (1, {Id("D2600000004")});
+    INSERT INTO jeu.ComptesRecusV2 (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND) VALUES (1, {Id("D2600000004")});
     INSERT INTO jeu.Encaissement (Id) VALUES (1), (2);
     INSERT INTO jeu.Ventilation (Id, IdEncaissement, IdAffaire) VALUES (1, 1, 12), (2, 2, 13), (3, 2, 14);
     -- D2600000007 : en cours chez MARTIN Paul, sa session ouverte ; D2600000009 : une saisie gardee (mais la demande est inhibee).
@@ -430,7 +425,7 @@ await Demande("D2600000109", "Fille", "Q", false, "MB1", null, 101, 19);
 await Demande("D2600000110", "Qualifiee facturee", "Q", false, "MB1", null, 101, 20);
 await Sql("""
     INSERT INTO jeu.Facture (NumeroFacture, NumeroDemande) VALUES ('26-000103', 'D2600000103'), ('26-000110', 'D2600000110');
-    INSERT INTO v2.DEMAT_LIASSE_CFE (DMTLCF_ORIGINE, DMTLCF_CODE_EMETTEUR, DMTLCF_ID_DMND)
+    INSERT INTO jeu.LiasseRecueV2 (DMTLCF_ORIGINE, DMTLCF_CODE_EMETTEUR, DMTLCF_ID_DMND)
     SELECT 'INPI_FORMA', 'J0001', Id FROM rcs.DemandeLiee WHERE NumeroDemande IN ('D2600000105', 'D2600000106');
     UPDATE jeu.Demande SET IdDemandeMere = (SELECT Id FROM rcs.DemandeLiee WHERE NumeroDemande = 'D2600000108') WHERE NumeroDemande = 'D2600000109';
     INSERT INTO rcs.Action (NumeroArrivee, DateArrivee, CodeProcessus, EtatAction) VALUES ('26r000777', '20260301', 'MB1', '1');
@@ -531,8 +526,8 @@ Exiger(gardee.R is { Fait: true } && await Ligne("D2600000121", "Nom, Libelle") 
     $"MDEMANDE (jumeau) : un nom et un libelle saisis restent ceux de l'agent ; un dossier inconnu du registre est refuse (« {inconnuDossier.R?.Message} »)");
 
 await Sql($"""
-    UPDATE v2.DEMAT_LIASSE_CFE SET DMTLCF_XML = '<liasse><nom>BANC</nom></liasse>', DMTLCF_XML_PAIEMENT = '<paiement/>' WHERE DMTLCF_ID_DMND = {Id("D2600000105")};
-    INSERT INTO v2.DEMAT_MAJFO (MAJFO_ID_DMTLCF, MAJFO_XML_FONCTIONNEL) SELECT DMTLCF_ID_DMTLCF, '<suite/>' FROM v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ID_DMND = {Id("D2600000105")};
+    UPDATE jeu.LiasseRecueV2 SET DMTLCF_XML = '<liasse><nom>BANC</nom></liasse>', DMTLCF_XML_PAIEMENT = '<paiement/>' WHERE DMTLCF_ID_DMND = {Id("D2600000105")};
+    INSERT INTO jeu.MessageFormaliteV2 (MAJFO_ID_DMTLCF, MAJFO_XML_FONCTIONNEL) SELECT DMTLCF_ID_DMTLCF, '<suite/>' FROM jeu.LiasseRecueV2 WHERE DMTLCF_ID_DMND = {Id("D2600000105")};
     """);
 var liasse = (await Poster<LiassesDemande>(RoutesSocleDemandes.Liasses, new DemandeVisee("D2600000105") { Correction = true })).Corps!;
 var sansLiasse = (await Poster<LiassesDemande>(RoutesSocleDemandes.Liasses, new DemandeVisee("D2600000101"))).Corps!;

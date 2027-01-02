@@ -23,7 +23,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// ETAT_TRAITMENT), :182-207 (emises judiciaires : NOTIFICATION_JUD_XML, dossier, procedure collective et non-inscrit en
 /// LEFT JOIN), :321-342 (recues : DEMAT_NOTIF, demande et dossier en LEFT JOIN). La date filtree est NTFXML_DATE_GENERATION
 /// et NTFJUDXML_DATE_GENERATION pour les emises (le type de date choisi est ignore, TypeDate = "" force, l. 102 et l. 226),
-/// DMTNTF_DATE_CREATION pour les recues (type « RECEPTION », OPE_RECHERCHE_NOTIFS_RECUES.cs:46 et l. 356-364). Ordre de la
+/// RecuLe pour les recues (type « RECEPTION », OPE_RECHERCHE_NOTIFS_RECUES.cs:46 et l. 356-364). Ordre de la
 /// V2 : la date de reception, croissante (l. 216 et l. 351) ; ici le numero departage.
 /// Dans la base V3, ACTION_RCS est rcs.Action, DOSSIER_RCS rcs.Dossier ; la designation est celle de la fiche
 /// rcs.Identite du dossier (la V2 la recompose depuis INSCRIT_PM et INSCRIT_PP, l. 72 et l. 185) ; les emises, RCS et
@@ -86,22 +86,22 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
               WHERE j.Domaine = N'Judiciaire' AND /*etat-jud*/
                 AND j.CreeLe >= @debut AND j.CreeLe < @finExclue /*jud*/
               UNION ALL
-              SELECT 2, r.DMTNTF_ID_DMTNTF, r.DMTNTF_TYPE_NOTIF, NULL, e.Denomination,
-                     ISNULL(s.NumeroGestion, r.DMTNTF_NUM_GESTION), r.DMTNTF_CODE_GREFFE_EMETTEUR, r.DMTNTF_DATE_CREATION,
-                     r.DMTNTF_DATE_RECEPTION_AT, r.DMTNTF_DATE_CREATION, r.DMTNTF_ETAT_TRAITEMENT, t.R_ETATDEMATN_LIBELLE_ECRAN, NULL
-              FROM v2.DEMAT_NOTIF AS r
-              LEFT JOIN rcs.DemandeLiee AS d ON d.Id = r.DMTNTF_ID_DMND
+              SELECT 2, r.Id, r.Type, NULL, e.Denomination,
+                     ISNULL(s.NumeroGestion, r.NumeroGestion), r.Emetteur, r.RecuLe,
+                     r.AccuseLe, r.RecuLe, r.Etat, t.Libelle, NULL
+              FROM edi.NotificationRecue AS r
+              LEFT JOIN rcs.DemandeLiee AS d ON d.Id = r.IdDemande
               LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
               LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-              LEFT JOIN v2.ETAT_DEMAT_NOTIF AS t ON t.R_ETATDEMATN_VALEUR = r.DMTNTF_ETAT_TRAITEMENT
+              LEFT JOIN {ListeDeCodes.Fermees["ETAT_DEMAT_NOTIF"]} AS t ON t.Code = r.Etat
               WHERE /*etat-recue*/
-                AND r.DMTNTF_DATE_CREATION >= @debut AND r.DMTNTF_DATE_CREATION < @finExclue /*recue*/) AS l
+                AND r.RecuLe >= @debut AND r.RecuLe < @finExclue /*recue*/) AS l
         ORDER BY l.Bloc, l.DateReception, l.Identifiant
         """;
 
     // Les etats coches a l'ouverture (en tete du fichier).
     private const string EtatsRcs = "n.Etat IN ('2', '5', '8')", EtatsJud = "j.Etat IN ('2', '5', '8')",
-                         EtatsRecues = "r.DMTNTF_ETAT_TRAITEMENT IN ('1', '8')";
+                         EtatsRecues = "r.Etat IN ('1', '8')";
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, Assembler(EtatsRcs, EtatsJud, EtatsRecues, "", "", ""), Ligne, ct,
@@ -140,7 +140,7 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
         {
             etatRcs = "t.Libelle LIKE @etat";
             etatJud = "t.Libelle LIKE @etat";
-            etatRecue = "t.R_ETATDEMATN_LIBELLE_ECRAN LIKE @etat";
+            etatRecue = "t.Libelle LIKE @etat";
             parametres.Add(new SqlParameter("@etat", FormeLigne.Contient(etat)));
         }
         var (rcs, jud, recue) = ("", "", "");
@@ -148,7 +148,7 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
         {
             rcs += " AND n.CodeGreffe = @greffe";
             jud += " AND j.CodeGreffe = @greffe";
-            recue += " AND r.DMTNTF_CODE_GREFFE_EMETTEUR = @greffe";
+            recue += " AND r.Emetteur = @greffe";
             parametres.Add(new SqlParameter("@greffe", greffe.Trim()));
         }
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
@@ -156,7 +156,7 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
             rcs += " AND (CONVERT(varchar(20), n.Identifiant) = @tn OR e.Denomination LIKE @tl OR s.NumeroGestion = @tn)";
             jud += " AND (CONVERT(varchar(20), j.Identifiant) = @tn OR e.Denomination LIKE @tl OR ni.Denomination LIKE @tl " +
                    "OR s.NumeroGestion = @tn OR ni.Numero = @tn OR pc.NumeroProcedure = @tn)";
-            recue += " AND (CONVERT(varchar(20), r.DMTNTF_ID_DMTNTF) = @tn OR e.Denomination LIKE @tl OR ISNULL(s.NumeroGestion, r.DMTNTF_NUM_GESTION) = @tn)";
+            recue += " AND (CONVERT(varchar(20), r.Id) = @tn OR e.Denomination LIKE @tl OR ISNULL(s.NumeroGestion, r.NumeroGestion) = @tn)";
             parametres.Add(new SqlParameter("@tn", CriteresConsultation.Numero(recherche.Texte)));
             parametres.Add(new SqlParameter("@tl", FormeLigne.Contient(recherche.Texte)));
         }
@@ -198,16 +198,16 @@ internal sealed class LecteurNotifications : IRechercheEcran, IFicheEcran
         WHERE j.Domaine = N'Judiciaire' AND j.Identifiant = @id
         """;
 
-    private const string FicheRecue = """
-        SELECT r.DMTNTF_ID_DMTNTF AS Identifiant, r.DMTNTF_TYPE_NOTIF AS TypeNotif, r.DMTNTF_CODE_GREFFE_EMETTEUR AS CodeGreffe,
-               NULL AS DateEnvoi, r.DMTNTF_DATE_CREATION AS DateReception, ISNULL(s.NumeroGestion, r.DMTNTF_NUM_GESTION) AS Dossier,
-               e.Denomination AS Designation, COALESCE(t.R_ETATDEMATN_LIBELLE_ECRAN, r.DMTNTF_ETAT_TRAITEMENT) AS Etat, NULL AS Motif
-        FROM v2.DEMAT_NOTIF AS r
-        LEFT JOIN rcs.DemandeLiee AS d ON d.Id = r.DMTNTF_ID_DMND
+    private static readonly string FicheRecue = $"""
+        SELECT r.Id AS Identifiant, r.Type AS TypeNotif, r.Emetteur AS CodeGreffe,
+               NULL AS DateEnvoi, r.RecuLe AS DateReception, ISNULL(s.NumeroGestion, r.NumeroGestion) AS Dossier,
+               e.Denomination AS Designation, COALESCE(t.Libelle, r.Etat) AS Etat, NULL AS Motif
+        FROM edi.NotificationRecue AS r
+        LEFT JOIN rcs.DemandeLiee AS d ON d.Id = r.IdDemande
         LEFT JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
         LEFT JOIN rcs.Identite AS e ON e.Id = s.IdIdentite
-        LEFT JOIN v2.ETAT_DEMAT_NOTIF AS t ON t.R_ETATDEMATN_VALEUR = r.DMTNTF_ETAT_TRAITEMENT
-        WHERE r.DMTNTF_ID_DMTNTF = @id
+        LEFT JOIN {ListeDeCodes.Fermees["ETAT_DEMAT_NOTIF"]} AS t ON t.Code = r.Etat
+        WHERE r.Id = @id
         """;
 
     private static readonly char[] Lettres = ['E', 'J', 'R'];

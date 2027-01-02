@@ -42,8 +42,8 @@ internal sealed partial class EcrivainCorrectionFormalite
         }
         if (!formalite) return erreurs;
         if (f.Etat is Envoye or Publie or Prepare) Refuser(SupprimerFormalite, "L'annonce BODACC de cette formalité est partie, ou prête à partir : la formalité ne se supprime pas.");
-        if (await ExisteAsync(geste, "v2.DEMAT_NOTIF", "DMTNTF_ID_PSSCF", "DMTNTF_ID_PSSCF = @id", f.Cle(TPassage), ct)) Refuser(SupprimerFormalite, "Cette formalité porte une notification dématérialisée : elle ne se supprime pas.");
-        if (await ExisteAsync(geste, "v2.DEMAT_LIASSE_CFE", "DMTLCF_ID_DMND", "DMTLCF_ORIGINE = 'INPI_FORMA' AND DMTLCF_ID_DMND = @id", f.Id, ct))
+        if (await ExisteAsync(geste, "edi.NotificationRecue", "IdPassageCfe", "IdPassageCfe = @id", f.Cle(TPassage), ct)) Refuser(SupprimerFormalite, "Cette formalité porte une notification dématérialisée : elle ne se supprime pas.");
+        if (await ExisteAsync(geste, "edi.LiasseRecue", "IdDemande", "Portail = 'INPI_FORMA' AND IdDemande = @id", f.Id, ct))
             Refuser(SupprimerFormalite, "Cette formalité vient du guichet unique (INPI) : elle ne se supprime pas.");
         if (await ExisteAsync(geste, "edi.LiasseEnvoyee", "EnvoyeeLe", "IdAction = @id AND EnvoyeeLe IS NOT NULL", f.Cle(TAction), ct))
             Refuser(SupprimerFormalite, "La liasse de cette formalité est déjà émise vers le centre de formalités : elle ne se supprime pas.");

@@ -10,7 +10,7 @@ using RigV3.Serveur.Socle.EcransMain;
 namespace RigV3.Serveur.Socle.AnalyseDepots;
 
 /// <summary>
-/// Ce que le moteur lirait du flux MAINTENANT : l'empreinte de sa ligne v2.DEMAT_DCA (<see cref="EmpreinteFlux"/>) et celle de ses pieces
+/// Ce que le moteur lirait du flux MAINTENANT : l'empreinte de sa ligne edi.ComptesRecus (<see cref="EmpreinteFlux"/>) et celle de ses pieces
 /// (<see cref="EmpreintePieces"/>). <see cref="PiecesNonVerifiees"/> non nul : les pieces n'ont pas pu etre listees (partage injoignable,
 /// racine non reglee), avec la raison -- leur empreinte ne dit alors rien.
 /// </summary>
@@ -22,12 +22,12 @@ public sealed record AnalyseStockee(int Id, int IdFlux, string VersionMoteur, st
 
 /// <summary>
 /// LE STOCKAGE DES ANALYSES DES DCA ET DES AVIS DES GREFFIERS (tables soc.AnalyseDepot et soc.AvisAnalyseDepot, migration SOC-026 ; lot 4
-/// du plan-d1e0a60a). Il n'ecrit QUE dans ces deux tables ; la ligne v2.DEMAT_DCA ne se lit que par LectureV2 (Rangee), qui refuse tout
+/// du plan-d1e0a60a). Il n'ecrit QUE dans ces deux tables ; la ligne edi.ComptesRecus ne se lit que par LectureV2 (Rangee), qui refuse tout
 /// ordre qui ecrit.
 ///
-///   - L'EMPREINTE du flux (<see cref="EtatDuFluxAsync"/>) : la ligne v2.DEMAT_DCA telle que le moteur la lit (FluxDca.De : ce que le flux
-///     declare et ses noms de fichiers) et son JSON INPI (DMTDCA_XMLT), puis la liste de ses pieces (nom, taille, date, la meme liste que
-///     LecturePdf). Les colonnes de suivi de RIG v2 (DMTDCA_ETAT_TRAITEMENT, DMTDCA_JSON_IA, archivage...) n'y entrent pas : valider le
+///   - L'EMPREINTE du flux (<see cref="EtatDuFluxAsync"/>) : la ligne edi.ComptesRecus telle que le moteur la lit (FluxDca.De : ce que le flux
+///     declare et ses noms de fichiers) et son JSON INPI (Technique), puis la liste de ses pieces (nom, taille, date, la meme liste que
+///     LecturePdf). Les colonnes de suivi de RIG v2 (Etat, Analyse, archivage...) n'y entrent pas : valider le
 ///     depot ou passer le traitement IA de RIG v2 ne perime pas l'analyse.
 ///   - LE LANCEMENT (<see cref="OuvrirAsync"/>) : une seule analyse en cours par flux, sous verrou de la plage du flux (et l'index unique
 ///     UX_AnalyseDepot_EnCours en dernier recours) ; une seconde demande rend celle-ci. Sans « forcer », une derniere analyse finie, de la
@@ -53,9 +53,9 @@ public static class StockageAnalyses
     // L'EMPREINTE DU FLUX
     // ------------------------------------------------------------------------------------------------------------------------------
 
-    private const string RequeteFlux = "SELECT m.* FROM v2.DEMAT_DCA AS m WHERE m.DMTDCA_ID_DMTDCA = @flux";
+    private const string RequeteFlux = "SELECT m.* FROM edi.ComptesRecus AS m WHERE m.Id = @flux";
 
-    /// <summary>L'etat present du flux <paramref name="idFlux"/> ; null si aucune ligne v2.DEMAT_DCA ne porte cet identifiant.</summary>
+    /// <summary>L'etat present du flux <paramref name="idFlux"/> ; null si aucune ligne edi.ComptesRecus ne porte cet identifiant.</summary>
     public static async Task<EtatDuFlux?> EtatDuFluxAsync(SqlConnection baseGreffe, OptionsPieces pieces, string codeGreffe, int idFlux, CancellationToken ct)
     {
         if ((await Rangee.ToutesAsync(baseGreffe, RequeteFlux, ct, new SqlParameter("@flux", idFlux))).FirstOrDefault() is not { } ligne) return null;
@@ -63,11 +63,11 @@ public static class StockageAnalyses
         return new EtatDuFlux(EmpreinteLigne(ligne), empreintePieces, nonVerifiees);
     }
 
-    /// <summary>L'empreinte de la ligne v2.DEMAT_DCA du flux <paramref name="idFlux"/>, null s'il n'existe pas.</summary>
+    /// <summary>L'empreinte de la ligne edi.ComptesRecus du flux <paramref name="idFlux"/>, null s'il n'existe pas.</summary>
     public static async Task<string?> EmpreinteFluxAsync(SqlConnection baseGreffe, int idFlux, CancellationToken ct)
         => (await Rangee.ToutesAsync(baseGreffe, RequeteFlux, ct, new SqlParameter("@flux", idFlux))).FirstOrDefault() is { } ligne ? EmpreinteLigne(ligne) : null;
 
-    private static string EmpreinteLigne(Rangee ligne) => Sha256(JsonSerializer.Serialize(FluxDca.De(ligne), Json) + "\n" + ligne.T("DMTDCA_XMLT"));
+    private static string EmpreinteLigne(Rangee ligne) => Sha256(JsonSerializer.Serialize(FluxDca.De(ligne), Json) + "\n" + ligne.T("Technique"));
 
     /// <summary>
     /// L'empreinte des pieces du flux sur le partage (nom relatif, taille, date de chaque piece) et, si elles n'ont pas pu etre listees,
@@ -140,7 +140,7 @@ public static class StockageAnalyses
     {
         if (plusRecente is { } id) return (true, $"une analyse plus récente du flux existe (n° {id})");
         if (a.EmpreinteFlux != maintenant.EmpreinteFlux)
-            return (true, "le flux a changé depuis l'analyse : sa ligne v2.DEMAT_DCA (ce qu'il déclare, ses fichiers, son JSON INPI) n'est plus la même");
+            return (true, "le flux a changé depuis l'analyse : sa ligne edi.ComptesRecus (ce qu'il déclare, ses fichiers, son JSON INPI) n'est plus la même");
         if (maintenant.PiecesNonVerifiees is { } raison) return (null, raison);
         if (a.EmpreintePieces != maintenant.EmpreintePieces)
             return (true, "les pièces du flux ont changé depuis l'analyse (pièce ajoutée, retirée ou remplacée)");

@@ -745,7 +745,7 @@ internal static class Programme
     {
         Console.WriteLine("=== garde « zéro défaut laissé passer » (sans marge)");
         // Un Conforme porte sa preuve (lot 19 : sans elle, il ne laisse pas passer et le depot n'est jamais « prêt à valider »).
-        var champ = Source.DeChamp("v2.DEMAT_DCA");
+        var champ = Source.DeChamp("edi.ComptesRecus");
         ResultatControle R(string id, Verdict v, string raison = "lu", string? motif = null)
             => new(id, id, "t", v, v == Verdict.Conforme ? new Preuve("présente", champ, "présente", champ) : null, raison, motif, 1);
         Analyse A(int flux, params ResultatControle[] r) => new(flux, MoteurAnalyse.Version, EtatAnalyse.Finie, null, r, MoteurAnalyse.Synthetiser(r), null, DateTime.Today);
@@ -909,7 +909,7 @@ internal static class Programme
     private static void TestsMemesEtBaisses(Correspondances table)
     {
         Console.WriteLine("=== mêmes jugements des deux côtés ; baisse décomposée contrôle par contrôle");
-        var champ = Source.DeChamp("v2.DEMAT_DCA");
+        var champ = Source.DeChamp("edi.ComptesRecus");
         ResultatControle R(string id, Verdict v, string raison = "lu") => new(id, id, "t", v, v == Verdict.Conforme ? new Preuve("x", champ, "x", champ) : null, raison, null, 1);
         Analyse A(int flux, params ResultatControle[] r) => new(flux, MoteurAnalyse.Version, EtatAnalyse.Finie, null, r, MoteurAnalyse.Synthetiser(r), null, DateTime.Today);
         static AnalyseV2 V2(params (string Id, Rendu R)[] r) => new(r.ToDictionary(x => x.Id, x => x.R), new Dictionary<string, string>(), null);

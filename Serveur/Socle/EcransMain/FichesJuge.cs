@@ -244,7 +244,7 @@ internal static class FichesJuge
         ("pcol.JugeDesigne", "IdMagistrat = @id", "une procédure collective ou une prévention"), ("pcol.Mesure", "IdJuge = @id", "une mesure"), ("pcol.InstanceMagistrat", "IdJuge = @id", "une instance"),
         ("pcol.Evenement", "TypeDeposant = 'JUGE' AND IdDeposant = @id", "un événement de procédure"),
         ("v2.VIDIGED_INDEX", "VGIDX_TYPE_DEPOSANT = 'JUGE' AND VGIDX_ID_DEPOSANT = @id", "un document numérisé"), ("v2.DOCUMENT_DOSSIER", "DCMDS_ID_JUG = @id", "un document de dossier"),
-        ("v2.DEMAT_CFEC_AJMJ_VIDIGED", "CFECAJV_TYPE_DEPOSANT = 'JUGE' AND CFECAJV_ID_DEPOSANT = @id", "un échange dématérialisé"),
+        ("edi.PieceDepot", "TypeDeposant = 'JUGE' AND NumeroDeposant = @id", "un échange dématérialisé"),
     ];
 
     private static async Task<IssueGeste> SupprimerAsync(GesteEnCours geste, int id, Dictionary<string, string> fiche, CancellationToken ct)

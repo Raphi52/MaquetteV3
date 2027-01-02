@@ -15,15 +15,15 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///
 /// SOURCE (ancien RIG) : PROC_CJUD en mode CJUDINFOG (fiche proc_cjud.md:97-118, :249-283) -- l'objet est l'enregistrement
 /// DEMAT_RPJC_ENR de la demande (OPE_CJUDINFOG.cs:66-73, DematRPJCEnr.GetDematRPJCEnrByDemande). Les champs de l'ecran V2 :
-///   - l'etat du flux RPJCE_ETAT (ULT_COMBO_ETAT_DEMAT, OPE_CJUDINFOG.cs:96), libelle de eDematEtat
+///   - l'etat du flux Etat (ULT_COMBO_ETAT_DEMAT, OPE_CJUDINFOG.cs:96), libelle de eDematEtat
 ///     (Outils\DLL\RigMetier\JUDICIAIRE\DematEtat.cs:13-49) ;
-///   - le traitement du greffe RPJCE_ETAT_TRAITEMENT_RIG (ult_ComboBoxEtatTraitement, :83) : « A » Accepté, « R » Refusé
+///   - le traitement du greffe Suite (ult_ComboBoxEtatTraitement, :83) : « A » Accepté, « R » Refusé
 ///     (ULT_COMBO_ACCEPTE_REFUSE.cs:20-21) ; vide tant que le greffe ne l'a pas traite (« En attente ») ;
-///   - le type et le motif de rejet (RPJCE_TYPE_REJET_RIG, RPJCE_MOTIF_REJET_RIG, :84), les dates de creation et de
+///   - le type et le motif de rejet (TypeRejet, MotifRejet, :84), les dates de creation et de
 ///     traitement (ult_DateCreation, ult_DateTraitement) ;
-///   - l'instance creee a l'acceptation (RPJCE_ID_INSTN : role et nom courant) et la demande RIG qui porte l'enregistrement
-///     (RPJCE_ID_DMND).
-/// LE XML (« Visualiser le XML », ult_ButtonvisuXML, OPE_CJUDINFOG.cs:119-128) : la V2 ecrit RPJCE_FLUX de la base du greffe
+///   - l'instance creee a l'acceptation (IdInstance : role et nom courant) et la demande RIG qui porte l'enregistrement
+///     (IdDemande).
+/// LE XML (« Visualiser le XML », ult_ButtonvisuXML, OPE_CJUDINFOG.cs:119-128) : la V2 ecrit Flux de la base du greffe
 /// dans un fichier .xml et l'ouvre (PROC_CJUD.cs:437-455, RPJCE_FLUXGetFile). RIG v3 le lit A LA DEMANDE (LireXmlAsync), un
 /// enrolement a la fois : la liste ne transporte pas les flux. Les octets sont de l'UTF-8 (XmlDocument.Load de la V2 sans
 /// declaration ; les flux de RIG_DEV n'en ont pas, mesure le 26/11/2026).
@@ -47,13 +47,13 @@ public static class LectureConsultationJud
     };
 
     private const string Requete = """
-        SELECT TOP (@plafond) r.RPJCE_ID_RPJCE, r.RPJCE_REFERENCE_DEMANDE, r.RPJCE_ETAT, r.RPJCE_ETAT_TRAITEMENT_RIG,
-               r.RPJCE_TYPE_REJET_RIG, r.RPJCE_DATE_CREATION, r.RPJCE_DATE_TRAITEMENT_RIG, r.RPJCE_MOTIF_REJET_RIG,
+        SELECT TOP (@plafond) r.Id, r.NumeroExterne, r.Etat, r.Suite,
+               r.TypeRejet, r.RecuLe, r.TraiteLe, r.MotifRejet,
                i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, d.NumeroDemande AS DMND_NUM_DEMANDE, COUNT(*) OVER () AS Total
-        FROM v2.DEMAT_RPJC_ENR AS r
-        LEFT JOIN pcol.Instance AS i ON i.Id = r.RPJCE_ID_INSTN
-        LEFT JOIN rcs.Demande AS d ON d.Id = r.RPJCE_ID_DMND
-        ORDER BY r.RPJCE_DATE_CREATION DESC, r.RPJCE_ID_RPJCE DESC
+        FROM edi.EnrolementRecu AS r
+        LEFT JOIN pcol.Instance AS i ON i.Id = r.IdInstance
+        LEFT JOIN rcs.Demande AS d ON d.Id = r.IdDemande
+        ORDER BY r.RecuLe DESC, r.Id DESC
         """;
 
     /// <summary>Les enrolements RPJC du greffe, au plus <paramref name="plafond"/>.</summary>
@@ -65,23 +65,23 @@ public static class LectureConsultationJud
         while (await lu.ReadAsync(ct))
         {
             total = Convert.ToInt32(lu["Total"], CultureInfo.InvariantCulture);
-            var etat = Chaine(lu, "RPJCE_ETAT");
-            lignes.Add(new EnrolementLu(Convert.ToInt32(lu["RPJCE_ID_RPJCE"], CultureInfo.InvariantCulture), Chaine(lu, "RPJCE_REFERENCE_DEMANDE"),
+            var etat = Chaine(lu, "Etat");
+            lignes.Add(new EnrolementLu(Convert.ToInt32(lu["Id"], CultureInfo.InvariantCulture), Chaine(lu, "NumeroExterne"),
                 Chaine(lu, "INSTN_NUM_ROLE"), Chaine(lu, "INSTN_NOM_COURANT"), EtatsDemat.TryGetValue(etat, out var libelle) ? libelle : etat,
-                Traitement(Chaine(lu, "RPJCE_ETAT_TRAITEMENT_RIG")), Chaine(lu, "RPJCE_TYPE_REJET_RIG"), lu["RPJCE_DATE_CREATION"] as DateTime?,
-                lu["RPJCE_DATE_TRAITEMENT_RIG"] as DateTime?, Chaine(lu, "RPJCE_MOTIF_REJET_RIG"), Chaine(lu, "DMND_NUM_DEMANDE")));
+                Traitement(Chaine(lu, "Suite")), Chaine(lu, "TypeRejet"), lu["RecuLe"] as DateTime?,
+                lu["TraiteLe"] as DateTime?, Chaine(lu, "MotifRejet"), Chaine(lu, "DMND_NUM_DEMANDE")));
         }
         return new EnrolementsLus([.. lignes], total);
     }
 
-    /// <summary>Le XML de l'enrolement <paramref name="id"/> (RPJCE_FLUX) : Existe faux s'il n'est pas dans la base, Xml null
+    /// <summary>Le XML de l'enrolement <paramref name="id"/> (Flux) : Existe faux s'il n'est pas dans la base, Xml null
     /// s'il n'a pas de flux.</summary>
     public static async Task<FluxEnrolementLu> LireXmlAsync(SqlConnection baseGreffe, int id, CancellationToken ct)
     {
-        await using var lu = await LectureV2.LireAsync(baseGreffe, "SELECT RPJCE_FLUX FROM v2.DEMAT_RPJC_ENR WHERE RPJCE_ID_RPJCE = @id", ct,
+        await using var lu = await LectureV2.LireAsync(baseGreffe, "SELECT Flux FROM edi.EnrolementRecu WHERE Id = @id", ct,
             new SqlParameter("@id", SqlDbType.Int) { Value = id });
         if (!await lu.ReadAsync(ct)) return new FluxEnrolementLu(id, false, null);
-        if (lu["RPJCE_FLUX"] is not byte[] flux) return new FluxEnrolementLu(id, true, null);
+        if (lu["Flux"] is not byte[] flux) return new FluxEnrolementLu(id, true, null);
         await lu.CloseAsync();
         using var texte = new StreamReader(new MemoryStream(flux), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
         // Les anomalies : RIG v2 les calcule en lisant ce meme flux pour creer l'instance (AnomaliesEnrolement.cs, lot 17).

@@ -30,7 +30,7 @@ INSERT INTO rcs.Divergence (Id, IdDossier, IdDemande, Demandeur, SirenDemandeur,
     -- a etudier, mais sa demande est ouverte par un autre agent
     (1801326, 1801301, 1801355, 'BANQUE SIX', NULL, NULL, DATEADD(DAY, -4, @aujourdhui), -1, N'Signalement', N'Infogreffe', 'Enregistre', NULL, NULL, NULL);
 SET IDENTITY_INSERT rcs.Divergence OFF;
-INSERT INTO v2.DIVERGENCE_DEMAT (DIVDMT_ID_DIVDMT, DIVDMT_ID_DIVER, DIVDMT_NUM_DIV) VALUES (1801321, 1801321, '9001'), (1801322, 1801322, '9002'), (1801323, 1801323, '9003'), (1801324, 1801324, '9004'), (1801325, 1801325, '9005'), (1801326, 1801326, '9006');
+INSERT INTO jeu.DivergenceRecueV2 (DIVDMT_ID_DIVDMT, DIVDMT_ID_DIVER, DIVDMT_NUM_DIV) VALUES (1801321, 1801321, '9001'), (1801322, 1801322, '9002'), (1801323, 1801323, '9003'), (1801324, 1801324, '9004'), (1801325, 1801325, '9005'), (1801326, 1801326, '9006');
 SET IDENTITY_INSERT rcs.DivergenceDetail ON;
 INSERT INTO rcs.DivergenceDetail (Id, IdDivergence, TypeDivergence, IdBeneficiaireEffectif, NomSignale) VALUES
     (1801361, 1801321, 'DIV18B', NULL, N'Nom=DUPRE;Prenoms=Paul;IsTrouve=0;IsTous=0'), (1801362, 1801322, 'BE_DIV_ABS', NULL, N'Nom=;Prenoms=;IsTrouve=0;IsTous=1'), (1801363, 1801323, 'DIV18B', 1801342, N'Nom=Martin;Prenoms=ZOE;IsTrouve=1;IsTous=0'),

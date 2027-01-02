@@ -158,15 +158,6 @@ foreach (var (code, nomBase) in new[] { (Greffe, greffe.Nom), (GreffeMuet, $"{Ba
         "VALUES (@c, @n, @s, @v2, @v3, 0, 0, 'Romance Standard Time', 'banc', SYSDATETIME());",
         ("@c", code), ("@n", $"Greffe {code} du banc"), ("@s", serveurBancs.DataSource), ("@v2", "RIG_BANC_" + code), ("@v3", nomBase));
 
-// Les tables V2 lues par les deux premiers lecteurs : les colonnes qu'ils lisent, aux types de RIG_DEV
-// (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 24/11/2026). DOSSIER_RCS, ENTREPRISE et ACTION_RCS sont les
-// fiches rec.* des migrations (Serveur/Recopie/FichesV3.cs).
-await Sql("""
-    CREATE TABLE v2.DEMAT_DCA (DMTDCA_ID_DMTDCA int NOT NULL PRIMARY KEY, DMTDCA_ID_DMND int NULL, DMTDCA_ORIGINE varchar(10) NOT NULL,
-                               DMTDCA_CONFIDENTIALITE bit NULL, DMTDCA_RESULTAT_CONFI bit NULL, DMTDCA_PRESENTATION_SIMPLIFIEE bit NULL, DMTDCA_XML nvarchar(max) NULL, DMTDCA_XML_PAIEMENT nvarchar(max) NULL,
-        DMTDCA_EXERCICE_MILLESIME varchar(4) NULL, DMTDCA_DATE_CLOTURE datetime NULL);
-    """);
-
 // Un dossier du registre et son entreprise (meme identifiant), un numero de gestion « 2001B000nn ».
 async Task Dossier(int id, string nom, string? siren = null, string typeRcs = "B1", bool provisoirementSans = false,
                    DateTime? radiation = null, string? pc = null, DateTime? cessation = null, DateTime? maj = null)
@@ -278,7 +269,7 @@ await Demande(104, "DCADEMAT", "V", 4, jour.AddDays(-10), jour.AddDays(-8));    
 await Demande(106, "DCA", "O", 6, jour.AddDays(-40));                                  // refus
 await Demande(107, "DCA", "X", 1, jour.AddDays(-1));                                   // supprimee : pas de ligne
 await Demande(108, "ROF", "Q", 1, jour.AddDays(-1));                                   // autre procedure : pas de ligne
-await Sql("INSERT INTO v2.DEMAT_DCA (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTDCA_EXERCICE_MILLESIME, DMTDCA_DATE_CLOTURE) VALUES (1, 104, 'INPI_DCA', '2025', '20251231'), (2, 105, 'CREFO_DCA', '2025', NULL);");
+await Sql("INSERT INTO jeu.ComptesRecusV2 (DMTDCA_ID_DMTDCA, DMTDCA_ID_DMND, DMTDCA_ORIGINE, DMTDCA_EXERCICE_MILLESIME, DMTDCA_DATE_CLOTURE) VALUES (1, 104, 'INPI_DCA', '2025', '20251231'), (2, 105, 'CREFO_DCA', '2025', NULL);");
 
 const string Guichet = "Guichet", Demat = "Dématérialisé (INPI, CREFO)";
 var dca = await Lire("PROC_DCA");

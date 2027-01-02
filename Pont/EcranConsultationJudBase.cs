@@ -31,7 +31,7 @@ public static partial class EcranConsultationJud
     }
 
     /// <summary>Ce que dit « Visualiser le XML » quand la base ne porte pas de flux pour l'enrolement.</summary>
-    public const string SansFlux = "Cet enrôlement n'a pas de XML dans la base du greffe (RPJCE_FLUX vide).";
+    public const string SansFlux = "Cet enrôlement n'a pas de XML dans la base du greffe (Flux vide).";
 
     /// <summary>Ce qu'il dit quand l'enrolement n'est plus dans la base.</summary>
     public const string Disparu = "Cet enrôlement n'est plus dans la base du greffe : relisez la liste.";
@@ -39,7 +39,7 @@ public static partial class EcranConsultationJud
     [JSInvokable("EcranConsultationJud.Xml")]
     public static Task<XmlConsultationJud> Xml(string id) => XmlAsync(ClientServeur.Actif, SessionAgent.CodeGreffe, id);
 
-    /// <summary>Le XML de l'enrolement <paramref name="id"/> du greffe (« Visualiser le XML », RPJCE_FLUX).</summary>
+    /// <summary>Le XML de l'enrolement <paramref name="id"/> du greffe (« Visualiser le XML », Flux).</summary>
     public static async Task<XmlConsultationJud> XmlAsync(ClientServeur? serveur, string? greffe, string id)
     {
         if (!int.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) return new("erreur", null, Disparu);

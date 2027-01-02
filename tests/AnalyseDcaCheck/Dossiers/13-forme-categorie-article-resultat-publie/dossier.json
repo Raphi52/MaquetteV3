@@ -5,9 +5,9 @@
     "dateCloture": null, "dateCreation": "2025-04-10T09:00:00", "confidentialite": false, "resultatConfidentiel": true,
     "presentationSimplifiee": false, "dispenseAnnexes": false,
     "fichiers": [
-      { "colonne": "DMTDCA_NOM_FICHIER", "nom": "PJ_233-500000001-bilan_et_annexes.pdf" },
-      { "colonne": "DMTDCA_NOM_FICHIER_DECLA_CONFI", "nom": "PJ_149-500000002-declaration_de_confidentialite_du_compte_de_resultat.pdf" },
-      { "colonne": "DMTDCA_NOM_FICHIER_RESULTAT_CONFI", "nom": "PJ_103-500000003-compte_de_resultat.pdf" }
+      { "colonne": "NomFichier", "nom": "PJ_233-500000001-bilan_et_annexes.pdf" },
+      { "colonne": "FichierConfidentialite", "nom": "PJ_149-500000002-declaration_de_confidentialite_du_compte_de_resultat.pdf" },
+      { "colonne": "FichierResultatConfidentiel", "nom": "PJ_103-500000003-compte_de_resultat.pdf" }
     ]
   },
   "inpi": {

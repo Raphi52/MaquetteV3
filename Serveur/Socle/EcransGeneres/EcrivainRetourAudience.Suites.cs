@@ -129,11 +129,11 @@ internal sealed partial class EcrivainRetourAudience
             : code.Delibere && code.Prononce ? (false, "JUGEMENTSIEGE", null)
             : code.Delibere || code.Repousse ? (false, "MISEDELIBERE", null)
             : code.Prononce ? (false, "DIVERS", "jugement rendu") : null;
-        if (reponse is not { } rep || !(await RelancesRsurv.ColonnesAsync(geste, "v2.DEMAT_RPJC_REN", ct)).Contains("RPJCR_ETAT_TRAITEMENT_RIG")) return traces;
+        if (reponse is not { } rep || !(await RelancesRsurv.ColonnesAsync(geste, "edi.RenvoiRecu", ct)).Contains("Suite")) return traces;
         var demandes = new List<int>();
         await using (var r = await geste.LireAsync("""
-            SELECT RPJCR_ID_RPJCR FROM v2.DEMAT_RPJC_REN WHERE RPJCR_NUMERO_AFFAIRE = @role AND RPJCR_DATE_AUDIENCE_INITIALE >= @jour
-              AND RPJCR_DATE_AUDIENCE_INITIALE < DATEADD(day, 1, @jour) AND ISNULL(RPJCR_ETAT_TRAITEMENT_RIG, '') = '' ORDER BY RPJCR_ID_RPJCR
+            SELECT Id FROM edi.RenvoiRecu WHERE NumeroAffaire = @role AND DateAudienceInitiale >= @jour
+              AND DateAudienceInitiale < DATEADD(day, 1, @jour) AND ISNULL(Suite, '') = '' ORDER BY Id
             """, ct, new SqlParameter("@role", a.Role), new SqlParameter("@jour", audience.Date)))
             while (await r.ReadAsync(ct)) demandes.Add(Convert.ToInt32(r[0], CultureInfo.InvariantCulture));
         if (demandes.Count == 0) return traces;
@@ -149,16 +149,17 @@ internal sealed partial class EcrivainRetourAudience
             var choisie = rep.Accepte ? suivante : null;
             var prononce = rep.Motif == "MISEDELIBERE" ? suivante?.Date : null;
             await geste.EcrireAsync("""
-                UPDATE v2.DEMAT_RPJC_REN SET RPJCR_ETAT = '2', RPJCR_ETAT_TRAITEMENT_RIG = @etat, RPJCR_DATE_TRAITEMENT_RIG = @le, RPJCR_USER_TRAITEMENT_RIG = @agent, RPJCR_USER_EN_COURS = NULL,
-                    RPJCR_CODE_REJET_RIG = @motif, RPJCR_MOTIF_REJET_RIG = @observation, RPJCR_ID_AUDIENCE_CHOISIE = @audience, RPJCR_DATE_PRONONCE_REJET_RIG = ISNULL(@prononce, RPJCR_DATE_PRONONCE_REJET_RIG)
-                WHERE RPJCR_ID_RPJCR = @id
+                UPDATE edi.RenvoiRecu SET Etat = '2', Suite = @etat, TraiteLe = @le, TraitePar = @agent, PrisPar = NULL,
+                    TypeRejet = @motif, MotifRejet = @observation
+                WHERE Id = @id;
+                UPDATE edi.DemandeRenvoi SET IdAudienceChoisie = @audience, DatePrononce = ISNULL(@prononce, DatePrononce) WHERE IdDepotDemat = @id;
                 """, ct, new SqlParameter("@etat", rep.Accepte ? "A" : "R"), new SqlParameter("@le", geste.Maintenant), new SqlParameter("@agent", geste.Agent.CompteWindows),
                 P("@motif", rep.Motif, System.Data.SqlDbType.VarChar), P("@observation", rep.Observation, System.Data.SqlDbType.VarChar), P("@audience", choisie?.Id, System.Data.SqlDbType.Int),
                 P("@prononce", prononce, System.Data.SqlDbType.DateTime), new SqlParameter("@id", id));
-            await geste.InsererAsync("v2.DEMAT_RPJC_REN_HISTO", "RPJCRH_ID_RPJCRH", new Dictionary<string, object?>
+            await geste.InsererAsync("edi.EchangeDepot", "Id", new Dictionary<string, object?>
             {
-                ["RPJCRH_ID_RPJCR"] = id, ["RPJCRH_ETAT_TRAITEMENT_RIG"] = rep.Accepte ? "A" : "R", ["RPJCRH_DATE_TRAITEMENT_RIG"] = geste.Maintenant,
-                ["RPJCRH_USER_TRAITEMENT_RIG"] = geste.Agent.CompteWindows, ["RPJCRH_DATE_RENVOI"] = choisie?.Date,
+                ["Nature"] = "Renvoi", ["IdDepotDemat"] = id, ["Suite"] = rep.Accepte ? "A" : "R", ["CreeLe"] = geste.Maintenant,
+                ["TraitePar"] = geste.Agent.CompteWindows, ["DateRenvoi"] = choisie?.Date,
             }, ct);
             traces.Add(new("affaire", $"la demande de renvoi d'avocat {id} du rôle {a.Role}", id.ToString(CultureInfo.InvariantCulture), "a modifie", null,
                 new { Reponse = rep.Accepte ? "acceptée" : "rejetée", rep.Motif, Audience = choisie is { } c ? FormeLigne.DateFiche(c.Date) : null, Envoi = "éteint" }));

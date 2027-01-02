@@ -122,3 +122,34 @@ Règles d'import : `Serveur/Import/ReglesNotificationsGreffes.cs`. Jeux d'essai 
 2. **`Reglement` dit ce que le greffe doit** : à régler, rejetée, supprimée, réglée. RIG v2 l'écrivait avec des numéros d'encaissement 0, 1 et -1.
 3. **Le débiteur est un dossier**, inscrit ici ou non : un seul lien au lieu de deux.
 4. **La suppression d'un évènement garde son numéro** (`NumeroEvenementSupprime`) : la ligne n'existe plus, mais le flux la nomme.
+
+## 8. Les dépôts dématérialisés (EDI-060, EDI-061)
+
+Règles d'import : `Serveur/Import/ReglesDepotsDemat.cs`. Jeux d'essai : `tests/Communs/LiensDuJeu.DepotsDemat.cs` (`jeu.ComptesRecusV2`, `jeu.LiasseRecueV2`…), tirés de ces règles.
+
+| Table de RIG v2 | Table V3 | Vue de sa nature |
+|---|---|---|
+| `DEMAT_DCA` | `edi.DepotDemat`, `edi.DepotComptes` | `edi.ComptesRecus` |
+| `DEMAT_LIASSE_CFE`, `DEMAT_DAS`, `DEMAT_RSM` | `edi.DepotDemat` | `edi.LiasseRecue`, `edi.ActesRecus`, `edi.SureteRecue` |
+| `DEMAT_NOTIF`, `DEMAT_NOTIF_CT` | `edi.DepotDemat` | `edi.NotificationRecue`, `edi.ReponseNotificationRecue` |
+| `DEMAT_CFEC_AJMJ` | `edi.DepotDemat` | `edi.DepotMandataire` |
+| `DEMAT_RPJC_ENR`, `DEMAT_RPJC_TRCNC` | `edi.DepotDemat` | `edi.EnrolementRecu`, `edi.ConclusionsRecues` |
+| `DEMAT_RPJC_INS` | `edi.DepotDemat`, `edi.MiseAJourAvocat` | `edi.AvocatRecu` |
+| `DEMAT_RPJC_REN`, `DEMAT_TRIBUNAL_DIGITAL_REN` | `edi.DepotDemat`, `edi.DemandeRenvoi` | `edi.RenvoiRecu` |
+| `DEMAT_TRIBUNAL_DIGITAL_CREFO`, `WEB_DEMANDE`, `DIVERGENCE_DEMAT`, `DEMAT_RAPTURE` | `edi.DepotDemat` | `edi.DepotTribunalDigital`, `edi.DemandeSiteWeb`, `edi.DivergenceRecue` ; le retour d'audience n'en a pas |
+| `DEMAT_MAJFO`, `DEMAT_MAJFO_DCA`, `DEMAT_RPJC_REN_HISTO`, `DEMAT_RSM_LOG` | `edi.EchangeDepot` | `edi.MessageFormalite`, `edi.MessageComptes` ; les deux autres n'en ont pas |
+| les XML, JSON et fichiers de toutes ces tables | `edi.DepotContenu` | une colonne par nature de contenu |
+| `DEMAT_CREFO_PJ`, `DEMAT_CFEC_AJMJ_VIDIGED`, `DEMAT_NOTIF_FICHIERS`, `DEMAT_NOTIF_CT_FICHIERS` | `edi.PieceDepot` | |
+| `DEMAT_PJ_CONTROLE`, `DEMAT_TARIF`, `DEMAT_PAIEMENT`, `CNBF_CORRESP_STRUCTURE` | `edi.ControlePiece`, `edi.TarifDepot`, `edi.PaiementDepot`, `edi.StructureAvocat` | |
+| `EMETTEUR_CREFO_MAJFO`, `TYPE_PJ_CREFO`, `DEMAT_CFEC_AJMJ_TYPE_DEPOT`, `DEMAT_RPJC_REN_MOTIF_RENVOI` | `edi.Emetteur`, `edi.TypePieceDepot`, `edi.TypeDepotMandataire`, `edi.MotifRenvoi` | |
+| `DEMAT_ETAT`, `DEMAT_DCA_ETAT`, `DEMAT_ARCHIVAGE_ETAT`, `DEMAT_RECEN_ETAT`, `ETAT_DEMAT_NOTIF` | libellés dans le code (`ListeDeCodes.Fermees`) | |
+| `AUDIT_IMPORT_RAPTURE`, `BODACC_AUTO_ERREUR` | `soc.Journal`, `soc.ErreurTechnique` | |
+
+1. **Un écran lit et corrige la vue de la nature, et ajoute dans la table** (`GesteEnCours.InsererAsync`) : quinze tables de RIG v2 avaient le même tronc, mais pas les mêmes colonnes.
+2. **`NumeroDossier` est le nom du dossier des pièces sur le partage** : le numéro de RIG v2 d'un dépôt repris, le sien sinon. Un dépôt né dans la V3 a un numéro à partir de 10 000 000 : aucun ne peut tomber sur le dossier d'un autre.
+3. **Un dépôt de comptes garde son numéro de RIG v2** (les analyses le citent) ; les autres en prennent un neuf, l'ancien reste en `IdV2`.
+4. **Un nom déclaré reste écrit sur la ligne reçue** (payeur, avocat, déposant) : c'est ce que le portail a envoyé, pas une fiche du greffe. Aucune personne n'est créée à l'import.
+5. **`Emetteur` n'a pas de clé étrangère** : les portails envoient des codes que la liste de RIG v2 n'a pas.
+6. **Un contenu se garde tel que reçu**, dans sa ligne de `edi.DepotContenu` : lire la liste des dépôts ne lit plus leurs fichiers.
+7. **L'empreinte d'une analyse de comptes change une fois** : elle porte le nom des colonnes. Une analyse gardée d'avant est dite périmée, et se relance.
+8. **Une ligne de RIG v2 qui n'est d'aucun dépôt** (une pièce que rien ne rattache) n'est pas reprise ; l'import la compte à part.

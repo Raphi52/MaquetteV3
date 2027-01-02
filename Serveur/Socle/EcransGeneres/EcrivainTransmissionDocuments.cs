@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///
 /// SOURCE (ancien RIG) : Etapes\OPE_LISTE_FLUX_DOC.SauveNumAffaire (:586-622), appele par ACTUALISER et a la sortie : pour chaque ligne
 /// dont le numero d'affaire (colNumRole) a change, la fiche de document de sa demande -- DematTriDigCREFO.GetDematTridCREFOByDemande
-/// pour le tribunal digital (DTDCREFO_NUM_AFFAIRE), DematCfecAjmj.GetDematCfecAjmjByDemande pour le coffre-fort (CFECAJ_NUMERO_AFF),
+/// pour le tribunal digital (NumeroAffaire), DematCfecAjmj.GetDematCfecAjmjByDemande pour le coffre-fort (NumeroAffaire),
 /// la premiere fiche (la plus petite cle, comme la grille) -- recoit la valeur saisie, telle quelle (aucun controle de format dans la
 /// V2 ; vide efface le numero). La demande reste qualifiee : elle reste dans la grille.
 /// CONTROLES : la demande est une ligne de la grille (DOC_TRIDIG ou DCOFFRE, qualifiee, avec sa fiche) ; seul le numero d'affaire
@@ -50,12 +50,12 @@ internal sealed class EcrivainTransmissionDocuments : IEcrivainEcran
         // La premiere fiche de la demande (la plus petite cle), comme la grille.
         var ecrit = code == "DOC_TRIDIG"
             ? await geste.EcrireAsync("""
-                UPDATE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO SET DTDCREFO_NUM_AFFAIRE = @n
-                WHERE DTDCREFO_ID_DTDCREFO = (SELECT MIN(f.DTDCREFO_ID_DTDCREFO) FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS f WHERE f.DTDCREFO_ID_DMND = @d)
+                UPDATE edi.DepotTribunalDigital SET NumeroAffaire = @n
+                WHERE Id = (SELECT MIN(f.Id) FROM edi.DepotTribunalDigital AS f WHERE f.IdDemande = @d)
                 """, ct, new SqlParameter("@n", numero.Length == 0 ? DBNull.Value : numero), new SqlParameter("@d", demande))
             : await geste.EcrireAsync("""
-                UPDATE v2.DEMAT_CFEC_AJMJ SET CFECAJ_NUMERO_AFF = @n
-                WHERE CFECAJ_ID_CFECAJ = (SELECT MIN(f.CFECAJ_ID_CFECAJ) FROM v2.DEMAT_CFEC_AJMJ AS f WHERE f.CFECAJ_ID_DMND = @d)
+                UPDATE edi.DepotMandataire SET NumeroAffaire = @n
+                WHERE Id = (SELECT MIN(f.Id) FROM edi.DepotMandataire AS f WHERE f.IdDemande = @d)
                 """, ct, new SqlParameter("@n", numero.Length == 0 ? DBNull.Value : numero), new SqlParameter("@d", demande));
         if (ecrit == 0) return IssueGeste.Refuser(Introuvable);
         var document = string.IsNullOrEmpty(nom) ? $"la demande {demande}" : nom;

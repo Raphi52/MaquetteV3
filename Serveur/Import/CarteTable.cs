@@ -77,13 +77,16 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
     public string? ColonneV3(string colonneV2)
         => Colonnes.FirstOrDefault(c => string.Equals(c.V2, colonneV2, StringComparison.OrdinalIgnoreCase)).V3;
 
+    /// <summary>La colonne qui rend la cle V2 quand aucune colonne reprise ne la porte.</summary>
+    protected virtual string CleRendue => "IdV2";
+
     /// <summary>
     /// Les colonnes de la table neuve sous leur NOM V2 (« x.LibelleEcran AS [R_CIVILITE_LIBELLE_ECRAN], ... ») : pour une donnee qui
     /// nomme une colonne V2 (les etiquettes [ADRESSE_MAIL_JUDICIAIRE] des modeles de courriel, ValeursGreffe.cs), jamais pour une
     /// lecture qui choisit ses colonnes. <paramref name="alias"/> : l'alias de la table neuve dans la requete.
     /// </summary>
     public string ColonnesSousNomsV2(string alias)
-        => string.Join(", ", (CleV2.Contains('|') || Colonnes.Any(c => c.V2 == CleV2) ? [] : new[] { $"{alias}.IdV2 AS [{CleV2}]" })
+        => string.Join(", ", (CleV2.Contains('|') || Colonnes.Any(c => c.V2 == CleV2) ? [] : new[] { $"{alias}.{CleRendue} AS [{CleV2}]" })
                              .Concat(Colonnes.Where(c => !Rendues.ContainsKey(c.V2) && Conversions.GetValueOrDefault(c.V2) is not { EstCodeVise: true }).Select(c => $"{alias}.{c.V3} AS [{c.V2}]"))
                              .Concat(Rendues.Select(r => $"{r.Value.Replace("f.", alias + ".", StringComparison.Ordinal)} AS [{r.Key}]")));
 
@@ -157,7 +160,7 @@ public static class ModeleNeuf
     /// dirigeants, beneficiaires et divergences (rcs, lot 26 : des VUES, <see cref="Inscrits"/>, <see cref="Dirigeants"/>, <see cref="Beneficiaires"/>), etablissements, casier et passages au CFE (rcs, lot 27), suretes (rcs, lot 28), demandes du guichet (rcs, lot 19 : la vue rcs.DemandeLiee), affaires, arrivees et passages (rcs, lot 29), instances (pcol, lot 21).</summary>
     public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables, .. Audiences.Tables, .. Registre.Tables, .. Inscrits.Tables, .. Dirigeants.Tables, .. Beneficiaires.Tables,
         .. Etablissements.Tables, .. Casiers.Tables, .. Passages.Tables, .. Suretes.Tables, .. Demandes.Tables, .. Affaires.Tables, .. Reclamations.Tables, .. Commandes.Tables, .. Saisies.Tables, .. Procedures.Tables, .. Organes.Roles, .. PartiesInstance.Roles, .. Instances.Tables,
-        .. Preventions.Tables, .. Preventions.Roles, .. Banques.Tables, .. Tarifs.Tables, .. Comptabilite.Tables, .. Clients.Tables, .. Factures.Tables, CourriersJudiciaires.Modele, .. Recommandes.Tables, CommandesDuWeb.Commande, .. Partenaires.Tables, .. Annonces.Tables, .. BanqueDeFrance.Tables, .. InscriptionsDesCreanciers.Tables, .. Experian.Tables, .. NotificationsEntreGreffes.Tables];
+        .. Preventions.Tables, .. Preventions.Roles, .. Banques.Tables, .. Tarifs.Tables, .. Comptabilite.Tables, .. Clients.Tables, .. Factures.Tables, CourriersJudiciaires.Modele, .. Recommandes.Tables, CommandesDuWeb.Commande, .. Partenaires.Tables, .. Annonces.Tables, .. BanqueDeFrance.Tables, .. InscriptionsDesCreanciers.Tables, .. Experian.Tables, .. NotificationsEntreGreffes.Tables, .. DepotsDemat.Tables];
 
     /// <summary>La table neuve d'une table V2 (casse ignoree) ; null si elle n'est pas encore au modele neuf.</summary>
     public static CarteTable? DeV2(string tableV2) => Tables.FirstOrDefault(t => string.Equals(t.V2, tableV2, StringComparison.OrdinalIgnoreCase));

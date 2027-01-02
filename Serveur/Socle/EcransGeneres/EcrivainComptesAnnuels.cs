@@ -24,7 +24,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   des avertissements de RIG v2) ; l'etape « Réclamation ou refus » (ReclamationRefusV2.cs) ; la facturation (FacturationV2.cs) ; les
 ///   editions (EditionsRcsV2.cs). La date de depot est celle du jour (FT 14088, OPE_ACTES.cs:68-69).
 ///   Un DCA dematerialise : sans case cochee, les confidentialites et la presentation simplifiee sont celles de son flux, relues dans son XML comme RIG v2 (qui laisse les
-///   colonnes DMTDCA_CONFIDENTIALITE... a 0) et proposees cochees a l'ecran (FluxDepotDcaV2.cs ; PROC_DCA.cs:1722-1730). Son payeur donne le client propose, ses references et
+///   colonnes EstConfidentiel... a 0) et proposees cochees a l'ecran (FluxDepotDcaV2.cs ; PROC_DCA.cs:1722-1730). Son payeur donne le client propose, ses references et
 ///   son courriel ; le courriel au deposant de l'INPI est prepare avec ses editions, jamais envoye d'ici (PROC_DCA.cs:1167-1200).
 ///   Au guichet, la demande que l'arrivee a posee pour ce dossier est REPRISE au lieu d'etre doublee (« Dossier RCS › Demande en attente » ; DemandeOuverteAsync).
 ///   CONTROLES, avant toute ecriture (un refus n'ecrit rien) ; chacun met SON champ en rouge (IssueGeste.Champ), les saisies obligatoires
@@ -35,7 +35,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///        « DCA » ou « DCACO »... », ETP_EXERCICES.cs:274-277 ; la date de cloture remplace la case) ; une date d'arrivee apres le jour refuse
 ///        (OPE_ACTES.cs:153-157). Date d'arrivee vide : le champ rouge PROPOSE celle que RIG v2 pre-remplit (OPE_ACTES.cs:74-80) -- au guichet,
 ///        Arrivee.GetDateArriveeForProcessusRCS (Demande\Arrivee.cs:77-94 : la date d'arrivee du dernier DCA valide par l'agent dans la
-///        journee) ; en dematerialise, la date de creation du flux qui attend (DMTDCA_DATE_CREATION) ;
+///        journee) ; en dematerialise, la date de creation du flux qui attend (RecuLe) ;
 ///     2. le dossier RCS existe (etpRcs) -- par son numero, sinon par son SIREN ; numero et SIREN saisis doivent designer le meme dossier ; son
 ///        type RCS a une serie de depot de comptes (ActionRcs.AddDepotRcs, ActionRcs\ActionRcs.cs:194-218 : B1..D2 → RDC / B, A1 A2 → RD5 / K,
 ///        AC → RD6 / G (INPI), I1 I2 → RD7 / J (INPI)) ;
@@ -73,7 +73,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///       ActionRcs.cs:239) ; il ANNULE le dernier depot du meme evenement (DCA ou DCACO) de l'exercice, qui le REMPLACE ; les pieces BILA (1),
 ///       CONFI (2) si bilan confidentiel, CONFI (2) et RESUL (3) si resultat confidentiel, BILAS (2) et SIMPL (3) si presentation simplifiee
 ///       (DossierRCS.cs:243-261) ; l'evenement RCS DCA ou DCACO ; la demande validee -- neuve au guichet, celle du flux en dematerialise
-///       (DMTDCA_ARCHIVAGE_ETAT « 1 », ETP_EXERCICES.cs:547-551), celle de la reclamation a laquelle il repond (date de reception sur le dernier
+///       (EtatArchivage « 1 », ETP_EXERCICES.cs:547-551), celle de la reclamation a laquelle il repond (date de reception sur le dernier
 ///       detail de son evenement attendu, motifs survenus) ;
 ///     - la diligence de l'exercice, s'il en a une, close regularisee : date de regularisation, etat « 9 » (ETP_EXERCICES.cs:563-567) ;
 ///     - LA FACTURE DU DEPOT (FacturationV2.cs, lot 3) : les articles du DCA (ArticlesAsync : FacturationDca.GetArticlesDepotDeComptes,
@@ -104,7 +104,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///       RIG_DEV le 03/12/2026 : 447 des 699 refus DCA depuis 2025 n'ont pas d'action, aucun n'a de depot) ;
 ///     - l'evenement attendu « PDCA » (PROC_DCA.cs:598), son detail N ou O et le motif (ReclamationRefusV2.EcrireAsync) ;
 ///     - la reclamation a facturer plus tard (lettre simple ; dematerialise « D », sauf INPI) ; le refus a facturer plus tard s'il n'est pas
-///       facture (LS, LRAR, D : ETP_EXERCICES.cs:455-473) ; le flux d'un refus dematerialise, DMTDCA_ARCHIVAGE_ETAT « 0 » (:476-479) ;
+///       facture (LS, LRAR, D : ETP_EXERCICES.cs:455-473) ; le flux d'un refus dematerialise, EtatArchivage « 0 » (:476-479) ;
 ///     - la FACTURE DU REFUS si le greffe facture les refus (DCA_GENERE_FACTURE_REFUS = 1 : le bouton « Facturer » enfonce, PROC_DCA.cs:144-148) :
 ///       _ArticlesRefus (PROC_DCA.cs:334-386 : 21-RCDCARET, 21-RCDCARET-LRAR ou 21-DCADEMATRET, 26-50 / 26-51 / 26-51-1, frais d'envoi 804, 809 ou
 ///       801 selon le reglage) et les relances facturees sur refus (FACTURER_RELANCE_SUR_REFUS_DCA) ; ses frais sur l'evenement attendu ;
@@ -597,7 +597,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             await geste.EcrireAsync("UPDATE rcs.Diligence SET DateRegularisation = @m, EtatDiligence = '9' WHERE Id = @id", ct,
                 new SqlParameter("@m", geste.Maintenant), new SqlParameter("@id", aRegulariser));
         if (s.Flux is not null)
-            await geste.EcrireAsync("UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = '1' WHERE DMTDCA_ID_DMTDCA = @id", ct, new SqlParameter("@id", s.Flux.IdDemat));
+            await geste.EcrireAsync("UPDATE edi.ComptesRecus SET EtatArchivage = '1' WHERE Id = @id", ct, new SqlParameter("@id", s.Flux.IdDemat));
         if (s.Reclamee is not null && reception is { } dateReception
             && await ReclamationRefusV2.EvenementAsync(geste, s.Reclamee.Id, TypeEvenementAttendu, ct) is { } evenementReclame)
             await ReclamationRefusV2.ReceptionAsync(geste, evenementReclame, dateReception, survenus: true, ct);
@@ -893,7 +893,7 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
         else if (refus && facturation is null)
             aFacturer = await ReclamationRefusV2.AFacturerAsync(geste, dossier, idDemande, idExercice, s.Code, "O", mode, ct);
         if (refus && s.Flux is not null)
-            await geste.EcrireAsync("UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = '0' WHERE DMTDCA_ID_DMTDCA = @id", ct, new SqlParameter("@id", s.Flux.IdDemat));
+            await geste.EcrireAsync("UPDATE edi.ComptesRecus SET EtatArchivage = '0' WHERE Id = @id", ct, new SqlParameter("@id", s.Flux.IdDemat));
 
         // La lettre (et la facture), au client d'expedition (la facture au client facture).
         await FluxDepotDcaV2.ExprimerAsync(geste, idDemande, idClient, interlocuteur, ct);
@@ -1176,13 +1176,13 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
     /// <summary>
     /// Ce que RIG v2 PRE-REMPLIT pour les champs restes vides (ResultatGeste.Propositions), quand le dossier est trouve : la date d'arrivee
     /// (OPE_ACTES.cs:74-80) -- au guichet, celle du dernier DCA du jour de l'agent (ArriveeProposeeAsync) ; en dematerialise, la date de
-    /// creation du flux qui attend (DMTDCA_DATE_CREATION) ; la date de cloture de l'exercice que RIG v2 COCHE d'office dans sa grille des
+    /// creation du flux qui attend (RecuLe) ; la date de cloture de l'exercice que RIG v2 COCHE d'office dans sa grille des
     /// exercices non deposes (PROC_DCA.cs:837-850, FT 14237 : l'unique exercice non depose clos depuis moins de trois ans ; s'il y en a
     /// plusieurs, le plus recent clos depuis au moins six mois ; aucun sinon) -- en dematerialise, celle du flux qui attend (PROC_DCA.cs:1722-
     /// 1724, ExerciceDca du flux coche).
     /// </summary>
     // fix-ok: cause mesuree (lot 64, recette DCA du 12/12/2026, capture v3-04a) -- le flux INPI cree le 11/12 proposait l'arrivee du 12/12 :
-    // la date du dernier depot du jour de l'agent, que RIG v2 ne prend qu'au guichet (OPE_ACTES.cs:74-80 : DematDca.DMTDCA_DATE_CREATION).
+    // la date du dernier depot du jour de l'agent, que RIG v2 ne prend qu'au guichet (OPE_ACTES.cs:74-80 : DematDca.RecuLe).
     private static async Task<Dictionary<string, string>> PropositionsAsync(GesteEnCours geste, string numero, string siren, bool demat,
                                                                            CancellationToken ct)
     {
@@ -1201,11 +1201,11 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             // Le flux qui attend : celui de la date de cloture saisie, sinon le dernier.
             var clotureLue = Date(clotureSaisie)?.Date;
             // La cloture d'un flux : la colonne, sinon le JSON INPI (ClotureDuFlux) -- un flux INPI n'a pas la colonne.
-            if (await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_DCA", ct))
+            if (await DemandeClotureeV2.TableAsync(geste, "edi.ComptesRecus", ct))
             {
                 var json = await JsonInpiAsync(geste, ct);
                 await using var r = await geste.LireAsync($"""
-                    SELECT m.DMTDCA_DATE_CLOTURE, m.DMTDCA_DATE_CREATION, {json} FROM rcs.DemandeLiee AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.Id
+                    SELECT m.DateCloture, m.RecuLe, {json} FROM rcs.DemandeLiee AS d JOIN edi.ComptesRecus AS m ON m.IdDemande = d.Id
                     WHERE d.IdDossier = @d AND d.CodeFonction = 'DCADEMAT' AND d.Etat IN ('Q', 'I', 'N')
                     ORDER BY d.Id DESC
                     """, ct, new SqlParameter("@d", dossier.Id));
@@ -1257,28 +1257,28 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
 
     /// <summary>
     /// La demande DCADEMAT du dossier qui attend (qualifiee, interrompue, reclamee) avec son flux DEMAT_DCA de la date de cloture <paramref name="cloture"/>
-    /// (DematDCA.GetDematDCAByIdDmnd, RCS\Demat\DematDCA.cs) : l'origine (DMTDCA_ORIGINE), l'INPI (DMTDCA_DEPOT_EMETTEUR « INPI », DematDCA.IsInpi,
-    /// :317-324), ce que le flux declare, ses fichiers (DMTDCA_NOM_FICHIER, _DECLA_CONFI, _RESULTAT_CONFI, _PRESENTATION_SIMPLIFIEE), le type de
-    /// compte (DMTDCA_TYPE_COMPTE « DCACO » : consolide).
+    /// (DematDCA.GetDematDCAByIdDmnd, RCS\Demat\DematDCA.cs) : l'origine (Portail), l'INPI (Emetteur « INPI », DematDCA.IsInpi,
+    /// :317-324), ce que le flux declare, ses fichiers (NomFichier, _DECLA_CONFI, _RESULTAT_CONFI, _PRESENTATION_SIMPLIFIEE), le type de
+    /// compte (TypeComptes « DCACO » : consolide).
     /// </summary>
     /// Sans date (<paramref name="cloture"/> null) : le SEUL flux du dossier qui attend, dont la cloture n'est pas celle que l'agent a choisie ; plusieurs, aucun n'est devine.
     private static async Task<DematLu?> DematAsync(GesteEnCours geste, int idDossier, DateTime? cloture, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_DCA", ct)) return null;
+        if (!await DemandeClotureeV2.TableAsync(geste, "edi.ComptesRecus", ct)) return null;
         static string Fichier(string colonne) => $"CONVERT(bit, CASE WHEN LEN(LTRIM(ISNULL(m.{colonne}, ''))) > 0 THEN 1 ELSE 0 END)";
         var json = await JsonInpiAsync(geste, ct);
-        var xml = await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMAT_DCA", "DMTDCA_XML", ct) ? "CONVERT(nvarchar(max), m.DMTDCA_XML)" : "CONVERT(nvarchar(max), NULL)";
+        var xml = await DemandeClotureeV2.ColonneAsync(geste, "edi.ComptesRecus", "Fonctionnel", ct) ? "CONVERT(nvarchar(max), m.Fonctionnel)" : "CONVERT(nvarchar(max), NULL)";
         // Le flux de la cloture saisie : la colonne s'il la porte, sinon le JSON INPI (ClotureDuFlux) -- un flux sans la colonne est lu
         // ici, sa cloture comparee par le code.
         await using var r = await geste.LireAsync($"""
-            SELECT d.Id, m.DMTDCA_ID_DMTDCA, ISNULL(m.DMTDCA_ORIGINE, ''), ISNULL(m.DMTDCA_DEPOT_EMETTEUR, ''),
-                   CONVERT(bit, ISNULL(m.DMTDCA_CONFIDENTIALITE, 0)), CONVERT(bit, ISNULL(m.DMTDCA_RESULTAT_CONFI, 0)),
-                   CONVERT(bit, ISNULL(m.DMTDCA_PRESENTATION_SIMPLIFIEE, 0)), {Fichier("DMTDCA_NOM_FICHIER")}, {Fichier("DMTDCA_NOM_FICHIER_DECLA_CONFI")},
-                   {Fichier("DMTDCA_NOM_FICHIER_RESULTAT_CONFI")}, {Fichier("DMTDCA_NOM_FICHIER_PRESENTATION_SIMPLIFIEE")}, ISNULL(m.DMTDCA_TYPE_COMPTE, ''),
-                   m.DMTDCA_DATE_CLOTURE, {json}, {xml}
-            FROM rcs.DemandeLiee AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.Id
+            SELECT d.Id, m.Id, ISNULL(m.Portail, ''), ISNULL(m.Emetteur, ''),
+                   CONVERT(bit, ISNULL(m.EstConfidentiel, 0)), CONVERT(bit, ISNULL(m.EstResultatConfidentiel, 0)),
+                   CONVERT(bit, ISNULL(m.EstPresentationSimplifiee, 0)), {Fichier("NomFichier")}, {Fichier("FichierConfidentialite")},
+                   {Fichier("FichierResultatConfidentiel")}, {Fichier("FichierPresentationSimplifiee")}, ISNULL(m.TypeComptes, ''),
+                   m.DateCloture, {json}, {xml}
+            FROM rcs.DemandeLiee AS d JOIN edi.ComptesRecus AS m ON m.IdDemande = d.Id
             WHERE d.IdDossier = @d AND d.CodeFonction = 'DCADEMAT' AND d.Etat IN ('Q', 'I', 'N')
-              AND (@c IS NULL OR CONVERT(date, m.DMTDCA_DATE_CLOTURE) = @c OR m.DMTDCA_DATE_CLOTURE IS NULL)
+              AND (@c IS NULL OR CONVERT(date, m.DateCloture) = @c OR m.DateCloture IS NULL)
             ORDER BY d.Id DESC
             """, ct, new SqlParameter("@d", idDossier), new SqlParameter("@c", System.Data.SqlDbType.Date) { Value = (object?)cloture?.Date ?? DBNull.Value });
         DematLu? seul = null;
@@ -1300,8 +1300,8 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
 
     /// <summary>
     /// La date de cloture d'un flux DEMAT_DCA, comme RIG v2 (PROC_DCA.cs:1687-1688 : « if (dateCloture == null) dateCloture =
-    /// FluxDca.dateCloture ») : la colonne DMTDCA_DATE_CLOTURE -- RIG v2 ne la pose que pour les anciens flux XBRL --, sinon celle du JSON
-    /// INPI du flux (DMTDCA_XMLT : comptesAnnuels.dateCloture, puis dateFinExerciceComptable). La meme regle que DossierDca.Cloture() et
+    /// FluxDca.dateCloture ») : la colonne DateCloture -- RIG v2 ne la pose que pour les anciens flux XBRL --, sinon celle du JSON
+    /// INPI du flux (Technique : comptesAnnuels.dateCloture, puis dateFinExerciceComptable). La meme regle que DossierDca.Cloture() et
     /// FluxDesDossiers (le panneau « Analyse du dépôt », qui preremplit la reclamation de ce geste). Null : ni l'une ni l'autre.
     /// </summary>
     internal static DateTime? ClotureDuFlux(DateTime? colonne, string? xmlt)
@@ -1312,9 +1312,9 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
             _ => null,
         };
 
-    /// <summary>La colonne du JSON INPI a lire (DMTDCA_XMLT, convertie en texte), ou NULL si la base du greffe ne l'a pas.</summary>
+    /// <summary>La colonne du JSON INPI a lire (Technique, convertie en texte), ou NULL si la base du greffe ne l'a pas.</summary>
     private static async Task<string> JsonInpiAsync(GesteEnCours geste, CancellationToken ct)
-        => await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMAT_DCA", "DMTDCA_XMLT", ct) ? "CONVERT(nvarchar(max), m.DMTDCA_XMLT)" : "CONVERT(nvarchar(max), NULL)";
+        => await DemandeClotureeV2.ColonneAsync(geste, "edi.ComptesRecus", "Technique", ct) ? "CONVERT(nvarchar(max), m.Technique)" : "CONVERT(nvarchar(max), NULL)";
 
     /// <summary>
     /// LA RECLAMATION PREREMPLIE PAR L'ANALYSE D'UN FLUX (plan-d1e0a60a, lot 22 ; relecture finale : la date de cloture changee APRES le
@@ -1337,11 +1337,11 @@ internal sealed class EcrivainComptesAnnuels : IEcrivainEcran
 
         // Le flux analyse et sa cloture, lue comme le geste la lit (la colonne, sinon le JSON INPI : ClotureDuFlux).
         string deLAnalyse;
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_DCA", ct)) deLAnalyse = "introuvable dans la base du greffe";
+        if (!await DemandeClotureeV2.TableAsync(geste, "edi.ComptesRecus", ct)) deLAnalyse = "introuvable dans la base du greffe";
         else
         {
             var json = await JsonInpiAsync(geste, ct);
-            await using var r = await geste.LireAsync($"SELECT m.DMTDCA_DATE_CLOTURE, {json} FROM v2.DEMAT_DCA AS m WHERE m.DMTDCA_ID_DMTDCA = @f", ct,
+            await using var r = await geste.LireAsync($"SELECT m.DateCloture, {json} FROM edi.ComptesRecus AS m WHERE m.Id = @f", ct,
                 new SqlParameter("@f", analyse));
             deLAnalyse = !await r.ReadAsync(ct) ? "introuvable dans la base du greffe"
                 : ClotureDuFlux(r.IsDBNull(0) ? null : r.GetDateTime(0), r.IsDBNull(1) ? null : r.GetString(1)) is { } clos

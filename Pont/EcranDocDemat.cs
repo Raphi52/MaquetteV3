@@ -5,7 +5,7 @@ namespace RigV3Desktop.Pont;
 
 /// <summary>
 /// Une piece dematerialisee, telle que l'affiche web/src/ecrans/EcranDocDemat.tsx (Piece) : Date en aaaa-mm-jj, Etat « En
-/// vigueur » ou « Supprimée » (DMCOPJ_SUPPRIME), Fichier = DMCOPJ_NOM_FICHIER, Infogreffe = DMCOPJ_ETAT_INFOGREFFE.
+/// vigueur » ou « Supprimée » (EstSupprimee), Fichier = NomFichier, Infogreffe = EtatPortail.
 /// </summary>
 public sealed record PieceDematVue(string Id, string Dossier, string Demande, string Demat, string Abrege, string Libelle, string Date,
     string Etat, string Fichier, string Infogreffe);

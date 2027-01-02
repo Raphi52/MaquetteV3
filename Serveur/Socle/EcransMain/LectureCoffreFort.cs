@@ -11,7 +11,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 
 /// <summary>
 /// « Coffre-fort » (PROC_COFFRE_FORT, web/src/ecrans/EcranCoffreFort.tsx) : l'HISTORIQUE des dépôts au coffre-fort électronique,
-/// lu dans la base V3 du greffe (v2.DEMAT_CFEC, v2.DEMAT_ETAT recopiées, pcol.MandataireNomme). LECTURE SEULE (LectureV2). Plan
+/// lu dans la base V3 du greffe (v2.DEMAT_CFEC, recopiée, la liste fermée DEMAT_ETAT, pcol.MandataireNomme). LECTURE SEULE (LectureV2). Plan
 /// « RIG v3 100 % fonctionnel », lot 20, 27/11/2026, marche du lot 17.
 ///
 /// SOURCE (ancien RIG) : D:\RigApplication\Source\RIG\DLL\Processus\PROC_COFFRE_FORT\Historique\Recherche.
@@ -37,13 +37,13 @@ public static class LectureCoffreFort
     /// <summary>Au plus autant de dépôts (le plafond des écrans faits main).</summary>
     public const int Plafond = RoutesEcransMain.Plafond;
 
-    private const string Requete = """
+    private static readonly string Requete = $"""
         SELECT TOP (@plafond) c.CFEC_ID_CFEC, c.CFEC_NUM_ENTITE, c.CFEC_TYPE_ENTITE, c.CFEC_NATURE_DOC, c.CFEC_TYPE_DE_DESTINATAIRE,
-               m.Abrege AS MNDPC_ABREGE, ISNULL(m.Denomination, n.DTINS_LIBELLE) AS MNDPC_NOM, ISNULL(m.NomCoffre, n.DTINS_NOM_COFFRE) AS NomCoffre, c.CFEC_ETAT, et.R_DEMATETAT_LIBELLE_ECRAN, c.CFEC_ERREUR, c.CFEC_NOM_DOCUMENT_DS_COFFRE,
+               m.Abrege AS MNDPC_ABREGE, ISNULL(m.Denomination, n.DTINS_LIBELLE) AS MNDPC_NOM, ISNULL(m.NomCoffre, n.DTINS_NOM_COFFRE) AS NomCoffre, c.CFEC_ETAT, et.Libelle AS EtatLibelle, c.CFEC_ERREUR, c.CFEC_NOM_DOCUMENT_DS_COFFRE,
                c.CFEC_IDENTIFIANT_DEPOT, c.CFEC_DATE_TRAITEMENT_RIG, c.CFEC_DATE_RECEPTION_AR, c.CFEC_DATE_DEPOT,
                c.CFEC_DATE_ACCUSE_RECEPTION, c.CFEC_DATE_LECTURE, COUNT(*) OVER () AS Total
         FROM v2.DEMAT_CFEC AS c
-        INNER JOIN v2.DEMAT_ETAT AS et ON c.CFEC_ETAT = et.R_DEMATETAT_VALEUR
+        INNER JOIN {ListeDeCodes.Fermees["DEMAT_ETAT"]} AS et ON c.CFEC_ETAT = et.Code
         LEFT JOIN pcol.MandataireNomme AS m ON c.CFEC_ID_DESTINATAIRE = m.Id
         LEFT JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS n ON ISNULL(c.CFEC_ID_DESTINATAIRE, 0) = 0 AND n.DTINS_CODE = c.CFEC_TYPE_DE_DESTINATAIRE
         ORDER BY c.CFEC_DATE_TRAITEMENT_RIG DESC, c.CFEC_DATE_ACCUSE_RECEPTION DESC, c.CFEC_DATE_DEPOT DESC, c.CFEC_DATE_RECEPTION_AR DESC, c.CFEC_DATE_LECTURE DESC,
@@ -62,7 +62,7 @@ public static class LectureCoffreFort
             string T(string c) => FormeLigne.Texte(r, c).Trim();
             lignes.Add(new DepotCoffreLu(Convert.ToInt32(r["CFEC_ID_CFEC"], CultureInfo.InvariantCulture), T("CFEC_NUM_ENTITE"),
                 T("CFEC_TYPE_ENTITE"), T("CFEC_NATURE_DOC"), T("CFEC_TYPE_DE_DESTINATAIRE"), T("MNDPC_ABREGE"), T("MNDPC_NOM"),
-                T("CFEC_ETAT"), T("R_DEMATETAT_LIBELLE_ECRAN"), T("CFEC_ERREUR"), T("CFEC_NOM_DOCUMENT_DS_COFFRE"), T("CFEC_IDENTIFIANT_DEPOT"),
+                T("CFEC_ETAT"), T("EtatLibelle"), T("CFEC_ERREUR"), T("CFEC_NOM_DOCUMENT_DS_COFFRE"), T("CFEC_IDENTIFIANT_DEPOT"),
                 FormeLigne.DateDe(r, "CFEC_DATE_TRAITEMENT_RIG"), FormeLigne.DateDe(r, "CFEC_DATE_RECEPTION_AR"), FormeLigne.DateDe(r, "CFEC_DATE_DEPOT"),
                 FormeLigne.DateDe(r, "CFEC_DATE_ACCUSE_RECEPTION"), FormeLigne.DateDe(r, "CFEC_DATE_LECTURE")) { Coffre = T("NomCoffre") });
         }

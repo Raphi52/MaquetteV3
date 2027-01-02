@@ -20,7 +20,7 @@ using RigV3.Serveur.Socle.Greffes;
 //   - aucune raison vide (jamais de silence).
 // Puis : les pannes (lecteur de pieces ou IA qui leve, reponse sans citation, page sans texte citee, jugement qui leve), la lecture seule
 // (chaque requete de DossierDca passe LectureV2.ExigerLecture ; aucun ordre d'ecriture vers v2.* dans Serveur/Socle/AnalyseDepots, et le
-// detecteur trouve bien celui d'EcrivainComptesAnnuels.cs), le JSON INPI de DMTDCA_XMLT, la lecture des montants.
+// detecteur trouve bien celui d'EcrivainComptesAnnuels.cs), le JSON INPI de Technique, la lecture des montants.
 //
 // Mode outil : « AnalyseDcaCheck.exe --exemple <id du flux> <fichier.md> » joue l'etage 1 sur un flux de la copie de dev
 // (%LOCALAPPDATA%\RigV3\donnees-dev.json, base V3), en lecture seule, et ecrit le resultat lisible.
@@ -309,22 +309,22 @@ internal static class Programme
             Exiger(!q.Contains("rec.", StringComparison.Ordinal) && !q.Contains("v2.", StringComparison.Ordinal), $"requête RIG v2 sans table V3 ni schéma v2 :\n{q}");
         // Jumeau refuse : un ordre qui ecrit est bien refuse par la meme garde.
         var refuse = false;
-        try { LectureV2.ExigerLecture("UPDATE v2.DEMAT_DCA SET DMTDCA_ARCHIVAGE_ETAT = '1' WHERE DMTDCA_ID_DMTDCA = 1"); } catch (Exception) { refuse = true; }
-        Exiger(refuse, "jumeau : LectureV2.ExigerLecture refuse un UPDATE v2.DEMAT_DCA");
+        try { LectureV2.ExigerLecture("UPDATE edi.ComptesRecus SET EtatArchivage = '1' WHERE Id = 1"); } catch (Exception) { refuse = true; }
+        Exiger(refuse, "jumeau : LectureV2.ExigerLecture refuse un UPDATE edi.ComptesRecus");
 
-        var ecrit = new Regex(@"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE(\s+INTO)?|TRUNCATE\s+TABLE|DROP\s+TABLE|ALTER\s+TABLE)\s+v2\.|(EcrireAsync|InsererAsync)\s*\(\s*""[^""]*v2\.",
+        var ecrit = new Regex(@"\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE(\s+INTO)?|TRUNCATE\s+TABLE|DROP\s+TABLE|ALTER\s+TABLE)\s+(v2|edi)\.|(EcrireAsync|InsererAsync)\s*\(\s*""[^""]*(v2|edi)\.",
                               RegexOptions.IgnoreCase);
         var fichiers = Directory.GetFiles(Path.Combine(racine, "Serveur", "Socle", "AnalyseDepots"), "*.cs");
         Exiger(fichiers.Length >= 4, $"les fichiers du moteur sont lus ({fichiers.Length})");
         foreach (var f in fichiers)
             foreach (Match m in ecrit.Matches(File.ReadAllText(f)))
-                Exiger(false, $"{Path.GetFileName(f)} écrit dans v2.* : « {m.Value} »");
+                Exiger(false, $"{Path.GetFileName(f)} écrit dans v2.* ou edi.* : « {m.Value} »");
         var temoin = File.ReadAllText(Path.Combine(racine, "Serveur", "Socle", "EcransGeneres", "EcrivainComptesAnnuels.cs"));
-        Exiger(ecrit.IsMatch(temoin), "jumeau : le détecteur trouve l'UPDATE v2.DEMAT_DCA d'EcrivainComptesAnnuels.cs (il n'est pas aveugle)");
+        Exiger(ecrit.IsMatch(temoin), "jumeau : le détecteur trouve l'UPDATE edi.ComptesRecus d'EcrivainComptesAnnuels.cs (il n'est pas aveugle)");
     }
 
     // ------------------------------------------------------------------------------------------------------------------------------
-    // LE JSON INPI (DMTDCA_XMLT) ET LES MONTANTS
+    // LE JSON INPI (Technique) ET LES MONTANTS
     // ------------------------------------------------------------------------------------------------------------------------------
 
     private static void JsonInpi()
@@ -369,7 +369,7 @@ internal static class Programme
         Exiger(i.Paiements is [{ Statut: "PAID", Total: 44.77m, Lignes: [{ Code: "BO025", Montant: 25m, Destinataire: "G3801" }, { Code: "AC102", Montant: 12.76m }] } p]
                && p.Le == new DateTime(2026, 3, 23), $"panier payé du JSON INPI lu, en euros ({JsonSerializer.Serialize(i.Paiements, Json)})");
         Exiger(FluxInpi.Lire(AvecJsonComplet).Paiements.Count == 0, "jumeau : sans panier, aucun paiement");
-        Exiger(FluxInpi.Lire(null) is { Lu: false, Raison: { } r1 } && r1.Contains("DMTDCA_XMLT vide"), "XMLT vide : pas lu, et pourquoi");
+        Exiger(FluxInpi.Lire(null) is { Lu: false, Raison: { } r1 } && r1.Contains("Technique vide"), "XMLT vide : pas lu, et pourquoi");
         Exiger(FluxInpi.Lire("<DcaInpi><annualAccount>") is { Lu: false, Raison: { } r2 } && r2.Contains("illisible"), "XMLT tronqué : pas lu, « illisible »");
         Exiger(FluxInpi.Lire("<DcaInpi><id>1</id></DcaInpi>") is { Lu: false, Raison: { } r3 } && r3.Contains("annualAccount"), "XMLT sans annualAccount : pas lu, et pourquoi");
     }
@@ -1178,7 +1178,7 @@ internal static class Programme
     private static string Rapport(int idFlux, DonneesDev dev, DossierDca? d, Analyse a)
     {
         var t = new StringBuilder();
-        t.AppendLine($"# Analyse du flux DEMAT_DCA {idFlux} — étage 1 (règles sans IA)");
+        t.AppendLine($"# Analyse du dépôt reçu {idFlux} — étage 1 (règles sans IA)");
         t.AppendLine();
         t.AppendLine($"Produit le {DateTime.Now:dd/MM/yyyy à HH:mm} par le banc du lot 1 (`tests\\AnalyseDcaCheck`, commande `AnalyseDcaCheck.exe --exemple {idFlux} <fichier>`),");
         t.AppendLine($"moteur `{a.VersionMoteur}`, sur la copie de dev `{dev.Serveur}` / `{dev.BaseV3}` (copie de {dev.Source ?? "RIG_DEV"} du {dev.PrepareesLe?[..10] ?? "?"}), **en lecture seule**.");
@@ -1196,14 +1196,14 @@ internal static class Programme
             var f = d.Flux;
             t.AppendLine("| | |");
             t.AppendLine("|---|---|");
-            t.AppendLine($"| Flux (v2.DEMAT_DCA) | {f.IdFlux}, origine {Cellule(f.Origine)}, émetteur {Cellule(f.Emetteur)}, créé le {Jour(f.DateCreation)} |");
+            t.AppendLine($"| Flux (edi.ComptesRecus) | {f.IdFlux}, origine {Cellule(f.Origine)}, émetteur {Cellule(f.Emetteur)}, créé le {Jour(f.DateCreation)} |");
             t.AppendLine($"| Déclaré par le flux | SIREN {Cellule(f.Siren)}, « {Cellule(f.RaisonSociale)} », clôture {Jour(f.DateCloture)}, durée {f.DureeMois?.ToString(CultureInfo.InvariantCulture) ?? "—"} mois, type de compte {Cellule(f.TypeCompte)} |");
             t.AppendLine($"| Confidentialités du flux | bilan {OuiNon(f.Confidentialite)}, résultat {OuiNon(f.ResultatConfidentiel)}, présentation simplifiée {OuiNon(f.PresentationSimplifiee)}, dispense d'annexe {OuiNon(f.DispenseAnnexes)} |");
             t.AppendLine($"| Fichiers déclarés | {Cellule(string.Join(", ", f.Fichiers.Select(x => $"{x.Nom} ({x.Colonne})")))} |");
             var i = d.Inpi;
             t.AppendLine(i.Lu
-                ? $"| JSON INPI (DMTDCA_XMLT) | SIREN {Cellule(i.Siren)}, « {Cellule(i.Denomination)} », exercice du {Jour(i.DateDebut)} au {Jour(i.DateCloture ?? i.DateFin)}, niveau de confidentialité {i.NiveauConfidentialite?.ToString(CultureInfo.InvariantCulture) ?? "—"}, {i.NbSalaries?.ToString(CultureInfo.InvariantCulture) ?? "—"} salarié(s), commissaire aux comptes {OuiNon(i.InterventionCac)}, dispense d'annexe {OuiNon(i.DispenseAnnexes)} |"
-                : $"| JSON INPI (DMTDCA_XMLT) | non lu : {Cellule(i.Raison)} |");
+                ? $"| JSON INPI (Technique) | SIREN {Cellule(i.Siren)}, « {Cellule(i.Denomination)} », exercice du {Jour(i.DateDebut)} au {Jour(i.DateCloture ?? i.DateFin)}, niveau de confidentialité {i.NiveauConfidentialite?.ToString(CultureInfo.InvariantCulture) ?? "—"}, {i.NbSalaries?.ToString(CultureInfo.InvariantCulture) ?? "—"} salarié(s), commissaire aux comptes {OuiNon(i.InterventionCac)}, dispense d'annexe {OuiNon(i.DispenseAnnexes)} |"
+                : $"| JSON INPI (Technique) | non lu : {Cellule(i.Raison)} |");
             t.AppendLine(d.Demande is { } dm ? $"| Demande | {dm.Id}, {Cellule(dm.CodeProcessus)}, état {Cellule(dm.Etat)}, « {Cellule(dm.Nom)} » |" : "| Demande | aucune |");
             if (d.Dossier is { } s)
             {

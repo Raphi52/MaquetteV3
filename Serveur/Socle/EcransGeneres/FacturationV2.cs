@@ -845,7 +845,7 @@ internal static class FacturationV2
         var composition = new List<(string, int)>();
         var classement = await DemandeClotureeV2.ColonneAsync(geste, "fac.ArticleComposant", "Ordre", ct);
         await using var r = await geste.LireAsync($"""
-            SELECT f.CodeArticle AS CodeArticle, ISNULL(c.Quantite, 1) FROM fac.ArticleComposant AS c
+            SELECT f.CodeArticle, ISNULL(c.Quantite, 1) FROM fac.ArticleComposant AS c
             JOIN fac.Article AS f ON f.Id = c.IdArticleCompris
             WHERE c.IdArticle = @t ORDER BY {(classement ? "c.Ordre, " : "")}c.IdArticleCompris
             """, ct, new SqlParameter("@t", idTitre));
@@ -1164,7 +1164,7 @@ internal static class FacturationV2
             return code;
         var lignes = new List<(string? Base, string? Corresp, int Periode, DateTime? DebutPeriode)>();
         await using (var r = await LecteurArticles.Lire(cnx, tx, """
-            SELECT ac.CodeArticleRemplace AS CodeArticleRemplace, ac.CodeArticle AS CodeArticle, ac.IdPeriodeTarif AS IdPeriodeTarif, p.DateDebut
+            SELECT ac.CodeArticleRemplace, ac.CodeArticle, ac.IdPeriodeTarif, p.DateDebut
             FROM fac.CorrespondanceArticle AS ac LEFT JOIN fac.PeriodeTarif AS p ON p.Id = ac.IdPeriodeTarif
             WHERE ac.Regroupement = (SELECT TOP (1) x.Regroupement FROM fac.CorrespondanceArticle AS x
                                            WHERE x.CodeArticle = @c OR x.CodeArticleRemplace = @c)
@@ -1179,7 +1179,7 @@ internal static class FacturationV2
         int periode;
         DateTime? debut, fin;
         await using (var r = await LecteurArticles.Lire(cnx, tx, """
-            SELECT TOP (1) Id, DateDebut, DateFin AS DateFin FROM fac.PeriodeTarif
+            SELECT TOP (1) Id, DateDebut, DateFin FROM fac.PeriodeTarif
             WHERE (DateDebut IS NULL OR DateDebut <= @d) AND (DateFin IS NULL OR DateFin > @d)
             ORDER BY DateDebut
             """, ct, new SqlParameter("@d", date)))
@@ -1354,7 +1354,7 @@ internal static class FacturationV2
     private static async Task<(int Id, string Type)?> ArticleParCodeAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) Id AS Id, ISNULL(RTRIM(TypeArticle), '') FROM fac.Article WHERE CodeArticle = @c ORDER BY Id
+            SELECT TOP (1) Id, ISNULL(RTRIM(TypeArticle), '') FROM fac.Article WHERE CodeArticle = @c ORDER BY Id
             """, ct, new SqlParameter("@c", code));
         return await r.ReadAsync(ct) ? (r.GetInt32(0), r.GetString(1)) : null;
     }
@@ -1409,9 +1409,9 @@ internal static class FacturationV2
     /// DAS et d'une liasse (Demande.GetDemat, :2834-2843 : DEMAT_DAS, DEMAT_LIASSE_CFE) : au lot qui branche ces dépôts sur ce module.</summary>
     private static async Task<bool> DemandeInpiAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.ColonneAsync(geste, "v2.DEMAT_DCA", "DMTDCA_DEPOT_EMETTEUR", ct)) return false;
+        if (!await DemandeClotureeV2.ColonneAsync(geste, "edi.ComptesRecus", "Emetteur", ct)) return false;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) RTRIM(DMTDCA_DEPOT_EMETTEUR) FROM v2.DEMAT_DCA WHERE DMTDCA_ID_DMND = @d ORDER BY DMTDCA_ID_DMTDCA DESC
+            SELECT TOP (1) RTRIM(Emetteur) FROM edi.ComptesRecus WHERE IdDemande = @d ORDER BY Id DESC
             """, ct, new SqlParameter("@d", idDemande));
         return await r.ReadAsync(ct) && !r.IsDBNull(0) && r.GetString(0) == "INPI";
     }
@@ -1755,7 +1755,7 @@ internal static class FacturationV2
     {
         var ceps = new List<(string Article, string Nombre, string Condition)>();
         await using (var r = await geste.LireAsync("""
-            SELECT CodeArticle AS CodeArticle, ISNULL(Nombre, '1') AS Nombre, ISNULL(Condition, '') AS Condition
+            SELECT CodeArticle, ISNULL(Nombre, '1') AS Nombre, ISNULL(Condition, '') AS Condition
             FROM fac.ArticleParEvenement WHERE TypeEvenement = @c AND Famille = 'I' ORDER BY Ordre, Id
             """, ct, new SqlParameter("@c", codeEve)))
             while (await r.ReadAsync(ct)) ceps.Add((FormeLigne.Texte(r, "CodeArticle"), FormeLigne.Texte(r, "Nombre"), FormeLigne.Texte(r, "Condition")));
