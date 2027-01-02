@@ -13,6 +13,9 @@ describe('les textes lus à l’écran', () => {
     expect(fautes('Aller a une demande…')).toEqual(['« a » pour « à »'])
     expect(fautes('La demande a été refuse.')).toHaveLength(1)
     expect(fautes('Le greffier valide la demande, qui a un dossier ; PROC_DEPOT et web/ecrans/depot.tsx.')).toEqual([])
+    // Des mots justes sans accent, que la règle a d'abord refusés : le texte avait été « corrigé » en « Visualisé l'acte », « les bornés ».
+    expect(fautes('Visualise l’acte déposé et les bornes de la grille')).toEqual([])
+    expect(fautes('L’acte est visualise')).toHaveLength(1)
     expect(textesDuCSharp('// Depot de bilan\nvar a = $"Depot {n} sur {m["cle"]}"; /* Creation du dossier */').map((t) => t.texte))
       .toEqual(['Depot   sur  '])
   })
