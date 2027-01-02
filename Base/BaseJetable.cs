@@ -29,6 +29,11 @@ namespace RigV3.Base;
 // de plus de 24 h (AgeDesRestes), reconnus a leur NOM -- celui que pose
 // CreerAsync, ou la copie qu'en fait Outils/Repetition -- et seulement sans
 // connexion ouverte. Banc de controle : tests/BaseJetableCheck.
+//
+// Une base de banc coupe n'attend plus 24 h (conv-3394, 2027-01-02) : 118 bases oubliees en un jour tenaient leur part d'une memoire
+// dont les bancs manquaient. Le banc vivant tient un verrou au nom de sa base (Tenue), que le serveur rend des que le processus meurt ;
+// la base porte en propriete le nom sous lequel elle est tenue (MarquerTenueAsync). Marquee, sans verrou ni connexion : son banc est
+// mort, elle part au bout de DelaiDeGrace. Sans marque (base posee autrement, copie, sauvegarde restauree par-dessus) : 24 h, comme avant.
 // ============================================================
 
 public sealed class BaseJetable : IAsyncDisposable
@@ -53,6 +58,12 @@ public sealed class BaseJetable : IAsyncDisposable
     /// <summary>Age au-dela duquel une base jetable encore la est un reste : aucun banc ne tourne si longtemps.</summary>
     public static readonly TimeSpan AgeDesRestes = TimeSpan.FromHours(24);
 
+    /// <summary>Age minimum d'une base dont le banc est mort : le temps qu'une base neuve prenne son verrou et sa marque.</summary>
+    public static readonly TimeSpan DelaiDeGrace = TimeSpan.FromMinutes(15);
+
+    /// <summary>La propriete qui porte le nom sous lequel la base est tenue par un banc.</summary>
+    public const string Marque = "rigv3_tenue_par_un_banc";
+
     /// <summary>Le nom d'une base jetable (<see cref="CreerAsync"/>) ou d'une copie de repetition faite depuis
     /// elle (Outils/Repetition : « rigv3_rep_ » + le nom sans ses « _ », coupe a 40, + « _[v3_]instant »).
     /// Le groupe « t » est l'instant de creation, en heure universelle dans les deux cas.</summary>
@@ -70,11 +81,13 @@ public sealed class BaseJetable : IAsyncDisposable
     public string Connexion { get; }
 
     private readonly string Serveur;
+    private readonly SqlConnection Tenue;
     private bool Supprimee;
 
-    private BaseJetable(string serveur, string nom)
+    private BaseJetable(string serveur, string nom, SqlConnection tenue)
     {
         Serveur = serveur;
+        Tenue = tenue;
         Nom = nom;
         Connexion = new SqlConnectionStringBuilder(serveur) { InitialCatalog = nom }.ConnectionString;
     }
@@ -96,19 +109,47 @@ public sealed class BaseJetable : IAsyncDisposable
         // Lettres et chiffres seulement : le nom entre tel quel entre crochets dans le SQL.
         var propre = new string([.. banc.Where(char.IsAsciiLetterOrDigit).Take(40)]);
         var nom = $"{Prefixe}{propre}_{DateTime.UtcNow:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N")[..8]}";
-        await using (var cn = await OuvrirMaster(serveur, ct))
+        // Pooling coupe : rendue a la reserve, la connexion garderait le verrou d'une base supprimee.
+        var tenue = await OuvrirMaster(new SqlConnectionStringBuilder(serveur) { Pooling = false }.ConnectionString, ct);
+        try
         {
+            await using (var verrou = new SqlCommand("EXEC sp_getapplock @Resource = @n, @LockMode = N'Exclusive', @LockOwner = N'Session', @LockTimeout = 0;", tenue))
+            {
+                verrou.Parameters.AddWithValue("@n", nom);
+                await verrou.ExecuteNonQueryAsync(ct);
+            }
+            await using var cn = await OuvrirMaster(serveur, ct);
             await SupprimerRestesAsync(cn, ct);
             await SupprimerSauvegardesAsync(cn, Prefixe, anciennes: true, ct);
-            // Validation groupee : une base jetable n'a rien a retrouver apres une coupure. Sans elle, chaque ALTER et chaque INSERT d'un jeu d'essai
-            // attend le disque : 598 attentes par seconde sur le serveur partage le 01/01/2027, 60 a 120 avec. Une base livree ne passe jamais ici.
-            // L'historique des requetes (QUERY_STORE, allume d'office par SQL Server 2022) ne sert pas a une base d'une heure et prend la memoire que les
-            // requetes attendent : sept en file le 01/01/2027, avec 54 bases qui le tenaient.
-            // Une restauration par-dessus reprend le reglage de la sauvegarde : elle le repose elle-meme (Outils/Temoins/Sauvegardes.cs, bancs).
-            await using var cmd = new SqlCommand($"CREATE DATABASE [{nom}] COLLATE {Collation}; ALTER DATABASE [{nom}] SET DELAYED_DURABILITY = FORCED; ALTER DATABASE [{nom}] SET QUERY_STORE = OFF;", cn) { CommandTimeout = 0 };   // comme la suppression : sur le serveur partage charge, plus de 30 s (24/12/2026, trois bancs coupes)
-            await cmd.ExecuteNonQueryAsync(ct);
+            await CreerVideAsync(cn, nom, ct);
+            await MarquerTenueAsync(cn, nom, ct);
         }
-        return new BaseJetable(serveur, nom);
+        catch { await tenue.DisposeAsync(); throw; }
+        return new BaseJetable(serveur, nom, tenue);
+    }
+
+    private static async Task CreerVideAsync(SqlConnection master, string nom, CancellationToken ct)
+    {
+        // Validation groupee : une base jetable n'a rien a retrouver apres une coupure. Sans elle, chaque ALTER et chaque INSERT d'un jeu d'essai
+        // attend le disque : 598 attentes par seconde sur le serveur partage le 01/01/2027, 60 a 120 avec. Une base livree ne passe jamais ici.
+        // L'historique des requetes (QUERY_STORE, allume d'office par SQL Server 2022) ne sert pas a une base d'une heure et prend la memoire que les
+        // requetes attendent : sept en file le 01/01/2027, avec 54 bases qui le tenaient.
+        // Une restauration par-dessus reprend le reglage de la sauvegarde : elle le repose elle-meme (Outils/Temoins/Sauvegardes.cs, bancs).
+        await using var cmd = new SqlCommand($"CREATE DATABASE [{nom}] COLLATE {Collation}; ALTER DATABASE [{nom}] SET DELAYED_DURABILITY = FORCED; ALTER DATABASE [{nom}] SET QUERY_STORE = OFF;", master) { CommandTimeout = 0 };   // comme la suppression : sur le serveur partage charge, plus de 30 s (24/12/2026, trois bancs coupes)
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    /// <summary>Remet a neuf la base d'un banc qu'une restauration manquee a laissee inutilisable. Encore en ligne, elle n'a pas ete touchee : elle reste.</summary>
+    internal static async Task RefaireVideAsync(SqlConnection master, string nom, CancellationToken ct)
+    {
+        await using (var cmd = new SqlCommand("SELECT CONVERT(nvarchar(60), DATABASEPROPERTYEX(@n, 'Status'));", master) { CommandTimeout = 0 })
+        {
+            cmd.Parameters.AddWithValue("@n", nom);
+            if (await cmd.ExecuteScalarAsync(ct) is "ONLINE") return;
+        }
+        await SupprimerAvecInstantanesAsync(master, nom, ct);
+        await CreerVideAsync(master, nom, ct);
+        await MarquerTenueAsync(master, nom, ct);
     }
 
     /// <summary>Supprime les restes de bancs coupes : bases nommees comme <see cref="NomDeReste"/>, creees il y a
@@ -128,13 +169,41 @@ public sealed class BaseJetable : IAsyncDisposable
         var limite = DateTime.UtcNow - AgeDesRestes;
         foreach (var nom in candidats)
         {
-            if (!EstAncien(NomDeReste.Match(nom), limite)) continue;
+            var reconnu = NomDeReste.Match(nom);
+            if (!EstAncien(reconnu, limite) && !(EstAncien(reconnu, DateTime.UtcNow - DelaiDeGrace) && await BancMortAsync(master, nom, ct))) continue;
             // Un autre banc qui demarre en meme temps peut supprimer le meme reste : l'echec d'un reste ne doit pas
             // empecher CE banc de creer sa base. Il est dit sur la sortie d'erreur, et repris a la creation suivante.
             try { await SupprimerAvecInstantanesAsync(master, nom, ct); }
             catch (SqlException e) { Console.Error.WriteLine($"BaseJetable : reste {nom} non supprime ({e.Message})"); }
         }
     }
+
+    /// <summary>La base porte-t-elle la marque d'un banc dont le verrou est tombe ? Une base illisible (en restauration, deja partie) : non.</summary>
+    private static async Task<bool> BancMortAsync(SqlConnection master, string nom, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand($"""
+            IF APPLOCK_TEST(N'public', @n, N'Exclusive', N'Session') = 1 AND DATABASEPROPERTYEX(@n, 'Status') = 'ONLINE'
+                SELECT COUNT(*) FROM [{nom}].sys.extended_properties WHERE class = 0 AND name = N'{Marque}' AND CONVERT(nvarchar(128), value) = @n
+            ELSE SELECT 0;
+            """, master) { CommandTimeout = 0 };
+        cmd.Parameters.AddWithValue("@n", nom);
+        try { return (int)(await cmd.ExecuteScalarAsync(ct))! == 1; }
+        catch (SqlException) { return false; }   // un autre banc la supprime au meme instant
+    }
+
+    /// <summary>Ecrit dans la base le nom sous lequel son banc la tient. Une copie porte le nom d'une autre : elle n'est pas reconnue.</summary>
+    internal static async Task MarquerTenueAsync(SqlConnection master, string nom, CancellationToken ct)
+    {
+        await using var cmd = new SqlCommand($"""
+            IF EXISTS (SELECT 1 FROM [{nom}].sys.extended_properties WHERE class = 0 AND name = N'{Marque}') EXEC [{nom}].sys.sp_dropextendedproperty N'{Marque}';
+            EXEC [{nom}].sys.sp_addextendedproperty N'{Marque}', @n;
+            """, master) { CommandTimeout = 0 };
+        cmd.Parameters.AddWithValue("@n", nom);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    /// <summary>Le nom est-il celui que pose <see cref="CreerAsync"/> ?</summary>
+    internal static bool EstJetable(string nom) => nom.StartsWith(Prefixe, StringComparison.Ordinal) && NomDeReste.IsMatch(nom);
 
     /// <summary>Le nom reconnu porte-t-il un instant de creation d'avant <paramref name="limite"/> ?</summary>
     private static bool EstAncien(Match m, DateTime limite)
@@ -230,6 +299,7 @@ public sealed class BaseJetable : IAsyncDisposable
         await using var master = await OuvrirMaster(Serveur, CancellationToken.None);
         await SupprimerAvecInstantanesAsync(master, Nom);
         await SupprimerSauvegardesAsync(master, Nom, anciennes: false, CancellationToken.None);
+        await Tenue.DisposeAsync();
     }
 
     /// <summary>
