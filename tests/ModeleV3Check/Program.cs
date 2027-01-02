@@ -603,8 +603,6 @@ static class Refonte
         // Lot 20 (PCOL-003) : les procédures collectives, leurs évènements et leurs codes.
         ("pcol.EffetEtat", "ce qu'un acte, une décision ou un évènement fait de l'état d'une PC (124 règles dans RIG_DEV) : réglage du greffe, dont la V3 refuse de retirer un état (TenueReferences.cs) ; aucun écran ne l'applique encore",
             "Id TypeActeProcedure TypeDecision TypeEvenement TypeEvenementNonInscrit TypeEvenementMorale TypeEvenementPhysique"),
-        // Lot 33 du plan-ed72ac5b (EDI-060) : la liste est tenue par son nom, pris dans le catalogue.
-        ("edi.TypeDepotMandataire", "« utilisable en saisie » : lue et écrite par ReferencesCommunes.cs et TenueReferences.cs, qui prennent le nom de la table dans CatalogueReferences.cs", "EstActif"),
         ("pcol.SuiteEtat", "les états qui peuvent suivre un état de PC (216 dans RIG_DEV) : réglage du greffe, dont la V3 refuse de retirer un état (TenueReferences.cs) ; aucun écran ne propose encore l'état suivant", "Id EstParDefaut"),
         ("pcol.TypeEvenement", "le délai de l'évènement attendu sur une PC (32 codes dans RIG_DEV), lu par DepotsPcV2.FuturLieAsync, qui compose le nom de la colonne (Procedures.ColonneV3)",
             "MoisDateFixeProcedure SemainesDateFixeProcedure JoursDateFixeProcedure MoisDateMaximaleProcedure SemainesDateMaximaleProcedure JoursDateMaximaleProcedure " +
