@@ -19,15 +19,15 @@
     "dispenseAnnexes": false,
     "fichiers": [
       {
-        "colonne": "DMTDCA_NOM_FICHIER",
+        "colonne": "NomFichier",
         "nom": "1-Bilan Annuel.pdf"
       },
       {
-        "colonne": "DMTDCA_NOM_FICHIER_DECLA_CONFI",
+        "colonne": "FichierConfidentialite",
         "nom": "2-Déclaration de confidentialité.pdf"
       },
       {
-        "colonne": "DMTDCA_NOM_FICHIER_RESULTAT_CONFI",
+        "colonne": "FichierResultatConfidentiel",
         "nom": "3-Compte de résultat.pdf"
       }
     ]

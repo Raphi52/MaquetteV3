@@ -73,7 +73,7 @@ internal static class ValidationRapideDca
     /// celles d'un numero plus petit que la demande validee, puis celles d'un numero plus grand.</summary>
     private static async Task<SaisieSuivante?> SuivanteAsync(GesteEnCours geste, int idValidee, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_MAJFO_DCA", ct)) return null;
+        if (!await DemandeClotureeV2.TableAsync(geste, "edi.MessageComptes", ct)) return null;
         var alerte = LectureAlertes.Requetes.Single(r => r.Code == Alerte).Depuis;
         await using var r = await geste.LireAsync($"""
             WITH alerte AS (SELECT d.Id {alerte})

@@ -65,7 +65,7 @@ public static class BanqueDeFrance
             ("TEXTE_MOF", "Texte"), ("XML_GENERE", "EstInscrite"), ("DATE_JUGEMENT", "DateJugement"), ("DUREE_MENTION", "DureeMois"), ("EP_SUPPRIME", "EstEvenementSupprime"), ("DATE_EXTRACTION", "InscriteLe"), ("ID_DMTNTF", "IdNotification"),
         ]))
         {
-            Complements = [Dossier], Liens = ["IdEvenement", "IdDossier", "TypeEvenement"], Visees = new() { ["IdDossier"] = "DOSSIER_RCS" },
+            Complements = [Dossier], Liens = ["IdEvenement", "IdDossier", "TypeEvenement", "IdNotification"], Visees = new() { ["IdDossier"] = "DOSSIER_RCS", ["IdNotification"] = "DEMAT_NOTIF" },
             Jointure = LeDossier("EDIMOF_NUM_GESTION") + " LEFT JOIN (SELECT evx.EVNPR_ID_EVNPR AS Id FROM dbo.EVENEMENT_PROCEDURE AS evx) AS evn ON evn.Id = EDIMOF_ID_EVEPRO",
             Conversions = new()
             {

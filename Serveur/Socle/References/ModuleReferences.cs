@@ -46,38 +46,34 @@ internal sealed class ModuleReferences : IModuleServeur
                 ? Inconnu() : Results.Ok(await ReferencesCommunes.ControlerAsync(cn, null, q, greffe, ct))));
 
         groupe.MapPost(RoutesReferences.Tenir, (string greffe, ValeurATenir q, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                BaseRig commune, TimeProvider horloge, CancellationToken ct)
+                                                BaseRig commune, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await NonAutorise(http, droits, commune, moi, ct) is { } refus) return refus;
-                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } heure) return HorlogeGreffe.SansHeure(greffe);
-                return Rendre(await JouerAsync(cn, moi, heure, (tx, maintenant) => TenueReferences.TenirAsync(cn, tx, moi, maintenant, q, ct), ct));
+                return Rendre(await JouerAsync(cn, moi, tx => TenueReferences.TenirAsync(cn, tx, moi, q, ct), ct));
             }));
 
         groupe.MapPost(RoutesReferences.Dupliquer, (string greffe, CodeADupliquer q, HttpContext http, CatalogueGreffes c, ServiceDroits droits,
-                                                    BaseRig commune, TimeProvider horloge, CancellationToken ct)
+                                                    BaseRig commune, CancellationToken ct)
             => SurLaBase(c, greffe, ct, async cn =>
             {
                 if (await droits.AppelantAsync(http, commune, cn, ct) is not { } moi) return Inconnu();
                 if (await NonAutorise(http, droits, commune, moi, ct) is { } refus) return refus;
-                if (await HorlogeGreffe.MaintenantAsync(c, greffe, horloge, ct) is not { } heure) return HorlogeGreffe.SansHeure(greffe);
-                return Rendre(await JouerAsync(cn, moi, heure, (tx, _) => TenueReferences.DupliquerAsync(cn, tx, q, ct), ct));
+                return Rendre(await JouerAsync(cn, moi, tx => TenueReferences.DupliquerAsync(cn, tx, q, ct), ct));
             }));
     }
 
     /// <summary>
     /// Joue <paramref name="geste"/> dans UNE transaction : refuse, tout est annule ; fait, sa ligne va au journal des gestes de la base du
-    /// greffe (famille « reglage », le code et sa table, avant et apres) DANS la transaction, puis elle est validee. L'instant
-    /// <paramref name="maintenant"/> (date de l'historique d'une valeur) : l'heure du greffe (SED-015 CA05), jamais celle du serveur.
+    /// greffe (famille « reglage », le code et sa table, avant et apres) DANS la transaction, puis elle est validee.
     /// </summary>
-    private static async Task<IssueReference> JouerAsync(SqlConnection cn, Appelant moi, DateTime maintenant,
-                                                         Func<SqlTransaction, DateTime, Task<IssueReference>> geste, CancellationToken ct)
+    private static async Task<IssueReference> JouerAsync(SqlConnection cn, Appelant moi, Func<SqlTransaction, Task<IssueReference>> geste, CancellationToken ct)
     {
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         try
         {
-            var issue = await geste(tx, maintenant);
+            var issue = await geste(tx);
             if (!issue.Fait || issue.Liste is not { } l)
             {
                 await tx.RollbackAsync(CancellationToken.None);

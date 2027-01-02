@@ -45,7 +45,7 @@ namespace RigV3Desktop.Pont;
 // ============================================================
 
 /// <summary>Un depot de comptes dematerialise, tel que Jarvitel le decrit.</summary>
-/// <param name="Flux">Le numero du flux (v2.DEMAT_DCA) : ce que les autres outils attendent ; null si la demande n'a pas de flux lisible.</param>
+/// <param name="Flux">Le numero du flux (edi.ComptesRecus) : ce que les autres outils attendent ; null si la demande n'a pas de flux lisible.</param>
 /// <param name="Demande">La demande DCADEMAT (rcs.Demande) que les gestes de l'ecran valident ou reclament.</param>
 /// <param name="Dossier">Le numero de gestion du dossier : le « dossier » de dca-valider et dca-reclamer.</param>
 /// <param name="Nom">Le dossier tel que la liste de l'ecran le nomme (denomination, SIREN) ; le numero de gestion hors de cette liste.</param>
@@ -258,7 +258,7 @@ public static class OutilsJarvitelAnalyseDca
             depots.Add(f is not null
                 ? await DecrireAsync(serveur, greffe, f, lu.Valeur!.NumeroGestion, l.Nom)
                 : new DepotDcaJarvitel(null, Entier(l.Id!), numero, l.Nom, "", null, null, "?",
-                                       lu.Mode == "serveur" ? "flux non lu : aucun flux v2.DEMAT_DCA ne porte cette demande" : $"flux non lu : {lu.Message}",
+                                       lu.Mode == "serveur" ? "flux non lu : aucun flux edi.ComptesRecus ne porte cette demande" : $"flux non lu : {lu.Message}",
                                        null, null, null, null, "aucun geste : le greffier ouvre la demande à l'écran Comptes annuels"));
         }
         int? suite = p.Debut + tranche.Length < attente.Length ? p.Debut + tranche.Length : null;

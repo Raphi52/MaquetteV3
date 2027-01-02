@@ -192,7 +192,7 @@ internal static partial class BancJudiciaire
             var (issue, _) = await Jouer(id, le, saisies, verifier: false);
             if (issue is not IssueGeste.Fait) { refus.Add($"{id} : {(issue as IssueGeste.Refus)?.Motif}"); continue; }
             faits++;
-            var n = (await Lire(b.Greffe, "SELECT RPJCE_ID_INSTN i, INSTN_NUM_ROLE r FROM v2.DEMAT_RPJC_ENR JOIN jeu.InstanceV2 ON INSTN_ID_INSTN = RPJCE_ID_INSTN WHERE RPJCE_ID_RPJCE = @i", ("@i", id)))[0];
+            var n = (await Lire(b.Greffe, "SELECT RPJCE_ID_INSTN i, INSTN_NUM_ROLE r FROM jeu.EnrolementRecuV2 JOIN jeu.InstanceV2 ON INSTN_ID_INSTN = RPJCE_ID_INSTN WHERE RPJCE_ID_RPJCE = @i", ("@i", id)))[0];
             var (roleV2, roleV3) = (V(t["role"]), V(n["r"]));
             var (nomV2, nomV3) = (V((await Lire(b.Rig, "SELECT INSTN_NOM_COURANT n FROM INSTANCE WHERE INSTN_ID_INSTN = @n", ("@n", t["n"])))[0]["n"]), V((await Lire(b.Greffe, "SELECT INSTN_NOM_COURANT n FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = @n", ("@n", n["i"])))[0]["n"]));
             // Les noms des parties, que l'agent a pu corriger (comptes par la section « acceptation »), et leur numero de role : le meme texte des deux cotes.

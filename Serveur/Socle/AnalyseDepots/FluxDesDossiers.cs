@@ -8,13 +8,13 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 /// <summary>
 /// LES FLUX DCA DEMATERIALISES D'UN DOSSIER RCS (route <see cref="RoutesAnalyseDepots.Dossier"/>, lot 5 du plan-d1e0a60a). L'ecran DCA ne
 /// connait que ce que l'agent saisit -- « Dossier RCS › Numéro de gestion » ou « SIREN » -- et les routes de l'analyse prennent l'identifiant
-/// du flux (v2.DEMAT_DCA.DMTDCA_ID_DMTDCA) : cette lecture fait le lien, en lecture seule.
+/// du flux (edi.ComptesRecus.Id) : cette lecture fait le lien, en lecture seule.
 ///
 /// Le dossier : celui du numero de gestion (rcs.Dossier.NumeroGestion, comme DepotsRcsV2.TrouverAsync), sinon, pour neuf chiffres, le
 /// DERNIER dossier de ce SIREN (« Siren=LAST » de RIG v2, PROC_DCA.cs:601 ; EcrivainComptesAnnuels.ParSirenAsync). Ses flux : les demandes
-/// DCADEMAT du dossier (DMND_ID_DSRCS, comme LecteurComptesAnnuels), supprimees (etat X) exceptees, et leurs lignes v2.DEMAT_DCA, le plus
-/// recent en tete. La cloture : DMTDCA_DATE_CLOTURE, sinon celle du JSON INPI (DossierDca.Cloture() : RIG v2 ne remplit la colonne que pour un
-/// flux XBRL, PROC_DCA.cs:1687-1688). Une base sans table v2.DEMAT_DCA : aucun flux.
+/// DCADEMAT du dossier (DMND_ID_DSRCS, comme LecteurComptesAnnuels), supprimees (etat X) exceptees, et leurs lignes edi.ComptesRecus, le plus
+/// recent en tete. La cloture : DateCloture, sinon celle du JSON INPI (DossierDca.Cloture() : RIG v2 ne remplit la colonne que pour un
+/// flux XBRL, PROC_DCA.cs:1687-1688). Une base sans table edi.ComptesRecus : aucun flux.
 /// </summary>
 internal static class FluxDesDossiers
 {
@@ -28,11 +28,11 @@ internal static class FluxDesDossiers
     private const string ParSiren = "SELECT TOP (1) Id, NumeroGestion FROM rcs.Dossier WHERE Genre = 'Rcs' AND REPLACE(Siren, ' ', '') = @cle ORDER BY Id DESC";
 
     private static readonly string RequeteFlux = $"""
-        SELECT TOP ({Plafond}) m.DMTDCA_ID_DMTDCA, d.Id AS DMND_ID_DMND, d.Etat AS DMND_ETAT_DEMANDE, m.DMTDCA_ORIGINE, m.DMTDCA_DATE_CLOTURE,
-               m.DMTDCA_DATE_CREATION, m.DMTDCA_XMLT
-        FROM rcs.DemandeLiee AS d JOIN v2.DEMAT_DCA AS m ON m.DMTDCA_ID_DMND = d.Id
+        SELECT TOP ({Plafond}) m.Id, d.Id AS DMND_ID_DMND, d.Etat AS DMND_ETAT_DEMANDE, m.Portail, m.DateCloture,
+               m.RecuLe, m.Technique
+        FROM rcs.DemandeLiee AS d JOIN edi.ComptesRecus AS m ON m.IdDemande = d.Id
         WHERE d.IdDossier = @dossier AND d.CodeFonction = 'DCADEMAT' AND d.Etat <> 'X'
-        ORDER BY m.DMTDCA_ID_DMTDCA DESC
+        ORDER BY m.Id DESC
         """;
 
     /// <summary>Le refus de ce que l'ecran envoie (vide, trop long) ; null s'il se cherche.</summary>
@@ -54,19 +54,19 @@ internal static class FluxDesDossiers
         if (await TableDematAsync(baseGreffe, ct))
             foreach (var r in await Rangee.ToutesAsync(baseGreffe, RequeteFlux, ct, new SqlParameter("@dossier", id)))
             {
-                var cloture = r.D("DMTDCA_DATE_CLOTURE") ?? FluxInpi.Lire(r.T("DMTDCA_XMLT")) switch
+                var cloture = r.D("DateCloture") ?? FluxInpi.Lire(r.T("Technique")) switch
                 {
                     { Lu: true, DateCloture: { } c } => c,
                     { Lu: true, DateFin: { } f } => f,
                     _ => (DateTime?)null,
                 };
-                flux.Add(new FluxDcaDuDossier(r.N("DMTDCA_ID_DMTDCA") ?? 0, r.N("DMND_ID_DMND") ?? 0, r.T("DMND_ETAT_DEMANDE"), r.T("DMTDCA_ORIGINE"),
-                                              cloture?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), r.D("DMTDCA_DATE_CREATION")));
+                flux.Add(new FluxDcaDuDossier(r.N("Id") ?? 0, r.N("DMND_ID_DMND") ?? 0, r.T("DMND_ETAT_DEMANDE"), r.T("Portail"),
+                                              cloture?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), r.D("RecuLe")));
             }
         return new FluxDuDossier(trouve.T("NumeroGestion"), flux);
     }
 
     private static async Task<bool> TableDematAsync(SqlConnection baseGreffe, CancellationToken ct)
-        => (await Rangee.ToutesAsync(baseGreffe, "SELECT CONVERT(int, CASE WHEN OBJECT_ID(N'v2.DEMAT_DCA') IS NULL THEN 0 ELSE 1 END) AS Existe", ct))
+        => (await Rangee.ToutesAsync(baseGreffe, "SELECT CONVERT(int, CASE WHEN OBJECT_ID(N'edi.ComptesRecus') IS NULL THEN 0 ELSE 1 END) AS Existe", ct))
            .FirstOrDefault()?.N("Existe") == 1;
 }

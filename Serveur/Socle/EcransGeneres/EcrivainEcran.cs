@@ -310,6 +310,7 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
         if (!TableEcrite().IsMatch(table) || !Identifiant().IsMatch(colonneId) || valeurs.Keys.Any(c => !Identifiant().IsMatch(c)))
             throw new InvalidOperationException($"Geste refuse par le socle : insertion illisible dans « {table} » ({colonneId}, {string.Join(", ", valeurs.Keys)}).");
         ArreterSiVerification();
+        if (Echanges.DepotsDemat.De(table) is { } vue) return await InsererDepotAsync(vue, valeurs, ct);
         await using (var lu = await LireAsync("SELECT COLUMNPROPERTY(OBJECT_ID(@t), @c, 'IsIdentity')", ct,
                          new SqlParameter("@t", table), new SqlParameter("@c", colonneId)))
         {
@@ -339,6 +340,23 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
         }
         var avecId = new Dictionary<string, object?>(valeurs) { [colonneId] = id };
         await Scalaire($"INSERT INTO {table} ({string.Join(", ", avecId.Keys)}) VALUES ({Marques(avecId)})", avecId, ct);
+        return id;
+    }
+
+    /// <summary>Un depot dematerialise, donne par les colonnes de sa vue : sa ligne, ce qui est propre a sa nature, puis un contenu par texte recu (un contenu vide n'a pas de ligne).</summary>
+    private async Task<int> InsererDepotAsync(Echanges.DepotsDemat.Vue vue, IReadOnlyDictionary<string, object?> valeurs, CancellationToken ct)
+    {
+        bool Propre(string c) => vue.ColonnesPropres?.Contains(c) == true;
+        var tronc = valeurs.Where(v => !Propre(v.Key) && !Echanges.DepotsDemat.Contenus.Contains(v.Key)).ToDictionary(v => v.Key, v => v.Value);
+        tronc["Nature"] = vue.Nature;
+        var id = await InsererAsync(vue.Table, "Id", tronc, ct);
+        if (vue.Propre is { } propre)
+            await InsererAsync(propre, vue.Porteur, new Dictionary<string, object?>(valeurs.Where(v => Propre(v.Key))) { [vue.Porteur] = id }, ct);
+        foreach (var (nature, contenu) in valeurs.Where(v => Echanges.DepotsDemat.Contenus.Contains(v.Key) && v.Value is not (null or DBNull)))
+            await InsererAsync("edi.DepotContenu", "Id", new Dictionary<string, object?>
+            {
+                [vue.Porteur] = id, ["Nature"] = nature, [nature == Echanges.DepotsDemat.Flux ? "Binaire" : "Texte"] = contenu,
+            }, ct);
         return id;
     }
 

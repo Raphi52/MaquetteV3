@@ -126,8 +126,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 /// LA RÉPONSE AU GUICHET UNIQUE (lot 56, 12/12/2026) : RIG v2 ne l'écrit pas pendant la formalité. Son service EDI la construit seul
 /// (Edi\DLL\EdiMetier\EdiFluxGenerique\InpiFormalite\InpiFormaFinEdiSortant.cs:155-191) : il choisit chaque demande de l'INPI (DEMAT_LIASSE_CFE
 /// d'origine INPI_FORMA, posée à l'arrivée) VALIDÉE (« V ») ou REFUSÉE (« O ») sans réponse DEMAT_MAJFO, par son action (DMND_ID_ACTRC, de même
-/// code processus que la demande) et l'inscription de cette action (« V » : MAJFO_ID_INSRC), ou le dernier détail de son évènement attendu
-/// (« O » : MAJFO_ID_EVATDT) ; la réclamation (« N ») de même, par InpiFormaReclamEdiSortant.cs. La V3 pose exactement ces données (la demande
+/// code processus que la demande) et l'inscription de cette action (« V » : IdInscriptionRegistre), ou le dernier détail de son évènement attendu
+/// (« O » : IdReclamationSuite) ; la réclamation (« N ») de même, par InpiFormaReclamEdiSortant.cs. La V3 pose exactement ces données (la demande
 /// V/O/N, son action reprise avec son code et son inscription, l'évènement attendu et son détail) : le service de RIG v2 envoie la réponse.
 /// NON REPRIS (nommés, le message du geste les répète). DÉCOMPTE des 11 597 MB1 validées depuis 2025 dans RIG_DEV (relevé du 09/12/2026, Q0
 /// de lot44-mb1.txt) : un évènement au moins par demande, DSTE 3 826, MSTA 1 761, DOMID 1 267, CESM 1 261, TSSEP 1 252, DISS 1 251, CAPI

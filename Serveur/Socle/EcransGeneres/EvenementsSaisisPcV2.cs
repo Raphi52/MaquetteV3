@@ -415,7 +415,7 @@ internal static class EvenementsSaisisPcV2
             if (e.CompteMesure)
                 return (null, Rouge(ChampSupprimer, $"Vous ne pouvez pas supprimer {quoi} car il a été créé suite à la saisie d'une opération dans la Gestion du " +
                                                     "Compte de la Mesure : supprimez l'opération correspondante dans la gestion du compte."));
-            if (await CompterAsync(geste, "v2.DEMAT_CFEC_AJMJ_VIDIGED", ["CFECAJV_ID_EVNPR"], "CFECAJV_ID_EVNPR = @id", ct, new SqlParameter("@id", e.Id)) > 0)
+            if (await CompterAsync(geste, "edi.PieceDepot", ["IdEvenement"], "IdEvenement = @id", ct, new SqlParameter("@id", e.Id)) > 0)
                 return (null, Rouge(ChampSupprimer, $"Vous ne pouvez pas supprimer {quoi} car il a été créé dans le processus DCOFFRE suite à un dépôt AJMJ par " +
                                                     "le coffre-fort. Si vous souhaitez quand même supprimer l'évènement veuillez contacter Amitel."));
             // La base de RIG v2 le refuse aussi (la cle CFNIG_ID_CSRJD) : le jugement declare garde la demande de casier dont il vient.

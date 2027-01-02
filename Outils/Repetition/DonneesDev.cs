@@ -1610,6 +1610,17 @@ public static partial class PreparationDonneesDev
             new("BODACC_RCS_XML", ["BDCRCX_ID_ADRBS_EC"], "ADRESSE_BASE", ["ADRBS_ID_ADRBS"]),
             new("INPI_TRANS_DEPOT_IMR", ["ITDI_ID_ACDPS"], "ACTE_DEPOSE", ["ACTDP_ID_ACDPS"]),
             new("INPI_TRANS_DEPOT_IMR", ["ITDI_ID_INSRC"], "INSCRIPTION_RCS", ["INSRC_ID_INSRC"]),
+            // La demande, le dossier, l'instance et l'audience d'un depot dematerialise, sans cle eux aussi : la V3 en a une (edi.DepotDemat, edi.DemandeRenvoi, edi.EchangeDepot, edi.StructureAvocat,
+            // lot 33). Mesure le 01/01/2027 : 433 depots, 83 renvois, 8 suites et 81 avocats sans leur parent dans la copie reduite ; ces parents existent dans RIG_DEV.
+            new("DEMAT_DAS", ["DMTDAS_ID_DMND_PJ"], "DEMANDE", ["DMND_ID_DMND"]),
+            new("DEMAT_LIASSE_CFE", ["DMTLCF_ID_DSRCS"], "DOSSIER_RCS", ["DSSRC_ID_DSRCS"]),
+            new("DEMAT_RSM", ["DMTRSM_ID_DMND"], "DEMANDE", ["DMND_ID_DMND"]),
+            new("DEMAT_RAPTURE", ["RAPTU_ID_AUDNC"], "AUDIENCE_CABINET", ["AUDNC_ID_ADNC"]),
+            new("DEMAT_RAPTURE", ["RAPTU_ID_INSTN"], "INSTANCE", ["INSTN_ID_INSTN"]),
+            new("WEB_DEMANDE", ["WDMND_ID_INSTN"], "INSTANCE", ["INSTN_ID_INSTN"]),
+            new("DEMAT_RPJC_REN", ["RPJCR_ID_AUDIENCE_CHOISIE"], "AUDIENCE_CABINET", ["AUDNC_ID_ADNC"]),
+            new("DEMAT_RPJC_REN_HISTO", ["RPJCRH_ID_RPJCR"], "DEMAT_RPJC_REN", ["RPJCR_ID_RPJCR"]),
+            new("CNBF_CORRESP_STRUCTURE", ["CNBFC_ID_RPJCI"], "DEMAT_RPJC_INS", ["RPJCI_ID_RPJCI"]),
         ],
         Enfants =
         [
@@ -1640,6 +1651,8 @@ public static partial class PreparationDonneesDev
             new("DEBITEUR_END", ["DBEND_ID_INSCR"], "INSCRIPTION", ["INEDT_ID_INSCR"]),
             new("CREANCIER", ["CREND_ID_INSCR"], "INSCRIPTION", ["INEDT_ID_INSCR"]),
             new("COMMANDE_ETAT_ENDETTEMENT", ["CMDEND_ID_DMND"], "DEMANDE", ["DMND_ID_DMND"]),
+            // Le depot qui porte une demande de renvoi du Tribunal Digital : la V3 n'a pas de renvoi sans depot (edi.DemandeRenvoi, lot 33 du plan-ed72ac5b).
+            new("DEMAT_TRIBUNAL_DIGITAL_CREFO", ["DTDCREFO_ID_DTDREN"], "DEMAT_TRIBUNAL_DIGITAL_REN", ["DTDREN_ID_DTDREN"]),
         ],
         Cas =
         [

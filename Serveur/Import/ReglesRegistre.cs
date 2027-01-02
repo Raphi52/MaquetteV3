@@ -289,7 +289,7 @@ public static class Registre
             ("DPTRC_RESULTAT_CONFIDENTIEL", "EstResultatConfidentiel"), ("DPTRC_PRESENTATION_SIMPLIFIEE", "EstPresentationSimplifiee")
         ])
         {
-            Liens = ["IdExercice", "CategorieDepot"],
+            Liens = ["IdExercice", "CategorieDepot", "IdDepotDemat"], Visees = new() { ["IdDepotDemat"] = "DEMAT_DCA" },
             Ecartees = EcartsDeListe.Ecarter("DPTRC_",
                 (Fichier, "NUMERISE VIDI_TAILLE_DOC"),
                 (Saisie, "ETAT_INFO"),

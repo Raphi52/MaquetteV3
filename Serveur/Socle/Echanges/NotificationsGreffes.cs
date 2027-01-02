@@ -25,7 +25,7 @@ public static class NotificationsGreffes
     /// <summary>La référence de la formalité de l'autre greffe et le SIREN que porte la notification dont cette demande est née ; null : elle n'est pas née d'une notification.</summary>
     internal static async Task<(string Reference, string Siren)?> FormaliteRecueAsync(GesteEnCours geste, int idDemande, CancellationToken ct)
     {
-        await using var r = await geste.LireAsync("SELECT TOP (1) DMTNTF_REFERENCE_FORMALITE, ISNULL(DMTNTF_SIREN, '') FROM v2.DEMAT_NOTIF WHERE DMTNTF_ID_DMND = @d AND DMTNTF_REFERENCE_FORMALITE > '' ORDER BY DMTNTF_ID_DMTNTF DESC",
+        await using var r = await geste.LireAsync("SELECT TOP (1) NumeroFormalite, ISNULL(Siren, '') FROM edi.NotificationRecue WHERE IdDemande = @d AND NumeroFormalite > '' ORDER BY Id DESC",
             ct, new SqlParameter("@d", idDemande));
         return await r.ReadAsync(ct) ? (r.GetString(0), r.GetString(1)) : null;
     }
@@ -213,8 +213,8 @@ public static class NotificationsGreffes
             new SqlParameter("@dossier", (object?)dossier?.Id ?? DBNull.Value), new SqlParameter("@id", demande.Id));
         var id = await LigneAsync(g, n, "RCS", dossier?.NumeroGestion, demande.Id, ct);
         foreach (var piece in flux.Pieces)
-            await g.InsererAsync("v2.DEMAT_NOTIF_FICHIERS", "DTNFIC_ID_DTNFIC", new Dictionary<string, object?>
-            { ["DTNFIC_ID_DMTNTF"] = id, ["DTNFIC_NOM_FICHIER"] = piece.Nom, ["DTNFIC_TYPE_DOCUMENT"] = piece.Reference }, ct);
+            await g.InsererAsync("edi.PieceDepot", "Id", new Dictionary<string, object?>
+            { ["IdDepotDemat"] = id, ["NomFichier"] = piece.Nom, ["TypeDocument"] = piece.Reference }, ct);
         await DeposerAsync(racine, flux, Reception, id, crees, ct);
         var reference = new ParametresV2().Fixer("GreffeEmetteur", emetteur).Fixer("Demande", demande.Numero)
             .Fixer("NumGestion", Gestion(dossier, trouves))
@@ -243,8 +243,8 @@ public static class NotificationsGreffes
     internal static async Task<int?> DejaAsync(GesteEnCours g, string identifiant, string emetteur, string siren, string type, CancellationToken ct)
     {
         await using var r = await g.LireAsync("""
-            SELECT TOP (1) n.DMTNTF_ID_DMTNTF FROM v2.DEMAT_NOTIF n WITH (UPDLOCK, HOLDLOCK)
-            WHERE n.DMTNTF_IDENTIFIANT = @i AND n.DMTNTF_CODE_GREFFE_EMETTEUR = @e AND n.DMTNTF_SIREN = @s AND n.DMTNTF_TYPE_NOTIF LIKE @t + '%'
+            SELECT TOP (1) n.Id FROM edi.NotificationRecue n WITH (UPDLOCK, HOLDLOCK)
+            WHERE n.NumeroExterne = @i AND n.Emetteur = @e AND n.Siren = @s AND n.Type LIKE @t + '%'
             """, ct, new SqlParameter("@i", identifiant), new SqlParameter("@e", GreffeRig(emetteur)), new SqlParameter("@s", siren), new SqlParameter("@t", type));
         return await r.ReadAsync(ct) ? r.GetInt32(0) : null;
     }
@@ -252,11 +252,11 @@ public static class NotificationsGreffes
     internal static Task<int> LigneAsync(GesteEnCours g, XElement n, string type, string? gestion, int? demande, CancellationToken ct)
     {
         var (siren, identifiant, emetteur) = Identite(n);
-        return g.InsererAsync("v2.DEMAT_NOTIF", "DMTNTF_ID_DMTNTF", new Dictionary<string, object?>
+        return g.InsererAsync("edi.NotificationRecue", "Id", new Dictionary<string, object?>
         {
-            ["DMTNTF_DATE_CREATION"] = g.Maintenant, ["DMTNTF_ETAT_TRAITEMENT"] = DematComptesAnnuels.EtatDematIntegre, ["DMTNTF_ID_DMND"] = demande, ["DMTNTF_TYPE_NOTIF"] = type,
-            ["DMTNTF_CODE_IDENTIFIANT"] = siren, ["DMTNTF_SIREN"] = siren, ["DMTNTF_TEXTE_MENTION"] = T(n, "texteMention"), ["DMTNTF_NUM_GESTION"] = gestion,
-            ["DMTNTF_IDENTIFIANT"] = identifiant, ["DMTNTF_REFERENCE_FORMALITE"] = T(n, "referenceFormalite"), ["DMTNTF_CODE_GREFFE_EMETTEUR"] = GreffeRig(emetteur)
+            ["RecuLe"] = g.Maintenant, ["Etat"] = DematComptesAnnuels.EtatDematIntegre, ["IdDemande"] = demande, ["Type"] = type,
+            ["CodeIdentifiant"] = siren, ["Siren"] = siren, ["Texte"] = T(n, "texteMention"), ["NumeroGestion"] = gestion,
+            ["NumeroExterne"] = identifiant, ["NumeroFormalite"] = T(n, "referenceFormalite"), ["Emetteur"] = GreffeRig(emetteur)
         }, ct);
     }
 

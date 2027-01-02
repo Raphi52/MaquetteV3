@@ -95,7 +95,7 @@ public sealed record OptionsPieces
 
 /// <summary>
 /// LA LECTURE DES PIECES d'un flux DEMAT_DCA (ILecteurPieces, lot 2 du plan-d1e0a60a), pour UN greffe : son dossier sur le partage
-/// (<see cref="OptionsPieces.DossierDuGreffe"/>) et, s'il est fourni, la lecture des noms de fichiers que v2.DEMAT_DCA declare
+/// (<see cref="OptionsPieces.DossierDuGreffe"/>) et, s'il est fourni, la lecture des noms de fichiers que edi.ComptesRecus declare
 /// (<see cref="FichiersDeclaresAsync"/>) pour le classement.
 ///
 ///   - TOUTES les pieces du dossier du flux, sous-dossiers compris (RIG v2 cherchait en profondeur mais ne gardait que « PJ*.pdf »,
@@ -162,7 +162,7 @@ public sealed partial class LecturePdf(string? dossierGreffe, OptionsPieces opti
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 JournalAnalyse.Journal?.LogError(ex, "Analyse DCA, flux {Flux} : noms des fichiers déclarés illisibles", idFlux);
-                return PiecesDuFlux.Introuvable(dossier, $"noms des fichiers déclarés illisibles (v2.DEMAT_DCA.DMTDCA_NOM_FICHIER*) : {ex.Message}");
+                return PiecesDuFlux.Introuvable(dossier, $"noms des fichiers déclarés illisibles (edi.ComptesRecus.NomFichier*) : {ex.Message}");
             }
         }
 
@@ -373,14 +373,14 @@ public sealed partial class LecturePdf(string? dossierGreffe, OptionsPieces opti
     private static PieceFlux Illisible(string nom, string raison) => new(nom, [], [], raison);
 
     // --------------------------------------------------------------------------------------------------------------------------------
-    // LES NOMS DECLARES (v2.DEMAT_DCA), EN LECTURE SEULE
+    // LES NOMS DECLARES (edi.ComptesRecus), EN LECTURE SEULE
     // --------------------------------------------------------------------------------------------------------------------------------
 
     /// <summary>La seule requete de la lecture des pieces : les noms de fichiers que la ligne du flux declare (LectureV2 l'exige en lecture).</summary>
     public static string RequeteFichiersDeclares { get; } =
-        $"SELECT {string.Join(", ", FluxDca.ColonnesFichiers.Select(c => "m." + c))} FROM v2.DEMAT_DCA AS m WHERE m.DMTDCA_ID_DMTDCA = @flux";
+        $"SELECT {string.Join(", ", FluxDca.ColonnesFichiers.Select(c => "m." + c))} FROM edi.ComptesRecus AS m WHERE m.Id = @flux";
 
-    /// <summary>Les fichiers que la ligne v2.DEMAT_DCA du flux declare, colonne par colonne (comme FluxDca.Fichiers) ; vide si le flux est absent.</summary>
+    /// <summary>Les fichiers que la ligne edi.ComptesRecus du flux declare, colonne par colonne (comme FluxDca.Fichiers) ; vide si le flux est absent.</summary>
     public static async Task<IReadOnlyList<FichierDeclare>> FichiersDeclaresAsync(SqlConnection baseGreffe, int idFlux, CancellationToken ct)
     {
         var f = (await Rangee.ToutesAsync(baseGreffe, RequeteFichiersDeclares, ct, new SqlParameter("@flux", idFlux))).FirstOrDefault();

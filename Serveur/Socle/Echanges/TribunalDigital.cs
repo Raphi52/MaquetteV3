@@ -255,7 +255,7 @@ public static class SaisinesTribunalDigital
         string I(string champ) => MessagesExtelia.Valeur(formalite, "identifiantFormalite/" + champ);
         var (type, emetteur, numero) = (I("typeFormalite"), I("codePartenaireEmetteur"), I("numeroFormalite"));
         await using (var r = await geste.LireAsync("""
-            SELECT 1 FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WITH (UPDLOCK, HOLDLOCK) WHERE DTDCREFO_TYPE_FORMALITE = @t AND DTDCREFO_CODE_EMETTEUR = @e AND DTDCREFO_NUM_CREFO = @n
+            SELECT 1 FROM edi.DepotTribunalDigital WITH (UPDLOCK, HOLDLOCK) WHERE Type = @t AND Emetteur = @e AND NumeroExterne = @n
             """, ct, new SqlParameter("@t", type), new SqlParameter("@e", emetteur), new SqlParameter("@n", numero)))
             if (await r.ReadAsync(ct)) throw new InvalidOperationException($"Impossible d'intégrer le CREFO car il existe déjà un enregistrement dans la table DEMAT_TRIBUNAL_DIGITAL_CREFO pour la formalité n° {numero}");
 
@@ -278,11 +278,11 @@ public static class SaisinesTribunalDigital
             ["GDRG_NUM_DOCUMENT"] = guid.ToUpperInvariant(), ["GDRG_EXTENSION"] = "zip", ["GDRG_FICHIER"] = dossier.Contenu, ["GDRG_NOM_FICHIER"] = dossier.Nom, ["GDRG_REFERENCE"] = dossier.Reference,
             ["GDRG_LOGIN_NT_ARCHIVAGE"] = MessagesExtelia.AgentEdi, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
         }, ct);
-        var id = await geste.InsererAsync("v2.DEMAT_TRIBUNAL_DIGITAL_CREFO", "DTDCREFO_ID_DTDCREFO", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("edi.DepotTribunalDigital", "Id", new Dictionary<string, object?>
         {
-            ["DTDCREFO_DATE_CREATION"] = geste.Maintenant, ["DTDCREFO_ETAT_DEMAT"] = introuvable ? EtatAffaireIntrouvable : AvocatsRpva.EtatIntegre, ["DTDCREFO_TYPE_FORMALITE"] = type,
-            ["DTDCREFO_CODE_EMETTEUR"] = emetteur, ["DTDCREFO_NUM_CREFO"] = numero, ["DTDCREFO_ID_DMND"] = demande.Id, ["DTDCREFO_NUM_AFFAIRE"] = affaire.Length > 0 ? affaire : null,
-            ["DTDCREFO_GUID_VIDIGED"] = guid, ["DTDCREFO_ID_INSTN"] = affaire.Length > 0 && !introuvable ? instances[0] : null, ["DTDCREFO_INDICE_TRANSMISSION"] = 0,
+            ["RecuLe"] = geste.Maintenant, ["Etat"] = introuvable ? EtatAffaireIntrouvable : AvocatsRpva.EtatIntegre, ["Type"] = type,
+            ["Emetteur"] = emetteur, ["NumeroExterne"] = numero, ["IdDemande"] = demande.Id, ["NumeroAffaire"] = affaire.Length > 0 ? affaire : null,
+            ["GuidPiece"] = guid, ["IdInstance"] = affaire.Length > 0 && !introuvable ? instances[0] : null, ["IndiceTransmission"] = 0,
         }, ct);
         if (introuvable) courriels.Add(CourrielsEchanges.SaisineSansAffaire(flux.CodeGreffe, geste.Base.Database, type, demande.Numero, numero, affaire, id, geste.Maintenant));
         courriels.Add(CourrielsEchanges.Saisine(flux.CodeGreffe, geste.Base.Database, type, demande.Numero, geste.Maintenant));
@@ -308,13 +308,13 @@ public static class SaisinesTribunalDigital
     {
         var formalite = Formalite(flux.Flux);
         string I(string champ) => MessagesExtelia.Valeur(formalite, "identifiantFormalite/" + champ);
-        (int Id, string Etat, int? Instance, string? Role, string? Demande)? lue = null;
+        (int Id, int Numero, string Etat, int? Instance, string? Role, string? Demande)? lue = null;
         await using (var r = await geste.LireAsync("""
-            SELECT c.DTDCREFO_ID_DTDCREFO, ISNULL(c.DTDCREFO_ETAT_TRAITEMENT_RIG, '') AS Etat, i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, d.NumeroDemande AS DMND_NUM_DEMANDE FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS c
-            LEFT JOIN pcol.Instance AS i ON i.Id = c.DTDCREFO_ID_INSTN LEFT JOIN rcs.Demande AS d ON d.Id = c.DTDCREFO_ID_DMND
-            WHERE c.DTDCREFO_TYPE_FORMALITE = @t AND c.DTDCREFO_CODE_EMETTEUR = @e AND c.DTDCREFO_NUM_CREFO = @n
+            SELECT c.Id, c.NumeroDossier, ISNULL(c.Suite, '') AS Etat, i.Id AS INSTN_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, d.NumeroDemande AS DMND_NUM_DEMANDE FROM edi.DepotTribunalDigital AS c
+            LEFT JOIN pcol.Instance AS i ON i.Id = c.IdInstance LEFT JOIN rcs.Demande AS d ON d.Id = c.IdDemande
+            WHERE c.Type = @t AND c.Emetteur = @e AND c.NumeroExterne = @n
             """, ct, new SqlParameter("@t", I("typeFormalite")), new SqlParameter("@e", I("codePartenaireEmetteur")), new SqlParameter("@n", I("numeroFormalite"))))
-            if (await r.ReadAsync(ct)) lue = (r.GetInt32(0), r.GetString(1).Trim(), r["INSTN_ID_INSTN"] as int?, (r["INSTN_NUM_ROLE"] as string)?.Trim(), r["DMND_NUM_DEMANDE"] as string);
+            if (await r.ReadAsync(ct)) lue = (r.GetInt32(0), r.GetInt32(1), r.GetString(2).Trim(), r["INSTN_ID_INSTN"] as int?, (r["INSTN_NUM_ROLE"] as string)?.Trim(), r["DMND_NUM_DEMANDE"] as string);
         if (lue is not { } saisine)
             throw new InvalidOperationException($"Impossible d'intégrer le MAJFO car il n'existe pas d'enregistrement dans la table DEMAT_TRIBUNAL_DIGITAL_CREFO pour la formalité n° {I("numeroFormalite")}");
         if (saisine.Etat == "A" && saisine.Instance is null) throw new InvalidOperationException("Pas d'instance liée à la formalité");
@@ -322,18 +322,18 @@ public static class SaisinesTribunalDigital
         if (formalite.SelectSingleNode("majEtatSes") is null) throw new InvalidOperationException($"Impossible d'intégrer le MAJFO car il ne s'agit pas d'une mise à jour des états SES pour la formalité n° {I("numeroFormalite")}");
 
         // Chaque retour efface le rejet precedent.
-        var maj = new Dictionary<string, object?> { ["DTDCREFO_ERREUR_SES"] = null, ["DTDCREFO_DATE_SES_REJETEE"] = null };
+        var maj = new Dictionary<string, object?> { ["ErreurSes"] = null, ["SesRejeteLe"] = null };
         var motif = "";
         foreach (var e in etats)
         {
             var le = MessagesExtelia.Date(e, "dateHeureEtat");
             switch (MessagesExtelia.Valeur(e, "codeEtat"))
             {
-                case "MAJ_FOR_ACCEPTEE_SES": maj["DTDCREFO_DATE_SES_ACCEPTEE"] = le; break;
-                case "MAJ_FOR_TRANSMISE": maj["DTDCREFO_DATE_SES_TRANSMISION_TRIDIG"] = le; break;
-                case "MAJ_FOR_RECUE_PART": (maj["DTDCREFO_DATE_TRIDIG_RECU"], maj["DTDCREFO_ETAT_DEMAT"]) = (le, AvocatsRpva.EtatValide); break;
+                case "MAJ_FOR_ACCEPTEE_SES": maj["SesAccepteLe"] = le; break;
+                case "MAJ_FOR_TRANSMISE": maj["SesTransmisLe"] = le; break;
+                case "MAJ_FOR_RECUE_PART": (maj["PortailRecuLe"], maj["Etat"]) = (le, AvocatsRpva.EtatValide); break;
                 case "MAJ_FOR_REJETEE_SES":
-                    maj["DTDCREFO_DATE_SES_REJETEE"] = le;
+                    maj["SesRejeteLe"] = le;
                     var fautes = e.SelectNodes("erreurFormalite")!.Cast<XmlNode>().ToList();
                     for (var i = 0; i < fautes.Count; i++)
                     {
@@ -344,15 +344,16 @@ public static class SaisinesTribunalDigital
                 case var autre: throw new InvalidOperationException($"Impossible d'intégrer le MAJFO car le code « {autre} » n'est pas une mise à jour pour la formalité n° {I("numeroFormalite")}");
             }
         }
-        if (motif.Length > 0) (maj["DTDCREFO_ERREUR_SES"], maj["DTDCREFO_ETAT_DEMAT"]) = (motif, AvocatsRpva.EtatRejete);
+        if (motif.Length > 0) (maj["ErreurSes"], maj["Etat"]) = (motif, AvocatsRpva.EtatRejete);
 
         // La reponse visee : la seule de la saisine, sinon celle de cet indice de transmission.
         int? reponse = null;
-        await using (var cmd = new SqlCommand("SELECT Id, Flux FROM edi.FluxSortant WHERE CodeEdi = @edi AND CodeGreffe = @g AND RigId = @r ORDER BY Id", commune))
+        await using (var cmd = new SqlCommand("SELECT Id, Flux FROM edi.FluxSortant WHERE CodeEdi = @edi AND CodeGreffe = @g AND RigId IN (@r, @numero) ORDER BY Id", commune))
         {
             cmd.Parameters.AddWithValue("@edi", CodeReponse);
             cmd.Parameters.AddWithValue("@g", flux.CodeGreffe);
             cmd.Parameters.AddWithValue("@r", saisine.Id);
+            cmd.Parameters.AddWithValue("@numero", saisine.Numero);
             var reponses = new List<(int Id, byte[]? Flux)>();
             await using (var r = await cmd.ExecuteReaderAsync(ct))
                 while (await r.ReadAsync(ct)) reponses.Add((r.GetInt32(0), r["Flux"] as byte[]));
@@ -362,7 +363,7 @@ public static class SaisinesTribunalDigital
         // RIG v2 refuse un retour sans reponse envoyee ; une reponse partie de RIG v2 avant la bascule n'est pas dans la V3 : son retour est applique, et dit.
         var k = 0;
         var noms = maj.Keys.ToDictionary(c => c, _ => $"@v{k++}");
-        await geste.EcrireAsync($"UPDATE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO SET {string.Join(", ", noms.Select(n => $"{n.Key} = {n.Value}"))} WHERE DTDCREFO_ID_DTDCREFO = @id", ct,
+        await geste.EcrireAsync($"UPDATE edi.DepotTribunalDigital SET {string.Join(", ", noms.Select(n => $"{n.Key} = {n.Value}"))} WHERE Id = @id", ct,
             [new SqlParameter("@id", saisine.Id), .. maj.Select(m => new SqlParameter(noms[m.Key], m.Value is DateTime ? SqlDbType.DateTime : SqlDbType.NVarChar) { Value = m.Value ?? DBNull.Value })]);
         if (motif.Length > 0 && reponse is { } idReponse)
         {
@@ -379,7 +380,7 @@ public static class SaisinesTribunalDigital
 
     public static async Task<bool> ReponsesDuesAsync(SqlConnection commune, SqlConnection baseGreffe, string greffe, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ETAT_DEMAT = '2'", baseGreffe);
+        await using var cmd = new SqlCommand("SELECT TOP (1) 1 FROM edi.DepotTribunalDigital WHERE Etat = '2'", baseGreffe);
         return await cmd.ExecuteScalarAsync(ct) is not null || (await FluxSortants.AReunirAsync(commune, null, CodeReponse, [greffe], ct)).Count > 0;
     }
 
@@ -391,7 +392,7 @@ public static class SaisinesTribunalDigital
         var schema = Path.Combine(reglages.DossierSchemas, "EdiFluxGenerique", "dmat_majfo.xsd");
         var resultats = new List<FichierTribunalDigital>();
         var ids = new List<int>();
-        await using (var cmd = new SqlCommand("SELECT DTDCREFO_ID_DTDCREFO FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO WHERE DTDCREFO_ETAT_DEMAT = '2' ORDER BY DTDCREFO_ID_DTDCREFO", baseGreffe))
+        await using (var cmd = new SqlCommand("SELECT Id FROM edi.DepotTribunalDigital WHERE Etat = '2' ORDER BY Id", baseGreffe))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) ids.Add(r.GetInt32(0));
         foreach (var id in ids)
@@ -408,7 +409,7 @@ public static class SaisinesTribunalDigital
             await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
             await FluxSortants.EcrireAsync(commune, tx, CodeReponse, greffe, id, erreur is null ? EtatsFluxSortant.Extrait : EtatsFluxSortant.ErreurExtraction, octets, "XML",
                 FluxEntrants.Couper(reference, FluxEntrants.LongueurReference), erreur is null ? null : "Erreur lors de la construction du flux : " + erreur, le, ct);
-            await using (var maj = new SqlCommand("UPDATE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO SET DTDCREFO_ETAT_DEMAT = @e, DTDCREFO_INDICE_TRANSMISSION = ISNULL(@i, DTDCREFO_INDICE_TRANSMISSION) WHERE DTDCREFO_ID_DTDCREFO = @id", baseGreffe))
+            await using (var maj = new SqlCommand("UPDATE edi.DepotTribunalDigital SET Etat = @e, IndiceTransmission = ISNULL(@i, IndiceTransmission) WHERE Id = @id", baseGreffe))
             {
                 maj.Parameters.AddWithValue("@e", erreur is null ? AvocatsRpva.EtatEnvoye : AvocatsRpva.EtatErreurEnvoi);
                 maj.Parameters.Add(new SqlParameter("@i", SqlDbType.Int) { Value = erreur is null ? indice : DBNull.Value });
@@ -468,9 +469,9 @@ public static class SaisinesTribunalDigital
         int indice;
         DateTime traiteLe;
         await using (var cmd = new SqlCommand("""
-            SELECT c.DTDCREFO_TYPE_FORMALITE t, c.DTDCREFO_CODE_EMETTEUR e, c.DTDCREFO_NUM_CREFO n, ISNULL(c.DTDCREFO_ETAT_TRAITEMENT_RIG, '') s, ISNULL(c.DTDCREFO_MOTIF_REJET, '') m, ISNULL(c.DTDCREFO_INDICE_TRANSMISSION, -1) i,
-                   ISNULL(x.NumeroRole, '') r, d.NumeroDemande d, ISNULL(d.Nom, '') nd, COALESCE(d.ValideeLe, d.ModifieeLe, c.DTDCREFO_DATE_TRAITEMENT_RIG) le
-            FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS c JOIN rcs.Demande AS d ON d.Id = c.DTDCREFO_ID_DMND LEFT JOIN pcol.Instance AS x ON x.Id = c.DTDCREFO_ID_INSTN WHERE c.DTDCREFO_ID_DTDCREFO = @id
+            SELECT c.Type t, c.Emetteur e, c.NumeroExterne n, ISNULL(c.Suite, '') s, ISNULL(c.MotifRejet, '') m, ISNULL(c.IndiceTransmission, -1) i,
+                   ISNULL(x.NumeroRole, '') r, d.NumeroDemande d, ISNULL(d.Nom, '') nd, COALESCE(d.ValideeLe, d.ModifieeLe, c.TraiteLe) le
+            FROM edi.DepotTribunalDigital AS c JOIN rcs.Demande AS d ON d.Id = c.IdDemande LEFT JOIN pcol.Instance AS x ON x.Id = c.IdInstance WHERE c.Id = @id
             """, baseGreffe))
         {
             cmd.Parameters.AddWithValue("@id", id);
@@ -482,7 +483,7 @@ public static class SaisinesTribunalDigital
         }
         if (etat is not ("A" or "R")) throw new InvalidOperationException("L'état de traitement de la formalité de RIG est indéterminé");
         if (etat == "A" && role.Length == 0) throw new InvalidOperationException("Pas d'instance liée à la formalité");
-        var (nomFormalite, refEmetteur, refDeclarant) = await DossierRecuAsync(commune, greffe, type, id, ct)
+        var (nomFormalite, refEmetteur, refDeclarant) = await DossierRecuAsync(commune, greffe, type, await DepotsDemat.NumeroDossierAsync(baseGreffe, null, id, ct), ct)
             ?? (NomDansLaDemande.Match(nomDemande) is { Success: true } m && m.Groups[1].Value == numero ? m.Groups[2].Value : "", null, null);
 
         var doc = Entete(codes, reglages, le);

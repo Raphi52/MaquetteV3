@@ -50,7 +50,7 @@ internal static partial class RejouerFormalite
                 UPDATE v2.DEMANDE_EDITION SET DMNED_ID_DMND = @autre WHERE DMNED_ID_DMND = @d;
                 DELETE FROM fac.FraisAFacturer WHERE IdDemande = @d;
                 UPDATE rcs.Reclamation SET IdDemande = @autre WHERE IdDemande = @d;
-                UPDATE v2.DEMAT_DAS SET DMTDAS_ARCHIVAGE_ETAT = NULL WHERE DMTDAS_ID_DMND = @d;
+                UPDATE edi.ActesRecus SET EtatArchivage = NULL WHERE IdDemande = @d;
                 UPDATE rcs.Demande SET IdClient = NULL, ReferenceClient = NULL, AttentionClient = NULL, Etat = 'Q', CreeLe = @cree, Numeros = NULL, EstFacturee = 0,
                        ValideeLe = NULL, ModifieeLe = NULL, Parametre = NULL, IdClientExpedition = NULL WHERE Id = @d;
                 DELETE FROM rcs.DemandeObjet WHERE IdDemande = @d AND Nature = 'Action' AND Role = 'Principal';

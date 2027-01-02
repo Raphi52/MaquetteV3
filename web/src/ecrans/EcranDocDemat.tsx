@@ -10,10 +10,10 @@
 // memes classes CSS. La coquille .razor monte cet ecran et recoit ouvrirDossier.
 //
 // BRANCHE SUR LA BASE (plan « RIG v3 100 % fonctionnel », lot 11, 27/11/2026, marche du lot 17) : le pont
-// Pont/EcranDocDemat.cs rend les pieces dematerialisees du greffe (DEMAT_CREFO_PJ, Serveur/Socle/EcransMain/
+// Pont/EcranDocDemat.cs rend les pieces dematerialisees du greffe (edi.PieceDepot, Serveur/Socle/EcransMain/
 // LectureDocDemat.cs), groupees par dossier. Sans serveur, les pieces de demonstration ci-dessous, marquees
 // « exemple » (provenance.tsx) ; en panne, le motif et aucune piece. Une piece de la base montre sa demat, son nom de
-// fichier et son etat Infogreffe (les colonnes de DEMAT_CREFO_PJ) ; le controle de la piece n'en est pas une.
+// fichier et son etat Infogreffe (les colonnes de edi.PieceDepot) ; le controle de la piece n'en est pas une.
 // Les actions autres que « Voir » sont des traitements de fichier ou des services de RIG v2 (visionneuse, impression,
 // controle de la piece) : elles ne s'enregistrent pas et le disent (« Demonstration : rien n'est enregistre »).
 // SAUF « Supprimer » et « Remettre en vigueur » une piece de la base (plan « RIG v3 complet, mesure par le banc du parcours

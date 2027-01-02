@@ -44,9 +44,9 @@ public static class LectureActes
                CASE WHEN ISNULL(ad.Description, '') <> '' THEN ad.Description ELSE ap.LibelleDeveloppe END AS Description,
                p.DateDepot AS DPTRC_DATE, ad.DateActe AS ACTDP_DATE, ad.EstSansDocument AS ACTDP_SANS_DOCUMENT,
                CASE WHEN EXISTS (SELECT 1 FROM rcs.DemandeLiee AS d WHERE d.IdAction = a.Id
-                                   AND (EXISTS (SELECT 1 FROM v2.DEMAT_DAS AS x WHERE x.DMTDAS_ID_DMND = d.Id)
-                                        OR EXISTS (SELECT 1 FROM v2.DEMAT_DCA AS x WHERE x.DMTDCA_ID_DMND = d.Id)
-                                        OR EXISTS (SELECT 1 FROM v2.DEMAT_LIASSE_CFE AS x WHERE x.DMTLCF_ID_DMND = d.Id)))
+                                   AND (EXISTS (SELECT 1 FROM edi.ActesRecus AS x WHERE x.IdDemande = d.Id)
+                                        OR EXISTS (SELECT 1 FROM edi.ComptesRecus AS x WHERE x.IdDemande = d.Id)
+                                        OR EXISTS (SELECT 1 FROM edi.LiasseRecue AS x WHERE x.IdDemande = d.Id)))
                     THEN 1 ELSE 0 END AS Demat,
                COUNT(*) OVER () AS Total
         FROM rcs.Depot AS p

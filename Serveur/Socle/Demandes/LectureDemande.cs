@@ -152,13 +152,13 @@ internal static class LectureDemande
     /// <summary>Les formalites dematerialisees d'ExisteDemat (ULT_CTRETADMD.cls), au mot pres.</summary>
     private static readonly (string Table, string[] Colonnes, string Condition)[] Demats =
     [
-        ("v2.DEMAT_LIASSE_CFE", ["DMTLCF_ORIGINE", "DMTLCF_ID_DMND", "DMTLCF_ID_DMND_PJ"],
-            "DMTLCF_ORIGINE <> 'ARRIVEE' AND (DMTLCF_ID_DMND = @id OR DMTLCF_ID_DMND_PJ = @id)"),
-        ("v2.DEMAT_DAS", ["DMTDAS_CODE_EMETTEUR", "DMTDAS_ID_DMND", "DMTDAS_ID_DMND_PJ"],
-            "DMTDAS_CODE_EMETTEUR <> 'ARRIVEE' AND (DMTDAS_ID_DMND = @id OR DMTDAS_ID_DMND_PJ = @id)"),
-        ("v2.DEMAT_DCA", ["DMTDCA_ID_DMND"], "DMTDCA_ID_DMND = @id"),
-        ("v2.DEMAT_TRIBUNAL_DIGITAL_CREFO", ["DTDCREFO_ID_DMND"], "DTDCREFO_ID_DMND = @id"),
-        ("v2.DEMAT_CFEC_AJMJ", ["CFECAJ_ID_DMND"], "CFECAJ_ID_DMND = @id"),
+        ("edi.LiasseRecue", ["Portail", "IdDemande", "IdDemandePieces"],
+            "Portail <> 'ARRIVEE' AND (IdDemande = @id OR IdDemandePieces = @id)"),
+        ("edi.ActesRecus", ["Emetteur", "IdDemande", "IdDemandePieces"],
+            "Emetteur <> 'ARRIVEE' AND (IdDemande = @id OR IdDemandePieces = @id)"),
+        ("edi.ComptesRecus", ["IdDemande"], "IdDemande = @id"),
+        ("edi.DepotTribunalDigital", ["IdDemande"], "IdDemande = @id"),
+        ("edi.DepotMandataire", ["IdDemande"], "IdDemande = @id"),
     ];
 
     /// <summary>La fiche que « Modifier une demande » montre, avec les etats permis et le droit de corriger de l'agent.</summary>

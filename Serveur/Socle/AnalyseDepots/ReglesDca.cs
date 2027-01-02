@@ -14,7 +14,7 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 /// verification_continuite_exercices_kbis). Les id de RIG v2 sont gardes quand le controle existait.
 ///
 /// FAITS ICI, SANS IA, parce que la base, le flux, le JSON INPI ou le CLASSEMENT des pieces (lot 2) suffisent a trancher :
-///   - verification_siren, verification_denomination, verification_date_cloture : concordance flux (v2.DEMAT_DCA) / JSON INPI / dossier RCS ;
+///   - verification_siren, verification_denomination, verification_date_cloture : concordance flux (edi.ComptesRecus) / JSON INPI / dossier RCS ;
 ///     cloture_statutaire : la cloture contre INSPM_CLOTURE_STATUTAIRE (Exercice.ErreurDateCloture de RIG v2 : lettre d'avertissement) ;
 ///   - verification_continuite_exercices (continuite_exercices_kbis), verification_exercice_deja_depose (depot_rectificatif, « Cohérence
 ///     JSON / KBIS ») -- la regle du geste de depot, ETP_EXERCICES.cs:161-180 ; verification_date_fin_societe ;
@@ -23,12 +23,12 @@ namespace RigV3.Serveur.Socle.AnalyseDepots;
 ///   - presence_bilan_actif, presence_bilan_passif, presence_compte_de_resultat, presence_annexes / absence_annexes (dispense),
 ///     presence_declaration_confidentialite, presence_bilan_simplifie (presence_bilan_actif_simplifie / _passif_simplifie),
 ///     presence_rapport_cac, presence_affectation_resultat : la piece est reconnue par le classement (Reperage : piece, page, phrase) ;
-///     fichiers_declares (les DMTDCA_NOM_FICHIER* sont dans le dossier) ; bilan_lisible (chaque page a son texte) ;
+///     fichiers_declares (les NomFichier* sont dans le dossier) ; bilan_lisible (chaque page a son texte) ;
 ///   - lot 10 : verification_frais_dca (les relances et l'injonction de deposer de l'exercice, dues a l'arrivee du flux, que le panier paye
 ///     au guichet unique ne porte pas -- motif 9PAYINPI de RIG v2), verification_greffe (le dossier RCS est rattache au greffe qui recoit le
 ///     flux : son siege, sinon son etablissement principal, dans le ressort -- motif INITG) et verification_date_piece (la date de cloture
 ///     IMPRIMEE sur le bilan et le compte de resultat, lue par expressions regulieres dans le texte des pieces, reconnaissance de texte comprise) ;
-///   - lot 11 (dca-1.4.0), definitions relues dans les reponses de l'IA de RIG v2 (DMTDCA_JSON_IA : libelle, explication, valeurAttendue,
+///   - lot 11 (dca-1.4.0), definitions relues dans les reponses de l'IA de RIG v2 (Analyse : libelle, explication, valeurAttendue,
 ///     valeurTrouvee ; le code de son service n'est pas dans RigApplication) : coherence_forme_juridique (la forme imprimee avec la
 ///     denomination et le capital, « X, SAS au capital de … », contre celle du registre -- « si présente », comme RIG v2),
 ///     coherence_type_entreprise (la categorie que nomme la declaration de confidentialite -- micro, petite, moyenne entreprise -- contre le
@@ -236,7 +236,7 @@ public static partial class ReglesDca
     private static Regle RegleSiren(DossierDca d)
     {
         var flux = Chiffres(d.Flux.Siren);
-        var srcFlux = Source.DeChamp(d.ChampFlux("DMTDCA_CODE_IDENTIFIANT"));
+        var srcFlux = Source.DeChamp(d.ChampFlux("Siren"));
         if (d.Dossier is not { } dossier)
             return flux.Length == 0
                 ? NeSaitPas("le flux ne déclare pas de SIREN et aucun dossier RCS n'est rattaché à sa demande")
@@ -268,7 +268,7 @@ public static partial class ReglesDca
         if (d.Dossier is not { } dossier) return NeSaitPas("aucun dossier RCS rattaché : rien à comparer");
         var (trouve, src, tronquee) = d.Inpi.Lu && d.Inpi.Denomination.Length > 0
             ? (d.Inpi.Denomination, Source.DeChamp(d.ChampInpi("annualAccount.companyName")), false)
-            : (d.Flux.RaisonSociale, Source.DeChamp(d.ChampFlux("DMTDCA_RAISON_SOCIALE")), d.Flux.RaisonSociale.Length >= 50);
+            : (d.Flux.RaisonSociale, Source.DeChamp(d.ChampFlux("RaisonSociale")), d.Flux.RaisonSociale.Length >= 50);
         if (string.IsNullOrWhiteSpace(trouve)) return NeSaitPas("ni le JSON INPI ni le flux ne déclarent de dénomination");
         var noms = new (string Nom, string Champ, string Quoi)[]
         {
@@ -292,7 +292,7 @@ public static partial class ReglesDca
     }
 
     /// <summary>
-    /// La date de cloture declaree, confrontee aux autres sources. La ligne du flux (DMTDCA_DATE_CLOTURE) et le JSON INPI, s'ils la portent
+    /// La date de cloture declaree, confrontee aux autres sources. La ligne du flux (DateCloture) et le JSON INPI, s'ils la portent
     /// tous deux, doivent dire la meme date (motif de reclamation sinon). Une seule source (le cas de tout flux INPI : RIG v2 ne pose la
     /// colonne que pour les flux XBRL, DossierDca.Cloture) : elle est confrontee a l'exercice du dossier de cette date, sinon a la fin
     /// d'exercice du JSON INPI. La date IMPRIMEE sur le bilan et le compte de resultat est lue par le code dans le texte des pieces, et
@@ -301,7 +301,7 @@ public static partial class ReglesDca
     private static Regle RegleDateCloture(DossierDca d)
     {
         var flux = d.Flux.DateCloture;
-        var srcFlux = Source.DeChamp(d.ChampFlux("DMTDCA_DATE_CLOTURE"));
+        var srcFlux = Source.DeChamp(d.ChampFlux("DateCloture"));
         DateTime? inpi = d.Inpi.Lu ? d.Inpi.DateCloture ?? d.Inpi.DateFin : null;
         var srcInpi = Source.DeChamp(d.ChampInpi($"annualAccount.content.comptesAnnuels.{(d.Inpi.DateCloture is not null ? "dateCloture" : "dateFinExerciceComptable")}"));
         if (flux is { } f && inpi is { } i)
@@ -311,7 +311,7 @@ public static partial class ReglesDca
                       $"La date de clôture déclarée ({Jour(f)}) n'est pas celle du dépôt INPI ({Jour(i)}).");
         var (date, src) = d.Cloture();
         if (date is not { } cloture) return NeSaitPas("ni le flux ni le JSON INPI ne déclarent de date de clôture");
-        var seule = flux is null ? "seule déclarée : celle du JSON INPI (RIG v2 ne pose DMTDCA_DATE_CLOTURE que pour les flux XBRL)" : "seule déclarée : celle de la ligne du flux (pas de JSON INPI)";
+        var seule = flux is null ? "seule déclarée : celle du JSON INPI (RIG v2 ne pose DateCloture que pour les flux XBRL)" : "seule déclarée : celle de la ligne du flux (pas de JSON INPI)";
         if (d.Exercices.FirstOrDefault(e => e.DateCloture == cloture) is { } exercice)
             return Ok(new Preuve(Jour(cloture), src, Jour(exercice.DateCloture), Source.DeChamp(d.ChampDossier($"rcs.Exercice.DateCloture (exercice {exercice.Id})"))),
                       $"date {seule} ; c'est celle d'un exercice du dossier");
@@ -401,7 +401,7 @@ public static partial class ReglesDca
                              new Preuve($"payé au greffe {string.Join(", ", payes)}", Source.DeChamp(d.ChampInpi("annualAccount.carts[].cartRates[].recipientCode")), ici, srcIci));
         var siren = Chiffres(d.Flux.Siren) is { Length: > 0 } s ? s : Chiffres(d.Inpi.Siren);
         if (d.Dossier is not { } dossier)
-            return Non(new Preuve($"aucun dossier RCS{(siren.Length > 0 ? $" du SIREN {siren}" : "")}", Source.DeChamp(d.ChampFlux("DMTDCA_CODE_IDENTIFIANT / DMTDCA_NUM_GESTION, rcs.DemandeLiee.IdDossier")),
+            return Non(new Preuve($"aucun dossier RCS{(siren.Length > 0 ? $" du SIREN {siren}" : "")}", Source.DeChamp(d.ChampFlux("Siren / NumeroGestion, rcs.DemandeLiee.IdDossier")),
                                  $"une société immatriculée au {ici}", srcIci),
                        "aucun dossier RCS de la base ne porte ce SIREN ou ce numéro, ni n'est rattaché à la demande : la société n'est pas immatriculée à ce greffe",
                        $"Incompétence territoriale du greffe : la société{(siren.Length > 0 ? $" (SIREN {siren})" : "")} n'est pas immatriculée au registre du commerce et des sociétés du greffe de {(greffe.Ville.Length > 0 ? greffe.Ville : greffe.Code)} ; ses comptes annuels sont à déposer au greffe de son siège.");
@@ -444,7 +444,7 @@ public static partial class ReglesDca
     /// </summary>
     private static Regle RegleFrais(DossierDca d)
     {
-        var srcEmetteur = Source.DeChamp(d.ChampFlux("DMTDCA_DEPOT_EMETTEUR"));
+        var srcEmetteur = Source.DeChamp(d.ChampFlux("Emetteur"));
         if (!d.Flux.Inpi)
             return SansObjet(new Preuve($"flux {Texte(d.Flux.Origine)}, émetteur {Texte(d.Flux.Emetteur)}", srcEmetteur, "un dépôt du guichet unique (INPI)", srcEmetteur),
                              "dépôt hors guichet unique : les frais de relance sont facturés par le greffe à la validation (ULT_7MNTREFUDC.cs), rien n'est à réclamer en plus d'un paiement INPI");
@@ -524,7 +524,7 @@ public static partial class ReglesDca
         else if (d.Flux.DureeMois is int mois and > 0)
         {
             debut = cloture.Date.AddDays(1).AddMonths(-mois);
-            src = Source.DeChamp($"{srcCloture.Champ} moins {d.ChampFlux("DMTDCA_EXERCICE_DUREE")} (début calculé)");
+            src = Source.DeChamp($"{srcCloture.Champ} moins {d.ChampFlux("DureeExercice")} (début calculé)");
         }
         if (precedent is null)
             return debut is null
@@ -593,7 +593,7 @@ public static partial class ReglesDca
         if (d.Inpi.Lu && d.Inpi.NiveauConfidentialite is { } n)
             return (n, Source.DeChamp(d.ChampInpi("annualAccount.content.comptesAnnuels.niveauConfidentialite")));
         var niveau = d.Flux.Confidentialite ? 1 : d.Flux.PresentationSimplifiee ? 3 : d.Flux.ResultatConfidentiel ? 2 : 0;
-        return (niveau, Source.DeChamp(d.ChampFlux("DMTDCA_CONFIDENTIALITE / DMTDCA_RESULTAT_CONFI / DMTDCA_PRESENTATION_SIMPLIFIEE")));
+        return (niveau, Source.DeChamp(d.ChampFlux("EstConfidentiel / EstResultatConfidentiel / EstPresentationSimplifiee")));
     }
 
     internal static string LibelleNiveau(int n) => n switch
@@ -618,11 +618,11 @@ public static partial class ReglesDca
     {
         var f = d.Flux;
         string Flux(bool b, bool r, bool s) => $"bilan confidentiel {(b ? "oui" : "non")}, résultat confidentiel {(r ? "oui" : "non")}, présentation simplifiée {(s ? "oui" : "non")}";
-        var srcFlux = Source.DeChamp(d.ChampFlux("DMTDCA_CONFIDENTIALITE / DMTDCA_RESULTAT_CONFI / DMTDCA_PRESENTATION_SIMPLIFIEE"));
+        var srcFlux = Source.DeChamp(d.ChampFlux("EstConfidentiel / EstResultatConfidentiel / EstPresentationSimplifiee"));
         var trouve = Flux(f.Confidentialite, f.ResultatConfidentiel, f.PresentationSimplifiee);
         var i = d.Inpi;
         if (!i.Lu || i.NiveauConfidentialite is not { } n)
-            return SansObjet(new Preuve(trouve, srcFlux, "pas de JSON INPI à comparer", Source.DeChamp(d.ChampFlux("DMTDCA_XMLT"))),
+            return SansObjet(new Preuve(trouve, srcFlux, "pas de JSON INPI à comparer", Source.DeChamp(d.ChampFlux("Technique"))),
                              $"flux sans niveau INPI ({i.Raison ?? "niveauConfidentialite absent"}) : les confidentialités sont celles de la ligne du flux");
         // 1. Une case du JSON : la case classique, sinon celle du mode expert ; absente des deux, celle qu'implique le niveau (rien a opposer).
         static (bool Oui, string? Champ) Case(bool? classique, string champClassique, bool? expert, string champExpert, bool implique)
@@ -705,14 +705,14 @@ public static partial class ReglesDca
     private static partial Regex ResultatNonPublic();
 
     /// <summary>Une declaration de confidentialite jointe au depot : une piece que le classement reconnait SUREMENT comme telle, ou celle que la
-    /// ligne du flux declare (DMTDCA_NOM_FICHIER_DECLA_CONFI). Null : aucune.</summary>
+    /// ligne du flux declare (FichierConfidentialite). Null : aucune.</summary>
     private static string? DeclarationJointe(DossierDca d, Pieces p)
     {
         foreach (var x in Declarations(p))
             if (x.Reperages.FirstOrDefault(r => r.Nature == NaturePiece.DeclarationConfidentialite && r.Sur) is { } r)
                 return $"la pièce « {x.Fichier} » est une déclaration de confidentialité (page {r.Page} : « {r.Phrase} »)";
-        return d.Flux.Fichiers.FirstOrDefault(f => f.Colonne == "DMTDCA_NOM_FICHIER_DECLA_CONFI" && !string.IsNullOrWhiteSpace(f.Nom)) is { } f
-            ? $"le flux déclare une déclaration de confidentialité « {f.Nom} » (DMTDCA_NOM_FICHIER_DECLA_CONFI)" : null;
+        return d.Flux.Fichiers.FirstOrDefault(f => f.Colonne == "FichierConfidentialite" && !string.IsNullOrWhiteSpace(f.Nom)) is { } f
+            ? $"le flux déclare une déclaration de confidentialité « {f.Nom} » (FichierConfidentialite)" : null;
     }
 
     /// <summary>
@@ -796,10 +796,10 @@ public static partial class ReglesDca
 
     private static Attente AttenduAnnexes(DossierDca d)
     {
-        if (d.Flux.DispenseAnnexes) return new(false, "dispense d'annexe déclarée (micro-entreprise, C. com. L.123-16-1)", Source.DeChamp(d.ChampFlux("DMTDCA_DISPENSE_ANNEXE")));
+        if (d.Flux.DispenseAnnexes) return new(false, "dispense d'annexe déclarée (micro-entreprise, C. com. L.123-16-1)", Source.DeChamp(d.ChampFlux("EstDispenseAnnexe")));
         if (d.Inpi.Lu && d.Inpi.DispenseAnnexes == true)
             return new(false, "dispense d'annexe déclarée (micro-entreprise, C. com. L.123-16-1)", Source.DeChamp(d.ChampInpi("annualAccount.content.comptesAnnuels.dispenseDepotAnnexes")));
-        return new(true, "annexe exigée : aucune dispense déclarée", Source.DeChamp(d.ChampFlux("DMTDCA_DISPENSE_ANNEXE")));
+        return new(true, "annexe exigée : aucune dispense déclarée", Source.DeChamp(d.ChampFlux("EstDispenseAnnexe")));
     }
 
     internal static Attente AttenduDeclaration(DossierDca d)
@@ -819,11 +819,11 @@ public static partial class ReglesDca
         if (d.Inpi.Lu && d.Inpi.InterventionCac is { } cac)
             return new(cac, cac ? "commissaire aux comptes déclaré" : "aucun commissaire aux comptes déclaré",
                        Source.DeChamp(d.ChampInpi("annualAccount.content.comptesAnnuels.interventionCAC")));
-        if (d.Flux.Fichiers.FirstOrDefault(f => f.Colonne == "DMTDCA_NOM_FICHIER_RAPPORT_CAC") is { } fichier)
+        if (d.Flux.Fichiers.FirstOrDefault(f => f.Colonne == "FichierRapportCommissaire") is { } fichier)
             return new(true, $"le flux déclare le rapport du commissaire « {fichier.Nom} »", Source.DeChamp(d.ChampFlux(fichier.Colonne)));
         var (n, src) = NiveauDemande(d);
         return n == 4 ? new(true, "rapport du commissaire confidentiel demandé (niveau 4)", src)
-                      : new(false, "aucun commissaire aux comptes déclaré", Source.DeChamp(d.ChampFlux("DMTDCA_NOM_FICHIER_RAPPORT_CAC")));
+                      : new(false, "aucun commissaire aux comptes déclaré", Source.DeChamp(d.ChampFlux("FichierRapportCommissaire")));
     }
 
     /// <summary>La presence d'une piece attendue, d'apres le classement (Reperage). Seul un reperage SUR la prouve (sa phrase est sur la
@@ -863,11 +863,11 @@ public static partial class ReglesDca
         return new Regle(l.Verdict, l.Preuve, l.Raison);
     }
 
-    /// <summary>Chaque fichier que la ligne du flux declare (DMTDCA_NOM_FICHIER*) est dans le dossier des pieces. Absent : un defaut de
+    /// <summary>Chaque fichier que la ligne du flux declare (NomFichier*) est dans le dossier des pieces. Absent : un defaut de
     /// transmission a revoir, pas un motif de reclamation au deposant.</summary>
     private static Regle RegleFichiers(DossierDca d, Pieces p)
     {
-        var src = Source.DeChamp(d.ChampFlux("DMTDCA_NOM_FICHIER*"));
+        var src = Source.DeChamp(d.ChampFlux("NomFichier*"));
         if (d.Flux.Fichiers.Count == 0) return SansObjet(new Preuve("aucun fichier déclaré", src, "les fichiers déclarés", src), "la ligne du flux ne déclare aucun fichier");
         if (!p.Disponibles) return NeSaitPas(p.Raison);
         var presents = p.Lues!.Pieces.Select(x => Path.GetFileName(x.Fichier)).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -1517,7 +1517,7 @@ public static partial class ReglesDca
     /// en a au moins deux, ses mots sont DANS L'ORDRE des mots de l'autre ou leurs debuts d'au moins trois lettres -- une denomination abregee
     /// (« SEMINAIRE REUSSITE RECEP RESTAUR » pour « 2S3R Service, Séminaire, Réussite, Réception, Restauration »), un nom sans son sigle
     /// (« GRENOBLE RODAGE INDUSTRIE » pour « GRENOBLE RODAGE INDUSTRIE - G.R.I. »). <paramref name="tronquee"/> : la declaree est coupee
-    /// (DMTDCA_RAISON_SOCIALE, 50 caracteres) et peut s'arreter au milieu d'un mot. Lot 8 : flux 67473, 89171 et 89172 de RIG_DEV.
+    /// (RaisonSociale, 50 caracteres) et peut s'arreter au milieu d'un mot. Lot 8 : flux 67473, 89171 et 89172 de RIG_DEV.
     /// </summary>
     public static bool MemeNom(string declaree, string registre, bool tronquee = false)
     {

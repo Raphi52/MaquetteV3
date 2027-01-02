@@ -50,7 +50,7 @@ internal static partial class BancDemat
             await ChargerDivergenceAsync(cn, dossier, id, le, "");
             await Jouer(cn, "DELETE FROM v2.DEMANDE_EDITION; DELETE FROM jeu.DemandePassageV2; DELETE FROM rec.FileMessageBatch;");
             await CopierLignes(RigDev, cn, "dbo.DEMANDE", $"DMND_ID_DMND = {demande}", "jeu.DemandeV2");
-            await CopierLignes(RigDev, cn, "dbo.DIVERGENCE_DEMAT", $"DIVDMT_ID_DIVER = {id}", "v2.DIVERGENCE_DEMAT");
+            await CopierLignes(RigDev, cn, "dbo.DIVERGENCE_DEMAT", $"DIVDMT_ID_DIVER = {id}", "jeu.DivergenceRecueV2");
             await Jouer(cn, "UPDATE jeu.DemandeV2 SET DMND_ETAT_DEMANDE = 'Q', DMND_DATE_VALIDATION = NULL, DMND_EN_COURS = 0");
             await VerserAsync(cn, "rcs.Divergence", $"SELECT DIVER_ID_DIVER Id, DIVER_ID_DSRCS IdDossier, DIVER_ID_ACTRC IdAction, DIVER_ID_DMND IdDemande, DIVER_DEMANDEUR Demandeur, DIVER_DEMANDEUR_SIREN SirenDemandeur, -1 Statut, 'Enregistre' EtatAvancement, 'Signalement' Origine, DIVER_DATE_CREATION CreeLe FROM dbo.DIVERGENCE WHERE DIVER_ID_DIVER = {id}");
             var trouve = ((string)d["signale"]!).Contains("IsTrouve=1");

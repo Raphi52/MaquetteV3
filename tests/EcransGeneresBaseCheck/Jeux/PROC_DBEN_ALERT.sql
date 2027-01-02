@@ -40,5 +40,3 @@ SET IDENTITY_INSERT rcs.DivergenceDetail OFF;
 UPDATE rcs.Divergence SET Origine = N'Signalement', Emetteur = N'Infogreffe' WHERE Id = 1801312;
 
 -- Le numero d'un signalement recu du portail (lot 32 du plan-9ec7f16d) ; ses lignes : Jeux/Apres/PROC_DBEN_ALERT.sql.
-IF OBJECT_ID(N'v2.DIVERGENCE_DEMAT') IS NULL
-    CREATE TABLE v2.DIVERGENCE_DEMAT (DIVDMT_ID_DIVDMT int NOT NULL PRIMARY KEY, DIVDMT_ID_DIVER int NOT NULL, DIVDMT_NUM_DIV varchar(20) NULL, DIVDMT_JSON varchar(max) NULL, DIVDMT_DATE_CREATION datetime NULL, DIVDMT_DATE_RECEP datetime NULL);

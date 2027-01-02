@@ -21,27 +21,11 @@ internal enum TenueListe
 /// de la base V3 qui porte ses valeurs (<paramref name="Source"/>), les longueurs de son code et de son libelle (classes generees de RIG v2,
 /// RigBaseGreffe\GREFFE\&lt;TABLE&gt;.cs), qui la tient, et ses colonnes d'edition (SED-019).
 /// SES COLONNES. Une liste de codes au modele cible (schema ref, REF-002_modele-cible.sql : lot 40 du plan-78e3a1ea, 22/12/2026) a la forme
-/// unique Code, Libelle, EstActif (« utilisable en saisie » de RIG v2, ReglesReferentiels.cs) et ses libelles d'edition. Une table qui n'a pas
-/// encore de table neuve (les types de depot AJMJ : domaine « editions et echanges »,
-/// docs/reconstruction/modele-v3/inventaire.md) reste lue dans le schema v2, ses colonnes nommees par leur prefixe V2 (<see cref="PrefixeV2"/> :
-/// « CFECAJTD » -> CFECAJTD_VALEUR, _LIBELLE_ECRAN, _UTILISABLE_SAISIE).
+/// unique Code, Libelle, EstActif (« utilisable en saisie » de RIG v2, ReglesReferentiels.cs) et ses libelles d'edition ; les etats de PC (pcol)
+/// et les types de depot AJMJ (edi) ont la meme forme.
 /// </summary>
 internal sealed record ListeRef(string Nom, string Libelle, string Table, string Source, int LongueurCode, int LongueurLibelle, TenueListe Tenue)
 {
-    /// <summary>Le prefixe des colonnes d'une table lue dans le schema v2 ; null pour une liste de codes de ref.</summary>
-    public string? PrefixeV2 { get; init; }
-
-    public bool EstRef => PrefixeV2 is null;
-
-    public string Valeur => PrefixeV2 is { } p ? $"{p}_VALEUR" : "Code";
-    public string LibelleEcran => PrefixeV2 is { } p ? $"{p}_LIBELLE_ECRAN" : "Libelle";
-    public string Saisie => PrefixeV2 is { } p ? $"{p}_UTILISABLE_SAISIE" : "EstActif";
-
-    /// <summary>L'historique d'une valeur, quand sa table V2 le porte (SousOPE_HISTORIQUE de RIG v2). Une liste de ref n'en a pas : la V3
-    /// journalise ses gestes dans soc.Journal (EcartsDeListe.Suivi).</summary>
-    public string? DateModif => PrefixeV2 is { } p ? $"{p}_DATE_MODIF" : null;
-    public string? AuteurModif => PrefixeV2 is { } p ? $"{p}_AUTEUR_MODIF" : null;
-
     /// <summary>SED-019 : les colonnes des formes d'edition (abrege, simplifie, developpe, majuscule) ; null : la liste n'a pas cette forme.</summary>
     public string? Abrege { get; init; }
     public string? Simplifie { get; init; }
@@ -79,9 +63,9 @@ internal static class CatalogueReferences
         DeRef(ListesReference.Departements, "Départements", "DEPARTEMENT", "ref.Departement", 3, 35, simplifie: "NomMinuscule"),
         // RigBaseGreffe\GREFFE\PC_ETAT.cs : R_PCETAT_VALEUR varchar(20), R_PCETAT_LIBELLE_ECRAN varchar(200).
         new(ListesReference.EtatsPc, "États de la procédure collective", "PC_ETAT", "pcol.EtatProcedure", 20, 200, TenueListe.Greffe),
-        // DEMAT_CFEC_AJMJ_TYPE_DEPOT.cs : CFECAJTD_VALEUR varchar(10), CFECAJTD_LIBELLE_ECRAN varchar(500) -- prefixe sans « R_ ».
-        new(ListesReference.TypesDepotAjmj, "Types des dépôts envoyés par les AJMJ", "DEMAT_CFEC_AJMJ_TYPE_DEPOT", "v2.DEMAT_CFEC_AJMJ_TYPE_DEPOT", 10, 500,
-            TenueListe.ModificationSeule) { PrefixeV2 = "CFECAJTD" },
+        // DEMAT_CFEC_AJMJ_TYPE_DEPOT.cs : Code varchar(10), Libelle varchar(500) -- prefixe sans « R_ ».
+        new(ListesReference.TypesDepotAjmj, "Types des dépôts envoyés par les AJMJ", "DEMAT_CFEC_AJMJ_TYPE_DEPOT", "edi.TypeDepotMandataire", 10, 500,
+            TenueListe.ModificationSeule),
     ];
 
     /// <summary>Une liste de codes de ref, tenue par l'equipe Amitel, avec les libelles d'edition de la forme unique (LibelleAbrege,

@@ -37,7 +37,7 @@ public sealed class DemandesControlePieces(CatalogueGreffes catalogue, BaseRig c
     public const string CleSansIdentite = "Echanges:DemandesControle:SansPiecesIdentite";
 
     // eEtatDematPjControle.EnCours ; eTypeDemat.DematLiasseCfe.
-    private const string EnCours = "1", TypeLiasse = "1";
+    private const string EnCours = "1";
 
     /// <summary>eTypeDataToControl (DematPjControle.cs:29-47) : le type de la piece, et son nom dans le JSON.</summary>
     internal static readonly IReadOnlyDictionary<string, string> Types = new Dictionary<string, string>
@@ -73,7 +73,7 @@ public sealed class DemandesControlePieces(CatalogueGreffes catalogue, BaseRig c
         {
             ct.ThrowIfCancellationRequested();
             if (refusees.ContainsKey((greffe, p.Id, p.Recue))) continue;
-            if (await DemanderAsync(baseGreffe, greffe, p, Path.Combine(pieces, greffe, InpiFormalites.Code, p.Liasse.ToString("D10", CultureInfo.InvariantCulture)), envoi, Maintenant(), ct) is not { } erreur) continue;
+            if (await DemanderAsync(baseGreffe, greffe, p, Path.Combine(pieces, greffe, InpiFormalites.Code, p.Dossier.ToString("D10", CultureInfo.InvariantCulture)), envoi, Maintenant(), ct) is not { } erreur) continue;
             refusees[(greffe, p.Id, p.Recue)] = true;   // dite une fois : elle ne changera qu'avec une regularisation
             erreurs.Add($"Pièce {p.Id} de la formalité {p.Liasse} : {erreur}");
         }
@@ -82,7 +82,7 @@ public sealed class DemandesControlePieces(CatalogueGreffes catalogue, BaseRig c
 
     // ------------------------------------------------------------------------------------------------ CHOISIR
 
-    internal sealed record PieceAControler(int Id, int Liasse, string Type, string Nom, DateTime Recue);
+    internal sealed record PieceAControler(int Id, int Liasse, int Dossier, string Type, string Nom, DateTime Recue);
 
     /// <summary>
     /// Les pieces a controler des formalites recues, ou regularisees, depuis ce jour. Une piece l'a deja ete si son controle suit la derniere reception, ou s'il etait en cours a ce moment-la
@@ -91,19 +91,19 @@ public sealed class DemandesControlePieces(CatalogueGreffes catalogue, BaseRig c
     internal static async Task<List<PieceAControler>> ADemanderAsync(SqlConnection greffe, DateTime depuis, bool sansIdentite, CancellationToken ct)
     {
         await using var cmd = new SqlCommand($"""
-            SELECT p.DMCOPJ_ID_DMCOPJ, l.DMTLCF_ID_DMTLCF, RTRIM(p.DMCOPJ_TYPE_PJ_CREFO), p.DMCOPJ_NOM_FICHIER, u.Recue
-            FROM (SELECT DMTLCF_ID_DMTLCF AS Id FROM v2.DEMAT_LIASSE_CFE WHERE DMTLCF_ORIGINE = '{InpiFormalites.Code}' AND DMTLCF_DATE_CREATION >= @depuis
-                  UNION SELECT MAJFO_ID_DMTLCF FROM v2.DEMAT_MAJFO WHERE MAJFO_SENS = 'E' AND MAJFO_DATE_CREATION >= @depuis AND MAJFO_ID_DMTLCF IS NOT NULL) d
-            JOIN v2.DEMAT_LIASSE_CFE l ON l.DMTLCF_ID_DMTLCF = d.Id AND l.DMTLCF_ORIGINE = '{InpiFormalites.Code}' JOIN v2.DEMAT_CREFO_PJ p ON p.DMCOPJ_ID_DMTLCF = l.DMTLCF_ID_DMTLCF
-            CROSS APPLY (SELECT ISNULL(MAX(m.MAJFO_DATE_CREATION), l.DMTLCF_DATE_CREATION) AS Recue FROM v2.DEMAT_MAJFO m WHERE m.MAJFO_ID_DMTLCF = l.DMTLCF_ID_DMTLCF AND m.MAJFO_SENS = 'E') u
-            WHERE RTRIM(p.DMCOPJ_TYPE_PJ_CREFO) IN ({string.Join(", ", Types.Keys.Where(t => !sansIdentite || t != PieceIdentite).Select(t => $"'{t}'"))})
-              AND NOT EXISTS (SELECT 1 FROM v2.DEMAT_PJ_CONTROLE c WHERE c.DMCTLPJ_ID_DMCOPJ = p.DMCOPJ_ID_DMCOPJ AND (c.DMCTLPJ_ETAT_TRAITEMENT = '{EnCours}' OR c.DMCTLPJ_DATE_CREATION >= u.Recue OR c.DMCTLPJ_DATE_TRAITEMENT >= u.Recue))
-            ORDER BY l.DMTLCF_ID_DMTLCF, p.DMCOPJ_ID_DMCOPJ;
+            SELECT p.Id, l.Id, l.NumeroDossier, RTRIM(p.TypePiece), p.NomFichier, u.Recue
+            FROM (SELECT Id FROM edi.LiasseRecue WHERE Portail = '{InpiFormalites.Code}' AND RecuLe >= @depuis
+                  UNION SELECT IdDepotDemat FROM edi.MessageFormalite WHERE Sens = 'E' AND CreeLe >= @depuis AND IdDepotDemat IS NOT NULL) d
+            JOIN edi.LiasseRecue l ON l.Id = d.Id AND l.Portail = '{InpiFormalites.Code}' JOIN edi.PieceDepot p ON p.IdDepotDemat = l.Id
+            CROSS APPLY (SELECT ISNULL(MAX(m.CreeLe), l.RecuLe) AS Recue FROM edi.MessageFormalite m WHERE m.IdDepotDemat = l.Id AND m.Sens = 'E') u
+            WHERE RTRIM(p.TypePiece) IN ({string.Join(", ", Types.Keys.Where(t => !sansIdentite || t != PieceIdentite).Select(t => $"'{t}'"))})
+              AND NOT EXISTS (SELECT 1 FROM edi.ControlePiece c WHERE c.IdPieceDepot = p.Id AND (c.Etat = '{EnCours}' OR c.CreeLe >= u.Recue OR c.TraiteLe >= u.Recue))
+            ORDER BY l.Id, p.Id;
             """, greffe) { CommandTimeout = 300 };
         cmd.Parameters.Add(new SqlParameter("@depuis", SqlDbType.DateTime) { Value = depuis });
         var pieces = new List<PieceAControler>();
         await using var r = await cmd.ExecuteReaderAsync(ct);
-        while (await r.ReadAsync(ct)) pieces.Add(new(r.GetInt32(0), r.GetInt32(1), r.GetString(2), r.IsDBNull(3) ? "" : r.GetString(3), r.GetDateTime(4)));
+        while (await r.ReadAsync(ct)) pieces.Add(new(r.GetInt32(0), r.GetInt32(1), r.GetInt32(2), r.GetString(3), r.IsDBNull(4) ? "" : r.GetString(4), r.GetDateTime(5)));
         return pieces;
     }
 
@@ -120,8 +120,8 @@ public sealed class DemandesControlePieces(CatalogueGreffes catalogue, BaseRig c
             string xml, demande;
             // La formalite telle que recue en dernier : celle de la regularisation, sinon la premiere.
             await using (var r = await g.LireAsync("""
-                SELECT ISNULL((SELECT TOP (1) m.MAJFO_XML_FONCTIONNEL FROM v2.DEMAT_MAJFO m WHERE m.MAJFO_ID_DMTLCF = l.DMTLCF_ID_DMTLCF AND m.MAJFO_SENS = 'E' ORDER BY m.MAJFO_DATE_CREATION DESC, m.MAJFO_ID_MAJFO DESC), l.DMTLCF_XML),
-                    ISNULL(RTRIM(d.NumeroDemande), '') FROM v2.DEMAT_LIASSE_CFE l LEFT JOIN rcs.Demande d ON d.Id = l.DMTLCF_ID_DMND WHERE l.DMTLCF_ID_DMTLCF = @l
+                SELECT ISNULL((SELECT TOP (1) m.Fonctionnel FROM edi.MessageFormalite m WHERE m.IdDepotDemat = l.Id AND m.Sens = 'E' ORDER BY m.CreeLe DESC, m.Id DESC), l.Fonctionnel),
+                    ISNULL(RTRIM(d.NumeroDemande), '') FROM edi.LiasseRecue l LEFT JOIN rcs.Demande d ON d.Id = l.IdDemande WHERE l.Id = @l
                 """, ct, new SqlParameter("@l", piece.Liasse)))
             {
                 if (!await r.ReadAsync(ct) || r.IsDBNull(0)) return "la formalité n'a pas de contenu.";
@@ -133,12 +133,12 @@ public sealed class DemandesControlePieces(CatalogueGreffes catalogue, BaseRig c
             if (piece.Nom.Length == 0 || !File.Exists(source)) return $"le fichier « {piece.Nom} » n'est pas dans le dossier des pièces.";
 
             int? agent = null;
-            await using (var r = await g.LireAsync("SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @a ORDER BY Id", ct, new SqlParameter("@a", DematComptesAnnuels.AgentEdi)))
-                if (await r.ReadAsync(ct) && !r.IsDBNull(0)) agent = r.GetInt32(0);
-            var id = await g.InsererAsync("v2.DEMAT_PJ_CONTROLE", "DMCTLPJ_ID_DMCTLPJ", new Dictionary<string, object?>
+            await using (var r = await g.LireAsync("SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @a ORDER BY Id", ct, new SqlParameter("@a", DematComptesAnnuels.AgentEdi)))
+                if (await r.ReadAsync(ct)) agent = r.GetInt32(0);
+            var id = await g.InsererAsync("edi.ControlePiece", "Id", new Dictionary<string, object?>
             {
-                ["DMCTLPJ_ID_DEMAT"] = piece.Liasse, ["DMCTLPJ_TYPE_DEMAT"] = TypeLiasse, ["DMCTLPJ_ID_DMCOPJ"] = piece.Id, ["DMCTLPJ_DATE_CREATION"] = le, ["DMCTLPJ_ETAT_TRAITEMENT"] = EnCours,
-                ["DMCTLPJ_DATE_TRAITEMENT"] = le, ["DMCTLPJ_ID_UTLST"] = agent
+                ["IdPieceDepot"] = piece.Id, ["CreeLe"] = le, ["Etat"] = EnCours,
+                ["TraiteLe"] = le, ["IdCompte"] = agent
             }, ct);
             Directory.CreateDirectory(envoi);
             var cible = Path.Combine(envoi, $"{codeGreffe}_{id}{(demande.Length == 0 ? "" : "_" + demande)}_{piece.Nom}");

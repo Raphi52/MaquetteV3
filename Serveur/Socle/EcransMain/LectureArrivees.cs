@@ -82,8 +82,8 @@ public static class LectureArrivees
     /// <summary>Une demande de l'arrivee {0} a une ligne de dematerialisation en attente d'archivage (Demat.cs:59-61).</summary>
     private const string EnAttenteDArchivage = """
         EXISTS (SELECT 1 FROM rcs.Demande AS dn WHERE dn.IdArrivee = {0}.Id AND (
-                    EXISTS (SELECT 1 FROM v2.DEMAT_LIASSE_CFE AS l WHERE l.DMTLCF_ID_DMND = dn.Id AND l.DMTLCF_ARCHIVAGE_ETAT = '1')
-                 OR EXISTS (SELECT 1 FROM v2.DEMAT_DAS AS s WHERE s.DMTDAS_ID_DMND = dn.Id AND s.DMTDAS_ARCHIVAGE_ETAT = '1')))
+                    EXISTS (SELECT 1 FROM edi.LiasseRecue AS l WHERE l.IdDemande = dn.Id AND l.EtatArchivage = '1')
+                 OR EXISTS (SELECT 1 FROM edi.ActesRecus AS s WHERE s.IdDemande = dn.Id AND s.EtatArchivage = '1')))
         """;
 
     /// <summary>Les arrivees qui repondent a <paramref name="r"/>, et la liste des modes d'arrivee.</summary>

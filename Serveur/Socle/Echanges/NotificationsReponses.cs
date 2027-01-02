@@ -68,8 +68,8 @@ public static class NotificationsReponses
                 await s.WriteAsync(octets, ct);
             }
         var guid = await RangerAsync(g, nom, "zip", zip.ToArray(), ct);
-        await g.InsererAsync("v2.DEMAT_NOTIF_FICHIERS", "DTNFIC_ID_DTNFIC", new Dictionary<string, object?>
-        { ["DTNFIC_ID_DMTNTF"] = id, ["DTNFIC_NOM_FICHIER"] = nom, ["DTNFIC_TYPE_DOCUMENT"] = "", ["DTNFIC_BASE_VIDIGED"] = "JUDICIAIRE", ["DTNFIC_GUID_VIDIGED"] = guid }, ct);
+        await g.InsererAsync("edi.PieceDepot", "Id", new Dictionary<string, object?>
+        { ["IdDepotDemat"] = id, ["NomFichier"] = nom, ["TypeDocument"] = "", ["BaseGed"] = "JUDICIAIRE", ["GuidPiece"] = guid }, ct);
         return (id, string.Join(" / ", $"Emetteur : {emetteur}", type, NotificationsGreffes.Gestion(dossier, trouves), NotificationsGreffes.T(n, "typeDestinataire"), siren,
             $"VIDIGED : JUDICIAIRE - {guid:D} - {nom}", string.Join(" - ", evenements)));
     }
@@ -148,15 +148,15 @@ public static class NotificationsReponses
             (gestion, deno, chrono, passage) = (r.GetString(0), r.IsDBNull(1) ? null : r.GetString(1), r.IsDBNull(2) ? null : r.GetString(2), r.IsDBNull(3) ? null : r.GetInt32(3));
         }
         if (deja) return (emise, flux.Reference ?? "");
-        var id = await g.InsererAsync("v2.DEMAT_NOTIF_CT", "DMTCT_ID_DMTCT", new Dictionary<string, object?>
+        var id = await g.InsererAsync("edi.ReponseNotificationRecue", "Id", new Dictionary<string, object?>
         {
-            ["DMTCT_DATE_CREATION"] = g.Maintenant, ["DMTCT_ID_PSSCF"] = passage > 0 ? passage : null, ["DMTCT_GREFFE_EMETTEUR"] = passage > 0 ? greffe : null,
-            ["DMTCT_ARCHIVAGE_ETAT"] = passage > 0 ? flux.Pieces.Count > 0 ? "1" : "0" : null
+            ["RecuLe"] = g.Maintenant, ["IdPassageCfe"] = passage > 0 ? passage : null, ["Emetteur"] = passage > 0 ? greffe : null,
+            ["EtatArchivage"] = passage > 0 ? flux.Pieces.Count > 0 ? "1" : "0" : null
         }, ct);
         if (passage > 0)
             foreach (var piece in flux.Pieces)
-                await g.InsererAsync("v2.DEMAT_NOTIF_CT_FICHIERS", "DTCTFIC_ID_DTCTFIC", new Dictionary<string, object?>
-                { ["DTCTFIC_ID_DMTCT"] = id, ["DTCTFIC_NOM_FICHIER"] = piece.Nom, ["DTCTFIC_TYPE_DOCUMENT"] = piece.Reference }, ct);
+                await g.InsererAsync("edi.PieceDepot", "Id", new Dictionary<string, object?>
+                { ["IdDepotDemat"] = id, ["NomFichier"] = piece.Nom, ["TypeDocument"] = piece.Reference }, ct);
         await NotificationsGreffes.DeposerAsync(racine, flux, PiecesRcs, id, crees, ct);
         var reference = new ParametresV2().Fixer("GreffeEmetteur", greffe).Fixer("NumGestion", gestion).Fixer("Statut", statut);
         if (rejet is not null) reference.Fixer("Rejet", rejet);

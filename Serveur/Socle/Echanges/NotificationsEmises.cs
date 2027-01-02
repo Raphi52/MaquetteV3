@@ -73,11 +73,12 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
     /// <summary>Les lignes « à envoyer » du greffe qui n'ont pas encore leur zip (NotificationsAExtraire, NotificationReponseRcsAExtraire).</summary>
     public static async Task<IReadOnlyList<(string CodeEdi, int Id)>> APreparerAsync(SqlConnection greffe, SqlConnection commune, string codeGreffe, int delaiHeures, DateTime maintenant, CancellationToken ct)
     {
-        var lignes = new List<(string, int)>();
+        // Une reponse se reconnait dans les envois au numero de dossier de sa notification, celui de RIG v2 s'il l'a recue.
+        var lignes = new List<(string CodeEdi, int Id, int Numero)>();
         var prets = await PretsAsync(commune, codeGreffe, ct);
         await using (var cmd = new SqlCommand("""
-            SELECT @rcs, n.Identifiant FROM edi.NotificationGreffe n WHERE n.Domaine = N'Rcs' AND n.Etat = @etat AND n.CreeLe <= DATEADD(hour, -@delai, @maintenant)
-            UNION ALL SELECT @rep, d.DMTNTF_ID_DMTNTF FROM v2.DEMAT_NOTIF d WHERE d.DMTNTF_ETAT_TRAITEMENT = @etat AND d.DMTNTF_TYPE_NOTIF = 'RCS' ORDER BY 1, 2
+            SELECT @rcs, n.Identifiant, n.Identifiant FROM edi.NotificationGreffe n WHERE n.Domaine = N'Rcs' AND n.Etat = @etat AND n.CreeLe <= DATEADD(hour, -@delai, @maintenant)
+            UNION ALL SELECT @rep, d.Id, d.NumeroDossier FROM edi.NotificationRecue d WHERE d.Etat = @etat AND d.Type = 'RCS' ORDER BY 1, 2
             """, greffe) { CommandTimeout = 120 })
         {
             cmd.Parameters.AddWithValue("@rcs", NotificationsGreffes.Rcs);
@@ -86,7 +87,7 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
             cmd.Parameters.AddWithValue("@delai", delaiHeures);
             cmd.Parameters.AddWithValue("@maintenant", maintenant);
             await using var r = await cmd.ExecuteReaderAsync(ct);
-            while (await r.ReadAsync(ct)) lignes.Add((r.GetString(0), r.GetInt32(1)));
+            while (await r.ReadAsync(ct)) lignes.Add((r.GetString(0), r.GetInt32(1), r.GetInt32(2)));
         }
         await using (var cmd = new SqlCommand(JudiciairesAPreparer, greffe) { CommandTimeout = 120 })
         {
@@ -96,9 +97,9 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
             cmd.Parameters.AddWithValue("@maintenant", maintenant);
             await using var r = await cmd.ExecuteReaderAsync(ct);
             while (await r.ReadAsync(ct))
-                if (r.IsDBNull(2) || prets.Contains((r.GetString(0), r.GetInt32(2)))) lignes.Add((r.GetString(0), r.GetInt32(1)));
+                if (r.IsDBNull(3) || prets.Contains((r.GetString(0), r.GetInt32(3)))) lignes.Add((r.GetString(0), r.GetInt32(1), r.GetInt32(2)));
         }
-        return [.. lignes.Where(l => !prets.Contains(l))];
+        return [.. lignes.Where(l => !prets.Contains((l.CodeEdi, l.Id)) && !prets.Contains((l.CodeEdi, l.Numero))).Select(l => (l.CodeEdi, l.Id))];
     }
 
     /// <summary>Les lignes de ce greffe qui ont deja leur zip.</summary>
@@ -188,7 +189,7 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
     private static async Task<(int Demande, int? Dossier, bool Refusee)> DemandeAsync(SqlConnection greffe, int id, bool reponse, CancellationToken ct)
     {
         // La demande de l'inscription (_GetDemandeFromNotif) ; celle que la notification recue a ouverte.
-        await using var cmd = new SqlCommand(reponse ? "SELECT d.Id AS DMND_ID_DMND, d.IdDossier AS DMND_ID_DSRCS, RTRIM(d.Etat) FROM v2.DEMAT_NOTIF n JOIN rcs.DemandeLiee d ON d.Id = n.DMTNTF_ID_DMND WHERE n.DMTNTF_ID_DMTNTF = @id"
+        await using var cmd = new SqlCommand(reponse ? "SELECT d.Id AS DMND_ID_DMND, d.IdDossier AS DMND_ID_DSRCS, RTRIM(d.Etat) FROM edi.NotificationRecue n JOIN rcs.DemandeLiee d ON d.Id = n.IdDemande WHERE n.Id = @id"
             : "SELECT TOP (1) d.Id AS DMND_ID_DMND, d.IdDossier AS DMND_ID_DSRCS, RTRIM(d.Etat) FROM edi.NotificationGreffe n JOIN rcs.DemandeLiee d ON d.IdAction = n.IdAction WHERE n.Domaine = N'Rcs' AND n.Identifiant = @id ORDER BY d.NumeroDemande", greffe);
         cmd.Parameters.AddWithValue("@id", id);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -329,23 +330,23 @@ public sealed partial class NotificationsEmises(CatalogueGreffes catalogue, Base
         IReadOnlyList<(string Type, string Nom)> pieces, CancellationToken ct, string origine = NotificationsGreffes.Rcs)
     {
         var n = (await LireAsync(greffe, """
-            SELECT n.*, d.Nom AS DMND_NOM, f.NumeroFacture AS FACTU_NUMERO_FACTURE, f.DateFacture AS FACTU_DATE_CREATION, f.MontantTtc AS FACTU_MONTANT_TTC FROM v2.DEMAT_NOTIF n JOIN rcs.Demande d ON d.Id = n.DMTNTF_ID_DMND
-            OUTER APPLY (SELECT TOP (1) * FROM fac.Facture x WHERE x.NumeroDemande = d.NumeroDemande) f WHERE n.DMTNTF_ID_DMTNTF = @id
+            SELECT n.*, d.Nom AS DMND_NOM, f.NumeroFacture AS FACTU_NUMERO_FACTURE, f.DateFacture AS FACTU_DATE_CREATION, f.MontantTtc AS FACTU_MONTANT_TTC FROM edi.NotificationRecue n JOIN rcs.Demande d ON d.Id = n.IdDemande
+            OUTER APPLY (SELECT TOP (1) * FROM fac.Facture x WHERE x.NumeroDemande = d.NumeroDemande) f WHERE n.Id = @id
             """, id, ct)).FirstOrDefault() ?? throw new InvalidDataException("la demande de la notification est introuvable.");
-        var destinataire = NotificationsGreffes.GreffeEchange(n["DMTNTF_CODE_GREFFE_EMETTEUR"] as string ?? "");
+        var destinataire = NotificationsGreffes.GreffeEchange(n["Emetteur"] as string ?? "");
         // La notification d'origine doit etre celle de ce greffe : on ne repond pas a la place d'un autre (NotificationReponseExtraireRig).
-        var recue = (await LireAsync(commune, $"SELECT Flux FROM edi.FluxEntrant WHERE CodeEdi = '{origine}' AND Etat = 2 AND RigId = @id AND CodeGreffe = '" + codeGreffe.Replace("'", "''") + "'", id, ct, tx)).FirstOrDefault()?["Flux"] as byte[]
+        var recue = (await LireAsync(commune, $"SELECT Flux FROM edi.FluxEntrant WHERE CodeEdi = '{origine}' AND Etat = 2 AND RigId IN (@id, {n["NumeroDossier"]}) AND CodeGreffe = '" + codeGreffe.Replace("'", "''") + "'", id, ct, tx)).FirstOrDefault()?["Flux"] as byte[]
             ?? throw new InvalidDataException("le flux reçu de la notification initiale est introuvable (reçue par RIG v2 ?).");
         if (XElement.Load(new MemoryStream(recue)).Element("notification")?.Element("identificationNotification")?.Element("codeGreffeEmetteur")?.Value is var emetteur && emetteur != destinataire)
             throw new InvalidDataException($"le greffe émetteur de la notification initiale ({emetteur}) n'est pas le destinataire de la réponse ({destinataire}).");
-        var rejet = n["DMTNTF_MOTIF_REJET"] as string;
-        var xml = new XElement("notification", new XElement("identificationNotification", new XElement("codeGreffeEmetteur", destinataire), new XElement("identifiant", n["DMTNTF_IDENTIFIANT"]), new XElement("codeGreffeDestinataire", codeGreffe)),
+        var rejet = n["MotifRejet"] as string;
+        var xml = new XElement("notification", new XElement("identificationNotification", new XElement("codeGreffeEmetteur", destinataire), new XElement("identifiant", n["NumeroExterne"]), new XElement("codeGreffeDestinataire", codeGreffe)),
             new XElement("statutNotification", refusee ? "R" : "T"), Si("LibelleRejet", rejet, 200), Joints(pieces),
             n["FACTU_NUMERO_FACTURE"] is string facture ? new XElement("facture", new XElement("numeroFacture", facture), new XElement("dateFacture", Jour((DateTime)n["FACTU_DATE_CREATION"]!)),
                 new XElement("montantFacture", Convert.ToDecimal(n["FACTU_MONTANT_TTC"] ?? 0m, CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.GetCultureInfo("fr-FR")))) : null);
         var reference = new ParametresV2().Fixer("GreffeDesti", destinataire).Fixer("Statut", refusee ? "R" : "T");
         if (refusee) reference.Fixer("Rejet", rejet ?? "");
-        return (xml, reference.Fixer("Deno", (n["DMND_NOM"] as string ?? "").Replace("Notification ", "")).Fixer("NumGestion", n["DMTNTF_NUM_GESTION"] as string ?? "").Fixer("Siren", n["DMTNTF_SIREN"] as string ?? "")
-            .Fixer("NumForma", n["DMTNTF_REFERENCE_FORMALITE"] as string ?? ""));
+        return (xml, reference.Fixer("Deno", (n["DMND_NOM"] as string ?? "").Replace("Notification ", "")).Fixer("NumGestion", n["NumeroGestion"] as string ?? "").Fixer("Siren", n["Siren"] as string ?? "")
+            .Fixer("NumForma", n["NumeroFormalite"] as string ?? ""));
     }
 }

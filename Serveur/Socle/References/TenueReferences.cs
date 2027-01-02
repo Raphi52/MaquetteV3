@@ -27,7 +27,7 @@ internal sealed record IssueReference(bool Fait, string Message, ValeurReference
 ///   - DUPLIQUER un etat de PC (_Dupliquer, :335, 355-370 ; SQLBase_Handler_PC_Etat.Copie, :66-77) : tous ses champs sauf la cle, sans ses
 ///     collections (Copie ne parcourt que ListeChamps).
 /// Chaque geste ecrit dans la table qui porte la liste (<see cref="ListeRef.Source"/>) : ref.* pour les listes communes (REF-002), pcol.*
-/// pour les etats de PC et leurs collections (PCOL-003), le schema v2 pour les types de depot AJMJ, sans table neuve.
+/// pour les etats de PC et leurs collections (PCOL-003), edi.TypeDepotMandataire pour les types de depot AJMJ (EDI-060).
 /// </summary>
 internal static class TenueReferences
 {
@@ -82,7 +82,7 @@ internal static class TenueReferences
         return (l, null);
     }
 
-    public static async Task<IssueReference> TenirAsync(SqlConnection cn, SqlTransaction tx, Appelant moi, DateTime maintenant, ValeurATenir q,
+    public static async Task<IssueReference> TenirAsync(SqlConnection cn, SqlTransaction tx, Appelant moi, ValeurATenir q,
                                                         CancellationToken ct)
     {
         var (liste, refus) = await ListeAsync(cn, tx, q.Liste, ct);
@@ -104,23 +104,14 @@ internal static class TenueReferences
         if (libelle == avant.Libelle && saisie == avant.Saisissable && regime == avant.RegimeStatistiques)
             return IssueReference.Refus(RienAEnregistrer);
 
-        var poser = new List<string> { $"{l.LibelleEcran} = @l", $"{l.Saisie} = @s" };
+        var poser = new List<string> { "Libelle = @l", "EstActif = @s" };
         if (l.Nom == ListesReference.EtatsPc) poser.Add("RegimeStatistique = @r");
-        // L'historique de la valeur quand sa table V2 le porte (SousOPE_HISTORIQUE de RIG v2 : date et auteur de la modification) ; celui d'une
-        // liste de ref est la ligne du journal des gestes que la route ecrit (ModuleReferences.JouerAsync).
-        if (l.DateModif is { } dateModif && l.AuteurModif is { } auteurModif)
-        {
-            var colonnes = await ReferencesCommunes.ColonnesAsync(cn, tx, l.Source, ct);
-            if (colonnes.Contains(dateModif)) poser.Add($"{dateModif} = @quand");
-            if (colonnes.Contains(auteurModif)) poser.Add($"{auteurModif} = @qui");
-        }
-        await using (var cmd = new SqlCommand($"UPDATE {l.Source} SET {string.Join(", ", poser)} WHERE {l.Valeur} = @c", cn, tx))
+        // L'historique de la valeur (SousOPE_HISTORIQUE de RIG v2) est la ligne du journal des gestes que la route ecrit (ModuleReferences.JouerAsync).
+        await using (var cmd = new SqlCommand($"UPDATE {l.Source} SET {string.Join(", ", poser)} WHERE Code = @c", cn, tx))
         {
             cmd.Parameters.AddWithValue("@l", libelle);
             cmd.Parameters.AddWithValue("@s", saisie);
             cmd.Parameters.AddWithValue("@r", (object?)regime ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@quand", maintenant);
-            cmd.Parameters.AddWithValue("@qui", Borne(moi.NomAffiche, 50));
             cmd.Parameters.AddWithValue("@c", avant.Code);
             await cmd.ExecuteNonQueryAsync(ct);
         }
@@ -128,8 +119,6 @@ internal static class TenueReferences
         return new IssueReference(true, $"{l.Libelle} {avant.Code} modifié : {libelle}{(saisie ? "" : " (non saisissable)")}.", apres, l, avant.Code,
                                   "a modifie", avant, apres);
     }
-
-    private static string Borne(string texte, int longueur) => texte.Length <= longueur ? texte : texte[..longueur];
 
     private static async Task<IssueReference> CreerAsync(SqlConnection cn, SqlTransaction tx, ListeRef l, string code, ValeurATenir q, CancellationToken ct)
     {
@@ -173,8 +162,6 @@ internal static class TenueReferences
 
     private static async Task<int> CompterAsync(SqlConnection cn, SqlTransaction tx, string source, string condition, string code, CancellationToken ct)
     {
-        // Une table que la base du greffe n'a pas ne cite rien : la requete n'est pas lancee.
-        if ((await ReferencesCommunes.ColonnesAsync(cn, tx, source, ct)).Count == 0) return 0;
         await using var cmd = new SqlCommand($"SELECT COUNT(*) FROM {source} WHERE {condition}", cn, tx);
         cmd.Parameters.AddWithValue("@c", code);
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
@@ -196,7 +183,7 @@ internal static class TenueReferences
             cmd.Parameters.AddWithValue("@c", avant.Code);
             liees.Add($"{(await cmd.ExecuteNonQueryAsync(ct)).ToString(CultureInfo.InvariantCulture)} × {nomV2}");
         }
-        await using (var cmd = new SqlCommand($"DELETE FROM {l.Source} WHERE {l.Valeur} = @c", cn, tx))
+        await using (var cmd = new SqlCommand($"DELETE FROM {l.Source} WHERE Code = @c", cn, tx))
         {
             cmd.Parameters.AddWithValue("@c", avant.Code);
             await cmd.ExecuteNonQueryAsync(ct);

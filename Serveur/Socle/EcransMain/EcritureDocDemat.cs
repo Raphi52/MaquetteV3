@@ -20,8 +20,8 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     tsmiRemettreEnVigueur_Click :306) ; pour les autres, « Supprimer » est grisé (:236) et « Remettre en vigueur » ne change que l'arbre
 ///     affiché, rien n'est enregistré (UnDeletedDocumentAndNotifyRig, ViewModelDocuments.Notify.cs:207-230, sans sauvegarde en lecture
 ///     seule) : la V3 refuse, rien d'écrit ;
-///   - l'ÉCRITURE (ViewModelDocuments.cs) : SupprimerDocument (:757-769) pose DMCOPJ_SUPPRIME = 1 et DMCOPJ_DATE_SUPPRIME = maintenant ;
-///     RemettreEnVigueurDocument (:775-787) pose DMCOPJ_SUPPRIME = 0 et DMCOPJ_DATE_SUPPRIME vide. Rien d'autre : la ligne reste (la
+///   - l'ÉCRITURE (ViewModelDocuments.cs) : SupprimerDocument (:757-769) pose EstSupprimee = 1 et SupprimeeLe = maintenant ;
+///     RemettreEnVigueurDocument (:775-787) pose EstSupprimee = 0 et SupprimeeLe vide. Rien d'autre : la ligne reste (la
 ///     lecture la montre « Supprimée »).
 /// NON REPRIS : les deux confirmations de RIG v2 (« Mettre la pièce '…' en état 'Supprimé' dans la base de données du greffe ? » puis
 /// « En êtes-vous sûr ? », :292-293, :307-308) sont posées par l'écran (EcranDocDemat.tsx), pas par le serveur ; le mode édition d'une
@@ -54,16 +54,16 @@ public static class EcritureDocDemat
         bool supprimee;
         string libelle;
         await using (var r = await geste.LireAsync("""
-            SELECT p.DMCOPJ_SUPPRIME, p.DMCOPJ_TYPE_PJ_CREFO, t.R_TYPEPJCREF_LIBELLE_ECRAN
-            FROM v2.DEMAT_CREFO_PJ AS p WITH (UPDLOCK)
-            LEFT JOIN v2.TYPE_PJ_CREFO AS t ON t.R_TYPEPJCREF_VALEUR = p.DMCOPJ_TYPE_PJ_CREFO
-            WHERE p.DMCOPJ_ID_DMCOPJ = @id
+            SELECT p.EstSupprimee, p.TypePiece, t.Libelle
+            FROM edi.PieceDepot AS p WITH (UPDLOCK)
+            LEFT JOIN edi.TypePieceDepot AS t ON t.Code = p.TypePiece
+            WHERE p.Id = @id
             """, ct, new SqlParameter("@id", id)))
         {
             if (!await r.ReadAsync(ct)) return IssueGeste.Refuser($"Pièce introuvable dans la base du greffe (n° {id}) : rien n'est modifié.");
-            supprimee = r["DMCOPJ_SUPPRIME"] is true;
-            var l = FormeLigne.Texte(r, "R_TYPEPJCREF_LIBELLE_ECRAN").Trim();
-            libelle = l.Length > 0 ? l : FormeLigne.Texte(r, "DMCOPJ_TYPE_PJ_CREFO").Trim();
+            supprimee = r["EstSupprimee"] is true;
+            var l = FormeLigne.Texte(r, "Libelle").Trim();
+            libelle = l.Length > 0 ? l : FormeLigne.Texte(r, "TypePiece").Trim();
         }
         // CmsItem_Opening (:236, :238) : chaque geste n'est offert que dans l'état contraire.
         if (supprimer && supprimee)
@@ -72,7 +72,7 @@ public static class EcritureDocDemat
             return IssueGeste.Refuser($"La pièce « {libelle} » est en vigueur : RIG v2 n'offre que « Supprimer ».");
 
         var maintenant = geste.Maintenant;
-        await geste.EcrireAsync("UPDATE v2.DEMAT_CREFO_PJ SET DMCOPJ_SUPPRIME = @supprime, DMCOPJ_DATE_SUPPRIME = @date WHERE DMCOPJ_ID_DMCOPJ = @id", ct,
+        await geste.EcrireAsync("UPDATE edi.PieceDepot SET EstSupprimee = @supprime, SupprimeeLe = @date WHERE Id = @id", ct,
             new SqlParameter("@supprime", supprimer), new SqlParameter("@date", supprimer ? maintenant : DBNull.Value), new SqlParameter("@id", id));
 
         var idTexte = id.ToString(CultureInfo.InvariantCulture);

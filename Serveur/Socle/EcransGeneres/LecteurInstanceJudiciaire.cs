@@ -95,7 +95,7 @@ internal sealed class LecteurInstanceJudiciaire : IRechercheEcran, IFicheEcran
     //   - Facturation : fact = 1, ou une FACTURE de FACTU_NUM_DEMANDE = num ;
     //   - Courrier : une edition de source INSTANCE autre que la facture (DMNED_CODE_MAQUETTE FACT_3_IMP) et la lettre de reclamation ;
     //   - Réclamation ou refus : une edition MJUD_RECL% (et aucune MJUD en reclamation depuis 2025 : etats V 15 964, Q 76, X 28, I 2) ;
-    //   - Tribunal digital : une ligne DEMAT_TRIBUNAL_DIGITAL_CREFO de la demande (DTDCREFO_ID_DMND = id) ;
+    //   - Tribunal digital : une ligne DEMAT_TRIBUNAL_DIGITAL_CREFO de la demande (IdDemande = id) ;
     //   - Note sur l'instance : une note de l'instance datee entre du et au, ou creee pendant la demande ;
     //   - Parties, Appels d'affaire, Chef de demande, Calendrier de procédure (ETAPE_CALENDRIER), Réponse du défendeur : une ligne de
     //     l'instance creee pendant la demande ; pour Parties, aussi une ADRESSE_BASE neuve d'une partie (un changement d'adresse en insere une) ;

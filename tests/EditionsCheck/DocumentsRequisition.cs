@@ -85,7 +85,7 @@ internal static partial class Programme
         await RemplirRequisitionsAsync(v3, v2, cn, "4427185, 4427186");
         // La personne vient de l'inscrit (rcs.InscritMoral) ; la fiche d'identite ne sert qu'a dire que ce n'est pas une personne physique.
         await SqlAsync(cn, "CREATE TABLE rcs.Identite (Id int NULL, Patronyme nvarchar(255) NULL, Prenom nvarchar(255) NULL)");
-        await RecopierAsync(v2, "SELECT TOP (0) * FROM dbo.DEMAT_DCA", cn, "v2.DEMAT_DCA");
+        await SqlAsync(cn, "CREATE TABLE edi.ComptesRecus (Id int NULL, IdDemande int NULL)");
         using var word = new LecteurWord();
         foreach (var (id, type) in new[] { (4427185, "DEPOT-ACTE"), (4427186, "DEPOT-MAND") })
         {

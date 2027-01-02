@@ -12,7 +12,7 @@ namespace AnalyseDcaFiabiliteCheck;
 /// <summary>
 /// LA MESURE SUR UNE BASE DE DEV, en LECTURE SEULE (chaque requete passe LectureV2.ExigerLecture, connexions ApplicationIntent=ReadOnly).
 ///   - Les DECISIONS et l'IA de RIG v2 : la base source (RIG_DEV sur SQL-DEV\DEV par defaut ; une base V3, qui lit les memes tables par son
-///     schema v2, convient aussi) -- les demandes DCADEMAT de la periode a l'etat V, N ou O, leur ligne DEMAT_DCA (DMTDCA_JSON_IA) et les
+///     schema v2, ne convient plus depuis le lot 33 : ses depots ont quitte ces noms) -- les demandes DCADEMAT de la periode a l'etat V, N ou O, leur ligne DEMAT_DCA (DMTDCA_JSON_IA) et les
 ///     motifs de leurs evenements attendus (EVENEMENT_ATTENDU -> MOTIF_EVENEMENT, ecrits par ReclamationRefusV2.EcrireAsync).
 ///   - Le MOTEUR V3 : il lit le dossier (DossierDca.LireAsync) dans la base V3 de la copie de dev de RIG_DEV
 ///     (%LOCALAPPDATA%\RigV3\donnees-dev.json, rec.* et v2.*) quand elle a le flux, sinon -- la copie est REDUITE : 492 flux -- dans la base
@@ -86,7 +86,7 @@ internal static class MesureBase
         var source = Connexion(o.Serveur, o.Base);
         await using var cn = new SqlConnection(source);
         await cn.OpenAsync(ct);
-        var schema = (string?)await LectureV2.ValeurAsync(cn, "SELECT CASE WHEN OBJECT_ID(N'v2.DEMAT_DCA') IS NOT NULL THEN 'v2' ELSE 'dbo' END", ct) ?? "dbo";
+        const string schema = "dbo";   // une base de RIG v2 : la V3 ne range plus ses depots sous ces noms
         var periode = new[] { new SqlParameter("@du", o.Du), new SqlParameter("@au", o.Au) };
         SqlParameter[] Periode() => [.. periode.Select(p => new SqlParameter(p.ParameterName, p.Value))];
 
@@ -150,7 +150,7 @@ internal static class MesureBase
             await using var c3 = new SqlConnection(v3);
             await c3.OpenAsync(ct);
             // Les flux que la base V3 connait : une copie de dev peut etre REDUITE (donnees-dev.ps1 ne recopie qu'une partie des lignes).
-            await using (var r = await LectureV2.LireAsync(c3, "SELECT DMTDCA_ID_DMTDCA FROM v2.DEMAT_DCA", ct))
+            await using (var r = await LectureV2.LireAsync(c3, "SELECT Id FROM edi.ComptesRecus", ct))
                 while (await r.ReadAsync(ct)) presentsV3.Add(r.GetInt32(0));
             var communs = depots.Count(d => presentsV3.Contains(d.Flux));
             if (communs < depots.Count)
@@ -208,7 +208,7 @@ internal static class MesureBase
         //    juges RIG v2 d'abord (le tableau commun), puis ceux dont les pieces sont joignables, puis les plus recents.
         var analyses = new ConcurrentDictionary<int, (Analyse? Analyse, string? Absente)>();
         var capitalAbsent = new ConcurrentDictionary<int, string>();
-        var schemaSource = schema == "dbo" ? SchemaDca.RigV2 : SchemaDca.V3;
+        var schemaSource = SchemaDca.RigV2;
         // La copie V3 relue contre la source sur les flux qu'elle connait : ce qui lui manque decide, en mode auto, ou lire le dossier.
         var manques = new Dictionary<int, ManqueCopie>();
         CopieComparee? copieComparee = null;

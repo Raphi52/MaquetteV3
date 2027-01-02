@@ -195,7 +195,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     donnant la dénomination, la forme, l'adresse et le code greffe de sa commune (OPE_PARTS_NANTIES.cs:116-161, AdresseBase.cs:821-828) ; un NP n'a que
 ///     des parts (désignation libre refusée, parts exigées quand EtatBienCon l'est) et chacun de ses débiteurs reçoit la société ÉMETTRICE (FT 17851,
 ///     Inscription.cs:1815-1833 ; EMETTRICE puis DBEND_ID_EMTTR, DebiteurEnd.cs:453-456) ;
-///   - l'ACTE PROJETÉ DU FLUX RSM : « Demande reçue par le flux RSM » reprend la demande CINS que le flux d'Infogreffe a posée (DEMAT_RSM.DMTRSM_ID_DMND) au
+///   - l'ACTE PROJETÉ DU FLUX RSM : « Demande reçue par le flux RSM » reprend la demande CINS que le flux d'Infogreffe a posée (DEMAT_RSM.IdDemande) au
 ///     lieu d'en créer une, projette un acte de chaque pièce d'acte (DematRsm.CreateActesEndettement, DematRsm.cs:414-448 ; lien ACEND_ID_DMCOPJ), refuse la
 ///     validation d'actes reçus sur un type sans acte (PROC_CINS.cs:342-363), passe la démat en attente d'archivage (« 1 », PROC_CINS.cs:264-272) et propose
 ///     le compte du déclarant (LireDemandeRsmAsync) ;
@@ -270,7 +270,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     /// <summary>Les types dont le bien peut porter des parts nanties (OPEG_BIEN_CONCERNE.cs:65 et :95 : G ou NP) ; NP n'a que des parts (catégorie 12 imposée).</summary>
     internal const string TypeGage = "G", TypeNantissementParts = "NP";
 
-    /// <summary>La demande CINS posée par le flux RSM d'Infogreffe (DEMAT_RSM.DMTRSM_ID_DMND, DematRsm.cs:51-63) que l'agent valide : ses actes sont
+    /// <summary>La demande CINS posée par le flux RSM d'Infogreffe (DEMAT_RSM.IdDemande, DematRsm.cs:51-63) que l'agent valide : ses actes sont
     /// projetés de ses pièces (PROC_CINS._DeduireActesRsmDesPieces, PROC_CINS.cs:441-520 ; DematRsm.CreateActesEndettement, DematRsm.cs:414-448).</summary>
     internal const string ChampDemandeRsm = "Demande reçue par le flux RSM";
 
@@ -1065,7 +1065,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             var (reprise, refusReprise) = await DepotsRcsV2.ReprendreDemandeAsync(geste, rsm.IdDemande, "V", ct);
             if (reprise is null) return IssueGeste.Refuser(IssueGeste.Champ(Inscription, ChampDemandeRsm, refusReprise!));
             demande = reprise;
-            await geste.EcrireAsync("UPDATE v2.DEMAT_RSM SET DMTRSM_ARCHIVAGE_ETAT = '1' WHERE DMTRSM_ID_DMTRSM = @id AND DMTRSM_ARCHIVAGE_ETAT IS NULL", ct,
+            await geste.EcrireAsync("UPDATE edi.SureteRecue SET EtatArchivage = '1' WHERE Id = @id AND EtatArchivage IS NULL", ct,
                 new SqlParameter("@id", rsm.IdDemat));
             // La validation part à Infogreffe (PROC_INSCRIPTION_GENERIQUE._PorterLaDecisionVersLEdi, :531-600) : la fin d'échange, avec le dernier détail de
             // l'événement attendu de la demande s'il en a un (une formalité réclamée puis régularisée).
@@ -2175,16 +2175,16 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     /// <summary>
     /// La demande reçue par le flux RSM que l'agent valide (« Demande reçue par le flux RSM ») et les actes que ses pièces projettent ; null sans saisie. En
-    /// rouge : une demande absente, qui n'est pas une inscription (CINS), déjà validée, refusée ou supprimée, sans formalité RSM (DEMAT_RSM.DMTRSM_ID_DMND), dont
-    /// la formalité ne crée pas d'inscription (FORMALITE_INS_RSM) ou porte un autre type (DMTRSM_CATEGORIE_SURETE → TYPE_INSCRIPTION.R_TYPEINSCRI_NATIONAL,
+    /// rouge : une demande absente, qui n'est pas une inscription (CINS), déjà validée, refusée ou supprimée, sans formalité RSM (DEMAT_RSM.IdDemande), dont
+    /// la formalité ne crée pas d'inscription (FORMALITE_INS_RSM) ou porte un autre type (CategorieSurete → TYPE_INSCRIPTION.R_TYPEINSCRI_NATIONAL,
     /// DematRsm.TypeInscriptionRig, :329-337) ; une décision (réclamer, refuser, attendre) -- sa réponse dématérialisée à Infogreffe n'est pas reprise ; une
     /// saisie par lot (PROC_CINSM ne reprend pas de formalité RSM) ; une réponse à réclamation.
-    /// LES ACTES PROJETÉS (DematRsm.CreateActesEndettement, DematRsm.cs:414-448) : chaque pièce non supprimée (DEMAT_CREFO_PJ, dans l'ordre DMCOPJ_NUM_ORDRE) de
+    /// LES ACTES PROJETÉS (DematRsm.CreateActesEndettement, DematRsm.cs:414-448) : chaque pièce non supprimée (DEMAT_CREFO_PJ, dans l'ordre Ordre) de
     /// catégorie « 2-ACTE » (TYPE_PJ_CREFO) donne un acte : sa nature, le premier code CODE_ACTE_END dont R_CODEACTEEN_TYPEPJCREF_VALEUR cite le type de la pièce
     /// (CODE_ACTE_END.GetCODE_ACTE_ENDByTypePjCrefo, :64-78), compatible avec le type à l'inscription (COMPATIBILITE_TYPEINS_ACTEEND.CPBTA_COMPATIBLE_INS) sauf
-    /// l'indéterminé IND (DematRsm.GetCodeActeEndettement, :470-503) -- sinon la pièce est écartée, comme RIG v2 ; sa date, DMCOPJ_DATE_PIECE ; sa désignation, le
+    /// l'indéterminé IND (DematRsm.GetCodeActeEndettement, :470-503) -- sinon la pièce est écartée, comme RIG v2 ; sa date, DatePiece ; sa désignation, le
     /// texte par défaut de sa nature (ActeEndettement.Sauve, :153-156) ; son lien ACEND_ID_DMCOPJ. LE DÉCLARANT : body.client.numero_compte_greffe de
-    /// DMTRSM_JSON_FORMALITE (IfgRsm.Json.cs:300-345), le client actif de cet abrégé (PROC_INSCRIPTION_GENERIQUE._PreparerFacturationRsm, :669-700).
+    /// Json (IfgRsm.Json.cs:300-345), le client actif de cet abrégé (PROC_INSCRIPTION_GENERIQUE._PreparerFacturationRsm, :669-700).
     /// </summary>
     private static async Task<DemandeRsm?> LireDemandeRsmAsync(GesteEnCours geste, TypeLu? type, bool decision, List<ChampEnErreur> erreurs, CancellationToken ct)
     {
@@ -2201,7 +2201,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             Refus($"La formalité RSM est reprise par son numéro : videz « {ReclamationRefusV2.ChampDateReception} », qui sert à la réponse à une réclamation.");
             return null;
         }
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_RSM", ct))
+        if (!await DemandeClotureeV2.TableAsync(geste, "edi.SureteRecue", ct))
         {
             Refus("La base du greffe n'a pas la table des formalités RSM (DEMAT_RSM) : aucune formalité n'y est reçue.");
             return null;
@@ -2209,10 +2209,10 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         int idDemande, idDemat;
         string code, etat, typeFormalite, categorie, json, uuid;
         await using (var r = await geste.LireAsync("""
-            SELECT TOP (1) d.Id AS DMND_ID_DMND, RTRIM(d.CodeFonction) AS Code, RTRIM(d.Etat) AS Etat, m.DMTRSM_ID_DMTRSM, m.DMTRSM_TYPE_FORMALITE,
-                   m.DMTRSM_CATEGORIE_SURETE, m.DMTRSM_JSON_FORMALITE, m.DMTRSM_UUID_FORMALITE
-            FROM rcs.Demande AS d LEFT JOIN v2.DEMAT_RSM AS m ON m.DMTRSM_ID_DMND = d.Id
-            WHERE d.NumeroDemande = @n ORDER BY m.DMTRSM_ID_DMTRSM DESC
+            SELECT TOP (1) d.Id AS DMND_ID_DMND, RTRIM(d.CodeFonction) AS Code, RTRIM(d.Etat) AS Etat, m.Id, m.Type,
+                   m.CategorieSurete, m.Json, m.UuidFormalite
+            FROM rcs.Demande AS d LEFT JOIN edi.SureteRecue AS m ON m.IdDemande = d.Id
+            WHERE d.NumeroDemande = @n ORDER BY m.Id DESC
             """, ct, new SqlParameter("@n", numero)))
         {
             if (!await r.ReadAsync(ct)) { Refus($"Aucune demande ne porte le numéro {numero}."); return null; }
@@ -2220,10 +2220,10 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             code = FormeLigne.Texte(r, "Code");
             etat = FormeLigne.Texte(r, "Etat");
             idDemat = r.IsDBNull(3) ? 0 : r.GetInt32(3);
-            typeFormalite = FormeLigne.Texte(r, "DMTRSM_TYPE_FORMALITE").Trim();
-            categorie = FormeLigne.Texte(r, "DMTRSM_CATEGORIE_SURETE").Trim();
-            json = FormeLigne.Texte(r, "DMTRSM_JSON_FORMALITE");
-            uuid = FormeLigne.Texte(r, "DMTRSM_UUID_FORMALITE").Trim();
+            typeFormalite = FormeLigne.Texte(r, "Type").Trim();
+            categorie = FormeLigne.Texte(r, "CategorieSurete").Trim();
+            json = FormeLigne.Texte(r, "Json");
+            uuid = FormeLigne.Texte(r, "UuidFormalite").Trim();
         }
         if (code != CodeProcessus) { Refus($"La demande {numero} n'est pas une demande d'inscription ({CodeProcessus}) : son processus est {code}."); return null; }
         if (etat is "V" or "T" or "O" or "X")
@@ -2257,16 +2257,16 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     internal static async Task<(List<ActeSaisi> Actes, List<string> Ecartees)> ActesDesPiecesAsync(GesteEnCours geste, int idDemat, string type, bool radiation, CancellationToken ct)
     {
         var (actes, ecartees) = (new List<ActeSaisi>(), new List<string>());
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_CREFO_PJ", ct)) return (actes, ecartees);
+        if (!await DemandeClotureeV2.TableAsync(geste, "edi.PieceDepot", ct)) return (actes, ecartees);
         var pieces = new List<(int Id, string Type, DateTime? Date, string Nom)>();
         await using (var r = await geste.LireAsync("""
-            SELECT p.DMCOPJ_ID_DMCOPJ, RTRIM(p.DMCOPJ_TYPE_PJ_CREFO), p.DMCOPJ_DATE_PIECE, p.DMCOPJ_NOM_FICHIER
-            FROM v2.DEMAT_CREFO_PJ AS p JOIN v2.TYPE_PJ_CREFO AS t ON t.R_TYPEPJCREF_VALEUR = p.DMCOPJ_TYPE_PJ_CREFO
-            WHERE p.DMCOPJ_ID_DMTRSM = @d AND ISNULL(p.DMCOPJ_SUPPRIME, 0) = 0 AND UPPER(RTRIM(t.R_TYPEPJCREF_CATEG_PJ)) = @categ
-            ORDER BY p.DMCOPJ_NUM_ORDRE, p.DMCOPJ_ID_DMCOPJ
+            SELECT p.Id, RTRIM(p.TypePiece), p.DatePiece, p.NomFichier
+            FROM edi.PieceDepot AS p JOIN edi.TypePieceDepot AS t ON t.Code = p.TypePiece
+            WHERE p.IdDepotDemat = @d AND p.EstSupprimee = 0 AND UPPER(RTRIM(t.Categorie)) = @categ
+            ORDER BY p.Ordre, p.Id
             """, ct, new SqlParameter("@d", idDemat), new SqlParameter("@categ", CategoriePieceActe)))
             while (await r.ReadAsync(ct))
-                pieces.Add((r.GetInt32(0), r.GetString(1), r["DMCOPJ_DATE_PIECE"] is DateTime d ? d : null, FormeLigne.Texte(r, "DMCOPJ_NOM_FICHIER")));
+                pieces.Add((r.GetInt32(0), r.GetString(1), r["DatePiece"] is DateTime d ? d : null, FormeLigne.Texte(r, "NomFichier")));
         foreach (var (idPiece, typePiece, datePiece, fichier) in pieces)
         {
             string? nature = null, designation = null;
@@ -2334,7 +2334,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
 
     /// <summary>
     /// LA RÉPONSE À INFOGREFFE D'UNE FORMALITÉ RSM (PROC_INSCRIPTION_GENERIQUE._PorterLaDecisionVersLEdi, :531-600 ; DematRsm.cs:134-320), dans la transaction du geste :
-    ///   - les messages non encore émis (MAJFO_ID_FLUSOR vide) des trois émetteurs RSM sont abandonnés, sauf celui de la décision qui va s'y poser
+    ///   - les messages non encore émis (IdFluxSortant vide) des trois émetteurs RSM sont abandonnés, sauf celui de la décision qui va s'y poser
     ///     (AnnulerMessagesEnAttente, :241-252) ;
     ///   - une réclamation (N) ou une attente (W) pose sa ligne DEMAT_MAJFO sortante (« S », numéro d'ordre suivant de la formalité et son indice, la demande, le
     ///     détail de la décision, non close) -- rien si ce détail a déjà la sienne, et le brouillon encore en attente de ce sens prend le nouveau détail
@@ -2342,17 +2342,19 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     ///     (EnregistrerValidationRefus, :293-320) ;
     ///   - le mouvement au journal de la formalité (DematRsmLog.AjouterMouvement, DematRsmLog.cs:212-260) : Validation, Refus, Reclamation ou MiseEnAttente, sens
     ///     interne « I », gravité Info (3), visible du greffe, « Traitee », la phrase de RIG v2, l'état de la demande, la ligne DEMAT_MAJFO ; RIG v2 l'écrit après sa
-    ///     transaction, la V3 dans la sienne (une décision annulée n'y laisse rien) ; l'agent, son utilisateur de RIG v2 (DMTLOG_ID_UTLST =
-    ///     soc.Compte.IdV2, l'UTLST_ID_UTLST repris, Utilisateur.GetUtilisateurCourant, PROC_INSCRIPTION_GENERIQUE.cs:653-656).
+    ///     transaction, la V3 dans la sienne (une décision annulée n'y laisse rien) ; l'agent, son compte (IdCompte =
+    ///     soc.Compte.Id ; en RIG v2 Utilisateur.GetUtilisateurCourant, PROC_INSCRIPTION_GENERIQUE.cs:653-656).
     /// Comparé aux décisions RSM de la copie de RIG_DEV (DEMAT_MAJFO 298747 à 298780, DEMAT_RSM_LOG de leurs formalités, lus le 12/12/2026). Rend ce que le message en dit.
     /// </summary>
     internal static async Task<string> PorterDecisionRsmAsync(GesteEnCours geste, DemandeRsm rsm, string etat, int? idDetail, CancellationToken ct)
     {
         var emetteur = etat switch { "N" => EmetteurReclamationRsm, "W" => EmetteurAttenteRsm, _ => EmetteurFinRsm };
         var brouillon = etat is "N" or "W";
+        var abandonnes = $"FROM edi.MessageFormalite WHERE Sens = 'S' AND IdFluxSortant IS NULL AND IdDepotDemat = @d AND Emetteur IN (@r, @f, @a){(brouillon ? " AND Emetteur <> @e" : "")}";
+        // Le journal garde son mouvement, sans le message qui ne partira pas.
         await geste.EcrireAsync($"""
-            DELETE FROM v2.DEMAT_MAJFO WHERE MAJFO_SENS = 'S' AND MAJFO_ID_FLUSOR IS NULL AND MAJFO_ID_DMTRSM = @d AND MAJFO_EMETTEUR IN (@r, @f, @a)
-            {(brouillon ? "AND MAJFO_EMETTEUR <> @e" : "")}
+            UPDATE edi.EchangeDepot SET IdEchange = NULL WHERE IdEchange IN (SELECT Id {abandonnes});
+            DELETE {abandonnes};
             """, ct, new SqlParameter("@d", rsm.IdDemat), new SqlParameter("@r", EmetteurReclamationRsm), new SqlParameter("@f", EmetteurFinRsm),
             new SqlParameter("@a", EmetteurAttenteRsm), new SqlParameter("@e", emetteur));
         int? idMajfo = null;
@@ -2360,7 +2362,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         string issue;
         if (!brouillon)
         {
-            idMajfo = await geste.InsererAsync("v2.DEMAT_MAJFO", "MAJFO_ID_MAJFO", await LigneMajfoAsync(geste, rsm, emetteur, idDetail, true, ct), ct);
+            idMajfo = await geste.InsererAsync("edi.MessageFormalite", "Id", await LigneMajfoAsync(geste, rsm, emetteur, idDetail, true, ct), ct);
             issue = $"la fin d'échange ({quoi}) posée pour Infogreffe (DEMAT_MAJFO {idMajfo}, {emetteur})";
         }
         else if (idDetail is not { } detail) issue = $"sans détail d'événement attendu, aucune {quoi} n'est posée pour Infogreffe";
@@ -2368,9 +2370,9 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
         {
             int deja, enAttente;
             await using (var r = await geste.LireAsync("""
-                SELECT (SELECT COUNT(*) FROM v2.DEMAT_MAJFO WHERE MAJFO_SENS = 'S' AND MAJFO_EMETTEUR = @e AND MAJFO_ID_DMTRSM = @d AND MAJFO_ID_EVATDT = @dt),
-                       (SELECT ISNULL(MIN(MAJFO_ID_MAJFO), 0) FROM v2.DEMAT_MAJFO WHERE MAJFO_SENS = 'S' AND MAJFO_EMETTEUR = @e AND MAJFO_ID_FLUSOR IS NULL
-                                                                                         AND MAJFO_ID_DMTRSM = @d)
+                SELECT (SELECT COUNT(*) FROM edi.MessageFormalite WHERE Sens = 'S' AND Emetteur = @e AND IdDepotDemat = @d AND IdReclamationSuite = @dt),
+                       (SELECT ISNULL(MIN(Id), 0) FROM edi.MessageFormalite WHERE Sens = 'S' AND Emetteur = @e AND IdFluxSortant IS NULL
+                                                                                         AND IdDepotDemat = @d)
                 """, ct, new SqlParameter("@e", emetteur), new SqlParameter("@d", rsm.IdDemat), new SqlParameter("@dt", detail)))
             {
                 await r.ReadAsync(ct);
@@ -2378,7 +2380,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             }
             if (deja > 0) issue = $"sa {quoi} est déjà posée pour Infogreffe";
             else if (enAttente > 0
-                     && await geste.EcrireAsync("UPDATE v2.DEMAT_MAJFO SET MAJFO_ID_EVATDT = @dt WHERE MAJFO_ID_MAJFO = @m AND MAJFO_ID_FLUSOR IS NULL", ct,
+                     && await geste.EcrireAsync("UPDATE edi.MessageFormalite SET IdReclamationSuite = @dt WHERE Id = @m AND IdFluxSortant IS NULL", ct,
                             new SqlParameter("@dt", detail), new SqlParameter("@m", enAttente)) == 1)
             {
                 idMajfo = enAttente;
@@ -2386,7 +2388,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             }
             else
             {
-                idMajfo = await geste.InsererAsync("v2.DEMAT_MAJFO", "MAJFO_ID_MAJFO", await LigneMajfoAsync(geste, rsm, emetteur, detail, false, ct), ct);
+                idMajfo = await geste.InsererAsync("edi.MessageFormalite", "Id", await LigneMajfoAsync(geste, rsm, emetteur, detail, false, ct), ct);
                 issue = $"sa {quoi} posée pour Infogreffe (DEMAT_MAJFO {idMajfo}, {emetteur})";
             }
         }
@@ -2398,17 +2400,17 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             _ => ("Validation", "Le greffier valide la formalite."),
         };
         int? idUtilisateur = null;
-        await using (var r = await geste.LireAsync("SELECT TOP (1) IdV2 FROM soc.Compte WHERE CompteWindows = @c AND IdV2 IS NOT NULL", ct,
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM soc.Compte WHERE CompteWindows = @c", ct,
                          new SqlParameter("@c", geste.Agent.CompteWindows)))
             if (await r.ReadAsync(ct)) idUtilisateur = r.GetInt32(0);
-        if (rsm.Uuid.Length > 0 && await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_RSM_LOG", ct))
-            await geste.InsererAsync("v2.DEMAT_RSM_LOG", "DMTLOG_ID_DMTLOG", new Dictionary<string, object?>
+        if (rsm.Uuid.Length > 0 && await DemandeClotureeV2.TableAsync(geste, "edi.EchangeDepot", ct))
+            await geste.InsererAsync("edi.EchangeDepot", "Id", new Dictionary<string, object?>
             {
-                ["DMTLOG_ID_UTLST"] = idUtilisateur,
-                ["DMTLOG_UUID_FORMALITE"] = rsm.Uuid, ["DMTLOG_ID_DMTRSM"] = rsm.IdDemat, ["DMTLOG_ID_MAJFO"] = idMajfo,
-                ["DMTLOG_TYPE_MOUVEMENT"] = type, ["DMTLOG_SENS"] = "I", ["DMTLOG_GRAVITE"] = 3, ["DMTLOG_VISIBLE_GREFFE"] = true, ["DMTLOG_LIBELLE"] = libelle,
-                ["DMTLOG_ETAT_TRAITEMENT"] = "Traitee", ["DMTLOG_DATE_EVENEMENT"] = geste.Maintenant, ["DMTLOG_DATE_CREATION"] = geste.Maintenant,
-                ["DMTLOG_ETAT_DEMANDE"] = etat,
+                ["IdCompte"] = idUtilisateur,
+                ["Nature"] = "Surete", ["IdDepotDemat"] = rsm.IdDemat, ["IdEchange"] = idMajfo,
+                ["TypeMouvement"] = type, ["Sens"] = "I", ["Gravite"] = 3, ["EstVisibleGreffe"] = true, ["Libelle"] = libelle,
+                ["Etat"] = "Traitee", ["EvenementLe"] = geste.Maintenant, ["CreeLe"] = geste.Maintenant,
+                ["EtatDemande"] = etat,
             }, ct);
         return issue;
     }
@@ -2419,14 +2421,14 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                                                                           CancellationToken ct)
     {
         short ordre;
-        await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(MAJFO_NUM_ORDRE), 0) + 1 FROM v2.DEMAT_MAJFO WHERE MAJFO_ID_DMTRSM = @d AND MAJFO_SENS = 'S'", ct,
+        await using (var r = await geste.LireAsync("SELECT ISNULL(MAX(Ordre), 0) + 1 FROM edi.MessageFormalite WHERE IdDepotDemat = @d AND Sens = 'S'", ct,
                          new SqlParameter("@d", rsm.IdDemat)))
             ordre = await r.ReadAsync(ct) ? Convert.ToInt16(r.GetValue(0), CultureInfo.InvariantCulture) : (short)1;
         return new Dictionary<string, object?>
         {
-            ["MAJFO_ID_DMTRSM"] = rsm.IdDemat, ["MAJFO_SENS"] = "S", ["MAJFO_NUM_ORDRE"] = ordre, ["MAJFO_INDICE_TRANS"] = ordre.ToString(CultureInfo.InvariantCulture),
-            ["MAJFO_ID_DMND"] = rsm.IdDemande, ["MAJFO_ID_EVATDT"] = idDetail is > 0 ? idDetail : null, ["MAJFO_EMETTEUR"] = emetteur, ["MAJFO_CLOTUREE"] = cloturee,
-            ["MAJFO_DATE_CREATION"] = geste.Maintenant,
+            ["IdDepotDemat"] = rsm.IdDemat, ["Sens"] = "S", ["Ordre"] = ordre, ["IndiceTransmission"] = ordre.ToString(CultureInfo.InvariantCulture),
+            ["IdDemande"] = rsm.IdDemande, ["IdReclamationSuite"] = idDetail is > 0 ? idDetail : null, ["Emetteur"] = emetteur, ["EstCloture"] = cloturee,
+            ["CreeLe"] = geste.Maintenant,
         };
     }
 

@@ -20,7 +20,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 /// RIG v2 : la tache TMS_SWLG_ENROLEMENT (VB6\Web\Site Local) lit les assignations finies du site (AVOCAT_ASSIGNATION, Traite = 0 et EtapesCompletes = 5), en fait un XML
 /// « ALEXRIG/PROCESSUS/ETA_WEB » qui ouvre une demande ETA_WEB, et marque l'assignation traitee ; un agent la valide : l'affaire est creee, WEB_DEMANDE la rattache, et l'avocat
 /// recoit une confirmation (ULT_EV_ETA_WEB.cls). RIG_DEV : 420 depuis 2025, toutes des referes RDI1WEB d'un meme demandeur repertorie.
-/// ICI : le meme XML est inscrit avec ses PDF dans la base commune, puis range a cote des enrolements des avocats (v2.DEMAT_RPJC_ENR) : l'agent l'accepte ou le refuse dans
+/// ICI : le meme XML est inscrit avec ses PDF dans la base commune, puis range a cote des enrolements des avocats (edi.EnrolementRecu) : l'agent l'accepte ou le refuse dans
 /// « Consultation judiciaire », comme ceux-la ; la suite (evenement, placet, facture, assignation classee) est la leur (AvocatsAcceptation.cs).
 /// ECARTS NOMMES : l'assignation est classee au dossier numerique (RIG v2 la laissait dans le dossier du site) ; « La société SARL X », que le site compose, devient « La SARL X », comme les
 /// agents le corrigent (72 affaires) ; une jonction demandee par le site (aucune depuis 2025) est dite a l'agent, qui la fait par « Jonction ».
@@ -214,23 +214,23 @@ public static class EnrolementsSiteWeb
         string V(string champ) => MessagesExtelia.Valeur(eta, champ).Trim();
         var web = int.Parse(V("IDWEB"), CultureInfo.InvariantCulture);
         // Deja ouvert (panne entre les deux bases) : le meme numero du site ne cree pas deux demandes.
-        await using (var r = await geste.LireAsync("SELECT TOP (1) RPJCE_ID_RPJCE FROM v2.DEMAT_RPJC_ENR WITH (UPDLOCK, HOLDLOCK) WHERE RPJCE_NOM_FICHIER_ORIGINE LIKE @n", ct,
+        await using (var r = await geste.LireAsync("SELECT TOP (1) Id FROM edi.EnrolementRecu WITH (UPDLOCK, HOLDLOCK) WHERE NomFichier LIKE @n", ct,
                          new SqlParameter("@n", $"{greffe}-ETAW-%-{web.ToString(CultureInfo.InvariantCulture)}.xml")))
             if (await r.ReadAsync(ct)) return r.GetInt32(0);
         var demandee = V("DATE_DEMANDE_WEB") is { Length: > 0 } d ? DateTime.Parse(d, Francais) : le.Date;
         var cree = await MessagesExtelia.DemandeAsync(geste, Processus, $"Affaire créée le {le:dd-MM-yyyy}", V("NOM_DEMANDE"), "AUT", ct);
-        var id = await geste.InsererAsync("v2.DEMAT_RPJC_ENR", "RPJCE_ID_RPJCE", new Dictionary<string, object?>
+        var id = await geste.InsererAsync("edi.EnrolementRecu", "Id", new Dictionary<string, object?>
         {
-            ["RPJCE_DATE_CREATION"] = le, ["RPJCE_ETAT"] = AvocatsRpva.EtatIntegre, ["RPJCE_REFERENCE_DEMANDE"] = web.ToString(CultureInfo.InvariantCulture), ["RPJCE_DATE_DEMANDE"] = demandee,
-            ["RPJCE_ID_DMND"] = cree.Id, ["RPJCE_NOM_FICHIER_ORIGINE"] = NomFichier(greffe, web, le), ["RPJCE_FLUX"] = flux.Flux,
+            ["RecuLe"] = le, ["Etat"] = AvocatsRpva.EtatIntegre, ["NumeroExterne"] = web.ToString(CultureInfo.InvariantCulture), ["DeposeLe"] = demandee,
+            ["IdDemande"] = cree.Id, ["NomFichier"] = NomFichier(greffe, web, le), ["Flux"] = flux.Flux,
         }, ct);
         await DemandesRcs.AjouterObjetAsync(geste, cree.Id, DemandesRcs.Enrolement, id, ct);
         // Le site suit sa demande dans WEB_DEMANDE : la ligne qu'il a peut-etre deja ecrite, sinon la notre.
-        await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM v2.WEB_DEMANDE WHERE WDMND_ID_WEB = @w", ct, new SqlParameter("@w", web))) if (await r.ReadAsync(ct)) return id;
-        await geste.InsererAsync("v2.WEB_DEMANDE", "WDMND_ID_WDMND", new Dictionary<string, object?>
+        await using (var r = await geste.LireAsync("SELECT TOP (1) 1 FROM edi.DemandeSiteWeb WHERE NumeroExterne = @w", ct, new SqlParameter("@w", web.ToString(CultureInfo.InvariantCulture)))) if (await r.ReadAsync(ct)) return id;
+        await geste.InsererAsync("edi.DemandeSiteWeb", "Id", new Dictionary<string, object?>
         {
-            ["WDMND_ID_WEB"] = web, ["WDMND_TYPE_DEMANDE_WEB"] = V("TYPE_DEMANDE_WEB"), ["WDMND_ETAT"] = V("ETAT_DEMANDE_WEB"), ["WDMND_DATE"] = demandee,
-            ["WDMND_ADRESSE_MAIL"] = V("ADRESSE_MAIL") is { Length: > 0 and <= 100 } mail ? mail : null,
+            ["NumeroExterne"] = web.ToString(CultureInfo.InvariantCulture), ["Type"] = V("TYPE_DEMANDE_WEB"), ["Etat"] = V("ETAT_DEMANDE_WEB"), ["RecuLe"] = demandee,
+            ["Courriel"] = V("ADRESSE_MAIL") is { Length: > 0 and <= 100 } mail ? mail : null,
         }, ct);
         return id;
     }
@@ -259,7 +259,7 @@ public static class EnrolementsSiteWeb
         var avocats = new[] { "IdPostulant", "IdPlaidant" }.Select(c => demandeurs[0].Reste.GetValueOrDefault(c)).OfType<int>().ToList();
         var prevu = await AvocatsAcceptation.PrevoirAsync(geste, code, nature, codeActe, [.. demandeurs.Concat(defendeurs).Select(p => (p.Qualifiant, p.Designation))], avocats,
             demandeurs[0].Reste.GetValueOrDefault("Abrege") as string, "", recu.DemandeLe.Date, ct);
-        var pieces = geste.Demande.Verifier ? [] : await lirePieces(recu.Id, ct);
+        var pieces = geste.Demande.Verifier ? [] : await lirePieces(await DepotsDemat.NumeroDossierAsync(geste.Base, geste.Transaction, recu.Id, ct), ct);
 
         // La premiere ecriture : les controles sont passes, « Vérifier » s'arrete la.
         static CreationV2.PartieSaisie Saisie(AcceptationEnrolement.Partie p) => new(p.Civilite, p.Designation, p.Siren);
@@ -275,8 +275,8 @@ public static class EnrolementsSiteWeb
         {
             ["IdInstance"] = instance.Id, ["NumeroOrdre"] = (short)1, ["TypeChef"] = V("CODE_CHEF_DEMANDE") is { Length: > 0 } chef ? chef : ChefWeb,
         }, ct);
-        await geste.EcrireAsync("UPDATE v2.WEB_DEMANDE SET WDMND_ID_INSTN = @i, WDMND_ETAT = 'V' WHERE WDMND_ID_WEB = @w", ct,
-            new SqlParameter("@i", instance.Id), new SqlParameter("@w", int.Parse(recu.Reference, CultureInfo.InvariantCulture)));
+        await geste.EcrireAsync("UPDATE edi.DemandeSiteWeb SET IdInstance = @i, Etat = 'V' WHERE NumeroExterne = @w", ct,
+            new SqlParameter("@i", instance.Id), new SqlParameter("@w", int.Parse(recu.Reference, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture)));
         await AcceptationEnrolement.CloreAsync(geste, recu.Id, recu.IdDemande, instance, EtatSansReponse, ct);
         var (suite, traces) = await AvocatsAcceptation.EcrireAsync(geste, prevu, instance, new CreationV2.DemandeCreee(recu.IdDemande, recu.NumeroDemande, recu.IdAffaire), recu.DemandeLe.Date, recu.DemandeLe, pieces, journal, ct);
         var jonction = V("INSTANCE_PRINCIPALE").Length == 0 ? "" : " L'avocat demande la jonction à une autre affaire : faites-la par « Jonction ».";
@@ -290,9 +290,9 @@ public static class EnrolementsSiteWeb
     internal static async Task<bool> RefuserAsync(GesteEnCours geste, int id, string motif, CancellationToken ct)
     {
         int web;
-        await using (var r = await geste.LireAsync("SELECT RPJCE_REFERENCE_DEMANDE FROM v2.DEMAT_RPJC_ENR WHERE RPJCE_ID_RPJCE = @id AND RPJCE_NOM_FICHIER_ORIGINE LIKE '%-ETAW-%'", ct, new SqlParameter("@id", id)))
-            if (!await r.ReadAsync(ct) || !int.TryParse(FormeLigne.Texte(r, "RPJCE_REFERENCE_DEMANDE"), NumberStyles.None, CultureInfo.InvariantCulture, out web)) return false;
-        await geste.EcrireAsync("UPDATE v2.WEB_DEMANDE SET WDMND_ETAT = 'R', WDMND_MOTIF_REJET = @m WHERE WDMND_ID_WEB = @w", ct, new SqlParameter("@m", motif), new SqlParameter("@w", web));
+        await using (var r = await geste.LireAsync("SELECT NumeroExterne FROM edi.EnrolementRecu WHERE Id = @id AND NomFichier LIKE '%-ETAW-%'", ct, new SqlParameter("@id", id)))
+            if (!await r.ReadAsync(ct) || !int.TryParse(FormeLigne.Texte(r, "NumeroExterne"), NumberStyles.None, CultureInfo.InvariantCulture, out web)) return false;
+        await geste.EcrireAsync("UPDATE edi.DemandeSiteWeb SET Etat = 'R', MotifRejet = @m WHERE NumeroExterne = @w", ct, new SqlParameter("@m", motif), new SqlParameter("@w", web.ToString(CultureInfo.InvariantCulture)));
         return true;
     }
 
@@ -408,9 +408,9 @@ public static class EnrolementsSiteWeb
     internal static async Task<CourrielCompose?> ConfirmationAsync(SqlConnection baseGreffe, int id, string expediteur, CancellationToken ct)
     {
         await using var r = await LectureV2.LireAsync(baseGreffe, """
-            SELECT w.WDMND_ADRESSE_MAIL AS Mail, w.WDMND_DATE AS Le, i.NumeroRole AS Role, i.NomCourant AS Nom, (SELECT TOP (1) SiteLocal FROM ref.InformationGreffe) AS Site, (SELECT TOP (1) PRMED_DE_NOM_MIN FROM v2.PARAM_EDITIONS) AS DeNom
-            FROM v2.DEMAT_RPJC_ENR AS e JOIN pcol.Instance AS i ON i.Id = e.RPJCE_ID_INSTN JOIN v2.WEB_DEMANDE AS w ON CONVERT(varchar(12), w.WDMND_ID_WEB) = e.RPJCE_REFERENCE_DEMANDE AND w.WDMND_ID_INSTN = i.Id
-            WHERE e.RPJCE_ID_RPJCE = @id AND e.RPJCE_ETAT_TRAITEMENT_RIG = 'A' AND e.RPJCE_NOM_FICHIER_ORIGINE LIKE '%-ETAW-%'
+            SELECT w.Courriel AS Mail, w.RecuLe AS Le, i.NumeroRole AS Role, i.NomCourant AS Nom, (SELECT TOP (1) SiteLocal FROM ref.InformationGreffe) AS Site, (SELECT TOP (1) PRMED_DE_NOM_MIN FROM v2.PARAM_EDITIONS) AS DeNom
+            FROM edi.EnrolementRecu AS e JOIN pcol.Instance AS i ON i.Id = e.IdInstance JOIN edi.DemandeSiteWeb AS w ON CONVERT(varchar(12), w.NumeroExterne) = e.NumeroExterne AND w.IdInstance = i.Id
+            WHERE e.Id = @id AND e.Suite = 'A' AND e.NomFichier LIKE '%-ETAW-%'
             """, ct, new SqlParameter("@id", SqlDbType.Int) { Value = id });
         if (!await r.ReadAsync(ct)) return null;
         var mail = FormeLigne.Texte(r, "Mail").Trim();

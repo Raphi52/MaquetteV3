@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     petit), triee sur la date de creation de celle-ci ;
 ///   - « Demandes reçues » : case « En attente » seule cochee (OPE_RECHERCHE_DEMANDES_RECUES.cs:79-81), aucun type de
 ///     formalite, aucune date (l. 77 et OPE_DATES_DEMANDES_RECUES.cs:19-23), au plus 200 (l. 82) : DEMAT_TRIBUNAL_DIGITAL_CREFO
-///     ou DTDCREFO_ETAT_TRAITEMENT_RIG IS NULL, la plus recente recue en tete (DataGridViewDemandesRecus.cs:269-338).
+///     ou Suite IS NULL, la plus recente recue en tete (DataGridViewDemandesRecus.cs:269-338).
 /// Tables V2 telles quelles (v2.*). Le message de la V2 sur les editions pas encore envoyees (DETD_ID_TDE NULL,
 /// OPE_RECHERCHE_DOCUMENTS_TRANSMIS.cs « NbNonTraites ») est un compteur, pas une liste : pas de ligne.
 ///
@@ -71,7 +71,7 @@ internal sealed class LecteurTribunalDigital : IRechercheEcran, IFicheEcran
         SELECT TOP (@plafond) l.*, COUNT(*) OVER () AS Total
         FROM (SELECT 0 AS Bloc, t.Id AS Identifiant, t.NumeroEnvoi AS Numero, t.NumeroAffaire AS Affaire,
                      t.EnvoyeLe AS DateEnvoi, t.AccuseLe AS DateAccuse, t.CompteRenduLe AS DateCompteRendu,
-                     t.Etat AS Etat, LEFT(t.Erreur, 160) AS Erreur, p.DMNED_LIBELLE_DOCUMENT AS Document,
+                     t.Etat, LEFT(t.Erreur, 160) AS Erreur, p.DMNED_LIBELLE_DOCUMENT AS Document,
                      p.DMNED_DESIGNATION_DESTINATAIRE AS Destinataire, p.DMNED_DATE_CREATION AS DateTri,
                      CAST(NULL AS varchar(20)) AS Formalite
               FROM edi.EnvoiTribunalDigital AS t
@@ -79,15 +79,15 @@ internal sealed class LecteurTribunalDigital : IRechercheEcran, IFicheEcran
                            FROM v2.DEMANDE_EDITION AS de WHERE de.DMNED_ID_DMNED = t.IdEdition) AS p
               WHERE t.EnvoyeLe >= @debut AND t.EnvoyeLe < @finExclue /*envoi*/
               UNION ALL
-              SELECT 1, c.DTDCREFO_ID_DTDCREFO, c.DTDCREFO_NUM_CREFO, c.DTDCREFO_NUM_AFFAIRE, NULL, NULL, NULL, c.DTDCREFO_ETAT_TRAITEMENT_RIG,
-                     LEFT(c.DTDCREFO_ERREUR_SES, 160), NULL, NULL, c.DTDCREFO_DATE_CREATION, c.DTDCREFO_TYPE_FORMALITE
-              FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS c
+              SELECT 1, c.Id, c.NumeroExterne, c.NumeroAffaire, NULL, NULL, NULL, c.Suite,
+                     LEFT(c.ErreurSes, 160), NULL, NULL, c.RecuLe, c.Type
+              FROM edi.DepotTribunalDigital AS c
               WHERE /*etat-demande*/ /*demande*/) AS l
         ORDER BY l.Bloc, l.DateTri DESC, l.Identifiant DESC
         """;
 
     // Les demandes recues en attente, seules cochees a l'ouverture (en tete du fichier).
-    private const string EnAttente = "c.DTDCREFO_ETAT_TRAITEMENT_RIG IS NULL";
+    private const string EnAttente = "c.Suite IS NULL";
 
     public Task<LignesLues> LireAsync(SqlConnection baseGreffe, DateTime aujourdhui, int plafond, CancellationToken ct)
         => LectureEcran.LireAsync(baseGreffe, Assembler(EnAttente, "", ""), Ligne, ct,
@@ -124,18 +124,18 @@ internal sealed class LecteurTribunalDigital : IRechercheEcran, IFicheEcran
         var etat = CriteresConsultation.OuiNon(recherche.Critere(CritereTraitees)) == true ? "1 = 1" : EnAttente;
         var (envoi, demande) = ("", "");
         // Les demandes n'ont pas de date a l'ouverture ; une date saisie les borne sur leur reception.
-        if (debut is not null) demande += " AND c.DTDCREFO_DATE_CREATION >= @debut";
-        if (fin is not null) demande += " AND c.DTDCREFO_DATE_CREATION < @finExclue";
+        if (debut is not null) demande += " AND c.RecuLe >= @debut";
+        if (fin is not null) demande += " AND c.RecuLe < @finExclue";
         if (recherche.Critere(CritereRole) is { } role)
         {
             envoi += " AND REPLACE(t.NumeroAffaire, ' ', '') LIKE @role";
-            demande += " AND REPLACE(c.DTDCREFO_NUM_AFFAIRE, ' ', '') LIKE @role";
+            demande += " AND REPLACE(c.NumeroAffaire, ' ', '') LIKE @role";
             parametres.Add(new SqlParameter("@role", FormeLigne.Contient(CriteresConsultation.Numero(role))));
         }
         if (!string.IsNullOrWhiteSpace(recherche.Texte))
         {
             envoi += " AND (t.NumeroEnvoi LIKE @texte OR t.NumeroAffaire LIKE @texte OR p.DMNED_LIBELLE_DOCUMENT LIKE @texte)";
-            demande += " AND (c.DTDCREFO_NUM_CREFO LIKE @texte OR c.DTDCREFO_NUM_AFFAIRE LIKE @texte)";
+            demande += " AND (c.NumeroExterne LIKE @texte OR c.NumeroAffaire LIKE @texte)";
             parametres.Add(new SqlParameter("@texte", FormeLigne.Contient(recherche.Texte)));
         }
         return LectureEcran.LireAsync(baseGreffe, Assembler(etat, envoi, demande), Ligne, ct, [.. parametres]);
@@ -159,8 +159,8 @@ internal sealed class LecteurTribunalDigital : IRechercheEcran, IFicheEcran
         """;
 
     private const string FicheDemande = """
-        SELECT c.DTDCREFO_NUM_CREFO, c.DTDCREFO_NUM_AFFAIRE, c.DTDCREFO_TYPE_FORMALITE, c.DTDCREFO_DATE_CREATION, c.DTDCREFO_ERREUR_SES
-        FROM v2.DEMAT_TRIBUNAL_DIGITAL_CREFO AS c WHERE c.DTDCREFO_ID_DTDCREFO = @id
+        SELECT c.NumeroExterne, c.NumeroAffaire, c.Type, c.RecuLe, c.ErreurSes
+        FROM edi.DepotTribunalDigital AS c WHERE c.Id = @id
         """;
 
     public async Task<FicheEcran?> LireFicheAsync(SqlConnection baseGreffe, string id, DateTime maintenant, CancellationToken ct)
@@ -187,15 +187,15 @@ internal sealed class LecteurTribunalDigital : IRechercheEcran, IFicheEcran
                 ]),
             ]);
         }
-        var formalite = FormeLigne.Texte(r, "DTDCREFO_TYPE_FORMALITE");
-        return new FicheEcran(Procedure, id, $"Demande {FormeLigne.Texte(r, "DTDCREFO_NUM_CREFO")}",
+        var formalite = FormeLigne.Texte(r, "Type");
+        return new FicheEcran(Procedure, id, $"Demande {FormeLigne.Texte(r, "NumeroExterne")}",
         [
             new SectionFiche(SectionDemande,
             [
-                new(ChampDemande, FormeLigne.Texte(r, "DTDCREFO_NUM_CREFO")), new(ChampRole, FormeLigne.Texte(r, "DTDCREFO_NUM_AFFAIRE")),
+                new(ChampDemande, FormeLigne.Texte(r, "NumeroExterne")), new(ChampRole, FormeLigne.Texte(r, "NumeroAffaire")),
                 new(ChampFormalite, Formalites.TryGetValue(formalite, out var libelle) ? libelle : formalite),
-                new(ChampRecue, FormeLigne.DateFiche(FormeLigne.DateDe(r, "DTDCREFO_DATE_CREATION"))),
-                new(ChampErreur, PremiereLigne(FormeLigne.Texte(r, "DTDCREFO_ERREUR_SES"))),
+                new(ChampRecue, FormeLigne.DateFiche(FormeLigne.DateDe(r, "RecuLe"))),
+                new(ChampErreur, PremiereLigne(FormeLigne.Texte(r, "ErreurSes"))),
             ]),
         ]);
     }

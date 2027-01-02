@@ -157,7 +157,7 @@ public static class DivergencesBeneficiaires
         if (s.Version != "2.0") throw new InvalidDataException(s.Version == "1.0" ? "Signalement à l'ancienne version du portail (1.0) : à traiter à la main, RIG v2 l'envoyait au greffe par courriel."
             : $"La version {s.Version} de la divergence ne correspond pas à une version reconnue.");
         if (s.Siren.Trim().Length == 0) throw new InvalidDataException("Le siren du dossier concerné par le signalement de divergence n'est pas renseigné.");
-        await using (var r = await g.LireAsync("SELECT TOP (1) DIVDMT_ID_DIVDMT, DIVDMT_ID_DIVER, DIVDMT_DATE_RECEP FROM v2.DIVERGENCE_DEMAT WITH (UPDLOCK, HOLDLOCK) WHERE DIVDMT_NUM_DIV = @n", ct, new SqlParameter("@n", s.Id)))
+        await using (var r = await g.LireAsync("SELECT TOP (1) Id, IdDivergence, DeposeLe FROM edi.DivergenceRecue WITH (UPDLOCK, HOLDLOCK) WHERE NumeroExterne = @n", ct, new SqlParameter("@n", s.Id)))
             if (await r.ReadAsync(ct))
             {
                 // Écrite par ce même flux avant une coupure : il ne reste qu'à le dire intégré.
@@ -188,8 +188,8 @@ public static class DivergencesBeneficiaires
         var rattache = type == Absence ? null : beneficiaire;
         var detail = await g.InsererAsync("rcs.DivergenceDetail", "Id", new Dictionary<string, object?>
             { ["IdDivergence"] = divergence, ["TypeDivergence"] = type, ["IdBeneficiaireEffectif"] = rattache, ["NomSignale"] = FluxEntrants.Couper(signale, 200) }, ct);
-        await g.InsererAsync("v2.DIVERGENCE_DEMAT", "DIVDMT_ID_DIVDMT", new Dictionary<string, object?>
-            { ["DIVDMT_ID_DIVER"] = divergence, ["DIVDMT_NUM_DIV"] = s.Id, ["DIVDMT_JSON"] = complet, ["DIVDMT_DATE_CREATION"] = g.Maintenant, ["DIVDMT_DATE_RECEP"] = recuLe }, ct);
+        await g.InsererAsync("edi.DivergenceRecue", "Id", new Dictionary<string, object?>
+            { ["IdDivergence"] = divergence, ["NumeroExterne"] = s.Id, ["Json"] = complet, ["RecuLe"] = g.Maintenant, ["DeposeLe"] = recuLe }, ct);
 
         // Une déclaration DIBE injoignable ne retient pas le signalement, comme dans RIG v2, qui n'en dit rien ; la V3 le dit au journal.
         var declare = false;
@@ -397,7 +397,7 @@ public static class DivergencesBeneficiaires
         var autres = new List<Autre>();
         await using var r = await g.LireAsync("""
             SELECT x.CreeLe, ISNULL(x.Demandeur, ''), ISNULL(x.SirenDemandeur, ''), x.Statut, ISNULL(x.EtatAvancement, ''), t.IdBeneficiaireEffectif, ISNULL(t.NomSignale, ''),
-                (SELECT TOP (1) m.DIVDMT_NUM_DIV FROM v2.DIVERGENCE_DEMAT m WHERE m.DIVDMT_ID_DIVER = x.Id), x.Id
+                (SELECT TOP (1) m.NumeroExterne FROM edi.DivergenceRecue m WHERE m.IdDivergence = x.Id), x.Id
             FROM rcs.Divergence x JOIN rcs.DivergenceDetail t ON t.IdDivergence = x.Id WHERE x.IdDossier = @d AND x.Id <> @s AND t.TypeDivergence = @t ORDER BY x.Id, t.Id
             """, ct, new SqlParameter("@d", dossier), new SqlParameter("@s", divergence), new SqlParameter("@t", type));
         while (await r.ReadAsync(ct))

@@ -25,16 +25,16 @@ public sealed partial class NotificationsEmises
     /// RIG v2 l'aurait marquee envoyee des l'extraction ; ici la suppression part si l'origine a deja son zip, sinon les deux se cloturent sans envoi.
     /// </summary>
     private const string JudiciairesAPreparer = """
-        SELECT @jud, n.Identifiant, CONVERT(int, NULL) FROM edi.NotificationGreffe n JOIN pcol.Evenement e ON e.Id = n.IdEvenement LEFT JOIN rcs.Dossier r ON r.Id = n.IdDossier
+        SELECT @jud, n.Identifiant, n.Identifiant, CONVERT(int, NULL) FROM edi.NotificationGreffe n JOIN pcol.Evenement e ON e.Id = n.IdEvenement LEFT JOIN rcs.Dossier r ON r.Id = n.IdDossier
             WHERE n.Domaine = N'Judiciaire' AND n.Etat = @etat AND (e.EstMentionOffice = 1 OR ((n.TypeNotification = 'PCS' OR r.Genre = N'NonInscrit')
                 AND n.IdNotificationSupprimee IS NULL AND n.CreeLe < DATEADD(day, -1, @maintenant) AND e.DateEvenement < CAST(@maintenant AS date)))
-        UNION SELECT @jud, s.Identifiant, CASE WHEN o.Etat = @etat THEN o.Identifiant END
+        UNION SELECT @jud, s.Identifiant, s.Identifiant, CASE WHEN o.Etat = @etat THEN o.Identifiant END
             FROM edi.NotificationGreffe s JOIN edi.NotificationGreffe o ON o.Id = s.IdNotificationSupprimee
             WHERE s.Domaine = N'Judiciaire' AND s.Etat = @etat AND ISNULL(s.SupprimeeLe, s.CreeLe) < DATEADD(day, -1, @maintenant)
-        UNION SELECT @repjud, d.DMTNTF_ID_DMTNTF, NULL FROM v2.DEMAT_NOTIF d WHERE d.DMTNTF_ETAT_TRAITEMENT = @etat AND d.DMTNTF_TYPE_NOTIF IN ('PCL', 'PCS')
-            AND (EXISTS (SELECT 1 FROM edi.MentionTransmise m JOIN pcol.Evenement e ON e.Id = m.IdEvenement WHERE m.IdNotification = d.DMTNTF_ID_DMTNTF AND e.EstMentionOffice = 1)
-              OR (d.DMTNTF_DATE_TRAITEMENT_RIG < DATEADD(day, -1, @maintenant) AND NOT EXISTS (SELECT 1 FROM edi.MentionTransmise m WHERE m.IdNotification = d.DMTNTF_ID_DMTNTF))
-              OR EXISTS (SELECT 1 FROM rcs.Demande x WHERE x.Id = d.DMTNTF_ID_DMND AND (x.Etat = 'O' OR x.CodeFonction = 'MOF_PC')))
+        UNION SELECT @repjud, d.Id, d.NumeroDossier, NULL FROM edi.NotificationRecue d WHERE d.Etat = @etat AND d.Type IN ('PCL', 'PCS')
+            AND (EXISTS (SELECT 1 FROM edi.MentionTransmise m JOIN pcol.Evenement e ON e.Id = m.IdEvenement WHERE m.IdNotification = d.Id AND e.EstMentionOffice = 1)
+              OR (d.TraiteLe < DATEADD(day, -1, @maintenant) AND NOT EXISTS (SELECT 1 FROM edi.MentionTransmise m WHERE m.IdNotification = d.Id))
+              OR EXISTS (SELECT 1 FROM rcs.Demande x WHERE x.Id = d.IdDemande AND (x.Etat = 'O' OR x.CodeFonction = 'MOF_PC')))
         ORDER BY 1, 2
         """;
 
@@ -62,9 +62,9 @@ public sealed partial class NotificationsEmises
             await cmd.ExecuteNonQueryAsync(ct);
         }
         await using var perdues = new SqlCommand("""
-            UPDATE d SET DMTNTF_ETAT_TRAITEMENT = @erreur, DMTNTF_MOTIF_REJET = 'Impossible d''envoyer la réponse de la notification du greffe extérieur car l''évènement de procédure à été supprimé. Veuillez contacter Amitel'
-            FROM v2.DEMAT_NOTIF d WHERE d.DMTNTF_ETAT_TRAITEMENT = @etat AND EXISTS (SELECT 1 FROM edi.MentionTransmise m LEFT JOIN pcol.Evenement e ON e.Id = m.IdEvenement
-                WHERE m.IdNotification = d.DMTNTF_ID_DMTNTF AND e.Id IS NULL)
+            UPDATE d SET Etat = @erreur, MotifRejet = 'Impossible d''envoyer la réponse de la notification du greffe extérieur car l''évènement de procédure à été supprimé. Veuillez contacter Amitel'
+            FROM edi.NotificationRecue d WHERE d.Etat = @etat AND EXISTS (SELECT 1 FROM edi.MentionTransmise m LEFT JOIN pcol.Evenement e ON e.Id = m.IdEvenement
+                WHERE m.IdNotification = d.Id AND e.Id IS NULL)
             """, greffe);
         perdues.Parameters.AddWithValue("@erreur", ErreurEnvoi);
         perdues.Parameters.AddWithValue("@etat", AEnvoyer);
@@ -93,8 +93,8 @@ public sealed partial class NotificationsEmises
         var pieces = new List<Piece>();
         if (refusee) return pieces;
         var n = (await LireAsync(greffe, """
-            SELECT d.Id AS DMND_ID_DMND, n.DMTNTF_CODE_GREFFE_EMETTEUR, CASE WHEN EXISTS (SELECT 1 FROM fac.Facture f WHERE f.NumeroDemande = d.NumeroDemande) THEN 1 ELSE 0 END AS Facturee
-            FROM v2.DEMAT_NOTIF n JOIN rcs.Demande d ON d.Id = n.DMTNTF_ID_DMND WHERE n.DMTNTF_ID_DMTNTF = @id
+            SELECT d.Id AS DMND_ID_DMND, n.Emetteur, CASE WHEN EXISTS (SELECT 1 FROM fac.Facture f WHERE f.NumeroDemande = d.NumeroDemande) THEN 1 ELSE 0 END AS Facturee
+            FROM edi.NotificationRecue n JOIN rcs.Demande d ON d.Id = n.IdDemande WHERE n.Id = @id
             """, id, ct)).Single();
         var demande = (int)n["DMND_ID_DMND"]!;
         if ((await DebiteurRepondsAsync(greffe, id, ct)).Gestion is { } gestion) pieces.Add(await KbisAsync(gestion, kbis));
@@ -104,7 +104,7 @@ public sealed partial class NotificationsEmises
                 ?? throw new InvalidDataException("la demande est facturée, mais sa facture n'est pas à éditer.");
             pieces.Add(new("FA", "Facture", await PdfAsync(greffe, facture["DMNED_NUM_DOCUMENT_EDITION"] as string, "Facture", ct)));
         }
-        pieces.AddRange(await LettresAuGreffeAsync(greffe, demande, NotificationsGreffes.GreffeEchange(n["DMTNTF_CODE_GREFFE_EMETTEUR"] as string ?? ""), "CO", "Courrier au greffe", ct));
+        pieces.AddRange(await LettresAuGreffeAsync(greffe, demande, NotificationsGreffes.GreffeEchange(n["Emetteur"] as string ?? ""), "CO", "Courrier au greffe", ct));
         return pieces;
     }
 
@@ -137,7 +137,7 @@ public sealed partial class NotificationsEmises
         var n = (await LireAsync(greffe, """
             SELECT n.*, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, p.EstAuForfait AS PRCLL_FORFAIT_FACTURE, COALESCE(p.DateRetablissementProfessionnel, p.DateSauvegarde, p.DateSortieCrise, p.DateOuverture) AS DateReference,
                 e.Id AS EVNPR_ID_EVNPR, e.DateEvenement AS EVNPR_DATE, d.NumeroDemande AS DMND_NUM_DEMANDE, c.Code AS Evenement, c.ANotificationGreffe AS ANotifier, c.AAnnonceBodacc AS AvecBodacc,
-                c.CodeMention AS CodeMention, ce.R_CODEEVEPRO_VALEUR AS EvenementProcedure,
+                c.CodeMention, ce.R_CODEEVEPRO_VALEUR AS EvenementProcedure,
                 CASE WHEN EXISTS (SELECT 1 FROM pcol.EtablissementProcedure x WHERE x.IdProcedure = p.Id AND x.CodeGreffe = n.CodeGreffe AND x.CodeGreffe <> @greffe AND x.TypeAdresse IS NOT NULL) THEN 1 ELSE 0 END AS AvecEtablissement
             FROM edi.NotificationGreffe n LEFT JOIN pcol.ProcedureCollective p ON p.Id = n.IdProcedure LEFT JOIN pcol.Evenement e ON e.Id = n.IdEvenement
             LEFT JOIN rcs.Demande d ON d.Id = n.IdDemande
@@ -239,10 +239,10 @@ public sealed partial class NotificationsEmises
         {
             var d = (await LireAsync(greffe, """
                 SELECT r.NumeroGestion, p.Id AS PRCLL_ID_PRCLL, p.NumeroProcedure AS PRCLL_NUM_PC, pr.NumeroGestion AS GestionPc, ni.Id AS NonInscrit, ni.Siren AS SirenNonInscrit, (SELECT COUNT(*) FROM pcol.DebiteurEtendu a WHERE a.IdProcedure = p.Id) AS Autres
-                FROM v2.DEMAT_NOTIF n JOIN rcs.DemandeLiee d ON d.Id = n.DMTNTF_ID_DMND LEFT JOIN rcs.Dossier r ON r.Id = d.IdDossier
+                FROM edi.NotificationRecue n JOIN rcs.DemandeLiee d ON d.Id = n.IdDemande LEFT JOIN rcs.Dossier r ON r.Id = d.IdDossier
                 LEFT JOIN rcs.DemandeObjet s ON s.IdDemande = d.Id AND s.Nature = N'Procedure'
                 LEFT JOIN pcol.ProcedureCollective p ON p.Id = s.IdProcedure LEFT JOIN rcs.Dossier pr ON pr.Id = p.IdDossier AND pr.Genre = N'Rcs' LEFT JOIN rcs.NonInscrit ni ON ni.IdDossier = p.IdDossier
-                WHERE n.DMTNTF_ID_DMTNTF = @id
+                WHERE n.Id = @id
                 """, id, ct)).FirstOrDefault() ?? throw new InvalidDataException("la demande de la notification est introuvable.");
             gestion = d["NumeroGestion"] as string;
             if (gestion is null)
@@ -262,9 +262,9 @@ public sealed partial class NotificationsEmises
         IReadOnlyList<(string Type, string Nom)> pieces, CancellationToken ct)
     {
         var (xml, _) = await ReponseAsync(greffe, commune, tx, codeGreffe, id, refusee, pieces, ct, NotificationsGreffes.Judiciaire);
-        var n = (await LireAsync(greffe, "SELECT n.*, d.Nom AS DMND_NOM FROM v2.DEMAT_NOTIF n JOIN rcs.Demande d ON d.Id = n.DMTNTF_ID_DMND WHERE n.DMTNTF_ID_DMTNTF = @id", id, ct)).Single();
+        var n = (await LireAsync(greffe, "SELECT n.*, d.Nom AS DMND_NOM FROM edi.NotificationRecue n JOIN rcs.Demande d ON d.Id = n.IdDemande WHERE n.Id = @id", id, ct)).Single();
         var siren = refusee ? null : (await DebiteurRepondsAsync(greffe, id, ct)).Siren;
-        return (xml, $"Greffe Destinataire : {NotificationsGreffes.GreffeEchange(n["DMTNTF_CODE_GREFFE_EMETTEUR"] as string ?? "")} / Type notif : {n["DMTNTF_TYPE_NOTIF"]} / Identifiant : {n["DMTNTF_IDENTIFIANT"]}"
-            + $" / {(n["DMND_NOM"] as string ?? "").Replace("Notification ", "")} / Référence : {n["DMTNTF_REFERENCE_FORMALITE"]}{(refusee ? " / Notif refusée" : "")}{(string.IsNullOrEmpty(siren) ? "" : " / Siren : " + siren)}");
+        return (xml, $"Greffe Destinataire : {NotificationsGreffes.GreffeEchange(n["Emetteur"] as string ?? "")} / Type notif : {n["Type"]} / Identifiant : {n["NumeroExterne"]}"
+            + $" / {(n["DMND_NOM"] as string ?? "").Replace("Notification ", "")} / Référence : {n["NumeroFormalite"]}{(refusee ? " / Notif refusée" : "")}{(string.IsNullOrEmpty(siren) ? "" : " / Siren : " + siren)}");
     }
 }

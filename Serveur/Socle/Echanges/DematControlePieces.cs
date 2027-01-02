@@ -19,7 +19,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //   2. INTEGRER (:178-288) : la ligne DEMAT_PJ_CONTROLE du greffe passe « Terminé » (ou « Erreur » si la reponse porte une erreur, avec
 //      son code et son message), garde le JSON et la date ; la reference du flux dit la demande de la liasse, le type de la piece et le
 //      taux d'exactitude (FDDA 17958).
-// La V3 fait 1 et 2 depuis sa base (edi.* commune, v2.DEMAT_PJ_CONTROLE, v2.DEMAT_LIASSE_CFE, rcs.Demande, v2.DEMAT_CREFO_PJ du greffe). La
+// La V3 fait 1 et 2 depuis sa base (edi.* commune, edi.ControlePiece, edi.LiasseRecue, rcs.Demande, edi.PieceDepot du greffe). La
 // DEMANDE de controle, l'aller, est dans DemandesControlePieces.cs (lot 31 du plan-9ec7f16d).
 // Banc : tests\EchangesCheck\Demat.cs (16 controles reels de la copie de dev, compares a ce que RIG v2 en a ecrit).
 // ============================================================
@@ -123,7 +123,7 @@ public static class DematControlePieces
                 }
                 else
                 {
-                    // La liasse controlee (Demat.GetDemat(eTypeDemat.DematLiasseCfe, DMCTLPJ_ID_DEMAT)) : sa demande, le type de la piece, le taux.
+                    // La liasse controlee (Demat.GetDemat(eTypeDemat.DematLiasseCfe, le depot de la piece)) : sa demande, le type de la piece, le taux.
                     if (controle.LiasseTrouvee)
                     {
                         if (controle.NumDemande is not null) reference.Fixer("NumDemande", controle.NumDemande).Fixer("NomDemande", controle.NomDemande);
@@ -141,16 +141,16 @@ public static class DematControlePieces
                         reference.Fixer("Erreur", code.Value.ToString(CultureInfo.InvariantCulture) + " (" + message + ")");   // FDDA 17705
                     }
                     await using (var maj = new SqlCommand("""
-                        UPDATE v2.DEMAT_PJ_CONTROLE SET DMCTLPJ_ETAT_TRAITEMENT = @etat, DMCTLPJ_CODE_ERREUR = @code, DMCTLPJ_MESSAGE_ERREUR = LEFT(@message, 2048),
-                               DMCTLPJ_RESULTAT = @resultat, DMCTLPJ_DATE_TRAITEMENT = @le
-                        WHERE DMCTLPJ_ID_DMCTLPJ = @id;
+                        UPDATE edi.ControlePiece SET Etat = @etat, CodeErreur = @code, MessageErreur = LEFT(@message, 2048),
+                               Resultat = @resultat, TraiteLe = @le
+                        WHERE Id = @id;
                         """, baseGreffe, tx))
                     {
-                        maj.Parameters.Add(new SqlParameter("@etat", SqlDbType.VarChar, 2) { Value = etat });
+                        maj.Parameters.Add(new SqlParameter("@etat", SqlDbType.NVarChar, 2) { Value = etat });
                         maj.Parameters.Add(new SqlParameter("@code", SqlDbType.Int) { Value = (object?)code ?? DBNull.Value });
                         maj.Parameters.Add(new SqlParameter("@message", SqlDbType.VarChar, -1) { Value = (object?)message ?? DBNull.Value });
-                        maj.Parameters.Add(new SqlParameter("@resultat", SqlDbType.VarChar, -1) { Value = texte });
-                        maj.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime) { Value = le });
+                        maj.Parameters.Add(new SqlParameter("@resultat", SqlDbType.NVarChar, -1) { Value = texte });
+                        maj.Parameters.Add(new SqlParameter("@le", SqlDbType.DateTime2) { Value = le });
                         maj.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idControle! });
                         await maj.ExecuteNonQueryAsync(ct);
                     }
@@ -183,12 +183,12 @@ public static class DematControlePieces
     {
         if (idControle is null) return null;
         await using var cmd = new SqlCommand("""
-            SELECT l.DMTLCF_ID_DMTLCF, m.NumeroDemande AS DMND_NUM_DEMANDE, m.Nom AS DMND_NOM, p.DMCOPJ_TYPE_PJ_CREFO, m.Id AS DMND_ID_DMND
-            FROM v2.DEMAT_PJ_CONTROLE AS c
-            LEFT JOIN v2.DEMAT_LIASSE_CFE AS l ON l.DMTLCF_ID_DMTLCF = c.DMCTLPJ_ID_DEMAT
-            LEFT JOIN rcs.Demande AS m ON m.Id = l.DMTLCF_ID_DMND
-            LEFT JOIN v2.DEMAT_CREFO_PJ AS p ON p.DMCOPJ_ID_DMCOPJ = c.DMCTLPJ_ID_DMCOPJ
-            WHERE c.DMCTLPJ_ID_DMCTLPJ = @id;
+            SELECT l.Id, m.NumeroDemande AS DMND_NUM_DEMANDE, m.Nom AS DMND_NOM, p.TypePiece, m.Id AS DMND_ID_DMND
+            FROM edi.ControlePiece AS c
+            JOIN edi.PieceDepot AS p ON p.Id = c.IdPieceDepot
+            LEFT JOIN edi.LiasseRecue AS l ON l.Id = p.IdDepotDemat
+            LEFT JOIN rcs.Demande AS m ON m.Id = l.IdDemande
+            WHERE c.Id = @id;
             """, baseGreffe, tx);
         cmd.Parameters.Add(new SqlParameter("@id", SqlDbType.Int) { Value = idControle.Value });
         await using var r = await cmd.ExecuteReaderAsync(ct);

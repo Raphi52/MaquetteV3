@@ -1914,8 +1914,8 @@ valeur: Notification › Motif du rejet = doublon lot 48
 resultat: fait
 contient: Notification n° 1316991 refusée : demande D
 contient: la PC 2027P16107 n'est pas modifiée.
-controle: SELECT n.DMTNTF_ETAT_TRAITEMENT + '|' + n.DMTNTF_MOTIF_REJET + '|' + d.CodeFonction + d.Etat + '|' + CASE WHEN d.Nom = pc.PRCLL_NOM_AFFAIRE + ' - Notification PCL pour le siren 316991000 rejeté (Référence formalitée : 2026JUD048991)' THEN 'nom de la PC - notification rejetée' ELSE d.Nom END + '|' + CASE WHEN n.DMTNTF_DATE_TRAITEMENT_RIG IS NULL THEN 'sans date' ELSE 'date' END FROM v2.DEMAT_NOTIF AS n JOIN rcs.DemandeLiee AS d ON d.Id = n.DMTNTF_ID_DMND JOIN jeu.ProcedureCollectiveV2 AS pc ON pc.PRCLL_ID_PRCLL = 1316107 WHERE n.DMTNTF_ID_DMTNTF = 1316991 => 2|doublon lot 48|MPCO|nom de la PC - notification rejetée|date
-controle: SELECT COUNT(*) FROM jeu.DemandeObjet AS dd JOIN v2.DEMAT_NOTIF AS n ON n.DMTNTF_ID_DMND = dd.IdDemande WHERE n.DMTNTF_ID_DMTNTF = 1316991 AND dd.Nature = 'Procedure' AND dd.Valeur = '1316107' => 1
+controle: SELECT n.DMTNTF_ETAT_TRAITEMENT + '|' + n.DMTNTF_MOTIF_REJET + '|' + d.CodeFonction + d.Etat + '|' + CASE WHEN d.Nom = pc.PRCLL_NOM_AFFAIRE + ' - Notification PCL pour le siren 316991000 rejeté (Référence formalitée : 2026JUD048991)' THEN 'nom de la PC - notification rejetée' ELSE d.Nom END + '|' + CASE WHEN n.DMTNTF_DATE_TRAITEMENT_RIG IS NULL THEN 'sans date' ELSE 'date' END FROM jeu.NotificationRecueV2 AS n JOIN rcs.DemandeLiee AS d ON d.Id = n.DMTNTF_ID_DMND JOIN jeu.ProcedureCollectiveV2 AS pc ON pc.PRCLL_ID_PRCLL = 1316107 WHERE n.DMTNTF_ID_DMTNTF = 1316991 => 2|doublon lot 48|MPCO|nom de la PC - notification rejetée|date
+controle: SELECT COUNT(*) FROM jeu.DemandeObjet AS dd JOIN jeu.NotificationRecueV2 AS n ON n.DMTNTF_ID_DMND = dd.IdDemande WHERE n.DMTNTF_ID_DMTNTF = 1316991 AND dd.Nature = 'Procedure' AND dd.Valeur = '1316107' => 1
 ---
 # 178. La notification 1316992 ACCEPTEE seule : la demande MPC validee (V) de la modification, creee pour elle, et la notification traitee (etat 2) sur elle.
 geste: Enregistrer
@@ -1924,7 +1924,7 @@ valeur: Notification › N° de la notification reçue = 1316992
 valeur: Notification › Notification = Accepter
 resultat: fait
 contient: notification n° 1316992 (PCL, siren 316992000) acceptée et traitée par le greffe
-controle: SELECT n.DMTNTF_ETAT_TRAITEMENT + '|' + d.CodeFonction + d.Etat + '|' + dd.Valeur + '|' + CASE WHEN n.DMTNTF_MOTIF_REJET IS NULL THEN 'sans motif' ELSE n.DMTNTF_MOTIF_REJET END FROM v2.DEMAT_NOTIF AS n JOIN rcs.DemandeLiee AS d ON d.Id = n.DMTNTF_ID_DMND JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id AND dd.Nature = 'Procedure' WHERE n.DMTNTF_ID_DMTNTF = 1316992 => 2|MPCV|1316107|sans motif
+controle: SELECT n.DMTNTF_ETAT_TRAITEMENT + '|' + d.CodeFonction + d.Etat + '|' + dd.Valeur + '|' + CASE WHEN n.DMTNTF_MOTIF_REJET IS NULL THEN 'sans motif' ELSE n.DMTNTF_MOTIF_REJET END FROM jeu.NotificationRecueV2 AS n JOIN rcs.DemandeLiee AS d ON d.Id = n.DMTNTF_ID_DMND JOIN jeu.DemandeObjet AS dd ON dd.IdDemande = d.Id AND dd.Nature = 'Procedure' WHERE n.DMTNTF_ID_DMTNTF = 1316992 => 2|MPCV|1316107|sans motif
 ---
 # 179. Refus : la notification 1316992, deja traitee au bloc 178, n'attend plus le greffe.
 geste: Enregistrer

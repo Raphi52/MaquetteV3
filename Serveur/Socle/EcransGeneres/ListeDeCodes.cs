@@ -92,6 +92,10 @@ internal sealed record ListeDeCodes(string Table, string Code, string Saisie, st
             ("14", "envoi suspendu par le greffe"), ("2", "envoyé"), ("3", "rectif. (rejet) à envoyer"), ("4", "rectif. (rejet) envoyé"), ("5", "publicité faite, à vérifier"), ("6", "publicité faite et vérifiée"),
             ("7", "envoi suspendu, attente siren"), ("8", "à envoyer après suspension"), ("9", "rejet Bodacc, à rectifier"), ("99", "extraction en erreur")),
         ["ETAT_PUBLICITE"] = Fermee(("1", "à envoyer"), ("2", "envoyé"), ("5", "à vérifier"), ("6", "Vérifié OK")),
+        // Un depot dematerialise (EDI-060) : l'etat de son echange, et celui d'une notification recue d'un autre greffe.
+        ["DEMAT_ETAT"] = Fermee(("1", "Intégré avec succès"), ("2", "Traité par le greffe"), ("3", "Envoyé à Extelia"), ("4", "Validé par Extelia"), ("8", "Erreur d'envoi à Extelia"),
+            ("9", "Rejeté par Extelia"), ("10", "Ne pas envoyer à Extelia")),
+        ["ETAT_DEMAT_NOTIF"] = Fermee(("1", "En Attente"), ("2", "Traité Greffe"), ("3", "Envoyé"), ("4", "Réceptionné"), ("8", "Erreur envoi"), ("9", "Rejet Docapost")),
         ["TYPE_BODACC"] = "(SELECT Code, Libelle, EstActif FROM edi.TypeAnnonce WHERE Support = N'Bodacc')",
         ["TYPE_JAL"] = "(SELECT Code, Libelle, EstActif FROM edi.TypeAnnonce WHERE Support = N'Journal')",
     };

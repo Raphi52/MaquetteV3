@@ -9,28 +9,9 @@
 -- 200415 « Extrait Kbis » (Maître Banc, 86 h), 200416 « Accusé de dépôt » (110 h), 200419 « Certificat » (EDITION BETA
 -- SAS, 182 h), 200411 (+10 h) et 200420 (206 h).
 -- Les tables V2 lues, aux types de RIG_DEV (INFORMATION_SCHEMA.COLUMNS de SQL-DEV\DEV, lu le 25/11/2026), colonnes lues.
--- Un autre jeu peut avoir cree une de ces tables avant celui-ci avec moins de colonnes : v2.DEMAT_TRIBUNAL_DIGITAL_CREFO
--- l'est par PROC_TRANSDOC.sql (ID, DATE_CREATION, ID_DMND, NUM_AFFAIRE). Chaque table est donc creee si elle manque,
--- puis recoit chaque colonne qui lui manque ; les lignes passent par sp_executesql (une colonne ajoutee dans ce meme lot
--- d'instructions n'existe pas encore quand SQL Server le compile). Les colonnes ajoutees a une table qui a deja des
--- lignes sont nullables, meme DTDCREFO_TYPE_FORMALITE et DTDCREFO_NUM_CREFO, NOT NULL dans RIG_DEV.
-IF OBJECT_ID(N'v2.DEMAT_TRIBUNAL_DIGITAL_CREFO') IS NULL
-    CREATE TABLE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO (DTDCREFO_ID_DTDCREFO int NOT NULL PRIMARY KEY, DTDCREFO_DATE_CREATION datetime NOT NULL);
 -- La liste « Demandes reçues » prend toute demande dont DTDCREFO_ETAT_TRAITEMENT_RIG est vide (la V2 ne filtre que sur
--- cette colonne a l'ouverture : DataGridViewDemandesRecus.cs:283-284, OPE_RECHERCHE_DEMANDES_RECUES.cs:76-81). Si la
--- table a deja les lignes d'un autre jeu qui ignore cette colonne, ce jeu la leur ajoute en premier et les dit acceptees
--- ('A') : sinon elles entreraient dans cet ecran (PROC_TRANSDOC.sql, lignes 1200111-1200125 ; regle du banc, en tete du
--- Program.cs). Dans la V2, une demande recue en attente va avec une demande encore qualifiee (RIG_DEV : EJC_TRIDIG Q),
+-- cette colonne a l'ouverture : DataGridViewDemandesRecus.cs:283-284, OPE_RECHERCHE_DEMANDES_RECUES.cs:76-81). Dans la V2, une demande recue en attente va avec une demande encore qualifiee (RIG_DEV : EJC_TRIDIG Q),
 -- une acceptee avec une demande integree (DOC_TRIDIG V : 120) : les deux ecrans peuvent montrer le meme document.
-IF COL_LENGTH('v2.DEMAT_TRIBUNAL_DIGITAL_CREFO', 'DTDCREFO_ETAT_TRAITEMENT_RIG') IS NULL
-BEGIN
-    ALTER TABLE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO ADD DTDCREFO_ETAT_TRAITEMENT_RIG varchar(2) NULL;
-    EXEC sp_executesql N'UPDATE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO SET DTDCREFO_ETAT_TRAITEMENT_RIG = ''A'';';
-END
-IF COL_LENGTH('v2.DEMAT_TRIBUNAL_DIGITAL_CREFO', 'DTDCREFO_TYPE_FORMALITE') IS NULL ALTER TABLE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO ADD DTDCREFO_TYPE_FORMALITE varchar(20) NULL;
-IF COL_LENGTH('v2.DEMAT_TRIBUNAL_DIGITAL_CREFO', 'DTDCREFO_NUM_CREFO') IS NULL ALTER TABLE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO ADD DTDCREFO_NUM_CREFO varchar(30) NULL;
-IF COL_LENGTH('v2.DEMAT_TRIBUNAL_DIGITAL_CREFO', 'DTDCREFO_NUM_AFFAIRE') IS NULL ALTER TABLE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO ADD DTDCREFO_NUM_AFFAIRE varchar(20) NULL;
-IF COL_LENGTH('v2.DEMAT_TRIBUNAL_DIGITAL_CREFO', 'DTDCREFO_ERREUR_SES') IS NULL ALTER TABLE v2.DEMAT_TRIBUNAL_DIGITAL_CREFO ADD DTDCREFO_ERREUR_SES varchar(max) NULL;
 
 -- Les envois. La date filtree est l'envoi ; l'ordre, la creation de la premiere edition de l'envoi, la plus recente d'abord.
 EXEC sp_executesql N'
@@ -68,7 +49,7 @@ SET IDENTITY_INSERT edi.EnvoiTribunalDigital OFF;
 -- Les demandes recues du portail : la V2 ne coche que « En attente » (etat de traitement RIG vide), sans date ni type.
 -- Aucune n''a de demande liee (DTDCREFO_ID_DMND) : elles n''entrent pas dans « Transmission » (LecteurTransmissionDocuments
 -- part de rcs.Demande).
-INSERT INTO v2.DEMAT_TRIBUNAL_DIGITAL_CREFO (DTDCREFO_ID_DTDCREFO, DTDCREFO_DATE_CREATION, DTDCREFO_ETAT_TRAITEMENT_RIG,
+INSERT INTO jeu.DepotTribunalDigitalV2 (DTDCREFO_ID_DTDCREFO, DTDCREFO_DATE_CREATION, DTDCREFO_ETAT_TRAITEMENT_RIG,
     DTDCREFO_TYPE_FORMALITE, DTDCREFO_NUM_CREFO, DTDCREFO_NUM_AFFAIRE, DTDCREFO_ERREUR_SES) VALUES
     -- en attente, requete au juge commissaire, sans affaire : AFaire
     (1400501, DATEADD(HOUR, -14, @aujourdhui), NULL, ''TD_RQT_JUGE_COMM'', ''26001400501'', NULL, NULL),

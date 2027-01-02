@@ -87,7 +87,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///   numerisation suit la case « Numérisation manuelle » (ETP_DEPOT.cs:1252-1258) ; les lettres de refus et de reclamation sont differees si
 ///   DAS_COURRIER_REFUS_DIFFERE vaut 1 (PROC_DAS.cs:1017-1023, :1086-1091). La reponse a une reclamation exige la date de reception, posee sur
 ///   le dernier detail, ses motifs passent survenus (ReclamationRefusV2.ReceptionAsync ; ETP_RECLAM_REFUS.cs:290-303). Le flux DEMAT_DAS n'est
-///   pas modifie : son service (MAJFO) reprend la demande validee (RIG_DEV : DMTDAS_ETAT_TRAITEMENT inchange a la validation).
+///   pas modifie : son service (MAJFO) reprend la demande validee (RIG_DEV : Etat inchange a la validation).
 ///   Traces : famille « dossier » -- le depot ou l'action (« a cree »), l'exercice (« a modifie » ou « a cree ») ; la facture, les editions,
 ///   l'annonce.
 ///   L'ENVOI EN RECOMMANDE (DAS_REFUS_LRAR pour un refus, DAS_RECLAM_LRAR pour une reclamation, PROC_DAS.cs:152-162) : la lettre de refus ou
@@ -942,14 +942,14 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
             { SourceDemande = true, LettreRecommandee = lettre };
     }
 
-    /// <summary>Le dépôt annonce un rapport pays par pays sans sa pièce PJ_253 (WI 1156, PROC_DAS.cs:655-662) ; la réponse de l'INPI est gardée en XML dans DMTDAS_XML_TECHNIQUE.</summary>
+    /// <summary>Le dépôt annonce un rapport pays par pays sans sa pièce PJ_253 (WI 1156, PROC_DAS.cs:655-662) ; la réponse de l'INPI est gardée en XML dans Technique.</summary>
     private static async Task<bool> RapportFiscalSansPieceAsync(GesteEnCours geste, int demande, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT 1 FROM v2.DEMAT_DAS WHERE DMTDAS_ID_DMND = @d AND DMTDAS_XML_TECHNIQUE LIKE '%<isCountryByCountryReport>true<%'", ct, new SqlParameter("@d", demande)))
+        await using (var r = await geste.LireAsync("SELECT 1 FROM edi.ActesRecus WHERE IdDemande = @d AND Technique LIKE '%<isCountryByCountryReport>true<%'", ct, new SqlParameter("@d", demande)))
             if (!await r.ReadAsync(ct)) return false;
         await using var p = await geste.LireAsync("""
-            SELECT 1 FROM v2.DEMAT_CREFO_PJ AS p JOIN v2.DEMAT_DAS AS x ON x.DMTDAS_ID_DMTDAS = p.DMCOPJ_ID_DMTDAS
-            WHERE x.DMTDAS_ID_DMND = @d AND p.DMCOPJ_SUPPRIME = 0 AND p.DMCOPJ_TYPE_PJ_CREFO = 'PJ_253'
+            SELECT 1 FROM edi.PieceDepot AS p JOIN edi.ActesRecus AS x ON x.Id = p.IdDepotDemat
+            WHERE x.IdDemande = @d AND p.EstSupprimee = 0 AND p.TypePiece = 'PJ_253'
             """, ct, new SqlParameter("@d", demande));
         return !await p.ReadAsync(ct);
     }
@@ -961,15 +961,15 @@ internal sealed class EcrivainDepotsActes : IEcrivainEcran
     /// </summary>
     private static async Task<DemandeReprise?> DemandeRepriseAsync(GesteEnCours geste, string numero, CancellationToken ct)
     {
-        var flux = await DemandeClotureeV2.TableAsync(geste, "v2.DEMAT_DAS", ct);
+        var flux = await DemandeClotureeV2.TableAsync(geste, "edi.ActesRecus", ct);
         DemandeReprise lue;
         await using (var r = await geste.LireAsync(flux
             ? """
-              SELECT TOP (1) d.Id, d.NumeroDemande, d.Etat, d.IdDossier, d.IdNonInscrit, x.DMTDAS_CODE_EMETTEUR, x.DMTDAS_DATE_CREATION
-              FROM rcs.DemandeLiee AS d WITH (UPDLOCK) LEFT JOIN v2.DEMAT_DAS AS x ON x.DMTDAS_ID_DMND = d.Id
+              SELECT TOP (1) d.Id, d.NumeroDemande, d.Etat, d.IdDossier, d.IdNonInscrit, x.Emetteur, x.RecuLe
+              FROM rcs.DemandeLiee AS d WITH (UPDLOCK) LEFT JOIN edi.ActesRecus AS x ON x.IdDemande = d.Id
               WHERE d.NumeroDemande = @n AND d.CodeFonction = 'DAS'
-                    AND (d.Etat = 'N' OR d.Etat = 'Q' AND x.DMTDAS_ID_DMTDAS IS NOT NULL)
-              ORDER BY x.DMTDAS_ID_DMTDAS DESC
+                    AND (d.Etat = 'N' OR d.Etat = 'Q' AND x.Id IS NOT NULL)
+              ORDER BY x.Id DESC
               """
             : """
               SELECT TOP (1) d.Id, d.NumeroDemande, d.Etat, d.IdDossier, d.IdNonInscrit, CONVERT(varchar(20), NULL), CONVERT(datetime, NULL)

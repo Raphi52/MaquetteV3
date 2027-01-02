@@ -148,12 +148,12 @@ internal static class DecisionsSignalementV2
     private static async Task<Signalement?> LireAsync(GesteEnCours g, int id, CancellationToken ct)
     {
         await using var r = await g.LireAsync("""
-            SELECT TOP (1) d.IdDossier, s.NumeroGestion, ISNULL(d.Demandeur, '') AS Demandeur, ISNULL(d.SirenDemandeur, '') AS Siren, ISNULL(RTRIM(m.DIVDMT_NUM_DIV), '') AS Numero, d.Statut, ISNULL(d.EtatAvancement, '') AS Avancement,
+            SELECT TOP (1) d.IdDossier, s.NumeroGestion, ISNULL(d.Demandeur, '') AS Demandeur, ISNULL(d.SirenDemandeur, '') AS Siren, ISNULL(RTRIM(m.NumeroExterne), '') AS Numero, d.Statut, ISNULL(d.EtatAvancement, '') AS Avancement,
                 CASE WHEN d.EtatTraitement = 'Envoye' OR d.DateTraitement IS NOT NULL THEN 1 ELSE 0 END AS Envoye, q.Id AS Demande, ISNULL(q.EstEnCours, 0) AS EnCours, ISNULL(q.NomAgent, '') AS Qui,
                 q.ValideeLe AS Validee, COALESCE(i.Denomination, CONCAT(COALESCE(NULLIF(p.NomUsage, ''), p.Patronyme), ' ', COALESCE(NULLIF(p.Prenom, ''), p.Prenoms)), '') AS Societe
-            FROM rcs.Divergence AS d WITH (UPDLOCK) JOIN v2.DIVERGENCE_DEMAT AS m ON m.DIVDMT_ID_DIVER = d.Id JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
+            FROM rcs.Divergence AS d WITH (UPDLOCK) JOIN edi.DivergenceRecue AS m ON m.IdDivergence = d.Id JOIN rcs.Dossier AS s ON s.Id = d.IdDossier
             LEFT JOIN rcs.Demande AS q ON q.Id = d.IdDemande LEFT JOIN rcs.InscritMoral AS i ON i.IdDossier = s.Id LEFT JOIN rcs.InscritPhysique AS p ON p.IdDossier = s.Id
-            WHERE d.Id = @id ORDER BY m.DIVDMT_ID_DIVDMT DESC
+            WHERE d.Id = @id ORDER BY m.Id DESC
             """, ct, new SqlParameter("@id", id));
         if (!await r.ReadAsync(ct)) return null;
         string T(string c) => FormeLigne.Texte(r, c);
