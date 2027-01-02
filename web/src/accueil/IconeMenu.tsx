@@ -269,6 +269,7 @@ export const ICONE_ECRAN: Readonly<Record<string, NomIcone>> = {
   PROC_RRME: 'imprimante',
   PROC_STATNANTI: 'histogramme',
   PROC_LISTEPC: 'bouee', // celle de l'operation « Procédures collectives », dont il est le registre
+  PROC_SURVPC: 'sablier', // ce qui arrive a terme, comme « Délibérés »
   // Annonces au BODACC
   PROC_BORENV: 'avion-papier',
   PROC_BOAP: 'feuille-signee',

@@ -168,6 +168,7 @@ public static class DroitsDesGestes
         // Un écran pour quatre processus : chaque geste exige ensuite le sien (EcrivainEnvoisBodacc.cs).
         ["PROC_BORENV"] = new(["BORENV", "TRANSBOD", "BORCOR", "XXBORENV"], @"RIG\DLL\Processus\BODACC\PROC_BORENV\PROC_BORENV.Designer.cs:36"),
         ["PROC_LISTEPC"] = new(["LISTEPC"], @"menu"),
+        ["PROC_SURVPC"] = new(["SURVPC"], @"menu"),
         ["PROC_BODCP"] = new(["BODCP"], @"menu"),
         ["PROC_TRCJNRET"] = new(["TRCJNRET"], @"menu"),
         ["PROC_DCOFFRE"] = new(["DCOFFRE"], @"RIG\DLL\Processus\PROC_TRANSDOC\PROC_TRANSDOC\PROC_DCOFFRE\PROC_DCOFFRE_GED.Designer.cs:107"),

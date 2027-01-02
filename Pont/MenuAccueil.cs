@@ -185,6 +185,8 @@ public static class MenuAccueil
                 new("Registres du RCS",       "chronologique, dépôts, certifié",    "PROC_REGR"),
                 // LISTEPC, lot 39 : « Procédures collectives » a déjà ses huit écrans, le maximum.
                 new("Registre des procédures collectives", "ouvertes, jugées ou closes entre deux dates", "PROC_LISTEPC"),
+                // Lot 32 du plan-30d57fd7 : SURVPC de RIG v2 ; « Procédures collectives » et « Surveillances » ont leurs huit écrans.
+                new("Échéances des procédures collectives", "fins de période d'observation, évènements attendus", "PROC_SURVPC"),
                 new("Retours du casier judiciaire", "les listes des bulletins revenus", "PROC_TRCJNRET"),
                 // Lot 4 du plan-30d57fd7 : XDCA de RIG v2 ; « DCA » a déjà ses huit écrans, le maximum.
                 new("Correction d'un dépôt de comptes", "exercice, chiffres, confidentialité", "PROC_XDCA"),
