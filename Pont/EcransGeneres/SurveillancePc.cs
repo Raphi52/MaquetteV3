@@ -35,6 +35,7 @@ public sealed class DomaineSurveillancePc : IDomaineEcrans
                 Echeance("2025RJ0112", "MENUISERIE DES ALPES", "2026-03-09", "2026F00121", "2026-03-04"), Echeance("2025RJ0118", "GARAGE DU LAC", "2026-03-12", "2026F00130", "2026-03-11"),
                 Echeance("2025RJ0121", "BOULANGERIE DU DRAC", "2026-03-18", "2025F00988", "2025-12-17"), Echeance("2025RJ0125", "CHARTREUSE BOIS", "2026-03-24", "", ""),
                 Echeance("2025RJ0131", "BELLEDONNE SERVICES", "2026-03-30", "2026F00142", "2026-03-25"),
+                Echeance("2025RJ0134", "ATELIER DE LA ROMANCHE", "2026-04-02", "2026F00151", "2026-04-01"),
             ],
         },
     ];

@@ -116,7 +116,6 @@ public static class MenuAccueil
                 new("Injonctions comptes annuels", "passer à l'injonction",         "PROC_DCA_INJ"),
                 // Lot 10 du plan-9ec7f16d (23/12/2026) : RSURV et ISURV de RIG v2, dossier par dossier, ici avec les relances ; « Surveillances » a déjà ses huit écrans (MenuGestesCheck).
                 new("Relances des surveillances", "choisir les dossiers à relancer", "PROC_RSURV"),
-                new("Relances des sociétés sans activité", "sans activité depuis deux ans", "PROC_SSAC2A"),
                 new("Injonctions des surveillances", "choisir les dossiers à enjoindre", "PROC_ISURV"),
                 new("Bilans en rejet",        "comptes annuels refusés",            "PROC_REJETS_BILANS"),
                 new("Chiffres d'un dossier",  "données financières RCS",            "PROC_VCHIFFRES"),
@@ -196,6 +195,7 @@ public static class MenuAccueil
                 // TRA-014 (lot 37 du plan-78e3a1ea, Pont/EcranEtiquettes.cs) : RETIQ1 de RIG v2, menu RCS. Une édition sans dossier ouvert, donc ici depuis que « Dossiers RCS » a ses huit écrans avec MA1.
                 new("Étiquettes des déclarations", "une étiquette par inscription du jour", "PROC_RETIQ1"),
                 // Lot 23 du plan-30d57fd7 : SURV_PARAM de RIG v2 ; « Surveillances » a déjà ses huit écrans, le maximum.
+                new("Relances des sociétés sans activité", "sans activité depuis deux ans", "PROC_SSAC2A"),
                 new("Réglages des surveillances", "console, relances, radiations d'office", "PROC_SURV_PARAM")
             ])
         ]),

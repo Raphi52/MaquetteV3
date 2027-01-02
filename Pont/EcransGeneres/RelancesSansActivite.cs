@@ -29,6 +29,9 @@ public sealed class DomaineRelancesSansActivite : IDomaineEcrans
                 new("Alpha Projets SAS · 2023 B 00011", "immatriculée le 12/01/2024 · deux ans le 12/01/2026", "Jamais relancées", "AFaire", []),
                 new("Bêta Holding SARL · 2023 B 00024", "immatriculée le 02/02/2024 · deux ans le 02/02/2026", "Jamais relancées", "AFaire", []),
                 new("Gamma Patrimoine SCI · 2023 D 00007", "immatriculée le 20/02/2024 · deux ans le 20/02/2026", "Jamais relancées", "AFaire", []),
+                new("Delta Services SASU · 2023 B 00058", "immatriculée le 27/02/2024 · deux ans le 27/02/2026", "Jamais relancées", "AFaire", []),
+                new("Epsilon Conseil SARL · 2023 B 00061", "immatriculée le 04/03/2024 · deux ans le 04/03/2026", "Jamais relancées", "AFaire", []),
+                new("Zêta Immobilier SCI · 2023 D 00012", "immatriculée le 11/03/2024 · deux ans le 11/03/2026", "Jamais relancées", "AFaire", []),
             ],
         },
     ];

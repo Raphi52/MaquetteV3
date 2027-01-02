@@ -33,6 +33,7 @@ public sealed class DomaineNotificationGreffe : IDomaineEcrans
                 Ligne("CHARTREUSE BOIS", "dossier 2020 B 00077 · greffe de Chambéry (7301) · Changement de dénomination · formalité F26/000934 · facture 26-004802 · notifiée le 15/01/2026", "Notifiées", "Validee", 0, 1, 2),
                 Ligne("GARAGE DU LAC", "dossier 2011 A 00218 · greffe d'Annecy (7401) · Immatriculation secondaire · formalité F26/000871 · facture 26-004655 · notifiée le 13/01/2026", "Notifiées", "Validee", 0, 1, 2),
                 Ligne("ISÈRE CONSEIL", "dossier 2019 B 00560 · formalité F26/001311 · saisie le 27/01/2026", "À reprendre", "EnCours", 0),
+                Ligne("SCIERIE DU TRIÈVES", "dossier 2017 B 00309 · formalité F26/001342 · saisie le 28/01/2026", "À reprendre", "EnCours", 0),
             ],
         },
     ];
