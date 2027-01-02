@@ -298,7 +298,7 @@ try
            && await Scalaire("master", $"SELECT DB_ID(N'{absente}_V3');") is null,
         "SOC-008 CA01 (jumeau) : sans sa base V2 sur l'instance, aucune base V3 n'est creee");
     var ecrase = await Lever(() => BaseGreffe.CreerAsync(Chaine("master"), v2a.Nom, migrations, AccesBaseV3.Aucun, tailles));
-    Exiger(ecrase is InvalidOperationException && ecrase.Message.Contains("existe deja"),
+    Exiger(ecrase is InvalidOperationException && ecrase.Message.Contains("existe déjà"),
         "SOC-008 CA01 (jumeau) : une base V3 qui existe ne se recree pas par-dessus");
 
     // CA02 + T05. La version livree = les migrations du depot jouees sur une base neuve, au meme
@@ -331,11 +331,11 @@ try
            && verifSansAttente.Problemes[0].Contains("READ_COMMITTED_SNAPSHOT"),
         $"SOC-008 T05 (jumeau) : une base sans lecture sans attente est signalee, et seulement pour cela ({string.Join(" | ", verifSansAttente.Problemes)})");
     var verifB = await BaseGreffe.VerifierAsync(Chaine(v3b), livre, lignesLivrees, derniere);
-    Exiger(!verifB.Prete && verifB.Problemes.Any(p => p.Contains("schema different") && p.Contains("French_CI_AS")),
+    Exiger(!verifB.Prete && verifB.Problemes.Any(p => p.Contains("schéma différent") && p.Contains("French_CI_AS")),
         "SOC-008 CA02 (jumeau) : comparee a la version livree d'un autre classement, la base est signalee, le classement nomme");
     await Executer(v3a, "ALTER TABLE soc.Reglage ADD Derive int NULL;");
     var verifDerive = await BaseGreffe.VerifierAsync(Chaine(v3a), livre, lignesLivrees, derniere);
-    Exiger(!verifDerive.Prete && verifDerive.Problemes.Any(p => p.Contains("schema different") && p.Contains("Derive")),
+    Exiger(!verifDerive.Prete && verifDerive.Problemes.Any(p => p.Contains("schéma différent") && p.Contains("Derive")),
         "SOC-008 CA02 (jumeau) : une base dont le schema a derive est signalee, l'ecart nomme");
     await Executer(v3a, "ALTER TABLE soc.Reglage DROP COLUMN Derive;");
     Exiger((await BaseGreffe.VerifierAsync(Chaine(v3a), livre, lignesLivrees, derniere)).Prete,

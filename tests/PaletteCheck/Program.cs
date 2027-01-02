@@ -136,9 +136,9 @@ internal static class Programme
             "« Attribuer a… » confie la demande a un autre compte");
 
         // --- 5. Le texte des pieces.
-        Agir("paletteTexte", "soussigné dupont");
+        Agir("paletteTexte", "soussigne dupont");
         p = P();
-        Exiger(p.Pieces.Length >= 1 && p.Pieces[0] is { Libelle: "Déclaration de non-condamnation", Trouve: "soussigne DUPONT" }
+        Exiger(p.Pieces.Length >= 1 && p.Pieces[0] is { Libelle: "Déclaration de non-condamnation", Trouve: "soussigné DUPONT" }
                && p.Pieces[0].Avant.EndsWith("NON-CONDAMNATION · Je ") && p.Pieces[0].Chemin[0] == "Dossier RCS"
                && p.Pieces.Skip(1).All(x => x.Libelle != "Déclaration de non-condamnation"),
             $"le texte des pieces se cherche, accents ignores, la phrase exacte en tete ({string.Join(", ", p.Pieces.Select(x => x.Libelle))})");
@@ -404,10 +404,10 @@ internal static class Programme
                && x.Positions.Select((i, k) => x.Texte.Substring(i, x.Longueurs[k])).All(t => t.Equals("DUPONT", StringComparison.OrdinalIgnoreCase))),
             "chaque piece porte son texte entier et la place exacte de CHAQUE passage, pour la liseuse");
         var decl = page.Pieces.First(x => x.Libelle == "Déclaration de non-condamnation");
-        Agir("rechercheTexte", "soussigné dupont");
+        Agir("rechercheTexte", "soussigne dupont");
         page = plan.Vue().Proc!.Ecran.Recherche!;
         var d2 = page.Pieces.Single(x => x.Libelle == decl.Libelle);
-        Exiger(page.Texte == "soussigné dupont" && d2.Texte.Substring(d2.Positions[0], d2.Longueurs[0]) == "soussigne DUPONT",
+        Exiger(page.Texte == "soussigne dupont" && d2.Texte.Substring(d2.Positions[0], d2.Longueurs[0]) == "soussigné DUPONT",
             "la barre de la page cherche a son tour, accents ignores, passage exact");
         Agir("palettePiece", d2.Chemin);
         vue = plan.Vue();
@@ -417,7 +417,7 @@ internal static class Programme
             "l'affaire passe devant la page");
         Agir("echap");
         Agir("ongletActiver", "RECHERCHE");
-        Exiger(plan.Vue().Proc?.Ecran.Recherche is { Texte: "soussigné dupont" },
+        Exiger(plan.Vue().Proc?.Ecran.Recherche is { Texte: "soussigne dupont" },
             "revenu sur l'onglet, la page a garde sa recherche");
 
         // --- 14. Les VRAIS documents (PDF) se cherchent par leur texte, page par page

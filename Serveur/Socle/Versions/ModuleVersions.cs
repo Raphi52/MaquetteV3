@@ -64,7 +64,7 @@ internal sealed class ModuleVersions : IModuleServeur
         routes.MapPost(RoutesVersions.ErreursDemarrage, (ErreurDemarrage erreur, ILogger<ModuleVersions> journal) =>
         {
             // Le journal du serveur est ce que l'exploitation surveille (SOC-011, lot 2) : niveau Erreur.
-            journal.LogError("Écran non demarre sur {Poste} pour {Compte} (greffe {Greffe}, écran {VersionEcran}, serveur {VersionServeur}) : {Cause}",
+            journal.LogError("Écran non démarré sur {Poste} pour {Compte} (greffe {Greffe}, écran {VersionEcran}, serveur {VersionServeur}) : {Cause}",
                 erreur.Poste, erreur.Compte, erreur.Greffe ?? "?", erreur.VersionEcran ?? "?", Version, erreur.Cause);
             return Results.Accepted(value: erreur);   // le corps renvoye dit au lanceur que la remontee est recue
         });

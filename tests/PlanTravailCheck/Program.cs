@@ -1305,7 +1305,7 @@ internal static partial class Programme
         Agir("basculerEffet", inpi);
         Exiger(plan.Vue().Dossier!.Tache!.Effets[inpi].Coche, "cocher l'effet INPI le note comme traite");
         Agir("basculerTout");
-        Exiger(plan.Vue().Dossier!.Tache!.ToutLeDossier && plan.Vue().Dossier!.Tache!.TexteTout == "Revenir à la tache",
+        Exiger(plan.Vue().Dossier!.Tache!.ToutLeDossier && plan.Vue().Dossier!.Tache!.TexteTout == "Revenir à la tâche",
             "« Afficher tout le dossier » rouvre la vue entiere sans quitter la tache");
         Agir("fermerTache");
         Exiger(plan.Vue().Dossier!.Tache is null, "« Fermer la tache » quitte le mode tache");

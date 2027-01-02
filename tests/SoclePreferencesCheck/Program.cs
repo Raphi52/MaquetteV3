@@ -607,7 +607,7 @@ try
         "SOC-013 CA02 et CA05 : l'imprimante par defaut de la V2 est reprise ; un ecran de demarrage vide reste l'accueil");
     PreferenceSansEquivalent? Liste(string nom) => bilan.SansEquivalent.FirstOrDefault(s => s.NomV2 == nom);
     Exiger(Liste("AmiConstantes.Rig.FontSize") is { Agents: 2 } && Liste("ConsoleAccueil_Theme") is { Agents: 1 } theme && theme.Raison.Contains("MetroGreen")
-           && Liste("ConsoleAccueil_Fav_01") is { } sep && sep.Raison.Contains("separateur"),
+           && Liste("ConsoleAccueil_Fav_01") is { } sep && sep.Raison.Contains("séparateur"),
         $"SOC-013 CA02 : ce qui n'a pas d'equivalent est liste au referent (nom, nombre d'agents, raison) : {bilan.SansEquivalent.Count} noms");
     Exiger(bilan.AgentsSansCompteV3.SequenceEqual([9999]),
         $"SOC-013 CA02 : un agent de la V2 sans compte V3 est liste, sans bloquer la reprise ({string.Join(",", bilan.AgentsSansCompteV3)})");

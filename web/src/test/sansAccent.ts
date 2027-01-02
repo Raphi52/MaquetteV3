@@ -461,6 +461,8 @@ const TexteDOrigine: ReadonlyArray<readonly [string, readonly string[] | null, s
   ['Serveur/Socle/Echanges/InfogreffeXsd.cs', ['(depot'], ENVOYE],
   ['Serveur/Socle/Echanges/NotificationsReponses.cs', ['Emetteur :'], ENVOYE],
   ['Serveur/Socle/Echanges/RegistresEuropeens.cs', ['schema validateur'], ENVOYE],
+  ['Pont/DossierDuGreffePieces.cs', ['RigV3.Transfert pieces'], 'commande à taper : Outils/Transfert/LigneDeCommande.cs'],
+  ['Serveur/Socle/EcransGeneres/EditionsV2.cs', ['RigV3.Transfert pieces'], 'commande à taper : Outils/Transfert/LigneDeCommande.cs'],
   ['Serveur/Socle/Echanges/SegmentsExperian.cs', ['du materiel', 'des elements incorporels', 'Etat exécutoire'], ENVOYE],
   ['Serveur/Socle/Echanges/TransportFichiers.cs', ['Infos et Resultat'], ENVOYE],
   ['Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs', ['Libelle :'], ECRIT],
@@ -520,7 +522,6 @@ const TexteDOrigine: ReadonlyArray<readonly [string, readonly string[] | null, s
   ['Serveur/Socle/Echanges/AvocatsRpva.cs', ['demat RPJC'], 'texte de RIG v2 et journal du serveur'],
   ['Serveur/Socle/Echanges/DematActes.cs', ['DAS Demat'], ECRIT],
   ['Serveur/Socle/Echanges/DematComptesAnnuels.cs', ['DCA Demat'], ECRIT],
-  ['Serveur/Socle/Versions/ModuleVersions.cs', ['non demarre'], 'journal du serveur, pas un écran'],
 ]
 export const dOrigine = (fichier: string, texte: string) =>
   TexteDOrigine.some(([f, morceaux]) => f === fichier && (morceaux === null || morceaux.some((m) => texte.includes(m))))
