@@ -1,1 +1,0 @@
-cd "D:/AutoWinOS/.autowin-data/autowin-os/copies-de-taches/conv-3390/web" && npx vitest run src/textesAccents.test.ts 2>&1 | grep -E "^\s*\+?\s+\"" > ../.autowin-tmp/conv-3390/rouge.txt; cd ..; node .autowin-tmp/conv-3390/classe.mjs | head -1
