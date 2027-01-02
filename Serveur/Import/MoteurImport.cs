@@ -612,7 +612,11 @@ public static class MoteurImport
         await using var tx = (SqlTransaction)await cn.BeginTransactionAsync(ct);
         try
         {
-            if (o.Refaire) await RetirerAsync(c, g, cn, tx, ct);
+            if (o.Refaire)
+            {
+                await ReserverAsync(c, g, cn, tx, ct);
+                await RetirerAsync(c, g, cn, tx, ct);
+            }
             var liens = new CacheLiens(cn, tx);
             var enAttente = new List<LienDiffere>();
             // Une liste deja importee, qu'une table nouvelle vise : les codes que cette table porte et que la liste n'a pas la completent d'abord.
@@ -693,6 +697,19 @@ public static class MoteurImport
         if (tx.Connection is null || cn.State != ConnectionState.Open) return;
         await using var cmd = new SqlCommand("IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;", cn, tx) { CommandTimeout = 0 };
         await cmd.ExecuteNonQueryAsync(CancellationToken.None);
+    }
+
+    /// <summary>--refaire : chaque table du groupe est prise ENTIERE avant son premier effacement, et rendue a la fin de la transaction ; les tables hors du groupe ne sont pas prises.
+    /// fix-ok: cause mesuree le 02/01/2027 (plan-30d57fd7, lot 44, ImportCheck --verrous) : SQL Server ne remplace les verrous de ligne par un verrou de table qu'au-dela de 5 000 PAR
+    /// INSTRUCTION. Une table effacee source par source (rcs.Identite : 36 sources, 31 de moins de 5 000 lignes) gardait donc un verrou par ligne et par index jusqu'au COMMIT. Ses lignes etaient
+    /// deja intouchables pour tous les autres : la table entiere n'y ajoute que celles que l'import n'a pas encore reprises.</summary>
+    private static async Task ReserverAsync(Contexte c, Groupe g, SqlConnection cn, SqlTransaction tx, CancellationToken ct)
+    {
+        foreach (var table in g.Ordre.Select(r => c.Catalogue[r.Table.Cible].NomSql).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            await using var cmd = new SqlCommand($"DECLARE @n int; SELECT TOP (1) @n = 1 FROM {table} WITH (TABLOCKX, HOLDLOCK);", cn, tx) { CommandTimeout = 0 };
+            await cmd.ExecuteNonQueryAsync(ct);
+        }
     }
 
     /// <summary>--refaire : les lignes importees du groupe retirees, les tables qui visent d'abord ; les liens du second passage sont vides avant
