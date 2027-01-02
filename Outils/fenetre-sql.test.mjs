@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as attendre } from 'node:timers/promises'
@@ -27,10 +27,20 @@ elseif ("$args" -match 'Health') { 'healthy' }
 elseif ("$args" -match 'RestartPolicy') { Get-Content (Join-Path $PSScriptRoot 'politique') }
 elseif ($args[0] -eq 'update') { Set-Content (Join-Path $PSScriptRoot 'politique') $args[2] }
 exit 0`)
+  // La machine de Docker : 106 Go libres dedans, reserve posee.
+  writeFileSync(join(d, 'wsl.ps1'), `'/dev/sdd 1055762868 939306428 111196984 89% /mnt/docker-desktop-disk'; "782343072\`t/mnt/docker-desktop-disk/lest-disque-c"`)
+  // Sa memoire : 8 Go libres, quoi que le vrai poste ait a cet instant.
+  mkdirSync(join(d, 'modules', 'Memoire'), { recursive: true })
+  writeFileSync(join(d, 'modules', 'Memoire', 'Memoire.psm1'), 'function Get-CimInstance { [pscustomobject]@{ FreePhysicalMemory = 8MB } }')
   return d
 }
+// Une minute separe deux ouvertures (LanceursCheck le verifie) : ici elle passe tout de suite.
+function passerLaMinute(d) {
+  const derniere = join(d, 'RigV3', 'sql-derniere.txt')
+  if (existsSync(derniere)) utimesSync(derniere, new Date(Date.now() - 61000), new Date(Date.now() - 61000))
+}
 const arguments_ = commandes => ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, ...commandes]
-const options = (d, places = '1') => ({ encoding: 'utf8', env: { ...process.env, RIGV3_SQL_PLACES: places, LOCALAPPDATA: d, PATH: d + ';' + process.env.PATH, Path: d + ';' + process.env.PATH } })
+const options = (d, places = '1') => ({ encoding: 'utf8', env: { ...process.env, RIGV3_SQL_PLACES: places, PSModulePath: join(d, 'modules'), LOCALAPPDATA: d, PATH: d + ';' + process.env.PATH, Path: d + ';' + process.env.PATH } })
 
 function jouer(commandes, { allume = false, repere = null, ticketPerdu = false, politique = 'unless-stopped', nomRepere = 'sql-allumee.txt' } = {}) {
   const d = poste()
@@ -106,7 +116,7 @@ test("les fenetres passent dans l'ordre d'arrivee, une fenetre tuee perd sa plac
       for (let i = 0; !sortie.includes(attendu); i++) { assert.ok(i < 300, `${nom} : ${sortie}`); await attendre(100) }
       return f
     }
-    const a = await ouvrir('A', `; while (-not (Test-Path '${join(d, 'libre')}')) { Start-Sleep -Milliseconds 200 }`, '=== ')
+    const a = await ouvrir('A', `; while ((Test-Path '${d}') -and -not (Test-Path '${join(d, 'libre')}')) { Start-Sleep -Milliseconds 200 }`, '=== ')
     const tuee = await ouvrir('tuee', '', 'attente')
     const b = await ouvrir('B', '', 'attente')
     await attendre(2500)
@@ -129,17 +139,17 @@ test('sans reglage, deux places par coeur de Docker ; chaque commande laisse sa 
     writeFileSync(join(d, 'politique'), 'no')
     writeFileSync(join(d, 'coeurs'), '1')
     const ouvrir = nom => {
-      const p = spawn('powershell', arguments_([`Set-Content '${join(d, 'joue-')}${nom}' 1; while (-not (Test-Path '${join(d, 'libre')}')) { Start-Sleep -Milliseconds 200 }; cmd /c exit 3`]), options(d, ''))
+      const p = spawn('powershell', arguments_([`Set-Content '${join(d, 'joue-')}${nom}' 1; while ((Test-Path '${d}') -and -not (Test-Path '${join(d, 'libre')}')) { Start-Sleep -Milliseconds 200 }; cmd /c exit 3`]), options(d, ''))
       const f = { p, sortie: '', fin: new Promise(ok => p.on('exit', ok)) }
       p.stdout.on('data', x => { f.sortie += x })
       enCours.push(f)
       return f
     }
-    const jusqua = async (vrai, quoi) => { for (let i = 0; !vrai(); i++) { assert.ok(i < 400, quoi); await attendre(100) } }
+    const jusqua = async (vrai, quoi) => { for (let i = 0; !vrai(); i++) { assert.ok(i < 400, `${quoi} : ${enCours.map(f => f.sortie).join('---')}`); passerLaMinute(d); await attendre(100) } }
     ;['A', 'B'].forEach(ouvrir)
     await jusqua(() => ['A', 'B'].every(n => existsSync(join(d, `joue-${n}`))), 'deux fenetres ensemble')
     const c = ouvrir('C')
-    await jusqua(() => c.sortie.includes('Les 2 places SQL sont prises'), 'la troisieme attend')
+    await jusqua(() => c.sortie.includes('les 2 places sont prises'), 'la troisieme attend')
     writeFileSync(join(d, 'libre'), '')
     await Promise.all(enCours.map(f => f.fin))
     const lignes = readFileSync(join(d, 'RigV3', 'sql-durees.jsonl'), 'utf8').trim().split(/\r?\n/).map(l => JSON.parse(l))
@@ -159,13 +169,13 @@ test('sans reglage, quatre fenetres jouent ensemble, une cinquieme attend, et la
     writeFileSync(join(d, 'politique'), 'no')
     // Chaque fenetre dit qu'elle joue, puis garde sa place jusqu'a son fichier 'libre-<nom>'.
     const ouvrir = nom => {
-      const p = spawn('powershell', arguments_([`Set-Content '${join(d, 'joue-')}${nom}' 1; while (-not (Test-Path '${join(d, 'libre-')}${nom}')) { Start-Sleep -Milliseconds 200 }; cmd /c exit 0`]), options(d, ''))
+      const p = spawn('powershell', arguments_([`Set-Content '${join(d, 'joue-')}${nom}' 1; while ((Test-Path '${d}') -and -not (Test-Path '${join(d, 'libre-')}${nom}')) { Start-Sleep -Milliseconds 200 }; cmd /c exit 0`]), options(d, ''))
       const f = { p, sortie: '', fin: new Promise(ok => p.on('exit', ok)) }
       p.stdout.on('data', x => { f.sortie += x })
       enCours.push(f)
       return f
     }
-    const jusqua = async (vrai, quoi) => { for (let i = 0; !vrai(); i++) { assert.ok(i < 400, quoi); await attendre(100) } }
+    const jusqua = async (vrai, quoi) => { for (let i = 0; !vrai(); i++) { assert.ok(i < 400, `${quoi} : ${enCours.map(f => f.sortie).join('---')}`); passerLaMinute(d); await attendre(100) } }
     const joue = nom => existsSync(join(d, `joue-${nom}`))
     const quatre = ['A', 'B', 'C', 'D'].map(ouvrir)
     await jusqua(() => ['A', 'B', 'C', 'D'].every(joue), 'quatre fenetres ensemble')
