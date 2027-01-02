@@ -353,6 +353,8 @@ internal static partial class BancDemat
                 WHERE i.INEDT_DATE_PEREMPTION > GETDATE() AND EXISTS (SELECT 1 FROM dbo.MENTION_MARGINALE a WHERE a.MNMRG_ID_INSCR = m.MNMRG_ID_INSCR AND a.MNMRG_ID_MNMRG <> m.MNMRG_ID_MNMRG) AND NOT EXISTS (SELECT 1 FROM dbo.RADIATION_TOTALE r WHERE r.RDTTL_ID_INSCR = i.INEDT_ID_INSCR) ORDER BY HASHBYTES('SHA1', CONCAT('{graine}l', m.MNMRG_ID_MNMRG)));
             UPDATE dbo.EDI_IS_LOT SET ISLOT_ETAT_TRAITEMENT = 'V', ISLOT_DATE_CLOTURE = NULL;
             UPDATE dbo.ENTREPRISE SET ENTRP_CODE_APE = NULL;
+            -- Écart voulu : l'import écrit un code comme sa liste (« Av » devient « AV », environ 160 adresses de RIG_DEV). La base témoin aussi.
+            UPDATE a SET ADRBS_TYPE_VOIE = v.R_TYPEVOIE_VALEUR FROM dbo.ADRESSE_BASE a JOIN dbo.TYPE_VOIE v ON v.R_TYPEVOIE_VALEUR = a.ADRBS_TYPE_VOIE;
             UPDATE dbo.info_greffe SET code_greffe = '{greffe}';
             """);
 

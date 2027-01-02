@@ -1289,7 +1289,7 @@ Chaque soir (21 h), un fichier par greffe, dans cet ordre (RIG v2 2026.6.6, `Edi
 
 **Preuve** : `EchangesCheck.exe --envoi-experian` (le code de RIG v2 compilé tel quel ; `RIGV3_GRAINE` rejoue un tirage) : fichier égal à l'octet au code de RIG v2 2026.6.6, à l'ordre des surveillances d'un lot près (RIG v2 ne les trie pas), pour deux greffes : 3801 (261 débiteurs tirés au sort, 322 inscriptions, 24 lots, 745 200 octets) et 6901 (277 débiteurs, 273 inscriptions, 24 lots, 399 492 octets) ; flux, états F, G, MZ et numéros égaux, second passage égal, coupure puis reprise sans doublon, compte rendu de 55 et 52 rejets lu pareil.
 
-**Écarts voulus** : le mot de passe de transmission est un réglage (RIG v2 l'a dans son code) ; un compte rendu déposé deux fois n'est lu qu'une fois ; l'envoi est refusé si aucun débiteur n'est relié à son numéro, car tous partiraient comme disparus.
+**Écarts voulus** : le mot de passe de transmission est un réglage (RIG v2 l'a dans son code) ; un compte rendu déposé deux fois n'est lu qu'une fois ; l'envoi est refusé si aucun débiteur n'est relié à son numéro, car tous partiraient comme disparus ; un type de voie part écrit comme dans sa liste (« AV » pour « Av », environ 160 adresses de RIG_DEV), car l'import l'écrit ainsi.
 **Écart nommé** : l'alerte « Rejets Serpent à traiter » de la page Endettement de RIG v2 n'est pas reprise ; l'écran s'ouvre par le menu.
 
 **Mise en service** (éteint par défaut), greffe par greffe :
