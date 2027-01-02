@@ -16,6 +16,9 @@ using RigV3.Base;
 //  4. les SAUVEGARDES (.bak) d'une base de banc partent avec elle, et celles de plus de 24 h dont la base n'est plus la partent a la creation
 //     suivante ; ni celle d'un banc recent, ni celle des donnees de dev. Mesure le 2026-12-23 : 54 fichiers de bancs (26 Go) du 21/11 au
 //     23/12 sur le serveur partage, qu'aucun menage ne reprenait, et le disque C: du poste a 452 Mo.
+//  6. la base d'un banc MORT part sans attendre 24 h ; celle d'un banc vivant, meme sans connexion, reste ; une copie qui en porte la marque aussi ;
+//  7. une base de banc prise d'une sauvegarde deja migree (ModeleDeBanc.cs) est la meme que si ses migrations avaient ete jouees.
+//  8. une copie en masse rangee (CopieRangee.cs) copie les memes lignes, sans reserver la memoire d'un tri ;
 //  5. la fin de bloc aboutit meme quand un serveur de banc se reconnecte pendant la suppression.
 // Il lui faut « docker compose up -d ».
 
@@ -92,6 +95,97 @@ try
     Exiger(!await SauvegardeLa(bakCree!), "4. la fin de bloc supprime la sauvegarde de la base jetable avec elle");
     Exiger(await SauvegardeLa(bakRecent), "4. et ne touche pas celle d'une autre base");
 
+    // 6. Trois bases d'il y a une heure : un banc mort (marque, sans verrou), un banc vivant (marque et verrou), une copie (marque d'une autre base).
+    string[] trio = [.. new[] { "Mort", "Vivant", "Copie" }.Select(q => $"{BaseJetable.Prefixe}Leurre{q}_{Instant(TimeSpan.FromHours(1))}_{hasard()}")];
+    leurres = [.. leurres, .. trio];
+    await using (var vivant = new SqlConnection(new SqlConnectionStringBuilder(master) { Pooling = false }.ConnectionString))
+    {
+        await vivant.OpenAsync();
+        await using (var verrou = new SqlCommand($"EXEC sp_getapplock @Resource = N'{trio[1]}', @LockMode = N'Exclusive', @LockOwner = N'Session';", vivant)) await verrou.ExecuteNonQueryAsync();
+        foreach (var nom in trio)
+            await Executer($"CREATE DATABASE [{nom}] COLLATE {BaseJetable.Collation}; EXEC [{nom}].sys.sp_addextendedproperty N'{BaseJetable.Marque}', N'{(nom == trio[2] ? trio[0] : nom)}';");
+        await using var suivant = await BaseJetable.CreerAsync("BaseJetableCheck");
+        Exiger(!await BaseJetable.ExisteAsync(trio[0]), "6. la base d'une heure dont le banc est mort est supprimee a la creation suivante");
+        Exiger(await BaseJetable.ExisteAsync(trio[1]), "6. celle d'un banc vivant reste, meme sans connexion ouverte");
+        Exiger(await BaseJetable.ExisteAsync(trio[2]), "6. une copie qui porte la marque d'une autre base reste");
+    }
+
+    // 7. Deux bases migrees par le meme appel : la seconde sort d'une sauvegarde. Meme schema, memes lignes, meme journal, ses propres noms de fichiers.
+    var migrations = Path.Combine(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../")), "Base", "migrations");
+    await using (var premiere = await BaseJetable.CreerAsync("ModeleUn"))
+    await using (var seconde = await BaseJetable.CreerAsync("ModeleDeux"))
+    await using (var jouee = await BaseJetable.CreerAsync("ModeleJoue"))
+    {
+        await Migrateur.AppliquerAsync(premiere.Connexion, migrations);
+        var chrono = System.Diagnostics.Stopwatch.StartNew();
+        var rapport = await Migrateur.AppliquerAsync(seconde.Connexion, migrations);
+        var duree = chrono.Elapsed.TotalSeconds;
+        // Une table deja la : la base n'est plus vide, ses migrations sont jouees pour de vrai. C'est le temoin.
+        await Dans(jouee.Connexion, "CREATE TABLE dbo.Temoin (Id int);");
+        chrono.Restart();
+        await Migrateur.AppliquerAsync(jouee.Connexion, migrations);
+        Console.WriteLine($"      restauree en {duree:F1} s, jouee en {chrono.Elapsed.TotalSeconds:F1} s");
+        await Dans(jouee.Connexion, "DROP TABLE dbo.Temoin;");
+
+        Exiger(await Dans(seconde.Connexion, "SELECT COUNT(*) FROM msdb.dbo.restorehistory WHERE destination_database_name = DB_NAME();") == "1"
+            && await Dans(jouee.Connexion, "SELECT COUNT(*) FROM msdb.dbo.restorehistory WHERE destination_database_name = DB_NAME();") == "0",
+            "7. la base vide est restauree, celle qui portait deja une table joue ses migrations");
+        Exiger(rapport.Jouees.SequenceEqual(await Migrateur.JoueesAsync(seconde.Connexion)) && rapport.Jouees.SequenceEqual(await Migrateur.JoueesAsync(jouee.Connexion))
+            && rapport.DejaJouees.Count == 0, $"7. le rapport et le journal disent les memes migrations, dans le meme ordre ({rapport.Jouees.Count})");
+        foreach (var (quoi, sql) in new[]
+        {
+            ("colonnes", "SELECT CONCAT(COUNT(*), ' ', CHECKSUM_AGG(CHECKSUM(OBJECT_SCHEMA_NAME(c.object_id), OBJECT_NAME(c.object_id), c.name, c.column_id, TYPE_NAME(c.user_type_id), c.max_length, c.is_nullable, c.is_identity, c.collation_name))) FROM sys.columns c JOIN sys.objects o ON o.object_id = c.object_id WHERE o.is_ms_shipped = 0;"),
+            ("objets", "SELECT CONCAT(COUNT(*), ' ', CHECKSUM_AGG(CHECKSUM(SCHEMA_NAME(schema_id), type, CASE WHEN type IN ('U', 'V', 'P', 'FN', 'TF', 'IF', 'TR') THEN name END))) FROM sys.objects WHERE is_ms_shipped = 0;"),
+            ("codes", "SELECT CONCAT(COUNT(*), ' ', CHECKSUM_AGG(CHECKSUM(definition))) FROM sys.sql_modules;"),
+            ("lignes", "SELECT CONCAT(SUM(p.rows), ' ', CHECKSUM_AGG(CHECKSUM(OBJECT_SCHEMA_NAME(p.object_id), OBJECT_NAME(p.object_id), p.rows))) FROM sys.partitions p JOIN sys.tables t ON t.object_id = p.object_id WHERE p.index_id IN (0, 1);"),
+            ("reglages", "SELECT CONCAT_WS(' ', collation_name COLLATE DATABASE_DEFAULT, compatibility_level, recovery_model_desc COLLATE DATABASE_DEFAULT, delayed_durability_desc COLLATE DATABASE_DEFAULT, is_query_store_on, is_read_committed_snapshot_on, snapshot_isolation_state_desc COLLATE DATABASE_DEFAULT, page_verify_option_desc COLLATE DATABASE_DEFAULT, SUSER_SNAME(owner_sid) COLLATE DATABASE_DEFAULT) FROM sys.databases WHERE name = DB_NAME();"),
+        })
+        {
+            var (a, b) = (await Dans(seconde.Connexion, sql), await Dans(jouee.Connexion, sql));
+            Exiger(a == b, $"7. {quoi} : restauree « {a} », jouee « {b} »");
+        }
+        Exiger(await Dans(seconde.Connexion, "SELECT COUNT(*) FROM sys.database_files WHERE name LIKE DB_NAME() + '%';") == "2"
+            && await Dans(seconde.Connexion, $"SELECT CONVERT(nvarchar(128), value) FROM sys.extended_properties WHERE class = 0 AND name = N'{BaseJetable.Marque}';") == seconde.Nom,
+            "7. la base restauree a ses propres noms de fichiers et sa propre marque");
+
+        // 8. Une copie en masse rangee (CopieRangee.cs) face a la meme sans annonce : memes lignes, sans la memoire reservee pour trier.
+        foreach (var t in new[] { "Rangee", "Brute" })
+            await Dans(seconde.Connexion, $"CREATE TABLE dbo.{t} (A int NOT NULL, B int NOT NULL, T nvarchar(400) NULL, PRIMARY KEY (A, B DESC));");
+        await Dans(seconde.Connexion, "CREATE TABLE dbo.EnTexte (T nvarchar(40) NOT NULL PRIMARY KEY);");
+        await using var cible = new SqlConnection(seconde.Connexion);
+        await cible.OpenAsync();
+        async Task<int> Copier(string table, string select, bool rangee)
+        {
+            await using var source = new SqlConnection(seconde.Connexion);
+            await source.OpenAsync();
+            await using var cmd = new SqlCommand(select, source);
+            await using var lecteur = await cmd.ExecuteReaderAsync();
+            if (rangee) return await CopieRangee.EcrireAsync(cible, table, lecteur, SqlBulkCopyOptions.KeepNulls);
+            using var brute = new SqlBulkCopy(cible, SqlBulkCopyOptions.KeepNulls, null) { DestinationTableName = table };
+            await brute.WriteToServerAsync(lecteur);
+            return brute.RowsCopied;
+        }
+        const string Melangees = """
+            SELECT n % 300 AS A, n AS B, IIF(n % 2 = 0, CONCAT(N'ligne ', n), NULL) AS T
+            FROM (SELECT TOP (45000) CONVERT(int, ROW_NUMBER() OVER (ORDER BY a.object_id)) AS n FROM sys.all_columns a CROSS JOIN sys.all_columns b) x ORDER BY NEWID();
+            """;
+        // La plus grande reserve que tient la connexion qui copie, relue sans cesse pendant la copie : SQL Server n'en garde pas trace apres.
+        async Task<(int Copiees, long Reservee)> Mesurer(Task<int> enCours)
+        {
+            var reservee = 0L;
+            while (!enCours.IsCompleted)
+                reservee = Math.Max(reservee, long.Parse(await Dans(seconde.Connexion, $"SELECT ISNULL(MAX(requested_memory_kb), 0) FROM sys.dm_exec_query_memory_grants g CROSS APPLY sys.dm_exec_sql_text(g.sql_handle) t WHERE g.session_id = {cible.ServerProcessId} AND t.text LIKE 'insert bulk%';") ?? "0"));
+            return (await enCours, reservee);
+        }
+        var (copiees, avec) = await Mesurer(Copier("dbo.Rangee", Melangees, rangee: true));
+        var (_, sans) = await Mesurer(Copier("dbo.Brute", "SELECT A, B, T FROM dbo.Rangee", rangee: false));
+        var communes = await Dans(seconde.Connexion, "SELECT COUNT(*) FROM (SELECT A, B, T FROM dbo.Rangee INTERSECT SELECT A, B, T FROM dbo.Brute) x WHERE (B % 2 = 0 AND T = CONCAT(N'ligne ', B)) OR (B % 2 = 1 AND T IS NULL);");
+        Exiger(copiees == 45000 && communes == "45000", $"8. 45 000 lignes melangees, en trois paquets : les memes qu'une copie ordinaire ({copiees}, {communes})");
+        Exiger(await Copier("dbo.EnTexte", "SELECT v AS T FROM (VALUES (N'b'), (N'E'), (N'a-b'), (N'ab'), (N'A')) x(v)", rangee: true) == 5,
+            "8. une cle en texte est copiee, sans annonce d'ordre");
+        Exiger(avec == 0 && 0 < sans, $"8. memoire reservee pendant la copie : {avec} Ko rangee, {sans} Ko sans annonce");
+    }
+
     // Un serveur de banc encore vivant se reconnecte sans cesse : la suppression aboutit quand meme.
     var refus = new List<string>();
     for (var i = 0; i < 10; i++)
@@ -140,7 +234,7 @@ finally
 }
 
 Console.WriteLine();
-Console.WriteLine(echecs.Count == 0 ? "TOUT VERT : les restes de bancs de plus de 24 h partent, le reste ne bouge pas." : $"{echecs.Count} ECHEC(S).");
+Console.WriteLine(echecs.Count == 0 ? "TOUT VERT : les restes des bancs morts partent, le reste ne bouge pas ; une base restauree vaut une base migree." : $"{echecs.Count} ECHEC(S).");
 return echecs.Count == 0 ? 0 : 1;
 
 // Un leurre de 3 jours est un reste pour TOUS les bancs du serveur : celui qui demarre pendant la mise en place l'efface, et l'instantane n'a plus de
@@ -163,6 +257,14 @@ async Task Executer(string sql)
     await cn.OpenAsync();
     await using var cmd = new SqlCommand(sql, cn);
     await cmd.ExecuteNonQueryAsync();
+}
+
+async Task<string?> Dans(string connexion, string sql)
+{
+    await using var cn = new SqlConnection(connexion);
+    await cn.OpenAsync();
+    await using var cmd = new SqlCommand(sql, cn) { CommandTimeout = 0 };
+    return (await cmd.ExecuteScalarAsync())?.ToString();
 }
 
 // Une vraie sauvegarde, dans le dossier par defaut du serveur : un nom sans dossier y va.
