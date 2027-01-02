@@ -124,7 +124,7 @@ public static class Registre
             HorsListe = new([new("DEPOT_RCS", "DPTRC_CATEGORIE_DEPOT"), new("DEPOT_PC", "DPTPC_CATEGORIE_DEPOT", "DPTPC_CATEGORIE_DEPOT <> ''")]),
             Ecartees = EcartsDeListe.Ecarter("R_CATEGORIED_",
                 (EcartsDeListe.AncienCode, "ISO SYNONYME AMITEL AGORA GAGI PARIS"),
-                (EcartsDeListe.AideSaisie, "CONSIGNES"),
+                (EcartsDeListe.AideSaisie, "CONSIGNES TEXTES_LEGAUX"),
                 (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF ETAT"),
                 ("reglage de saisie ou de publication de RIG v2, qu'aucun ecran de la V3 ne lit", "AVEC_PV_DEPOT"),

@@ -459,7 +459,8 @@ public sealed class ReglesSuretes : IReglesImport
         ])
         {
             ColonnesEcartees = EcartsDeListe.Ecarter("ACEND_", ("la radiation est dans le meme lien (IdFormalite)", "ID_RDTTL"), ("etat d'edition que la V3 ecrivait sans le relire", "ETAT_EDIT_C"),
-                ("la qualite de l'auteur (notaire, huissier) : 7 actes sur 75 576, qu'aucun ecran ni etat de la V3 ne lit", "QUALIF_PROFESSION")),
+                ("la qualite de l'auteur (notaire, huissier) : 7 actes sur 75 576, qu'aucun ecran ni etat de la V3 ne lit", "QUALIF_PROFESSION"),
+                ("bordereau et numero d'enregistrement aux impots, repris d'un ancien logiciel : aucun ecran, etat ni echange de RIG v2 2026.6.6 ne les lit (Lyon, 02/01/2027)", "REFERENCES_ENREGIST")),
         }, ("IdSurete", null), ("IdFormalite", LienImport.SelonLaLigne), ("TypeActe", null), ("IdPieceDemat", "DEMAT_CREFO_PJ"));
 
     // ------------------------------------------------------------------------------------------------ L'etat d'endettement commande

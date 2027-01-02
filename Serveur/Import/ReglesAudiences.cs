@@ -44,7 +44,7 @@ public static class Audiences
                 (EcartsDeListe.Partenaire, "TOP_EXPERIAN DATE_EXPERIAN"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
-                (EcartsDeListe.FormeEdition, "GENRE NOMBRE"),
+                (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),
                 (EcartsDeListe.HoraireType,
                     """
                     CHAQUE_SEMAINE SEMAINE_PAIRE SEMAINE_IMPAIRE PREMIER_DUMOIS DEUXIEME_DUMOIS TROISIEME_DUMOIS QUATRIEME_DUMOIS
@@ -90,7 +90,7 @@ public static class Audiences
                 (EcartsDeListe.Partenaire, "TOP_EXPERIAN DATE_EXPERIAN"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
-                (EcartsDeListe.FormeEdition, "GENRE NOMBRE"),
+                (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),
                 (EcartsDeListe.HoraireType,
                     """
                     JOUR_DEFAUT HEURE_DEFAUT CHAQUE_SEMAINE SEMAINE_PAIRE SEMAINE_IMPAIRE PREMIER_DUMOIS DEUXIEME_DUMOIS TROISIEME_DUMOIS
@@ -113,7 +113,7 @@ public static class Audiences
                 (EcartsDeListe.Partenaire, "TOP_EXPERIAN DATE_EXPERIAN"),
                 (EcartsDeListe.Suivi, "DATE_CREATION AUTEUR_CREATION DATE_MODIF AUTEUR_MODIF DATE_DESACTIVATION ETAT"),
                 (EcartsDeListe.AideSaisie, "AIDE_LIGNE CONSIGNES TEXTES_LEGAUX"),
-                (EcartsDeListe.FormeEdition, "GENRE NOMBRE"),
+                (EcartsDeListe.FormeEdition, "EXHAUSTIF_EDIT GENRE NOMBRE"),
                 (EcartsDeListe.HoraireType,
                     """
                     JOUR_DEFAUT HEURE_DEFAUT CHAQUE_SEMAINE SEMAINE_PAIRE SEMAINE_IMPAIRE PREMIER_DUMOIS DEUXIEME_DUMOIS TROISIEME_DUMOIS
