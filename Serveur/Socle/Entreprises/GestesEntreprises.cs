@@ -224,11 +224,12 @@ internal static class GestesEntreprises
     private static string Citee(string colonne) => PersonnesRcs.MemePersonne(colonne, "@ancienne");
 
     /// <summary>Reporte sur <c>@gardee</c> la colonne <paramref name="colonne"/> des lignes de <paramref name="table"/> que <paramref name="ou"/> désigne ; rend leurs clés.</summary>
+    // Hors de la porte des écrans (GesteEnCours) : une procédure changée d'entreprise repart le soir, comme le déclencheur de RIG v2 (PROCEDURE_COLLECTIVE.sql:160-171).
     private static Task<int[]> ReporterAsync(SqlConnection cn, SqlTransaction tx, string table, string cle, string colonne, string ou,
                                              int ancienne, int gardee, CancellationToken ct, params (string Nom, int Valeur)[] autres)
         => LireAsync(cn, tx, $"""
             DECLARE @ids TABLE (Id int);
-            UPDATE {table} SET [{colonne}] = @gardee OUTPUT INSERTED.[{cle}] INTO @ids WHERE {ou};
+            UPDATE {table} SET [{colonne}] = @gardee{RemiseAEnvoyer.Remises(table)} OUTPUT INSERTED.[{cle}] INTO @ids WHERE {ou};
             SELECT Id FROM @ids ORDER BY Id;
             """, ancienne, gardee, ct, autres);
 

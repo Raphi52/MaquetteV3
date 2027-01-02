@@ -15,7 +15,8 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///    - alors, ce que fait le declencheur T_INSTANCE_MAJ_TOP_EXPERIAN de la base du greffe (lu dans RIG_DEV le 04/12/2026 ; la base V3
 ///      n'a pas de declencheur) : « IF UPDATE (INSTN_DATE_MAJ_INFOG) AND NOT UPDATE(INSTN_TOP_EXPERIAN) » -> INSTN_TOP_EXPERIAN = 0 et
 ///      AUDNC_TOP_DIFFUSION = 0 sur les audiences des appels de l'instance : l'instance et ses audiences repartent vers Experian et la
-///      diffusion. Date inchangee (meme jour), rien : c'est ce que :3901-3902 veut eviter ;
+///      diffusion. Date inchangee (meme jour), rien : c'est ce que :3901-3902 veut eviter. La porte d'ecriture le fait pour toute ecriture
+///      (<see cref="RemiseAEnvoyer"/>, lot 29 du plan-30d57fd7) ;
 ///    - INSTN_NUMERO_SOURCE s'il est vide (AmiSystem.GetGuid : un GUID en majuscules, AmiSystem.cs:481-484) ;
 ///    - MAJNomInstance (:849-861) : un nom courant vide ou « &lt;Aucune partie saisie - Nom inconnu&gt; » (cNomCourantVIDE, :795) est refait
 ///      des parties (<see cref="NomDesPartiesAsync"/>) ; un nom present ne change que si les parties changent (RefreshNomInstance,
@@ -32,9 +33,9 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///    - MJUD : le nom DES PARTIES. ETP_INFO_DEMANDE (Rig_Etape_Demande\ETP_INFO_DEMANDE\ETP_INFO_DEMANDE.cs:40-42 et :61-62) lui donne
 ///      Instance.NomDemande = GetNomCourantInstance() (Instance.cs:440-442 et :864-878), calcule des parties, pas la colonne
 ///      INSTN_NOM_COURANT. Sur une instance a PC, ou les deux different : 6 638 demandes au nom des parties seul, 11 au nom courant seul
-///      (D2608301504 « SIE GRENOBLE CHARTREUSE # OVALE TP », nom courant « SIE GRENOBLE CHARTREUSE ») ;
+///      (par exemple « ALPHA BANC # BETA BANC », nom courant « ALPHA BANC ») ;
 ///    - XAFF, MJUDS, MPCS : le nom COURANT. XAFF : 27 au nom courant seul, aucune au nom des parties seul, hors postes de developpement
-///      (D2632800135 « SITA#MCA DE ANDRADE », le nom courant saisi, quand les parties donnent « SITA # MCA DE ANDRADE ») ; MJUDS : 126
+///      (par exemple « ALPHA#BETA BANC », le nom courant saisi, quand les parties donnent « ALPHA # BETA BANC ») ; MJUDS : 126
 ///      contre 0 ; MPCS : 2 contre 0. Le chemin de PROC_XAFF qui garde le nom courant n'est pas localise dans la source ; la V3 suit la
 ///      base.
 /// 3. <see cref="ValiderAsync"/> -- ce qui accompagne toute demande validee : DMND_DATE_VALIDATION (le declencheur T_DEMANDE_VALIDATION_INS
@@ -92,22 +93,10 @@ internal static class SauvegardeInstanceV2
             new("@sauve_guid", Guid.NewGuid().ToString().ToUpperInvariant()),
         };
         if (majInfog)
-        {
-            sets.Add("ModifieeLe = @sauve_maintenant");
-            sets.Add("EstEnvoyeeExperian = 0"); // T_INSTANCE_MAJ_TOP_EXPERIAN
-        }
+            sets.Add("ModifieeLe = @sauve_maintenant"); // la porte d'ecriture fait le reste du declencheur (RemiseAEnvoyer)
         sets.Add("NumeroSource = ISNULL(NumeroSource, @sauve_guid)");
         var touchees = await geste.EcrireAsync($"UPDATE pcol.Instance SET {string.Join(", ", sets)} WHERE Id = @sauve_id", ct, [.. ps]);
         if (touchees != 1) throw new InvalidOperationException($"Instance {idInstance} : {touchees} ligne(s) mise(s) à jour au lieu d'une.");
-
-        // Le reste du declencheur : les audiences des appels de l'instance repartent a la diffusion.
-        if (majInfog && (await RelancesRsurv.ColonnesAsync(geste, "pcol.Audience", ct)).Contains("EstDiffusee")
-            && (await RelancesRsurv.ColonnesAsync(geste, "pcol.AppelAffaire", ct)).Count > 0)
-            // Sans alias : la garde d'ecriture du socle lit la table ecrite apres UPDATE (schemas de EcrivainEcran.SchemasEcrits).
-            await geste.EcrireAsync("""
-                UPDATE pcol.Audience SET EstDiffusee = 0
-                WHERE EstDiffusee <> 0 AND Id IN (SELECT p.IdAudience FROM pcol.AppelAffaire AS p WHERE p.IdInstance = @id)
-                """, ct, new SqlParameter("@id", idInstance));
 
         // MAJNomInstance : le nom courant vide ou « aucune partie » se refait des parties.
         string? refait = null;

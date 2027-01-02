@@ -378,8 +378,6 @@ internal sealed class AffaireSupprimable : ObjetSupprimable
         const string surveillances = "(SELECT IdDiligence FROM rcs.Relance WHERE TypeRelance = 'IDCA' AND IdInstance = @id)";
         await geste.EcrireAsync($"UPDATE rcs.Diligence SET EtatRelance = (SELECT COUNT(*) FROM rcs.Relance AS x WHERE x.IdDiligence = rcs.Diligence.Id AND ISNULL(x.IdInstance, 0) <> @id) * 2 WHERE Id IN {surveillances}", ct, Id(id));
         await geste.EcrireAsync($"UPDATE rcs.Exercice SET EtatDca = (SELECT CONCAT(d.EtatRelance, d.EtatRelance) FROM rcs.Diligence AS d WHERE d.Id = rcs.Exercice.IdDiligence) WHERE IdDiligence IN {surveillances}", ct, Id(id));
-        // Une audience d'où l'affaire part se renvoie à la diffusion.
-        await geste.EcrireAsync("UPDATE pcol.Audience SET EstDiffusee = 0 WHERE EstDiffusee <> 0 AND Id IN (SELECT IdAudience FROM pcol.AppelAffaire WHERE IdInstance = @id)", ct, Id(id));
         // Ses demandes : le numéro retiré, le nom qui dit la suppression (Instance.cs:4590-4601).
         await geste.EcrireAsync("""
             UPDATE rcs.Demande SET Numeros = CASE WHEN @role = '' THEN Numeros ELSE NULLIF(LTRIM(RTRIM(REPLACE(Numeros, @role, ''))), '') END, Nom = LEFT(N'Instance  supprimée : ' + Nom, 255)

@@ -286,15 +286,30 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
     /// <summary>
     /// Une ecriture (INSERT, UPDATE, DELETE, MERGE) dans la transaction du geste ; rend le nombre de lignes touchees.
     /// Leve si une table ecrite n'est pas dans un schema de <see cref="SchemasEcrits"/> (mode d'emploi, point 3).
+    /// Ce qu'elle change dans une audience, une affaire ou une procedure repart le soir (<see cref="RemiseAEnvoyer"/>) : l'ecran n'a rien a faire.
     /// </summary>
     public async Task<int> EcrireAsync(string sql, CancellationToken ct, params SqlParameter[] parametres)
+    {
+        Preparer(sql);
+        return await RemiseAEnvoyer.JouerAsync(this, sql, parametres, ct);
+    }
+
+    /// <summary>La meme ecriture, pour ce que RIG v2 ecrit SANS enregistrer l'affaire : elle ne la remet pas a envoyer. <paramref name="regleV2"/> dit ou RIG v2 le fait (fichier:ligne) ;
+    /// chaque appel est dans docs/reconstruction/couverture-v2/ecritures-renvoyees.md.</summary>
+    internal async Task<int> EcrireSansRenvoiAsync(string regleV2, string sql, CancellationToken ct, params SqlParameter[] parametres)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(regleV2);
+        Preparer(sql);
+        await using var cmd = new SqlCommand(sql, Base, Transaction) { CommandTimeout = 120 };
+        cmd.Parameters.AddRange(parametres);
+        return await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    private void Preparer(string sql)
     {
         ExigerEcritureV2(sql);
         ArreterSiVerification();
         if (sql.Contains("rcs.Adresse", StringComparison.OrdinalIgnoreCase)) { AdressesEnBloc.Clear(); BoitesInternes.Clear(); PaysDesAdresses.Clear(); }
-        await using var cmd = new SqlCommand(sql, Base, Transaction) { CommandTimeout = 120 };
-        cmd.Parameters.AddRange(parametres);
-        return await cmd.ExecuteNonQueryAsync(ct);
     }
 
     /// <summary>
@@ -311,6 +326,8 @@ public sealed partial class GesteEnCours(SqlConnection baseGreffe, SqlTransactio
             throw new InvalidOperationException($"Geste refusé par le socle : insertion illisible dans « {table} » ({colonneId}, {string.Join(", ", valeurs.Keys)}).");
         ArreterSiVerification();
         if (Echanges.DepotsDemat.De(table) is { } vue) return await InsererDepotAsync(vue, valeurs, ct);
+        await RemiseAEnvoyer.AvantInsertionAsync(this, table, valeurs, ct);
+        valeurs = await RemiseAEnvoyer.DaterAsync(this, table, valeurs, ct);
         await using (var lu = await LireAsync("SELECT COLUMNPROPERTY(OBJECT_ID(@t), @c, 'IsIdentity')", ct,
                          new SqlParameter("@t", table), new SqlParameter("@c", colonneId)))
         {

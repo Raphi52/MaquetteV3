@@ -123,12 +123,15 @@ internal static class DemandesRcs
         await geste.EcrireAsync("DELETE FROM pcol.Instance WHERE Id = @id", ct, new SqlParameter("@id", id));
     }
 
+    /// <summary>Une affaire qui s'efface n'est pas enregistrée : RIG v2 retire ses lignes une à une, et ne renvoie ses audiences que dans XXINS (Instance.cs:4590, LecteurSuppressions).</summary>
+    internal const string AffaireEffacee = "l'affaire s'efface, elle n'est pas enregistrée (frmCreanceControle.frm:592-660, frmPCTPG.frm:1192-1283)";
+
     /// <summary>Supprime les décisions d'une instance, avec ce qui ne tient qu'à elles : recours, annotations, destinataires, changement de juge ordonné, liens de demande.</summary>
     internal static async Task SupprimerDecisionsAsync(GesteEnCours geste, int idInstance, CancellationToken ct)
     {
         foreach (var table in new[] { "pcol.VoieRecours", "pcol.Annotation", "pcol.DestinataireDecision", "pcol.ChangementJuge", "rcs.DemandeObjet" })
             await geste.EcrireAsync($"DELETE FROM {table} WHERE IdDecision IN (SELECT Id FROM pcol.Decision WHERE IdInstance = @id)", ct, new SqlParameter("@id", idInstance));
-        await geste.EcrireAsync("DELETE FROM pcol.Decision WHERE IdInstance = @id", ct, new SqlParameter("@id", idInstance));
+        await geste.EcrireSansRenvoiAsync(AffaireEffacee, "DELETE FROM pcol.Decision WHERE IdInstance = @id", ct, new SqlParameter("@id", idInstance));
     }
 
     /// <summary>Le type d'une demande : celui dont <paramref name="reference"/> est le code de traitement, le plus ancien s'il y en a plusieurs. Aucun : elle garde le sien.</summary>

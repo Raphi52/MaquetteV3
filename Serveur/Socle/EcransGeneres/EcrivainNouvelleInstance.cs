@@ -39,7 +39,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///     MAJNomInstance -- un nom courant vide est refait des parties, Instance.cs:849-878) ;
 ///   - LA DEMANDE XAFF validee (MetierFacture = false, PROC_XAFF.Designer.cs:271 : sans facture) : etat V, l'affaire et le nom courant de
 ///     l'instance (pas le nom des parties, a la difference de MJUD : RIG_DEV, 27 contre 0 hors postes de developpement ; D2632800135
-///     « SITA#MCA DE ANDRADE » = le nom courant saisi), indicatif = le role, numeros d'Instance.Demande_LesNumeros (« role repertoire » puis le numero de la PC, Instance.cs:
+///     « ALPHA#BETA DE GAMMA » = le nom courant saisi), indicatif = le role, numeros d'Instance.Demande_LesNumeros (« role repertoire » puis le numero de la PC, Instance.cs:
 ///     425-436, pose par l'etape de selection, OPE_SELECT_ENTITE_JUDICIAIRE.cs:116-117), dossiers 2J puis 2P ou 2R, date de validation,
 ///     arrivee, categorie et ligne du rapport general (SauvegardeInstanceV2.DemandeInstanceAsync). RIG_DEV : 2 100 demandes XAFF validees
 ///     depuis 2025, toutes avec 2J ; 553 des 567 sur une instance a PC avec 2P (D2633800046 sur 2025J00061). Leurs numeros y portent apres

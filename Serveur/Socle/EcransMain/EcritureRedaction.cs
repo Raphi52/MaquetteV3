@@ -114,7 +114,7 @@ internal static class EcritureRedaction
             champs.Add($"{Listes[k].Colonne} = @l{k}");
             parametres.Add(new SqlParameter($"@l{k}", apres[Listes[k].Champ] is { Length: > 0 } v ? v : DBNull.Value));
         }
-        await geste.EcrireAsync($"UPDATE pcol.Decision SET {string.Join(", ", champs)} WHERE Id = @id", ct, [.. parametres]);
+        await geste.EcrireSansRenvoiAsync("OPE_DECISION_JUDICIAIRE.cs:161 : la décision seule", $"UPDATE pcol.Decision SET {string.Join(", ", champs)} WHERE Id = @id", ct, [.. parametres]);
 
         static string? Jour(DateTime? d) => d?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         return IssueGeste.Ecrit("Décision judiciaire enregistrée.", [id.ToString(CultureInfo.InvariantCulture)],

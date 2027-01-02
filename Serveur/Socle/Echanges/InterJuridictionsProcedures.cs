@@ -35,9 +35,9 @@ public static partial class InterJuridictions
         """,
         EcransGeneres.DebiteurPc.Dossier("p"), EcransGeneres.DebiteurPc.NonInscrit("p"), "p.IdIdentite", "p.IdAdresse", "EstEnvoyeeExperian", "EnvoyeeExperianLe"), "W", ["JCP"], ["CON", "MAH"], []);
 
-    /// <summary>EdiINTERJCTProcedureEdiSortant._ProcedureAExtraire, et celles modifiées depuis leur envoi.</summary>
+    /// <summary>EdiINTERJCTProcedureEdiSortant._ProcedureAExtraire ; une modification remet la procédure à envoyer (EcransGeneres/RemiseAEnvoyer.cs).</summary>
     internal const string ProceduresAEnvoyer = """
-        SELECT Id FROM pcol.ProcedureCollective WHERE EstExterieure = 0 AND (EstEnvoyeeExperian = 0 OR ModifieeLe > EnvoyeeExperianLe)
+        SELECT Id FROM pcol.ProcedureCollective WHERE EstExterieure = 0 AND EstEnvoyeeExperian = 0
           AND COALESCE(DateSortieCrise, DateRetablissementProfessionnel, DateSauvegarde, DateOuverture) <= @jour ORDER BY Id
         """;
 

@@ -343,7 +343,8 @@ internal static partial class BancDemat
         foreach (var r in roles) await CopierLignes(source, cn, "dbo." + r.V2, "1 = 1", $"jeu.{r.V3}V2");
         foreach (var t in Inscrits.Where(lues.Contains)) await BancBanqueDeFrance.CopierAsync(source, null, cn, t, "1 = 1");
         // VerserRegleAsync vise un non-inscrit par son numéro de RIG v2 décalé ; jeu.NonInscrit lui en a donné un autre.
-        await Jouer(cn, "UPDATE p SET IdDossier = d.Id FROM pcol.ProcedureCollective AS p JOIN rcs.Dossier AS d ON d.Genre = N'NonInscrit' AND d.IdV2 = p.IdDossier - 1500000000 WHERE p.IdDossier > 1500000000");
+        foreach (var suivie in new[] { "pcol.ProcedureCollective", "pcol.Prevention" })
+            await Jouer(cn, $"UPDATE p SET IdDossier = d.Id FROM {suivie} AS p JOIN rcs.Dossier AS d ON d.Genre = N'NonInscrit' AND d.IdV2 = p.IdDossier - 1500000000 WHERE p.IdDossier > 1500000000");
         // Un parquetier de même : la règle garde son numéro de RIG v2, jeu.ParquetierV2 l'a rangé sous un autre (Communs/LiensDuJeu.Organes.cs).
         foreach (var (cible, lien) in regles.SelectMany(r => r.Liens.Where(l => l.TableV2Visee == Organes.Parquetier.V2).Select(l => (r.Cible, l.Colonne))))
             await Jouer(cn, $"UPDATE x SET {lien} = q.Id FROM {cible} AS x JOIN pcol.Parquetier AS q ON q.Numero = x.{lien}");
