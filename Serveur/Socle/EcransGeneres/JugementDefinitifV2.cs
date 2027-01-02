@@ -89,8 +89,7 @@ internal static class JugementDefinitifV2
         if (registre is null) return IssueGeste.Refuser(refusNumero!);
         var formalite = await SuretesRcs.AjouterFormaliteAsync(geste, i.Id, SuretesRcs.Mention, travail, registre, ct, date, texte, TypeMention);
         DateTime? peremption = j.DixAns ? date.AddYears(Annees) : null;
-        await geste.EcrireAsync("UPDATE rcs.Surete SET ModifieeLe = @jour, DatePeremption = @p WHERE Id = @i", ct,
-            new SqlParameter("@jour", geste.Maintenant.Date), new SqlParameter("@p", System.Data.SqlDbType.Date) { Value = (object?)peremption ?? DBNull.Value }, new SqlParameter("@i", i.Id));
+        await SuretesRcs.ToucherAsync(geste, i.Id, ct, peremption: peremption, datee: true);
         var (debiteurs, _) = await EcrivainMentionsEnMarge.DebiteursAsync(geste, i.Id, ct);
         var nom = $"c/ {debiteurs}";
         var (demande, refus) = await DemandeInscriptionV2.ValiderAsync(geste, new(0, "", nom, "A", "À saisir", i.Id, i.Numero) { Processus = j.Processus }, nom, i.Id, i.Numero, null, formalite, ct);

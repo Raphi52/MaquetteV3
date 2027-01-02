@@ -42,6 +42,7 @@
     <Compile Include="InpiInscriptions.cs" />
     <Compile Include="InscriptionsRecues.cs" />
     <Compile Include="ReponseSurveillances.cs" />
+    <Compile Include="EnvoiExperian.cs" />
     <Compile Include="ObservatoireActivite.cs" />
     <Compile Include="InterJuridictions.cs" />
     <Compile Include="InterJuridictionsSoir.cs" />

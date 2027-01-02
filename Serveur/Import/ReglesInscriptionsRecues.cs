@@ -107,7 +107,7 @@ public static class InscriptionsDesCreanciers
 
         Societe = new("DEBITEUR_TRANSCOD_NUMDEB", "SocieteSurveillee", "DEB_TRSCOD_ID_TRSCOD", Sous("DEB_TRSCOD_",
         [
-            ("ID_TRSCOD", "Id"), ("ID_ENTRP", "IdIdentite"), ("ID_ADRBS", "IdAdresse"),
+            ("ID_TRSCOD", "Id"), ("ID_ENTRP", "IdIdentite"), ("ID_ADRBS", "IdAdresse"), ("DATE_TRANS_ORPHELIN", "OrphelinEnvoyeLe"),
         ]))
         {
             Liens = ["IdIdentite", "IdAdresse"], Visees = new() { ["IdIdentite"] = "ENTREPRISE", ["IdAdresse"] = "ADRESSE_BASE" },
@@ -116,7 +116,6 @@ public static class InscriptionsDesCreanciers
             {
                 ["DEB_TRSCOD_ID_ENTRP"] = Clients.SiConnu("ent", "l'entreprise, si RIG v2 l'a encore : aucune cle ne l'y tenait"), ["DEB_TRSCOD_ID_ADRBS"] = Clients.SiConnu("adr", "l'adresse, si RIG v2 l'a encore : aucune cle ne l'y tenait"),
             },
-            Ecartees = EcartsDeListe.Ecarter("DEB_TRSCOD_", ("le jour ou RIG v2 a vu que l'entreprise avait disparu : IdIdentite vide le dit", "DATE_TRANS_ORPHELIN")),
         },
 
         LotSurveillance = new("EDI_IS_LOT", "LotSurveillance", "ISLOT_ID_ISLOT", Sous("ISLOT_",

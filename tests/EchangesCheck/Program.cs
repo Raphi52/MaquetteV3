@@ -66,6 +66,7 @@ if (args is ["--office"]) { await BancDemat.OfficeAsync(racine, Exiger); return 
 // « --recus-fabriques » : les mêmes sur des fichiers fabriqués, toujours joués.
 if (args is ["--recus-fabriques"]) { await BancDemat.RecusFabriquesAsync(racine, Exiger); return Fin(); }
 if (args is ["--inscriptions-recues"]) { await BancDemat.InscriptionsRecuesAsync(racine, Exiger); return Fin(); }
+if (args is ["--envoi-experian", ..]) { await BancDemat.EnvoiExperianAsync(racine, sourcesV2, Exiger, args.Length > 1 ? int.Parse(args[1]) : 240); return Fin(); }   // lot 28 du plan-30d57fd7 (EnvoiExperian.cs)
 if (args is ["--reponse-surveillances", ..]) { await BancDemat.ReponseSurveillancesAsync(racine, sourcesV2, Exiger, args.Length > 1 ? int.Parse(args[1]) : 120); return Fin(); }   // lot 17 du plan-30d57fd7
 // « --observatoire » : les chiffres mensuels du Conseil national des greffes contre RIG v2, six mois de 3801 et deux de Lyon et Saint-Étienne ; « --observatoire-temoin » : RIG v2 seul, base éteinte (lot 17, ObservatoireActivite.cs).
 if (args is ["--observatoire" or "--observatoire-temoin"]) { await BancDemat.ObservatoireAsync(racine, sourcesV2, Exiger, args[0] == "--observatoire-temoin"); return Fin(); }

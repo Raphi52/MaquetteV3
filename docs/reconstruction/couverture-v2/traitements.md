@@ -180,7 +180,7 @@ Re-mesuré à la fin de la passe 2 (lot 9 du plan-e9308773, `.\tests.ps1 Couvert
 | EdiRPJCRen | RPVA / RPJC — renvois | Edi/DLL/EdiMetier/EdiRPJCRen/EdiRPJCRen.csproj | couvert | `Serveur/Socle/Echanges/AvocatsRpva.cs`, banc `tests/EchangesCheck/Judiciaire.cs` : 20 demandes tirées au sort intégrées comme RIG v2 (20/20), 30 réponses sur 30 octet pour octet. Courriels d’information aux mots de RIG v2 : `Serveur/Socle/Echanges/CourrielsEchanges.cs`, éteints par défaut. Reste : l’envoi réel. Voir « Avocats, Tribunal digital, annonces légales, interdits de gérer » plus bas | DEMAT_RPJC_REN : 194 depuis 2025 | — |
 | EdiRPJCTrCnc | RPVA / RPJC — transmissions de conclusions | Edi/DLL/EdiMetier/EdiRPJCTrCnc/EdiRPJCTrCnc.csproj | couvert | `Serveur/Socle/Echanges/AvocatsRpva.cs`, banc `tests/EchangesCheck/Judiciaire.cs` : 20 demandes tirées au sort intégrées comme RIG v2 (20/20), 20 réponses sur 20 octet pour octet. Courriels d’information aux mots de RIG v2 : `Serveur/Socle/Echanges/CourrielsEchanges.cs`, éteints par défaut. Reste : l’envoi réel. Voir « Avocats, Tribunal digital, annonces légales, interdits de gérer » plus bas | DEMAT_RPJC_TRCNC : 349 depuis 2025 | — |
 | EdiRsm | Registre des sûretés mobilières — demandes reçues par Azure | Edi/DLL/EdiMetier/EdiRsm/EdiRsm.csproj | absent | recherche : « EdiRsm » cité nulle part dans le code V3 (Serveur, Pont, Contrats, Metier, web/src) | non mesuré dans RIG_DEV (aucune table propre) | 3 (P2) |
-| EdiSerpent | Inscriptions — nantissements et surveillances envoyés à Experian (Serpent) | Edi/DLL/EdiMetier/EdiSerpent/EdiSerpent.csproj | partiel | la réponse aux surveillances est refaite et comparée (`Serveur/Socle/Echanges/ReponseSurveillances.cs`) ; ÉCART : le reste des envois Serpent et ses rejets | non mesuré dans RIG_DEV (aucune table propre) | 3 (P2) |
+| EdiSerpent | Inscriptions — nantissements et surveillances envoyés à Experian (Serpent) | Edi/DLL/EdiMetier/EdiSerpent/EdiSerpent.csproj | couvert | lot 28 du plan-30d57fd7 (01/01/2027) : envoi du soir (`Serveur/Socle/Echanges/EnvoiExperian.cs`, `SegmentsExperian.cs`), réponse aux surveillances (`Serveur/Socle/Echanges/ReponseSurveillances.cs`), compte rendu et rejets (`Serveur/Socle/Echanges/RejetsExperian.cs`, écran PROC_RSERP). Banc `tests/EchangesCheck/EnvoiExperian.cs` : fichier égal à l'octet au code de RIG v2 2026.6.6, à l'ordre des surveillances d'un lot près (RIG v2 ne les trie pas), pour deux greffes : 3801 (261 débiteurs tirés au sort, 322 inscriptions, 24 lots, 745 200 octets) et 6901 (277 débiteurs, 273 inscriptions, 24 lots, 399 492 octets) ; flux, états F, G, MZ et numéros égaux, second passage égal, coupure puis reprise sans doublon, compte rendu de 55 et 52 rejets lu pareil | mesuré dans RIG_DEV : 78 011 numéros de débiteurs | 3 (P2) |
 | EdiSortantConstruireFichier | EDI automate — construction des fichiers sortants | Edi/Exe/EdiAutomate/EdiSortantConstruireFichier/EdiSortantConstruireFichier.csproj | partiel | lot 3 : la V3 construit le fichier d'UN échange, les avis RCS de la Banque de France (`Serveur/Socle/Echanges/AvisRcsBanqueDeFrance.cs`, flux et fichiers dans edi.FluxSortant / edi.FichierSortant de la base commune : `Base/migrations/EDI-001_flux-sortants.sql`) ; les autres EDI restent à cet automate | EDI_FICHIER : 21 277 lignes, dernière 24/03/2026, 3 409 depuis 2025 | 9 (P1) |
 | EdiSortantEnvoyerFichier | EDI automate — envoi des fichiers sortants | Edi/Exe/EdiAutomate/EdiSortantEnvoyerFichier/EdiSortantEnvoyerFichier.csproj | partiel | le dépôt dans le dossier que surveille le transport est fait (`Serveur/Socle/Echanges/TransportFichiers.cs`), éteint par défaut, essayé contre une doublure locale : reprise après coupure, jamais deux envois. Reste : l'envoi réel ; voir « BODACC et Banque de France, jusqu'à la porte d'envoi » plus bas | EDI_FICHIER : 21 277 lignes, dernière 24/03/2026, 3 409 depuis 2025 | 9 (P1) |
 | EdiSortantExtraireRig | EDI automate — extraction depuis RIG des données à envoyer | Edi/Exe/EdiAutomate/EdiSortantExtraireRig/EdiSortantExtraireRig.csproj | partiel | lot 3 : la V3 extrait de la base V3 du greffe les données d'UN échange, les avis RCS de la Banque de France (`Serveur/Socle/Echanges/AvisRcsBanqueDeFrance.cs`, `Serveur/Socle/Echanges/FluxSortants.cs`) ; les autres EDI restent à cet automate | EDI_FICHIER : 21 277 lignes, dernière 24/03/2026, 3 409 depuis 2025 | 9 (P1) |
@@ -1153,7 +1153,7 @@ Deux envois que RIG v2 fait seul. **Éteints par défaut**, déposés dans un do
 
 **Rejouer la preuve** : `EchangesCheck.exe --reponse-surveillances` et `--observatoire` (`RIGV2_SOURCES` = les sources de RIG v2 ; `RIGV3_GRAINE` choisit le tirage).
 
-Écarts nommés : la version 2026.6.5 range la réponse aux surveillances dans une enveloppe « Serpent » (lignes 0100 à 0199) pour l'envoi au partenaire : la V3 ne la fait pas, un lot à part la fera ; d'ici là, le fichier s'arrête au dossier de sortie. L'annulation d'une transmission n'est pas reprise : seule la console d'administration
+Dans la version 2026.6.6, la réponse part dans le fichier du soir à Experian, avec les nantissements : section « L'envoi du soir à Experian » plus bas. Là où cet envoi est allumé, laisser `Echanges:ReponseSurveillances` éteint. Écart nommé : L'annulation d'une transmission n'est pas reprise : seule la console d'administration
 de RIG v2 l'offre, jamais l'écran de l'agent, et son lien est vide sur les 6 691 lots. Écart voulu : un accusé qui rejette plusieurs greffes les signale tous (RIG v2 ne lit que le premier). Repris tel quel : `radiation_office_2` reçoit la valeur de `ro_b_123_130`.
 
 **Mise en service** : `Echanges:ReponseSurveillances` et `Echanges:ObservatoireActivite`, chacun avec `:Greffes` (vide = éteint) et `:Heure` ; l'observatoire a aussi `:Jour`, `:HeureFichier`, le schéma du partenaire et le dossier des accusés.
@@ -1271,3 +1271,30 @@ de sortie ; il ne part que si le transport de fichiers est allumé.
 - deux décisions (117530, 117535) manquent à « À transmettre » : la mission de l'adjoint est finie depuis ;
 - une base déjà importée n'a rien dans « À transmettre » avant son prochain import, qui remplit les destinataires ;
 - Rédaction : l'agent coche les destinataires avant l'édition, RIG v2 les choisissait après, dans le tableau des éditions.
+
+## L'envoi du soir à Experian et ses rejets (lot 28 du plan-30d57fd7, 01/01/2027)
+
+Chaque soir (21 h), un fichier par greffe, dans cet ordre (RIG v2 2026.6.6, `Edi/DLL/EdiMetier/EdiSerpent`) :
+
+1. **Les débiteurs orphelins** : un numéro que plus aucune inscription ne porte part une fois, « DEBITEUR RAPPROCHE ».
+2. **La préparation** : les inscriptions en erreur (MZ, MT) repassent à transmettre (M) ; un nouveau débiteur reçoit son numéro.
+3. **Les dossiers** : un par débiteur qui a une inscription à transmettre, avec toutes ses inscriptions. Elles passent « transmise » (G), ou en erreur (MZ) quand leurs mentions débordent comme dans RIG v2.
+4. **La clôture** : radiée ou périmée, l'inscription passe F.
+5. **Les surveillances** validées : les lignes de la réponse déjà portée, reprises telles quelles.
+6. **Le fichier** : enveloppe, compteurs, numéro d'envoi.
+
+**Ce qui fait partir une inscription** : l'inscrire, la corriger, la mentionner, la renouveler ou la radier dans la V3 pose M (`SuretesRcs.AEnvoyerAsync`).
+
+**Le retour** : chaque erreur du compte rendu d'Experian devient un rejet, rattaché à son débiteur et, si la ligne refusée la désigne, à son inscription. L'agent le traite dans « Rejets Serpent » (PROC_RSERP).
+
+**Preuve** : `EchangesCheck.exe --envoi-experian` (le code de RIG v2 compilé tel quel ; `RIGV3_GRAINE` rejoue un tirage) : fichier égal à l'octet au code de RIG v2 2026.6.6, à l'ordre des surveillances d'un lot près (RIG v2 ne les trie pas), pour deux greffes : 3801 (261 débiteurs tirés au sort, 322 inscriptions, 24 lots, 745 200 octets) et 6901 (277 débiteurs, 273 inscriptions, 24 lots, 399 492 octets) ; flux, états F, G, MZ et numéros égaux, second passage égal, coupure puis reprise sans doublon, compte rendu de 55 et 52 rejets lu pareil.
+
+**Écarts voulus** : le mot de passe de transmission est un réglage (RIG v2 l'a dans son code) ; un compte rendu déposé deux fois n'est lu qu'une fois ; l'envoi est refusé si aucun débiteur n'est relié à son numéro, car tous partiraient comme disparus ; un type de voie part écrit comme dans sa liste (« AV » pour « Av », environ 160 adresses de RIG_DEV), car l'import l'écrit ainsi.
+**Écart nommé** : l'alerte « Rejets Serpent à traiter » de la page Endettement de RIG v2 n'est pas reprise ; l'écran s'ouvre par le menu.
+
+**Mise en service** (éteint par défaut), greffe par greffe :
+
+- refaire l'import des domaines `rcs` et `edi` : il relie les débiteurs à leur numéro et reprend l'état d'envoi ;
+- `Echanges:EnvoiExperian:Greffes`, `:Heure`, `:Mode` (GR0 production, GR1 essai), `:MotDePasse` (jamais dans Git) et `:DernierNumero`, le dernier numéro d'envoi de RIG v2 ;
+- `Echanges:RejetsExperian:Greffes` et `:DossierReception` ;
+- arrêter l'envoi de RIG v2 pour ce greffe le même jour, et laisser `Echanges:ReponseSurveillances` éteint : ses lots partent ici.

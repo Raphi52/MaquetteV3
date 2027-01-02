@@ -2030,7 +2030,7 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
     }
 
     /// <summary>L'INSCRIPTION elle-même, saisie (CINS, CINSM) ou reçue en masse (INS_M : EcrivainInscriptionsMasse), avec sa créance et ses clauses de warrant.</summary>
-    internal static Task<int> EcrireInscriptionAsync(GesteEnCours geste, InscriptionAEcrire i, CancellationToken ct)
+    internal static async Task<int> EcrireInscriptionAsync(GesteEnCours geste, InscriptionAEcrire i, CancellationToken ct)
     {
         var valeurs = new Dictionary<string, object?>
         {
@@ -2047,7 +2047,9 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
                      })
                 valeurs[colonne] = valeur;
         foreach (var (colonne, valeur) in i.Complements ?? new Dictionary<string, object?>()) valeurs[colonne] = valeur;
-        return geste.InsererAsync("rcs.Surete", "Id", valeurs, ct);
+        var id = await geste.InsererAsync("rcs.Surete", "Id", valeurs, ct);
+        await SuretesRcs.AEnvoyerAsync(geste, id, ct);
+        return id;
     }
 
     /// <summary>Un bien concerné écrit (BienConcerne.Sauve, Inscription.cs:1771-1782) : sa description, sa catégorie (12 pour des parts sociales), son ordre. Renvoie son identifiant.</summary>

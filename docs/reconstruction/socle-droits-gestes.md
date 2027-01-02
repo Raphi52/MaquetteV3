@@ -278,6 +278,7 @@ La route n'exige pour eux que l'agent admis, comme avant ce lot.
 | `PROC_XAFF` | `XAFF`, `XAFFPR` (une affaire de prévention, `PROC_XAFF.cs:48`) | `RIG\DLL\Processus\PROC_XAFF\PROC_XAFF.Designer.cs:269` |
 | `PROC_XEX` | `XEX` | `RIG\DLL\Processus\PROC_XEX\PROC_XEX.Designer.cs:56` |
 | `PROC_XINS` | `XINS` | `RIG\DLL\Processus\Inscriptions\PROC_XINS\PROC_XINS.Designer.cs:95` |
+| `PROC_RSERP` | `XINS` (RSERP n'est pas au menu de RIG v2) | `RIG\DLL\Processus\Inscriptions\PROC_RSERP\PROC_RSERP.Designer.cs:43` |
 | `PROC_XXINS` | `XXINS` | `RIG\DLL\Processus\Inscriptions\PROC_XXINS\PROC_XXINS.Designer.cs:68` |
 | `PROC_XXAFF` | `XXAFF`, `XXAFFPR`, `XXPC`, `XXPRV`, `XXMESURE`, `XXSURV`, `XXSDCA` (le geste exige ensuite le sien) | `RIG\DLL\Processus\PROC_XXAFF\PROC_XXAFF.Designer.cs:102` |
 | `PROC_BORENV` | `BORENV`, `TRANSBOD`, `BORCOR`, `XXBORENV` (le geste exige ensuite le sien) | `RIG\DLL\Processus\BODACC\PROC_BORENV\PROC_BORENV.Designer.cs:36` |
