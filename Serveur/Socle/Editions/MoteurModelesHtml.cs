@@ -131,7 +131,7 @@ public static class MoteurModelesHtml
         if (entete is not null) entete = CodesCarres(entete, true, fichiers, m.Dossier);
         corps = CodeBarre128.DansHtml(corps, false, fichiers, m.Dossier);
         if (entete is not null) entete = CodeBarre128.DansHtml(entete, true, fichiers, m.Dossier);
-        return new Document(Mhtml(m, corps, entete, fichiers), corps, entete);
+        return new Document(Mhtml(m, TableauxWord97.Reculer(corps), entete is null ? null : TableauxWord97.Reculer(entete), fichiers), corps, entete);
     }
 
     /// <summary>Le corps et l'en-tete fusionnes, et les fichiers qui les accompagnent : ce que <see cref="Fabriquer"/> met en archive web, et que

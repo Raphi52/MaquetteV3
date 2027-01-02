@@ -247,8 +247,10 @@ internal static partial class Programme
         if (images != word.Images) ecarts.Add($"images {images} V2, {word.Images} V3");
         var dossier = Path.Combine(sortie, "word");
         ecarts.AddRange(EcartsDeMiseEnPage(word, docV2, docx, dossier, $"{NomSur(modele)}-{id}"));
-        if (ecarts.Count > 0)
+        // « --garder » : les documents egaux aussi, pour lire leur page a cote de celle de RIG v2.
+        if (ecarts.Count > 0 || Argument("--garder") is not null)
         {
+            Directory.CreateDirectory(dossier);
             await File.WriteAllBytesAsync(Path.Combine(dossier, $"{NomSur(modele)}-{id}-v2.doc"), docV2);
             await File.WriteAllBytesAsync(Path.Combine(dossier, $"{NomSur(modele)}-{id}-v3.docx"), docx);
         }
