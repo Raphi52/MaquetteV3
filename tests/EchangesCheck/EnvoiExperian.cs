@@ -207,8 +207,10 @@ internal static partial class BancDemat
     private static async Task SaisieExperianAsync(string cn, SqlConnection bg, Func<DateTime?, Task<(string Fichier, IReadOnlyList<string> Erreurs)>> soir, Action<bool, string> exiger)
     {
         // La veille : une inscription du jour même attend, comme dans RIG v2, que toutes celles de ce jour soient saisies.
-        var modele = (await Lignes(cn, "SELECT TOP (1) u.Id, u.TypeSurete, p.Id Partie, d.IdSocieteSurveillee Numero FROM rcs.Surete AS u JOIN rcs.EnvoiExperian AS e ON e.IdSurete = u.Id JOIN rcs.PartieSurete AS p ON p.IdSurete = u.Id AND p.Qualite = N'Debiteur' JOIN edi.DebiteurExperian AS d ON d.IdPartieSurete = p.Id JOIN edi.SocieteSurveillee AS s ON s.Id = d.IdSocieteSurveillee AND s.OrphelinEnvoyeLe IS NULL WHERE e.Etat = N'G' ORDER BY u.Id DESC")).Single();
+        var modele = (await Lignes(cn, "SELECT TOP (1) u.Id, u.TypeSurete, u.NumeroInscription, p.Id Partie, d.IdSocieteSurveillee Numero FROM rcs.Surete AS u JOIN rcs.EnvoiExperian AS e ON e.IdSurete = u.Id JOIN rcs.PartieSurete AS p ON p.IdSurete = u.Id AND p.Qualite = N'Debiteur' JOIN edi.DebiteurExperian AS d ON d.IdPartieSurete = p.Id JOIN edi.SocieteSurveillee AS s ON s.Id = d.IdSocieteSurveillee AND s.OrphelinEnvoyeLe IS NULL WHERE e.Etat = N'G' ORDER BY u.Id DESC")).Single();
         var numero = Convert.ToInt32(modele["Numero"]).ToString("00000000");
+        // « 2026C099901 » part sous la forme d'Experian : le type, « 26 », « 99901 ».
+        var saisi = "2026" + ((string)modele["NumeroInscription"]!)[4..^6] + "099901";
         async Task<int> GesteAsync(Func<GesteEnCours, Task<int>> faire)
         {
             await using var tx = (SqlTransaction)await bg.BeginTransactionAsync();
@@ -219,7 +221,7 @@ internal static partial class BancDemat
         }
         var neuve = await GesteAsync(async g =>
         {
-            var id = await EcrivainInscriptionsEndettement.EcrireInscriptionAsync(g, new((string)modele["TypeSurete"]!, "26990001", "", DateTime.Today.AddDays(-1), DateTime.Today.AddYears(5), DateTime.Today.AddYears(5), true), default);
+            var id = await EcrivainInscriptionsEndettement.EcrireInscriptionAsync(g, new((string)modele["TypeSurete"]!, saisi, "", DateTime.Today.AddDays(-1), DateTime.Today.AddYears(5), DateTime.Today.AddYears(5), true), default);
             await g.EcrireAsync("INSERT INTO rcs.PartieSurete (IdSurete, Qualite, Ordre, IdIdentite, IdAdresse, CodeGreffe) SELECT @i, Qualite, 1, IdIdentite, IdAdresse, CodeGreffe FROM rcs.PartieSurete WHERE Id = @p", default, new SqlParameter("@i", id), new SqlParameter("@p", modele["Partie"]));
             return id;
         });
@@ -227,7 +229,7 @@ internal static partial class BancDemat
         var avant = await Etat(neuve);
         var (fichier, _) = await soir(DateTime.Now.AddDays(2));
         var dossiers = Regex.Matches(fichier, "\n0102.{17}(.{8})").Select(m => m.Groups[1].Value).ToList();
-        exiger(avant == "M" && dossiers.Count(d => d == numero) == 1 && fichier.Replace("\n0141", "").Contains("26990001") && await Etat(neuve) == "G", $"un nantissement saisi dans la V3 part au passage suivant, sous le numéro que son débiteur avait déjà ({avant} puis {await Etat(neuve)})");
+        exiger(avant == "M" && dossiers.Count(d => d == numero) == 1 && fichier.Replace("\n0141", "").Contains("2699901") && await Etat(neuve) == "G", $"un nantissement saisi dans la V3 part au passage suivant, sous le numéro que son débiteur avait déjà ({avant} puis {await Etat(neuve)})");
         await GesteAsync(async g => { await SuretesRcs.ToucherAsync(g, neuve, default); return 0; });
         var modifie = await Etat(neuve);
         var suivant = (await soir(DateTime.Now.AddDays(3))).Fichier;
