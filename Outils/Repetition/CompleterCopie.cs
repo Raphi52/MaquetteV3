@@ -54,7 +54,8 @@ public sealed record BilanComplement(IReadOnlyList<LigneComplement> Tables, IRea
 ///     garde, il la rattacherait a la ligne d'un autre. Si ce lien est obligatoire, elle est rejetee aussi. L'application cree ses dossiers, ses depots et
 ///     ses adresses dans les tables du modele neuf (rcs.Dossier...), que les tables encore en v2 visent par le numero V2 : un numero donne la-bas a une ligne
 ///     de l'application est pris de meme (lot 25 du plan-ed72ac5b, 23/12/2026) ; la ligne V2, elle, y entre sous un numero neuf (Serveur/Import/LignesEnPlace.cs).
-///  3. Une sauvegarde des deux bases (BACKUP DATABASE, dossier de sauvegarde du serveur), des qu'il y a une ligne a ajouter.
+///  3. Une sauvegarde des deux bases (BACKUP DATABASE, dossier de sauvegarde du serveur), des qu'il y a une ligne a ajouter ; jamais d'une base
+///     jetable (BaseJetable.Prefixe : le jeu propre a une copie de travail), qui se refait : 42 Go de ces sauvegardes le 02/01/2027, 2,6 Go par jeu.
 ///  4. Une seule transaction sur les deux bases (meme serveur) : les lignes dans la copie, sans ses declencheurs, puis ses cles et
 ///     contraintes verifiees de nouveau ; puis dans la base V3, avec les regles du transfert (v2.X telle quelle, ou la fiche colonne par
 ///     colonne, traductions et correspondance comprises : CopieTelleQuelle.cs). Avant de valider, chaque table touchee est relue : les
@@ -185,7 +186,7 @@ public static class CompleterCopie
                 if (parNom.TryGetValue(l.Enfant, out var enfant) && catalogue.Tables.ContainsKey(l.Parent))
                     enfant.V2.Cles.Add(new CleEtrangereV2($"non declaree {l}", l.Enfant, l.Parent, l.ColonnesEnfant, l.ColonnesParent, false, false));
             if (tables.Count > 0 && !o.Essai)
-                foreach (var nom in new[] { copie.InitialCatalog, v3.InitialCatalog }) Noter($"sauvegarde de {nom} : {await SauvegarderAsync(cn, nom, ct)}");
+                foreach (var nom in new[] { copie.InitialCatalog, v3.InitialCatalog }.Where(n => !n.StartsWith(BaseJetable.Prefixe, StringComparison.OrdinalIgnoreCase))) Noter($"sauvegarde de {nom} : {await SauvegarderAsync(cn, nom, ct)}");
 
             var ecriture = Stopwatch.StartNew();
             var bilan = await EcrireAsync(cn, catalogue, tables, attente.InitialCatalog, v3.InitialCatalog, copie.InitialCatalog, o.Essai ? null : o.Elargir, Noter, ct);
