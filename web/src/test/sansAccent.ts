@@ -461,6 +461,7 @@ const TexteDOrigine: ReadonlyArray<readonly [string, readonly string[] | null, s
   ['Serveur/Socle/Echanges/InfogreffeXsd.cs', ['(depot'], ENVOYE],
   ['Serveur/Socle/Echanges/NotificationsReponses.cs', ['Emetteur :'], ENVOYE],
   ['Serveur/Socle/Echanges/RegistresEuropeens.cs', ['schema validateur'], ENVOYE],
+  ['Serveur/Socle/Echanges/SegmentsExperian.cs', ['du materiel', 'des elements incorporels', 'Etat exécutoire'], ENVOYE],
   ['Serveur/Socle/Echanges/TransportFichiers.cs', ['Infos et Resultat'], ENVOYE],
   ['Serveur/Socle/EcransGeneres/DepotsInstanceV2.cs', ['Libelle :'], ECRIT],
   ['Serveur/Socle/EcransGeneres/EtapesInstanceV2.cs', ['Libelle :'], ECRIT],
