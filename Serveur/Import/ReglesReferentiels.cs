@@ -489,7 +489,8 @@ public static class Referentiels
             ("ADRESSE_MAIL_ACCUSE_ENVOI_NANT", "CourrielAccuseEnvoiNantissements"), ("ADRESSE_MAIL_ACCUSE_ENVOI_RCS", "CourrielAccuseEnvoiRcs")
         ])
         {
-            Liens = ["CodeGreffe"],
+            Liens = ["CodeGreffe"], Jointure = "LEFT JOIN (SELECT TOP (1) * FROM dbo.PARAM_EDITIONS) AS editions ON 1 = 1",
+            Complements = [.. Maquettes.DuGreffe.Select(c => new ColonneReprise("", c.V3, new("son nom sur ses documents (PARAM_EDITIONS)", "editions." + c.V2)))],
             Ecartees = EcartsDeListe.Ecarter("",
                 (EcartsDeListe.AncienCode, "SYNONYME"),
                 (EcartsDeListe.Partenaire, "CODE_CLIENT_EXPERIAN CODE_ABONNE_EXPERIAN"),

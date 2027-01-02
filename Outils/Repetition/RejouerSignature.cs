@@ -182,9 +182,9 @@ internal static partial class RejouerFormalite
             sortie.WriteLine($"  date saisie par l'agent : {(jour - rendue).Days} jour(s) avant la signature, prevue {(j["DCJDC_DATE_PREVUE"] is DateTime q ? $"{(jour - q.Date).Days}" : "non renseignee")}");
         }
         var retires = await LireAsync(v3, $"""
-            SELECT DISTINCT RTRIM(di.DTINS_CODE) AS c FROM pcol.Decision AS j JOIN pcol.TypeDecision AS t ON t.Code = j.TypeDecision
-            JOIN v2.CEP_EDITION AS ce ON ce.CEPED_CODE_EVE_PRO = t.TypeEvenement CROSS APPLY STRING_SPLIT(REPLACE(ce.CEPED_DESTI_MODE_ENVOI, ';', ','), ',') AS s
-            JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS di ON di.DTINS_TYPE = LTRIM(RTRIM(s.value)) AND di.DTINS_ACTIF = 1 WHERE j.Id IN ({string.Join(", ", paires.Select(p => p.Decision))})
+            SELECT DISTINCT RTRIM(di.Code) AS c FROM pcol.Decision AS j JOIN pcol.TypeDecision AS t ON t.Code = j.TypeDecision
+            JOIN edi.EditionParEvenement AS ce ON ce.TypeEvenement = t.TypeEvenement CROSS APPLY STRING_SPLIT(REPLACE(ce.Destinataires, ';', ','), ',') AS s
+            JOIN ref.Institution AS di ON di.Type = LTRIM(RTRIM(s.value)) AND di.EstActive = 1 WHERE j.Id IN ({string.Join(", ", paires.Select(p => p.Decision))})
             """);
         var gardes = (await LireAsync(v2, $"SELECT DISTINCT RTRIM(DMNED_VALEUR_ID_DESTINATAIRE) AS c FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMND IN ({string.Join(", ", paires.Select(p => p.Demande["DMND_ID_DMND"]))}) AND DMNED_CODE_ENTITE_DESTINATAIRE LIKE 'INST%'"))
             .Select(x => T(x, "c")).ToHashSet(StringComparer.Ordinal);

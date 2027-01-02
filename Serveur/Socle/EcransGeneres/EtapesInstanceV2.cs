@@ -2407,8 +2407,7 @@ internal static partial class EtapesInstanceV2
             var etat = $"(SELECT TOP (1) t.Libelle FROM {ListeDeCodes.Fermees["ETAT_TRAITMENT"]} AS t WHERE t.Code = {C("CFEC_ETAT")})";
             var mandataire = (await ColonnesAsync(cn, "pcol.MandataireNomme", ct)).Contains("Denomination")
                 ? $"(SELECT TOP (1) RTRIM(m.Denomination) FROM pcol.MandataireNomme AS m WHERE m.Id = {C("CFEC_ID_DESTINATAIRE")})" : "NULL";
-            var institution = (await ColonnesAsync(cn, "v2.DESTINATAIRE_INSTITUTIONNEL", ct)).Contains("DTINS_LIBELLE")
-                ? $"(SELECT TOP (1) d.DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL AS d WHERE d.DTINS_CODE = {C("CFEC_TYPE_DE_DESTINATAIRE")})" : "NULL";
+            var institution = $"(SELECT d.Libelle FROM ref.Institution AS d WHERE d.Code = {C("CFEC_TYPE_DE_DESTINATAIRE")})";
             await using var r = await LectureV2.LireAsync(cn, $"""
                 SELECT {C("CFEC_DATE_RECEPTION_AR")} AS Ar, {etat} AS Etat, {C("CFEC_NATURE_DOC")} AS Nature, {C("CFEC_DATE_DEPOT")} AS Depot,
                        {C("CFEC_TYPE_DE_DESTINATAIRE")} AS TypeDest, ISNULL({C("CFEC_ID_DESTINATAIRE")}, 0) AS IdDest, {mandataire} AS Mandataire,

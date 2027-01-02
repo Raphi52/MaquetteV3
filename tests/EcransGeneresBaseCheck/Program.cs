@@ -2466,31 +2466,16 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     // types de RIG_DEV, creees si absentes comme Jeux/Retires/PROC_IMP_WIN.sql:7-14 ; les jeux d'ecran en ont deja pose d'autres
     // (« Banc lot 6 ... », « Imprimante Amitel ») : le controle porte sur l'ordre relatif des siennes, pas sur la liste entiere.
     await Sql("""
-        IF OBJECT_ID(N'v2.IMPRIMANTE_PS') IS NULL
-            CREATE TABLE v2.IMPRIMANTE_PS (R_IMPRIMANTE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_IMPRIMANTE_LIBELLE_ECRAN varchar(50) NULL,
-                R_IMPRIMANTE_SYNONYME varchar(50) NULL, R_IMPRIMANTE_ETAT varchar(1) NOT NULL, R_IMPRIMANTE_UTILISABLE_SAISIE bit NOT NULL DEFAULT 0,
-                R_IMPRIMANTE_CONFIG_TYPE bit NOT NULL DEFAULT 0, R_IMPRIMANTE_EMPLACEMENT_IMP varchar(100) NULL DEFAULT '',
-                R_IMPRIMANTE_DIFFEREE bit NOT NULL DEFAULT 0, R_IMPRIMANTE_ACTIVATION bit NOT NULL DEFAULT 0);
-        IF OBJECT_ID(N'v2.IMPRIMANTE_EDITION') IS NULL
-            CREATE TABLE v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE varchar(255) NOT NULL PRIMARY KEY, IMPED_NOM_PHYSIQUE varchar(255) NULL,
-                IMPED_ONLY_AMITEL bit NOT NULL DEFAULT 0);
-        INSERT INTO v2.IMPRIMANTE_PS (R_IMPRIMANTE_VALEUR, R_IMPRIMANTE_ETAT, R_IMPRIMANTE_ACTIVATION) VALUES
+        INSERT INTO jeu.ImprimanteDeLigneV2 (R_IMPRIMANTE_VALEUR, R_IMPRIMANTE_ETAT, R_IMPRIMANTE_ACTIVATION) VALUES
             ('IMP-PS-EA-01', '0', 1), ('IMP-PS-EA-02', '0', 1), ('IMP-PS-EA-INACTIVE', '0', 0);
-        INSERT INTO v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_ONLY_AMITEL) VALUES ('IMP-EDITION-EA', 'PHYS-EA', 0), ('imp-ps-ea-01', 'PHYS-EA', 0),
+        INSERT INTO jeu.ImprimanteV2 (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_ONLY_AMITEL) VALUES ('IMP-EDITION-EA', 'PHYS-EA', 0), ('imp-ps-ea-01', 'PHYS-EA', 0),
             ('IMP-EDITION-EA-AMITEL', 'PHYS-EA', 1);
         """);
     // Les coffres-forts que le greffe connait (LecteurEditionsAttente.CoffresFortsAsync) : un coffre que DEUX destinataires institutionnels
     // et un mandataire designent (casse a part) n'est lu qu'une fois, avec ses trois titulaires ; un destinataire au nom de coffre blanc
     // n'en donne aucun. Tables aux colonnes de RIG_DEV, creees ou completees comme les jeux (PROC_DCA_INJ.sql:116-120, PROC_NPC.sql:213-216).
     await Sql("""
-        IF OBJECT_ID(N'v2.DESTINATAIRE_INSTITUTIONNEL') IS NULL
-            CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY, DTINS_LIBELLE varchar(100) NOT NULL);
-        IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_NOM_COFFRE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_NOM_COFFRE varchar(100) NULL;
-        IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_TYPE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_TYPE varchar(10) NULL;
-        IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_ACTIF') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_ACTIF bit NULL;
-        """);
-    await Sql("""
-        INSERT INTO v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE, DTINS_LIBELLE, DTINS_TYPE, DTINS_NOM_COFFRE, DTINS_ACTIF) VALUES
+        INSERT INTO jeu.InstitutionV2 (DTINS_CODE, DTINS_LIBELLE, DTINS_TYPE, DTINS_NOM_COFFRE, DTINS_ACTIF) VALUES
             ('EACOF1', 'DDFIP BANC EA', 'A', 'COFFRE-EA-DDFIP', 1), ('EACOF2', 'TRESOR BANC EA', 'A', 'coffre-ea-ddfip', 1),
             ('EACOF3', 'SANS COFFRE EA', 'A', '  ', 1);
         INSERT INTO jeu.MandataireNommeV2 (MNDPC_ID_MNDPC, MNDPC_CIVILITE, MNDPC_NOM, MNDPC_COMPLEMENT_NOM, MNDPC_NOM_COFFRE) VALUES
@@ -2594,11 +2579,6 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     // ici en toutes lettres (le lecteur est interne au serveur), au mot pres de CanDeleteDemandeEdition (DemandeEdition.cs:4463-4499).
     // Colonnes aux types de RIG_DEV (SQL-DEV\DEV, lues le 05/12/2026), ajoutees si un jeu ne les a pas posees.
     // fix-ok: pas un correctif -- section neuve du lot 2 du plan-b3b4f134.
-    await Sql("""
-        IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_BLOC_ADRESSE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_BLOC_ADRESSE varchar(150) NULL;
-        IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_ADRESSE_MAIL') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_ADRESSE_MAIL varchar(1000) NULL;
-        IF COL_LENGTH('v2.DESTINATAIRE_INSTITUTIONNEL', 'DTINS_DATE_DEMARRAGE_COFFRE') IS NULL ALTER TABLE v2.DESTINATAIRE_INSTITUTIONNEL ADD DTINS_DATE_DEMARRAGE_COFFRE datetime NULL;
-        """);
     EditionAttenteLue? Lue(EditionsAttenteLues? lues, int id) => lues?.Lignes.FirstOrDefault(e => e.Id == id);
     static string Verdict(EditionAttenteLue e) => $"{e.Id} : " + (e.Supprimable ? "supprimable" : $"refus « {e.MotifNonSupprimable} »");
 
@@ -2740,7 +2720,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     // [INS] puis les institutionnels ACTIFS par type et libelle (EAINS2 inactif : refuse), le coffre d'EAINS3 vide tant qu'il n'a pas
     // demarre (jumeau EAINS4, demarre).
     await Sql("""
-        INSERT INTO v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE, DTINS_LIBELLE, DTINS_TYPE, DTINS_BLOC_ADRESSE, DTINS_ADRESSE_MAIL, DTINS_NOM_COFFRE,
+        INSERT INTO jeu.InstitutionV2 (DTINS_CODE, DTINS_LIBELLE, DTINS_TYPE, DTINS_BLOC_ADRESSE, DTINS_ADRESSE_MAIL, DTINS_NOM_COFFRE,
             DTINS_DATE_DEMARRAGE_COFFRE, DTINS_ACTIF) VALUES
             ('EAINS1', 'PROCUREUR BANC EA', 'PROC', 'PARQUET 38000 GRENOBLE', 'parquet@banc.example', 'COFFRE-PARQUET', NULL, 1),
             ('EAINS2', 'ANCIEN PROCUREUR EA', 'PROC', 'PARQUET 38000 GRENOBLE', NULL, NULL, NULL, 0),
@@ -2955,17 +2935,12 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
            && await Edition(4100201) == "4100201|C|imp 1 x2 «  » lot « DIRECT_BANC_EA » groupe «  »|coffre 0 «  »|mel 0 «  »",
         $"editions en attente, l'edition 4100201 par son affaire 2001B88002 : ecrite, lot direct sans groupe ({(int)codeAutre} « {autreFait?.Message} », {await Edition(4100201)})");
 
-    // LE MODELE DE COURRIEL (cas 5, demande du 10/12/2026, conv-2444) : la lecture rend les modeles du greffe (v2.EMAIL_MODEL, sans ceux
+    // LE MODELE DE COURRIEL (cas 5, demande du 10/12/2026, conv-2444) : la lecture rend les modeles du greffe (jeu.ModeleMessageV2, sans ceux
     // reserves a Amitel pour un agent du greffe, TreeviewEditions._GetMails) et celui de chaque edition (Courriel.Nature) ; l'ecriture
     // accepte un modele du greffe, refuse un modele inconnu ou vide sur un courriel coche. Colonnes de RIG v2 (EMAIL_MODEL.sql,
     // DEMANDE_EDITION.sql), ajoutees si les jeux ne les ont pas posees ; l'INSERT dans un second lot (colonnes ajoutees par ALTER).
     await Sql("""
-        IF OBJECT_ID(N'v2.EMAIL_MODEL') IS NULL CREATE TABLE v2.EMAIL_MODEL (EMAILMOD_TYPE varchar(50) NOT NULL PRIMARY KEY);
-        IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_LIBELLE_ECRAN') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_LIBELLE_ECRAN varchar(100) NULL;
-        IF COL_LENGTH('v2.EMAIL_MODEL', 'EMAILMOD_ONLY_AMITEL') IS NULL ALTER TABLE v2.EMAIL_MODEL ADD EMAILMOD_ONLY_AMITEL bit NOT NULL DEFAULT (0);
-        """);
-    await Sql("""
-        INSERT INTO v2.EMAIL_MODEL (EMAILMOD_TYPE, EMAILMOD_LIBELLE_ECRAN, EMAILMOD_ONLY_AMITEL) VALUES
+        INSERT INTO jeu.ModeleMessageV2 (EMAILMOD_TYPE, EMAILMOD_LIBELLE_ECRAN, EMAILMOD_ONLY_AMITEL) VALUES
             ('BANC_MODELE', 'Modèle du banc', 0), ('BANC_AUTRE', 'Autre modèle du banc', 0), ('BANC_AMITEL', 'Réservé Amitel', 1);
         UPDATE jeu.DemandeEditionV2 SET DMNED_EMAIL_SUJET = 'Ancien sujet', DMNED_EMAIL_CORPS = 'Ancien corps' WHERE DMNED_ID_DMNED = 4100101;
         """);
@@ -3053,22 +3028,13 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
 // 8 telles qu'elles les laissent ; messages ecrits en toutes lettres. Les REFUS d'abord : chacun rend son motif sur l'ajout (ajout:<rang>)
 // ou sur l'edition, et RIEN ne bouge (editions, copies des supprimees, historique, evenements, journal des gestes). Puis les jumeaux
 // acceptes : la demande d'edition creee, relue par la route GET ; l'edition retiree, absente de la relecture, sa copie dans
-// soc.LigneSupprimee, son historique et ses evenements effaces, la reeditee qui la designait detachee. Tables de la suppression
-// aux types de RIG v2 (BaseDeDonnées\RigDatabase\dbo\Tables), creees si absentes ; l'historique porte la cle etrangere de RIG v2 vers
+// soc.LigneSupprimee, son historique efface, la reeditee qui la designait detachee. L'historique porte la cle etrangere de RIG v2 vers
 // DEMANDE_EDITION : l'edition ne s'efface qu'apres lui.
 {
-    await Sql("""
-        IF OBJECT_ID(N'v2.JOURNAL_EVENEMENT') IS NULL
-            CREATE TABLE v2.JOURNAL_EVENEMENT (JREVT_ID_JREVT int IDENTITY (1, 1) NOT NULL PRIMARY KEY, JREVT_NOM_TABLE varchar(255) NULL,
-                JREVT_CHAMP_CLE varchar(255) NULL, JREVT_VALEUR_CLE varchar(255) NULL, JREVT_LIBELLE_EVENEMENT varchar(3000) NULL);
-        """);
-    // 4100414 (88003, supprimable en 7b) se retirera : son historique, son evenement, et la reeditee 4100422 qui la designe. Jumeaux qui
-    // restent : l'historique et l'evenement de 4100413, qui a un courriel prepare (refusee).
+    // 4100414 (88003, supprimable en 7b) se retirera : son historique, et la reeditee 4100422 qui la designe. Jumeau qui
+    // reste : l'historique de 4100413, qui a un courriel prepare (refusee).
     await Sql("""
         INSERT INTO jeu.EvenementEditionV2 (DMNEH_ID_DMNED) VALUES (4100414), (4100413);
-        INSERT INTO v2.JOURNAL_EVENEMENT (JREVT_NOM_TABLE, JREVT_CHAMP_CLE, JREVT_VALEUR_CLE, JREVT_LIBELLE_EVENEMENT) VALUES
-            ('DEMANDE_EDITION', 'DMNED_ID_DMNED', '4100414', 'Banc : evenement de l''edition retiree'),
-            ('DEMANDE_EDITION', 'DMNED_ID_DMNED', '4100413', 'Banc : evenement d''une edition qui reste');
         INSERT INTO jeu.CourrielPrepareV2 (DMEEE_ID_DMNED) VALUES (4100413);
         INSERT INTO jeu.DemandeEditionV2 (DMNED_ID_DMNED, DMNED_ID_DMND, DMNED_PHASE_TRAITEMENT, DMNED_LIBELLE_DOCUMENT, DMNED_DESIGNATION_DESTINATAIRE,
             DMNED_BLOC_ADRESSE_DESTINATAIRE, DMNED_TYPE_PAPIER, DMNED_IMPRESSION, DMNED_NOMBRE_EXEMPLAIRE, DMNED_ENVOI_AU_COFFRE, DMNED_NOM_COFFRE_FORT,
@@ -3099,7 +3065,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
                                                 DMNED_DESIGNATION_DESTINATAIRE, DMNED_ID_DMNED_REEDITEE), ';') WITHIN GROUP (ORDER BY DMNED_ID_DMNED)
                        FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED BETWEEN 4100100 AND 4100499), ' / ',
                       (SELECT COUNT(*) FROM soc.LigneSupprimee WHERE TableV3 = 'edi.Edition'), ' / ', (SELECT COUNT(*) FROM jeu.EvenementEditionV2), ' / ',
-                      (SELECT COUNT(*) FROM v2.JOURNAL_EVENEMENT), ' / ', (SELECT COUNT(*) FROM soc.Journal))
+                      (SELECT COUNT(*) FROM soc.Journal))
         """);
     async Task RefuseEA(string quoi, string numero, string siren, string[] attendues, ChangementEditionAttente[] changements,
                         AjoutEditionAttente[]? ajouts = null, int[]? suppressions = null, string? motif = null)
@@ -3204,7 +3170,7 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
     // Le jumeau accepte du doublon : la meme edition, une fois creee, ne se recree pas.
     await RefuseEA("ajout du meme destinataire au meme document, une fois cree", N1, S1, ["ajout:0||Cette édition existe déjà."], aucun, [new(ProcureurEA, 4100101)]);
 
-    // SUPPRESSION ACCEPTEE (2001B88003) : 4100414, supprimable en 7b -- absente de la relecture, sa copie dans les supprimees, son historique et son evenement effaces (ceux de 4100413 restent), la reeditee 4100422 detachee.
+    // SUPPRESSION ACCEPTEE (2001B88003) : 4100414, supprimable en 7b -- absente de la relecture, sa copie dans les supprimees, son historique efface (celui de 4100413 reste), la reeditee 4100422 detachee.
     var journalRetrait = int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal"));
     var (codeRetrait, retrait) = await EnvoyerEA(N3, S3, aucun, suppressions: [4100414]);
     Exiger(codeRetrait == HttpStatusCode.OK && retrait is { Fait: true, Message: "1 édition retirée." } && (retrait.Ids ?? []).SequenceEqual(["4100414"]),
@@ -3218,11 +3184,10 @@ foreach (var (code, ecrivain) in ecrivains.ParProcedure.OrderBy(p => p.Key, Stri
                                      CASE WHEN LEN(SupprimeePar) > 0 AND SupprimeeLe IS NOT NULL THEN 'auteur et date' ELSE 'SANS' END)
                        FROM soc.LigneSupprimee WHERE TableV3 = 'edi.Edition' AND IdLigne = 4100414), ' | ',
                       (SELECT STRING_AGG(CONVERT(varchar(10), DMNEH_ID_DMNED), ',') FROM jeu.EvenementEditionV2), ' | ',
-                      (SELECT STRING_AGG(JREVT_VALEUR_CLE, ',') FROM v2.JOURNAL_EVENEMENT), ' | ',
                       (SELECT CONCAT('reeditee ', ISNULL(CONVERT(varchar(10), DMNED_ID_DMNED_REEDITEE), 'detachee')) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = 4100422))
         """);
-    Exiger(effets == "0 | 4100041 C Recommandé sans retour auteur et date | 4100413 | 4100413 | reeditee detachee",
-        $"editions en attente, suppression : l'edition effacee, sa copie dans soc.LigneSupprimee, historique et evenement effaces, reeditee detachee ({effets})");
+    Exiger(effets == "0 | 4100041 C Recommandé sans retour auteur et date | 4100413 | reeditee detachee",
+        $"editions en attente, suppression : l'edition effacee, sa copie dans soc.LigneSupprimee, historique efface, reeditee detachee ({effets})");
     var traceRetrait = await Valeur("SELECT CONCAT(Famille, ' ', Verbe, ' : ', Objet) FROM soc.Journal WHERE IdObjet = '4100414' AND Verbe = 'a supprime'");
     Exiger(int.Parse(await Valeur("SELECT COUNT(*) FROM soc.Journal")) == journalRetrait + 1
            && traceRetrait == "demande a supprime : l'édition « Recommandé sans retour » pour GREFFE BANC SUP",

@@ -199,11 +199,12 @@ internal static class BancDeNuit
         var ids = (await LireSur(rig, Instances)).Select(l => (int)l[0]!).Distinct().Order().ToList();
         var filtre = $"IN ({string.Join(",", ids)})";
         await using var m = await Monde.CreerAsync(rig, migrations, "Pv");
-        foreach (var t in new[] { "CODE_EVE_PRO", "CEP_EDITION", "CEP_ARTICLE", "MAQUETTE", "DESTINATAIRE_INSTITUTIONNEL", "DEMAT_CFEC_PARAMETRAGE", "JUGE", "MANDATAIRE", "CODE_EVENEMENT_RCS" })
+        foreach (var t in new[] { "CEP_ARTICLE", "DEMAT_CFEC_PARAMETRAGE", "JUGE", "MANDATAIRE", "CODE_EVENEMENT_RCS" })
             if (LiensDuJeu.CibleDe("v2." + t) == "v2." + t && ModeleNeuf.DeV2(t) is null) await m.Copier("v2." + t, $"SELECT * FROM dbo.{t}");
         await m.Copier("jeu.TypeEvenementV2", "SELECT * FROM dbo.CODE_EVE_PRO");
         await m.Copier("jeu.LotV2", "SELECT * FROM dbo.LOT");
         await m.Copier("jeu.ParametreEditionV2", "SELECT * FROM dbo.PARAMETRE_EDITION");
+        foreach (var t in new[] { "MAQUETTE", "CEP_EDITION" }) await m.Copier(LiensDuJeu.CibleDe("v2." + t), $"SELECT * FROM dbo.{t}");
         foreach (var t in new[] { "DECISION_JUDICIAIRE", "INSTANCE_JUGE", "VOIE_RECOURS" }) await m.Copier("v2." + t, $"SELECT TOP (0) * FROM dbo.{t}");
         await m.Copier("jeu.InstanceV2", $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({Voisines}) OR INSTN_ID_INSTN {filtre}");
         await m.Copier("jeu.EvenementV2", $"SELECT * FROM dbo.EVENEMENT_PROCEDURE WHERE (EVNPR_ID_INSTN IN ({Voisines}) OR EVNPR_ID_INSTN {filtre}) AND NOT (EVNPR_ID_INSTN {filtre} AND (EVNPR_CODE_EVE_PRO = 'PVNON' OR ISNULL(EVNPR_DATE, 0) = '{d8}'))");
@@ -597,7 +598,7 @@ internal static class BancDeNuit
         await m.Copier("jeu.DemandeV2", $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT LGEDT_ID_DMND FROM dbo.LIGNE_EDITION WHERE LGEDT_ID_INFDS IN (SELECT INFDS_ID_INFDS FROM dbo.INFO_DESTINATAIRE WHERE INFDS_ID_TRTED IN ({Fermes})))");
         const string Groupes = "SELECT GPIMP_NUM_GROUPE FROM dbo.GROUPE_IMPRESSION WHERE GPIMP_NOM_LOT LIKE 'Commande%' AND GPIMP_DATE_FIN >= '20260319' AND GPIMP_DATE_FIN < '20260320'";
         await m.Copier("jeu.LotV2", "SELECT * FROM dbo.LOT");
-        await m.Copier("v2.IMPRIMANTE_EDITION", "SELECT * FROM dbo.IMPRIMANTE_EDITION");
+        await m.Copier("jeu.ImprimanteV2", "SELECT * FROM dbo.IMPRIMANTE_EDITION");
         await m.Copier("jeu.ParametreEditionV2", "SELECT * FROM dbo.PARAMETRE_EDITION WHERE PRMED_CODE = 'RECAP_CMD'");
         await m.Copier("jeu.GroupeImpressionV2", $"SELECT * FROM dbo.GROUPE_IMPRESSION WHERE GPIMP_NUM_GROUPE IN ({Groupes})");
         await m.Copier("jeu.DemandeEditionV2", $"SELECT * FROM dbo.DEMANDE_EDITION WHERE DMNED_NUM_GROUPE IN ({Groupes}) AND DMNED_CODE_MAQUETTE <> 'RECAP_CMD'");

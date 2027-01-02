@@ -293,7 +293,7 @@ namespace RIG.METIER
     {
         public Champ<bool> MQTT_ENTETE_FORMAT_PLIEUSE;
         public static Maquette GetMaquette(string code, string g) =>
-            Lire("SELECT MQTT_ENTETE_FORMAT_PLIEUSE FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE=" + new DBString(code).ToSQL())
+            Lire("SELECT MQTT_ENTETE_FORMAT_PLIEUSE FROM jeu.MaquetteV2 WHERE MQTT_CODE_MAQUETTE=" + new DBString(code).ToSQL())
                 .Select(r => new Maquette { MQTT_ENTETE_FORMAT_PLIEUSE = new(r[0]) }).SingleOrDefault();
     }
     public class FileEdition(string nom)

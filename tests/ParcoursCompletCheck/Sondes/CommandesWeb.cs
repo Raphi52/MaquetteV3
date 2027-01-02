@@ -82,12 +82,10 @@ public sealed class SondeCommandesWeb : ISondeEcran
                ''INSCRIPTION''
         WHERE NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = ''LOT2_ETAT_END_RSM'');';
 
-        IF OBJECT_ID('v2.CODE_MODELE_DOC') IS NULL
-            CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL);
-        INSERT INTO v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR, R_CODEMODELE_LIBELLE_ECRAN)
+        INSERT INTO jeu.ModeleEditionDeLigneV2 (R_CODEMODELE_VALEUR, R_CODEMODELE_LIBELLE_ECRAN)
         SELECT m.v, m.l FROM (VALUES ('ACNF_1_IMP', 'Certificat de non faillite'), ('CNIRC_2_IMP', 'Certificat Non_Inscrit au RCS AC'),
                                      ('EFORMA1_3_IMP', 'lettre d''envoi REQUI ')) AS m(v, l)
-        WHERE NOT EXISTS (SELECT 1 FROM v2.CODE_MODELE_DOC AS x WHERE x.R_CODEMODELE_VALEUR = m.v);
+        WHERE NOT EXISTS (SELECT 1 FROM jeu.ModeleEditionDeLigneV2 AS x WHERE x.R_CODEMODELE_VALEUR = m.v);
 
         INSERT INTO soc.Reglage (Code, Libelle, Valeur)
         SELECT r.c, r.l, r.v FROM (VALUES ('NOM_FICHIER_SIGNATURE', N'Signature de la lettre d''envoi (sonde Commandes web)', 'Signature'),

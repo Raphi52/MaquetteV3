@@ -128,18 +128,12 @@ internal static class BancDocuments
                 ('V', 'Privilège de vendeur', '02'),
                 ('D', 'Déclaration de créance', '20');
             INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_RECTO_VERSO, PRMED_CODE_PROCESSUS, PRMED_CODE_MAQUETTE, PRMED_TYPE_GENERATION, PRMED_TYPE_PAPIER) VALUES ('LOT2_ETAT_END_RSM', 'Etat d''endettement', 1, 'ETAT_ENDETTEMENT', 'LOT2_ETAT_END_RSM', 'FUSION_RIG', 'SECURISE');
-            CREATE TABLE v2.CODE_MODELE_DOC (R_CODEMODELE_VALEUR varchar(50) NOT NULL PRIMARY KEY, R_CODEMODELE_LIBELLE_ECRAN varchar(35) NOT NULL);
-            INSERT INTO v2.CODE_MODELE_DOC VALUES ('EFORMA1_3_IMP', 'lettre d''envoi REQUI ');
-            CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3180701, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
-                PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(max) NULL);
-            CREATE TABLE v2.IMPRIMANTE_PS (R_IMPRIMANTE_VALEUR varchar(255) NOT NULL PRIMARY KEY, R_IMPRIMANTE_ACTIVATION bit NOT NULL);
-            INSERT INTO v2.IMPRIMANTE_PS VALUES ('IMP_A', 1), ('IMP_B', 1), ('proximité', 1), ('IMP_INACTIVE', 0);
+            INSERT INTO jeu.ModeleEditionDeLigneV2 (R_CODEMODELE_VALEUR, R_CODEMODELE_LIBELLE_ECRAN) VALUES ('EFORMA1_3_IMP', 'lettre d''envoi REQUI ');
+            INSERT INTO jeu.ImprimanteDeLigneV2 (R_IMPRIMANTE_VALEUR, R_IMPRIMANTE_ACTIVATION) VALUES ('IMP_A', 1), ('IMP_B', 1), ('proximité', 1), ('IMP_INACTIVE', 0);
             INSERT INTO jeu.LotV2 (LOT_NOM, LOT_NOM_IMPRIMANTE) VALUES ('FILE_BANC', 'IMP_DE_LA_FILE');
             INSERT INTO jeu.GroupeImpressionV2 (GPIMP_NUM_GROUPE, GPIMP_NOM_LOT, GPIMP_DATE_DEBUT, GPIMP_DATE_FIN, GPIMP_NOM_IMPRIMANTE, GPIMP_PHASE_TRAITEMENT) VALUES ('G-ANCIEN', 'FILE_BANC', '20260901', NULL, 'IMP_A', 'I'), ('G-OUVERT', 'FILE_BANC', '20261001', NULL, 'IMP_A', 'I'),
                 ('G-FERME', 'FILE_BANC', '20261101', '20261102', 'IMP_A', 'I');
-            CREATE TABLE v2.PARAMETRE_LIGNE_EDITION (PLGEDT_ID_PLGEDT int NOT NULL PRIMARY KEY, PLGEDT_CODE_PROC varchar(40) NOT NULL,
-                PLGEDT_CODE_MODELE_DOC varchar(50) NOT NULL, PLGEDT_EMAIL_TYPE varchar(40) NULL);
-            INSERT INTO v2.PARAMETRE_LIGNE_EDITION VALUES (1, 'REQUI', 'LOT2_ETAT_END_RSM', 'RCS'), (2, 'REQUI', 'LOT2_ETAT_END_RSM', 'RCS_LETTRE'),
+            INSERT INTO jeu.EditionParEcranV2 (PLGEDT_ID_PLGEDT, PLGEDT_CODE_PROC, PLGEDT_CODE_MODELE_DOC, PLGEDT_EMAIL_TYPE) VALUES (1, 'REQUI', 'LOT2_ETAT_END_RSM', 'RCS'), (2, 'REQUI', 'LOT2_ETAT_END_RSM', 'RCS_LETTRE'),
                 (3, 'AUTRE', 'EFORMA1_3_IMP', 'RCS'), (4, 'REQUI', 'ACNF_1_IMP', NULL);
             -- La recherche du debiteur par l'ecran (celle de « Réquisitions », LectureEntreprisesRequi.cs) : procedures collectives, date de travail.
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
@@ -261,7 +255,7 @@ internal static class BancDocuments
             JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = e.DMNED_ID_DMND WHERE w.CMDWB_ID_CMDWB = {id} ORDER BY m.DMEEE_ID_DMEEE
             """);
         Task<string> Autres(int id) => Valeur($"""
-            SELECT CONCAT(COUNT(*), '|', MAX(p.PSDVR_VALEUR_VARIABLE)) FROM v2.PSEUDO_VARIABLE AS p JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = p.PSDVR_ID_DEMANDE
+            SELECT CONCAT(COUNT(*), '|', MAX(p.PSDVR_VALEUR_VARIABLE)) FROM jeu.VariableEditionV2 AS p JOIN jeu.CommandeWebV2 AS w ON w.CMDWB_ID_DMND = p.PSDVR_ID_DEMANDE
             WHERE w.CMDWB_ID_CMDWB = {id} AND p.PSDVR_NOM_VARIABLE = 'AUTRES INSCRIPTIONS'
             """);
         Task<string> CommandeEtat(int id) => Valeur($"""
@@ -549,9 +543,9 @@ internal static class BancDocuments
             await File.WriteAllTextAsync(lettreLocale, "<html><body><p>Lettre locale</p><p>(NomMin)</p></body></html>");
             var lettre = piece with { Maquette=EcritureCommandesWeb.MaquetteLettre };
             var locale = await Voir(lettre);
-            await Sql("UPDATE v2.PARAM_EDITIONS SET PRMED_NOM_MIN=NULL");
+            await Sql("UPDATE jeu.ParamEditionsV2 SET PRMED_NOM_MIN=NULL");
             var incomplet = await Voir(lettre);
-            await Sql("UPDATE v2.PARAM_EDITIONS SET PRMED_NOM_MIN='Greffe du banc'");
+            await Sql("INSERT INTO jeu.ParamEditionsV2 (PRMED_NOM_MIN) VALUES ('Greffe du banc')");
             Exiger(incomplet is { Refus:not null, Html:null, Version:null } && await Ecrit()==avant,
                 "champ (NomMin) absent : aucune pièce amputée ni version réutilisable");
             File.Delete(lettreLocale);
@@ -669,11 +663,7 @@ internal static class BancDocuments
         <p>Texte du banc</p></body></html>
         """;
     internal const string SchemaPiece = """
-        CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(80),PRMED_NOM_MAJ varchar(80),PRMED_DE_NOM_MIN varchar(80),
-            PRMED_DE_NOM_MAJ varchar(80),PRMED_VILLE_MIN varchar(80),PRMED_VILLE_MAJ varchar(80),PRMED_DE_VILLE_MIN varchar(80),
-            PRMED_DE_VILLE_MAJ varchar(80),PRMED_ABREGE_MIN varchar(80),PRMED_ABREGE_MAJ varchar(80),PRMED_ADRESSE_MIN varchar(80),
-            PRMED_ADRESSE_MAJ varchar(80),PRMED_TELEPHONE varchar(80),PRMED_TELECOPIE varchar(80));
-        INSERT v2.PARAM_EDITIONS(PRMED_NOM_MIN) VALUES ('Greffe du banc');
+        INSERT jeu.ParamEditionsV2(PRMED_NOM_MIN) VALUES ('Greffe du banc');
         INSERT INTO rcs.ReglageSurete (TypeSurete, Nom, DateActivation, Valeur) VALUES
             (NULL, 'EditionTexteLegaux', '20200101', 'Mention commune'),
             ('N', '25', '20210101', 'Mention N'),
@@ -681,8 +671,7 @@ internal static class BancDocuments
         CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY PRIMARY KEY,GDRG_NUM_DOCUMENT varchar(64),
             GDRG_FICHIER varbinary(max),GDRG_NOM_FICHIER varchar(128),GDRG_EXTENSION varchar(12),
             GDRG_REFERENCE varchar(128),GDRG_LOGIN_NT_ARCHIVAGE varchar(35),GDRG_DATE_ARCHIVAGE datetime);
-        CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(64),MQTT_NUM_DOCUMENT varchar(64));
-        INSERT INTO v2.MAQUETTE VALUES ('LOT2_ETAT_END_RSM_HTML_V3','MODELE');
+        INSERT INTO jeu.MaquetteV2 (MQTT_CODE_MAQUETTE, MQTT_NUM_DOCUMENT) VALUES ('LOT2_ETAT_END_RSM_HTML_V3','MODELE');
         INSERT INTO v2.GED_RIG(GDRG_NUM_DOCUMENT,GDRG_NOM_FICHIER,GDRG_FICHIER) VALUES ('MODELE','modele.html',@html);
         """;
 }

@@ -22,7 +22,7 @@ namespace RigV3.Serveur.Socle.Echanges;
 //
 // LE DOCUMENT suit le schéma XSD : la V2 écrit dans l'ordre du schéma une balise par requête du même nom. Deux exceptions lues dans EdiObsCngActiviteXml.cs sont reprises (voir RequeteDe).
 //
-// LES REQUÊTES sont celles de RIG v2, gardées telles quelles (v2.CNG_REQUETES) : elles lisent les tables neuves sous leurs noms d'origine (ModeleNeuf.AvecTablesCommunes), comme l'écran « Requêtes métier ».
+// LES REQUÊTES sont celles de RIG v2, gardées telles quelles (edi.RequeteStatistique) : elles lisent les tables neuves sous leurs noms d'origine (ModeleNeuf.AvecTablesCommunes), comme l'écran « Requêtes métier ».
 // Une requête en échec laisse sa balise vide, comme chez RIG v2 ; la V3 le dit en plus au journal.
 //
 // ÉCART VOULU : l'accusé d'un fichier déjà lu n'est pas repris, et un <liste_rejets> de plusieurs greffes les rend tous (RIG v2 ne lit que le premier).
@@ -181,11 +181,11 @@ public static class ObservatoireActivite
             tables.ExceptWith(ModeleNeuf.NomsV2);
 
             var (parBalise, parNumero) = (new Dictionary<string, (string, bool)>(StringComparer.OrdinalIgnoreCase), new Dictionary<int, string>());
-            await using var lire = new SqlCommand("SELECT CNGR_ELEMENT, CNGR_NUM_ORDRE, CNGR_REQUETE_SQL, CNGR_IS_REQUETE FROM v2.CNG_REQUETES WHERE CNGR_ELEMENT IS NOT NULL ORDER BY CNGR_ID_CNGR", baseGreffe);
+            await using var lire = new SqlCommand("SELECT Element, Ordre, Requete, EstRequete FROM edi.RequeteStatistique ORDER BY Id", baseGreffe);
             await using var l = await lire.ExecuteReaderAsync(ct);
             while (await l.ReadAsync(ct))
             {
-                var (balise, sql, estRequete) = (l.GetString(0).TrimEnd(), l["CNGR_REQUETE_SQL"] as string ?? "", l["CNGR_IS_REQUETE"] is true);
+                var (balise, sql, estRequete) = (l.GetString(0).TrimEnd(), l["Requete"] as string ?? "", l["EstRequete"] is true);
                 parBalise.TryAdd(balise, (estRequete && sql.Length > 0 ? ModeleNeuf.AvecTablesCommunes(EcrivainRequetesMetier.SchemaV2(sql, tables).Trim()) : sql, estRequete));
                 if (!l.IsDBNull(1)) parNumero.TryAdd(Convert.ToInt32(l[1], CultureInfo.InvariantCulture), balise);
             }

@@ -243,7 +243,7 @@ internal sealed class AffaireSupprimable : ObjetSupprimable
     internal override IReadOnlyList<(string Table, string Colonne, string? Mise)> Anciennes { get; } =
     [
         DocumentSigne,
-        ("v2.DESTINATAIRES_EDITIONS_LOT2", "DESED_ID_INSTN", null), ("v2.DEMEURE_RCS", "DEMRCS_ID_INSTN", null), ("edi.EnrolementRecu", "IdInstance", null),
+        ("v2.DEMEURE_RCS", "DEMRCS_ID_INSTN", null), ("edi.EnrolementRecu", "IdInstance", null),
         ("v2.VIDIGED_DJ", "VGDDJ_ID_INSTN", null), ("edi.DemandeSiteWeb", "IdInstance", null),
     ];
 

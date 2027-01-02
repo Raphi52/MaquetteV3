@@ -428,16 +428,8 @@ await Sql(b1.Connexion, """
     INSERT INTO v2.CODE_GREFFE VALUES ('T001', 'TC', 'GREFFE DU TRIBUNAL DE COMMERCE DE VILLEBANC', 'TRIBUNAL DE COMMERCE DE VILLEBANC', 'VILLEBANC',
         'GTC de Villebanc', '0400000000', 'greffe@banc.example', 'https://banc.example', '69000', 'VILLEBANC'),
         ('T009', 'TC', 'AUTRE GREFFE', NULL, 'AILLEURS', NULL, NULL, NULL, NULL, NULL, NULL);
-    CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(128) NULL, PRMED_NOM_MAJ varchar(128) NULL, PRMED_DE_NOM_MIN varchar(128) NULL,
-        PRMED_DE_NOM_MAJ varchar(128) NULL, PRMED_VILLE_MIN varchar(35) NULL, PRMED_VILLE_MAJ varchar(35) NULL, PRMED_DE_VILLE_MIN varchar(35) NULL,
-        PRMED_DE_VILLE_MAJ varchar(35) NULL, PRMED_ABREGE_MIN varchar(35) NULL, PRMED_ABREGE_MAJ varchar(35) NULL, PRMED_ADRESSE_MIN varchar(max) NULL,
-        PRMED_ADRESSE_MAJ varchar(max) NULL, PRMED_ADRESSE_ENTETE1 varchar(max) NULL, PRMED_ADRESSE_ENTETE2 varchar(max) NULL,
-        PRMED_TELEPHONE varchar(30) NULL, PRMED_TELECOPIE varchar(30) NULL, PRMED_ADRESSE_TRIBUNAL varchar(max) NULL);
-    INSERT INTO v2.PARAM_EDITIONS VALUES ('Villebanc', 'VILLEBANC', 'de Villebanc', 'DE VILLEBANC', 'Villebanc', 'VILLEBANC', 'de Villebanc',
-        'DE VILLEBANC', 'TC Villebanc', 'TC VILLEBANC', '1 place du Palais', '1 PLACE DU PALAIS', 'Palais de Justice', '69000 Villebanc',
-        '04.00.00.00.00', NULL, '1 place du Palais|69000 Villebanc');
-    CREATE TABLE v2.WEB_PARAMETRAGE (WBPRM_CODE varchar(10) NOT NULL, WBPRM_LIBELLE varchar(100) NOT NULL, WBPRM_TYPE varchar(50) NOT NULL);
-    INSERT INTO v2.WEB_PARAMETRAGE VALUES ('REQ', N'Requêtes', 'TYPE_WEB'), ('ASS', N'Assignations', 'TYPE_WEB'), ('XX', N'Autre liste', 'AUTRE_TYPE');
+    INSERT INTO edi.EquivalenceCode (Partenaire, Liste, CodeGreffe, CodePartenaire) VALUES ('AssignationWeb', 'TYPE_WEB', 'REQ', N'Requêtes'), ('AssignationWeb', 'TYPE_WEB', 'ASS', N'Assignations'),
+        ('AssignationWeb', 'AUTRE_TYPE', 'XX', N'Autre liste');
     INSERT INTO pcol.NatureAffaire (Code, RubriqueWeb) VALUES ('NA02', 'REQ'), ('NA01', 'REQ'), ('NA03', 'ASS'), ('NA04', NULL);
     """);
 // Le tribunal se lit au modele cible REF-002 (lot 34) : ref.InformationGreffe, ref.Greffe et ref.TypeGreffe, que l'import a sens unique remplit
@@ -445,6 +437,9 @@ await Sql(b1.Connexion, """
 // Puis la V2 dit AUTRE CHOSE : v2.INFO_GREFFE, v2.CODE_GREFFE et v2.TYPE_GREFFE restent dans la base, « perimes », en piege.
 await ImportReferentiels.ImporterAsync(b1.Connexion, "TYPE_GREFFE", "CODE_GREFFE", "INFO_GREFFE");
 await Sql(b1.Connexion, """
+    UPDATE ref.InformationGreffe SET Nom = 'Villebanc', NomMajuscule = 'VILLEBANC', DeNom = 'de Villebanc', DeNomMajuscule = 'DE VILLEBANC', VilleEdition = 'Villebanc', VilleMajuscule = 'VILLEBANC',
+        DeVille = 'de Villebanc', DeVilleMajuscule = 'DE VILLEBANC', NomAbrege = 'TC Villebanc', NomAbregeMajuscule = 'TC VILLEBANC', AdresseComplete = '1 place du Palais', AdresseMajuscule = '1 PLACE DU PALAIS',
+        AdresseEnTete = 'Palais de Justice', AdresseEnTeteSuite = '69000 Villebanc', Telephone = '04.00.00.00.00', AdresseTribunal = '1 place du Palais|69000 Villebanc';
     UPDATE v2.TYPE_GREFFE SET R_TYPEGREFFE_LIBELLE_ECRAN = 'Type perime de la V2', R_TYPEGREFFE_NOM_GREFFE_MIN = 'greffe perime de la v2',
         R_TYPEGREFFE_NOM_GREFFE_MAJ = 'GREFFE PERIME DE LA V2', R_TYPEGREFFE_NOM_TRIBUNAL_MIN = 'tribunal perime de la v2',
         R_TYPEGREFFE_NOM_TRIBUNAL_MAJ = 'TRIBUNAL PERIME DE LA V2';
@@ -476,45 +471,29 @@ Exiger(!brutDesc.Contains("SecretSql42", StringComparison.Ordinal) && !brutDesc.
     "TRA-025 CA01 : ni le compte SQL ni les mots de passe d'INFO_GREFFE (USER_SQL, PWD_SQL, PWD_GREFFE) ne sortent ; les autres colonnes, oui");
 Exiger(desc!.Editions is { Lignes: 1, Anomalie: null } e1
        && string.Join(",", e1.Valeurs.Take(17).Select(v => v.Colonne)) == string.Join(",", DescriptionDuGreffe.ColonnesEdition.Select(c => c.Colonne))
-       && V(desc, "PRMED_VILLE_MAJ") == "VILLEBANC" && V(desc, "PRMED_TELECOPIE") == "" && V(desc, "PRMED_ADRESSE_TRIBUNAL") == "1 place du Palais|69000 Villebanc"
+       && V(desc, "VilleMajuscule") == "VILLEBANC" && V(desc, "Telecopie") == "" && V(desc, "AdresseTribunal") == "1 place du Palais|69000 Villebanc"
        && V(desc, "TypeEtNomGreffeMin") == "greffe du tribunal de commerce de Villebanc" && V(desc, "TypeEtNomTribunalMaj") == "TRIBUNAL DE COMMERCE DE VILLEBANC"
        && V(desc, "TypeGTC") == "GTC de Villebanc",
-    "TRA-025 CA02 : les reglages d'edition : les 17 colonnes de PARAM_EDITIONS dans l'ordre de RigGreffe.ParamEdition, et ce qu'une maquette en lit " +
+    "TRA-025 CA02 : les reglages d'edition : les 17 noms du greffe (PARAM_EDITIONS de RIG v2) dans l'ordre de RigGreffe.ParamEdition, et ce qu'une maquette en lit " +
     "(« greffe du tribunal de commerce de Villebanc », TypeGTC), composes comme RigGreffe.cs:1702-1711");
-await Sql(b1.Connexion, """
-    UPDATE v2.PARAM_EDITIONS SET PRMED_VILLE_MAJ = 'VILLEBANC-SUR-MER';
-    INSERT INTO v2.PARAM_EDITIONS (PRMED_VILLE_MAJ) VALUES ('SECONDE LIGNE');
-    """);
-var deux = (await Decrire("T001")).D!;
-string premiere;
-await using (var cn = new SqlConnection(b1.Connexion))
-{
-    await cn.OpenAsync();
-    await using var cmd = new SqlCommand("SELECT TOP (1) * FROM v2.PARAM_EDITIONS", cn);   // la lecture du moteur des documents (lot 1)
-    await using var r = await cmd.ExecuteReaderAsync();
-    await r.ReadAsync();
-    premiere = r.GetString(r.GetOrdinal("PRMED_VILLE_MAJ"));
-}
-Exiger(V(deux, "PRMED_VILLE_MAJ") == premiere && premiere == "VILLEBANC-SUR-MER" && deux.Editions is { Lignes: 2, Anomalie: { } an }
-       && an.Contains("la première sert aux documents", StringComparison.Ordinal) && deux.Manques.Contains(an),
-    $"TRA-025 CA03 : la description montre la ligne que le moteur des documents lit (TOP (1), « {premiere} »), relue a chaque appel ; deux lignes : " +
-    $"l'anomalie est dite (« {deux.Editions.Anomalie} »)");
-await Sql(b1.Connexion, "DELETE FROM v2.PARAM_EDITIONS;");
+await Sql(b1.Connexion, "UPDATE ref.InformationGreffe SET VilleMajuscule = 'VILLEBANC-SUR-MER';");
+Exiger(V((await Decrire("T001")).D!, "VilleMajuscule") == "VILLEBANC-SUR-MER", "TRA-025 CA03 : la description relit la ligne du greffe a chaque appel");
+await Sql(b1.Connexion, $"UPDATE ref.InformationGreffe SET {string.Join(", ", DescriptionDuGreffe.ColonnesEdition.Select(c => c.Colonne + " = NULL"))};");
 var vide = (await Decrire("T001")).D!;
-Exiger(vide.Editions is { Lignes: 0, Valeurs.Length: 0, Anomalie: { } av } && av.StartsWith("PARAM_EDITIONS est vide", StringComparison.Ordinal),
-    $"TRA-025 CA03 (jumeau) : sans ligne, la description le dit (« {vide.Editions.Anomalie} ») au lieu de montrer des valeurs vides");
+Exiger(vide.Editions is { Lignes: 0, Valeurs.Length: 0, Anomalie: { } av } && av.StartsWith("ref.InformationGreffe ne dit pas le nom du greffe", StringComparison.Ordinal),
+    $"TRA-025 CA03 (jumeau) : sans nom, la description le dit (« {vide.Editions.Anomalie} ») au lieu de montrer des valeurs vides");
 Exiger(desc.DemandesEnLigne.Length == 2 && desc.DemandesEnLigne[0] is { Code: "ASS", Libelle: "Assignations", NaturesAffaire: ["NA03"] }
        && desc.DemandesEnLigne[1] is { Code: "REQ", NaturesAffaire: ["NA01", "NA02"] } && desc.DemandesEnLigne.All(r => r.Code != "XX"),
-    "TRA-025 CA04 : les demandes en ligne : les rubriques TYPE_WEB de WEB_PARAMETRAGE par code (SousOPE_INTERNET.cs:23-26) et les natures d'affaire " +
-    "qui s'y rangent ; une autre liste de WEB_PARAMETRAGE (AUTRE_TYPE) n'y est pas");
+    "TRA-025 CA04 : les demandes en ligne : les rubriques TYPE_WEB (edi.EquivalenceCode) par code (SousOPE_INTERNET.cs:23-26) et les natures d'affaire " +
+    "qui s'y rangent ; une autre liste (AUTRE_TYPE) n'y est pas");
 var (code2, desc2, _) = await Decrire("T002");
 var inconnuDesc = await Decrire("T999");
 var limiteDesc = await Decrire("T001", Limite);
 Exiger(code2 == HttpStatusCode.OK && desc2 is { Tribunal.Nom: "Second greffe du banc", DemandesEnLigne.Length: 0 }
-       && desc2.Manques.Count(m => m.Contains("n'est pas dans la base du greffe", StringComparison.Ordinal)) == 2
-       && desc2.Manques.Count(m => m.Contains("ref.InformationGreffe", StringComparison.Ordinal) || m.Contains("ref.Greffe", StringComparison.Ordinal)) == 2
+       && desc2.Manques.Any(m => m.StartsWith("Aucune rubrique de demande en ligne", StringComparison.Ordinal))
+       && desc2.Manques.Count(m => m.Contains("ref.InformationGreffe", StringComparison.Ordinal) || m.Contains("ref.Greffe", StringComparison.Ordinal)) == 3
        && inconnuDesc.Code == HttpStatusCode.NotFound && limiteDesc.Code == HttpStatusCode.OK,
-    $"TRA-025 CA05 : un greffe dont la base n'a pas ces tables (T002) : son nom du catalogue, et ce qui manque, nomme ({string.Join(" / ", desc2?.Manques ?? [])}) ; " +
+    $"TRA-025 CA05 : un greffe dont la base n'a pas ces lignes (T002) : son nom du catalogue, et ce qui manque, nomme ({string.Join(" / ", desc2?.Manques ?? [])}) ; " +
     "greffe inconnu : 404 ; tout agent admis lit la description (RIG v2 n'a pas d'ecran qui l'ecrive)");
 
 // ============================================================ Le groupe : chaque route exige un agent admis

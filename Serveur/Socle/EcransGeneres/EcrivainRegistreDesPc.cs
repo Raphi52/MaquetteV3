@@ -87,9 +87,8 @@ internal sealed class EcrivainRegistreDesPc : IEcrivainEcran
     /// <summary>« GREFFE DU TRIBUNAL DE COMMERCE » et la ville, en capitales (PARAM_EDITIONS.PRMED_DE_NOM_MAJ).</summary>
     private static async Task<string> GreffeAsync(GesteEnCours geste, CancellationToken ct)
     {
-        if (!await DemandeClotureeV2.TableAsync(geste, "v2.PARAM_EDITIONS", ct)) return "GREFFE DU TRIBUNAL DE COMMERCE";
-        await using var r = await geste.LireAsync("SELECT TOP (1) PRMED_DE_NOM_MAJ FROM v2.PARAM_EDITIONS", ct);
-        return $"GREFFE DU TRIBUNAL DE COMMERCE {(await r.ReadAsync(ct) ? FormeLigne.Texte(r, "PRMED_DE_NOM_MAJ").Trim() : "")}".Trim();
+        await using var r = await geste.LireAsync("SELECT TOP (1) DeNomMajuscule FROM ref.InformationGreffe", ct);
+        return $"GREFFE DU TRIBUNAL DE COMMERCE {(await r.ReadAsync(ct) ? FormeLigne.Texte(r, "DeNomMajuscule").Trim() : "")}".Trim();
     }
 
     /// <summary>Le juge ou le mandataire : son abrege exact, a defaut son nom.</summary>

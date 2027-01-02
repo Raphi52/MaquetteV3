@@ -599,12 +599,12 @@ internal static class RegistreChronologique
 
     /// <summary>
     /// La maquette du registre dans la base du greffe : deja la (celle du greffe, ou celle posee par un registre precedent), rien ; sinon la
-    /// V3 la depose -- son .docx dans GED_RIG (archive ZIP « &lt;guid&gt;.docx ») et sa ligne v2.MAQUETTE, comme RegistreArrivees.MaquetteAsync
-    /// (les quatre bit obligatoires de la v2.MAQUETTE de RIG_DEV : USE_DOCX a 1, les trois autres a 0). Rend vrai si elle vient d'etre deposee.
+    /// V3 la depose -- son .docx dans GED_RIG (archive ZIP « &lt;guid&gt;.docx ») et sa ligne edi.Maquette, comme RegistreArrivees.MaquetteAsync.
+    /// Rend vrai si elle vient d'etre deposee.
     /// </summary>
     private static async Task<bool> MaquetteAsync(GesteEnCours geste, CancellationToken ct)
     {
-        await using (var r = await geste.LireAsync("SELECT 1 FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = @c", ct,
+        await using (var r = await geste.LireAsync("SELECT 1 FROM edi.Maquette WHERE Code = @c", ct,
                          new SqlParameter("@c", MaquetteRegistreChronologique.Code)))
             if (await r.ReadAsync(ct)) return false;
         var numero = Guid.NewGuid().ToString().ToUpperInvariant();
@@ -623,18 +623,10 @@ internal static class RegistreChronologique
             ["GDRG_REFERENCE"] = "MAQUETTE.MQTT_NUM_DOCUMENT_DOCX",
             ["GDRG_LOGIN_NT_ARCHIVAGE"] = geste.Agent.CompteWindows, ["GDRG_DATE_ARCHIVAGE"] = geste.Maintenant,
         }, ct);
-        var valeurs = new Dictionary<string, object>
-        {
-            ["MQTT_CODE_MAQUETTE"] = MaquetteRegistreChronologique.Code, ["MQTT_LIBELLE"] = MaquetteRegistreChronologique.Libelle,
-            ["MQTT_NUM_DOCUMENT_DOCX"] = numero, ["MQTT_EXTENSION"] = "docx", ["MQTT_TYPE_MAQUETTE"] = "RIG",
-            ["MQTT_CODE_PROCESSUS_COMPATIBLE"] = RoutesRegistreChronologique.Fonction,
-            ["MQTT_USE_DOCX"] = true, ["MQTT_ENTETE_FORMAT_PLIEUSE"] = false, ["MQTT_IS_ENVOI_MAIL_FORMAT_ORIGINE"] = false, ["MQTT_AFFICHER_VDOSSIER"] = false,
-            ["MQTT_INFO_ERREUR_CONVERSION"] = "Maquette fournie par RIG v3 (registre chronologique, SED-018) : celle de RIG v2 (LCHRORC_3_IMP) est un état VB6.",
-        };
-        var presentes = await EditionsV2.ColonnesAsync(geste, "v2.MAQUETTE", ct);
-        var colonnes = valeurs.Keys.Where(presentes.Contains).ToList();
-        await geste.EcrireAsync($"INSERT INTO v2.MAQUETTE ({string.Join(", ", colonnes)}) VALUES ({string.Join(", ", colonnes.Select(c => "@" + c))})", ct,
-            [.. colonnes.Select(c => new SqlParameter("@" + c, valeurs[c]))]);
+        await geste.EcrireAsync("""
+            INSERT INTO edi.Maquette (Code, Libelle, Genre, Extension, CodeProcessus, NumeroDocumentWord, EstWord) VALUES (@c, @l, N'RIG', N'docx', @p, @n, 1)
+            """, ct, new SqlParameter("@c", MaquetteRegistreChronologique.Code), new SqlParameter("@l", MaquetteRegistreChronologique.Libelle),
+            new SqlParameter("@p", RoutesRegistreChronologique.Fonction), new SqlParameter("@n", numero));
         return true;
     }
 }

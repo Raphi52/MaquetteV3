@@ -592,7 +592,7 @@ public static class MoteurModelesHtml
 
     // ------------------------------------------------------------------------------------------------------------- LA BASE V3
 
-    /// <summary>Le modele <paramref name="code"/> lu dans la base V3 (v2.MAQUETTE, type RIG, et son archive de v2.GED_RIG) ; null s'il n'y est pas ou
+    /// <summary>Le modele <paramref name="code"/> lu dans la base V3 (edi.Maquette, type RIG, et son archive de v2.GED_RIG) ; null s'il n'y est pas ou
     /// si son archive n'a pas de .ht2. Son corps est celui de sa derniere version ecrite dans la V3 (edi.VersionModele, ecran « Modèles de
     /// courriers », <see cref="ModelesCourriers"/>) ; <paramref name="version"/> : 1, le modele repris de RIG v2 (les bancs qui comparent au document
     /// de RIG v2) ou, pour un courrier cree dans l'application (<see cref="CourriersNeufs"/>), son texte de depart ; n, la version n ; null, la derniere. Une
@@ -603,9 +603,9 @@ public static class MoteurModelesHtml
         var nom = "";
         var word = false;
         await using (var cmd = new SqlCommand("""
-            SELECT g.GDRG_FICHIER, ISNULL(g.GDRG_NOM_FICHIER, ''), CONVERT(bit, ISNULL(m.MQTT_USE_DOCX, 0))
-            FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
-            WHERE m.MQTT_CODE_MAQUETTE = @c AND m.MQTT_TYPE_MAQUETTE = 'RIG'
+            SELECT g.GDRG_FICHIER, ISNULL(g.GDRG_NOM_FICHIER, ''), CONVERT(bit, ISNULL(m.EstWord, 0))
+            FROM edi.Maquette AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.NumeroDocument
+            WHERE m.Code = @c AND m.Genre = 'RIG'
             """, cn))
         {
             cmd.Parameters.AddWithValue("@c", code);
@@ -631,10 +631,10 @@ public static class MoteurModelesHtml
         [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT m.MQTT_CODE_MAQUETTE, ISNULL(g.GDRG_NOM_FICHIER, ''), CASE WHEN v.Corps IS NULL THEN g.GDRG_FICHIER END, v.Corps
-            FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
-            OUTER APPLY (SELECT TOP (1) x.Corps FROM edi.VersionModele AS x WHERE x.CodeMaquette = m.MQTT_CODE_MAQUETTE ORDER BY x.Numero DESC) AS v
-            WHERE m.MQTT_TYPE_MAQUETTE = 'RIG' AND g.GDRG_FICHIER IS NOT NULL
+            SELECT m.Code, ISNULL(g.GDRG_NOM_FICHIER, ''), CASE WHEN v.Corps IS NULL THEN g.GDRG_FICHIER END, v.Corps
+            FROM edi.Maquette AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.NumeroDocument
+            OUTER APPLY (SELECT TOP (1) x.Corps FROM edi.VersionModele AS x WHERE x.CodeMaquette = m.Code ORDER BY x.Numero DESC) AS v
+            WHERE m.Genre = 'RIG' AND g.GDRG_FICHIER IS NOT NULL
             UNION ALL
             SELECT n.Code, '', NULL, ISNULL((SELECT TOP (1) x.Corps FROM edi.VersionModele AS x WHERE x.CodeMaquette = n.Code ORDER BY x.Numero DESC), n.Corps)
             FROM edi.ModeleCourrier AS n WHERE n.RetireLe IS NULL
@@ -652,12 +652,12 @@ public static class MoteurModelesHtml
     internal static async Task<List<(string Code, string Libelle, int Editions)>> ListerAsync(SqlConnection cn, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT m.MQTT_CODE_MAQUETTE, ISNULL(m.MQTT_LIBELLE, ''), ISNULL(e.Nombre, 0)
-            FROM v2.MAQUETTE AS m
+            SELECT m.Code, ISNULL(m.Libelle, ''), ISNULL(e.Nombre, 0)
+            FROM edi.Maquette AS m
             LEFT JOIN (SELECT CodeMaquette AS Code, COUNT(*) AS Nombre FROM edi.Edition GROUP BY CodeMaquette) AS e
-                   ON e.Code = m.MQTT_CODE_MAQUETTE
-            WHERE m.MQTT_TYPE_MAQUETTE = 'RIG' AND EXISTS (SELECT 1 FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT AND g.GDRG_FICHIER IS NOT NULL)
-            ORDER BY ISNULL(e.Nombre, 0) DESC, m.MQTT_CODE_MAQUETTE
+                   ON e.Code = m.Code
+            WHERE m.Genre = 'RIG' AND EXISTS (SELECT 1 FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT = m.NumeroDocument AND g.GDRG_FICHIER IS NOT NULL)
+            ORDER BY ISNULL(e.Nombre, 0) DESC, m.Code
             """, cn) { CommandTimeout = 120 };
         var modeles = new List<(string, string, int)>();
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -669,7 +669,7 @@ public static class MoteurModelesHtml
     internal static async Task<string?> LibelleAsync(SqlConnection cn, string code, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT MQTT_LIBELLE FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = @c AND MQTT_TYPE_MAQUETTE = 'RIG'
+            SELECT Libelle FROM edi.Maquette WHERE Code = @c AND Genre = 'RIG'
             UNION ALL SELECT Libelle FROM edi.ModeleCourrier WHERE Code = @c
             """, cn);
         cmd.Parameters.AddWithValue("@c", code);
@@ -680,7 +680,7 @@ public static class MoteurModelesHtml
     internal static async Task<int> NombreAsync(SqlConnection cn, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT (SELECT COUNT(*) FROM v2.MAQUETTE WHERE MQTT_TYPE_MAQUETTE = 'RIG') + (SELECT COUNT(*) FROM edi.ModeleCourrier WHERE RetireLe IS NULL)
+            SELECT (SELECT COUNT(*) FROM edi.Maquette WHERE Genre = 'RIG') + (SELECT COUNT(*) FROM edi.ModeleCourrier WHERE RetireLe IS NULL)
             """, cn);
         return (int)(await cmd.ExecuteScalarAsync(ct))!;
     }
@@ -766,12 +766,12 @@ public static class MoteurModelesHtml
         var g = new Dictionary<string, string>(StringComparer.Ordinal);
         (string Cle, string Colonne)[] colonnes =
         [
-            ("NomMin", "PRMED_NOM_MIN"), ("NomMaj", "PRMED_NOM_MAJ"), ("DeNomMin", "PRMED_DE_NOM_MIN"), ("DeNomMaj", "PRMED_DE_NOM_MAJ"),
-            ("VilleMin", "PRMED_VILLE_MIN"), ("VilleMaj", "PRMED_VILLE_MAJ"), ("DeVilleMin", "PRMED_DE_VILLE_MIN"), ("DeVilleMaj", "PRMED_DE_VILLE_MAJ"),
-            ("AbregeMin", "PRMED_ABREGE_MIN"), ("AbregeMaj", "PRMED_ABREGE_MAJ"), ("AdresseMin", "PRMED_ADRESSE_MIN"), ("AdresseMaj", "PRMED_ADRESSE_MAJ"),
-            ("Telephone", "PRMED_TELEPHONE"), ("Telecopie", "PRMED_TELECOPIE"),
+            ("NomMin", "Nom"), ("NomMaj", "NomMajuscule"), ("DeNomMin", "DeNom"), ("DeNomMaj", "DeNomMajuscule"),
+            ("VilleMin", "VilleEdition"), ("VilleMaj", "VilleMajuscule"), ("DeVilleMin", "DeVille"), ("DeVilleMaj", "DeVilleMajuscule"),
+            ("AbregeMin", "NomAbrege"), ("AbregeMaj", "NomAbregeMajuscule"), ("AdresseMin", "AdresseComplete"), ("AdresseMaj", "AdresseMajuscule"),
+            ("Telephone", "Telephone"), ("Telecopie", "Telecopie"),
         ];
-        await using (var cmd = new SqlCommand($"SELECT TOP (1) {string.Join(", ", colonnes.Select(c => $"ISNULL({c.Colonne}, '')"))} FROM v2.PARAM_EDITIONS", cn, transaction))
+        await using (var cmd = new SqlCommand($"SELECT TOP (1) {string.Join(", ", colonnes.Select(c => $"ISNULL({c.Colonne}, '')"))} FROM ref.InformationGreffe", cn, transaction))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             if (await r.ReadAsync(ct))
                 for (var i = 0; i < colonnes.Length; i++) g[colonnes[i].Cle] = r.GetString(i).Replace("|", "<BR>", StringComparison.Ordinal);
@@ -791,16 +791,16 @@ public static class MoteurModelesHtml
         return g;
     }
 
-    /// <summary>Les images de fusion du greffe (v2.ELEMENT_FUSION et leur document de v2.GED_RIG), par reference (RigGreffe.GetDicoElementFusion,
+    /// <summary>Les images de fusion du greffe (edi.ElementFusion et leur document de v2.GED_RIG), par reference (RigGreffe.GetDicoElementFusion,
     /// RigGreffe.cs:2012-2040 : la premiere ligne d'une reference).</summary>
     public static async Task<IReadOnlyDictionary<string, ElementFusion>> ElementsAsync(SqlConnection cn, CancellationToken ct,
         SqlTransaction? transaction = null)
     {
         var elements = new Dictionary<string, ElementFusion>(StringComparer.Ordinal);
         await using var cmd = new SqlCommand("""
-            SELECT e.ELMFS_REFERENCE, ISNULL(e.ELMFS_VERSION, ''), ISNULL(e.ELMFS_PAR_DEFAUT, 0), ISNULL(g.GDRG_NOM_FICHIER, ''), g.GDRG_FICHIER
-            FROM v2.ELEMENT_FUSION AS e LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.ELMFS_NUM_DOCUMENT
-            ORDER BY e.ELMFS_ID_ELMFS
+            SELECT e.Reference, e.Version, e.EstParDefaut, ISNULL(g.GDRG_NOM_FICHIER, ''), g.GDRG_FICHIER
+            FROM edi.ElementFusion AS e LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = e.NumeroDocument
+            ORDER BY e.Id
             """, cn, transaction);
         await using var r = await cmd.ExecuteReaderAsync(ct);
         while (await r.ReadAsync(ct))
@@ -925,7 +925,7 @@ public static class MoteurModelesHtml
         => valeur.Contains('&', StringComparison.Ordinal) ? MarquesAnciennes.Aggregate(valeur, (t, m) => t.Replace(m.De, m.En, StringComparison.Ordinal)) : valeur;
 
     /// <summary>
-    /// Le DOCUMENT de l'edition <paramref name="id"/> fabrique par la V3 depuis sa base : son modele (v2.MAQUETTE), ses donnees (le XML que
+    /// Le DOCUMENT de l'edition <paramref name="id"/> fabrique par la V3 depuis sa base : son modele (edi.Maquette), ses donnees (le XML que
     /// <see cref="FluxModelesHtml"/> extrait pour son processus), le greffe. Null : ce n'est pas une FUSION_RIG, ou la V3 ne sait pas encore en extraire
     /// les donnees (processus non repris), ou son modele n'est pas un .ht2 qu'elle refait (<see cref="NonRepris"/>). Le document est date de
     /// <paramref name="maintenant"/>, l'heure du greffe recue de la route (SED-015 CA05), jamais de l'horloge du serveur.

@@ -70,7 +70,7 @@ internal static class FilesDifferees
         foreach (var l in lots)
             files.Add(new FileImpression(l.Groupe, l.Lot, l.Imprimante, l.Debut, l.Documents, l.Barres, [.. detail.GetValueOrDefault(l.Groupe) ?? []]));
         return new FilesImpression([.. files], [.. await ListeAsync(cn, "SELECT Nom FROM edi.FileImpression WHERE Genre = N'Lot' AND EstActive = 1 AND EstDirecte = 0 ORDER BY Nom", ct)],
-                                   [.. await ListeAsync(cn, "SELECT IMPED_NOM_LOGIQUE FROM v2.IMPRIMANTE_EDITION ORDER BY IMPED_NOM_LOGIQUE", ct)]);
+                                   [.. await ListeAsync(cn, "SELECT Nom FROM edi.Imprimante WHERE Genre = N'Edition' ORDER BY Nom", ct)]);
     }
 
     /// <summary>Les editions des files ouvertes qui ont deja leur document.</summary>
@@ -201,7 +201,7 @@ internal static class FilesDifferees
         {
             if (!geste.Agent.EstAmitel) return IssueGeste.Refuser(MessagesImpression.FileAmitel);
             var imprimante = saisie.Length > 0 ? saisie : imprimanteGroupe;
-            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.IMPRIMANTE_EDITION WHERE IMPED_NOM_LOGIQUE = @i AND IMPED_ONLY_AMITEL = 1", ct,
+            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM edi.Imprimante WHERE Genre = N'Edition' AND Nom = @i AND EstReserveeAmitel = 1", ct,
                                                       new SqlParameter("@i", imprimante));
             if (await r.ReadAsync(ct) && r.GetInt32(0) > 0) return IssueGeste.Refuser(MessagesImpression.ImprimanteAmitel);
         }

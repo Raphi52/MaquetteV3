@@ -173,12 +173,6 @@ internal static class Banc
             CREATE TABLE v2.GED_RIG (GDRG_ID_GED_RIG int IDENTITY(3950001, 1) NOT NULL PRIMARY KEY, GDRG_NUM_DOCUMENT varchar(50) NOT NULL,
                 GDRG_EXTENSION varchar(10) NOT NULL, GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(255) NULL, GDRG_REFERENCE varchar(100) NULL,
                 GDRG_LOGIN_NT_ARCHIVAGE varchar(50) NOT NULL, GDRG_DATE_ARCHIVAGE datetime NOT NULL, GDRG_FICHIER_PDF varbinary(max) NULL, GDRG_NB_PAGE int NULL);
-            CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(40) NOT NULL PRIMARY KEY, MQTT_LIBELLE varchar(255) NULL, MQTT_NUM_DOCUMENT_DOCX varchar(50) NULL);
-            CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(255) NULL, PRMED_NOM_MAJ varchar(255) NULL, PRMED_DE_NOM_MIN varchar(255) NULL,
-                PRMED_DE_NOM_MAJ varchar(255) NULL, PRMED_VILLE_MIN varchar(255) NULL, PRMED_VILLE_MAJ varchar(255) NULL, PRMED_DE_VILLE_MIN varchar(255) NULL,
-                PRMED_DE_VILLE_MAJ varchar(255) NULL, PRMED_ABREGE_MIN varchar(255) NULL, PRMED_ABREGE_MAJ varchar(255) NULL, PRMED_ADRESSE_MIN varchar(255) NULL,
-                PRMED_ADRESSE_MAJ varchar(255) NULL, PRMED_ADRESSE_ENTETE1 varchar(255) NULL, PRMED_ADRESSE_ENTETE2 varchar(255) NULL,
-                PRMED_TELEPHONE varchar(255) NULL, PRMED_TELECOPIE varchar(255) NULL, PRMED_ADRESSE_TRIBUNAL varchar(255) NULL);
             CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_CODEGREFFE_TYPE_GREFFE varchar(15) NULL,
                 R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL);
             CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL,
@@ -191,10 +185,9 @@ internal static class Banc
             VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), N'Numéro des arrivées, type Demande', 'LAQC', 2, 'A', '', 5, 1);
             CREATE TABLE v2.DEMAT_GEIDE_DDE_EDITION (GEIDEDE_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, GEIDEDE_ID_DMNED int NOT NULL);
             CREATE TABLE v2.DEMAT_CFEC (CFEC_ID int IDENTITY(1, 1) NOT NULL PRIMARY KEY, CFEC_GUID_DOCUMENT uniqueidentifier NULL);
-            -- Les modeles de courriel du greffe (v2.EMAIL_MODEL, ceux du tableau des editions), dont un reserve a Amitel.
-            CREATE TABLE v2.EMAIL_MODEL (EMAILMOD_TYPE varchar(40) NOT NULL PRIMARY KEY, EMAILMOD_LIBELLE_ECRAN varchar(255) NULL, EMAILMOD_ONLY_AMITEL bit NULL);
-            INSERT INTO v2.EMAIL_MODEL VALUES ('COURRIER_RCS', 'Courrier du registre', 0), ('AMITEL_SEUL', 'Réservé à Amitel', 1);
-            INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
+            -- Les modeles de courriel du greffe (jeu.ModeleMessageV2, ceux du tableau des editions), dont un reserve a Amitel.
+            INSERT INTO jeu.ModeleMessageV2 (EMAILMOD_TYPE, EMAILMOD_LIBELLE_ECRAN, EMAILMOD_ONLY_AMITEL) VALUES ('COURRIER_RCS', 'Courrier du registre', 0), ('AMITEL_SEUL', 'Réservé à Amitel', 1);
+            INSERT INTO jeu.ParamEditionsV2 (PRMED_NOM_MIN, PRMED_NOM_MAJ, PRMED_DE_NOM_MIN, PRMED_DE_NOM_MAJ, PRMED_VILLE_MIN, PRMED_VILLE_MAJ, PRMED_DE_VILLE_MIN, PRMED_DE_VILLE_MAJ, PRMED_ABREGE_MIN, PRMED_ABREGE_MAJ, PRMED_ADRESSE_MIN, PRMED_ADRESSE_MAJ, PRMED_ADRESSE_ENTETE1, PRMED_ADRESSE_ENTETE2, PRMED_TELEPHONE, PRMED_TELECOPIE, PRMED_ADRESSE_TRIBUNAL) VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
                 'Grenoble', 'GRENOBLE', 'Greffe du Tribunal de Commerce de Grenoble', 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE',
                 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE', 'Palais de Justice Place Firmin Gautier CS 90150 - 38019 GRENOBLE CEDEX 1',
                 '04.56.58.50.50', '04.56.58.50.00', 'Place Firmin Gautier');
@@ -235,7 +228,7 @@ internal static class Banc
         await Executer(greffe, """
             INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_EXTENSION, GDRG_FICHIER, GDRG_NOM_FICHIER, GDRG_REFERENCE, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE)
             VALUES (@n, 'docx', @f, @nom, 'MAQUETTE.MQTT_NUM_DOCUMENT_DOCX', 'banc', SYSDATETIME());
-            INSERT INTO v2.MAQUETTE (MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX) VALUES (@c, @c, @n);
+            INSERT INTO jeu.MaquetteV2 (MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX) VALUES (@c, @c, @n);
             """, ("@n", numero), ("@f", Zip($"maquette{code}.docx", docx)), ("@nom", $"maquette{code}.docx"), ("@c", code));
     }
 
@@ -286,7 +279,7 @@ internal static class Banc
         await MaquetteAsync(b.Greffe.Connexion, "LOT1_CDIV", MaquetteReelle("LOT1_CDIV"));
         await MaquetteAsync(b.Greffe.Connexion, "BANC_COURRIER_LIBRE", MaquetteLibre());
         await LiensDuJeu.PoserAsync(b.Greffe.Connexion, () => Executer(b.Greffe.Connexion, """
-            INSERT INTO v2.MAQUETTE (MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX) VALUES ('BANC_SANS_DOCX', 'sans document', NULL),
+            INSERT INTO jeu.MaquetteV2 (MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX) VALUES ('BANC_SANS_DOCX', 'sans document', NULL),
                 ('3801_ETIQUETTES_INST', 'Crystal', NULL);
             INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_TYPE_GENERATION, PRMED_CODE_MAQUETTE, PRMED_CODE_ENTITE_SOURCE,
                 PRMED_CODE_PROCESSUS, PRMED_IMPRESSION, PRMED_AFFICHER_AVANT_IMPRESSION, PRMED_LOT) VALUES
@@ -1169,8 +1162,8 @@ internal static class Banc
             for (var i = 0; i < r.FieldCount; i++) copie.ColumnMappings.Add(r.GetName(i), r.GetName(i));
             await copie.WriteToServerAsync(r);
         }
-        await Executer(b.Greffe.Connexion, "DELETE FROM v2.PARAM_EDITIONS; DELETE FROM v2.CODE_GREFFE; DELETE FROM v2.TYPE_GREFFE;");
-        await Copier("SELECT TOP (1) * FROM v2.PARAM_EDITIONS", "v2.PARAM_EDITIONS");
+        await Executer(b.Greffe.Connexion, "DELETE FROM jeu.ParamEditionsV2; DELETE FROM v2.CODE_GREFFE; DELETE FROM v2.TYPE_GREFFE;");
+        await Copier("SELECT TOP (1) * FROM jeu.ParamEditionsV2", "jeu.ParamEditionsV2");
         await Copier("SELECT @g AS R_CODEGREFFE_VALEUR, R_CODEGREFFE_TYPE_GREFFE, R_CODEGREFFE_DEVELOPPE_EDIT FROM v2.CODE_GREFFE WHERE R_CODEGREFFE_VALEUR = @dev",
                      "v2.CODE_GREFFE", ("@g", Greffe), ("@dev", greffeDev));
         await Copier("SELECT R_TYPEGREFFE_VALEUR, R_TYPEGREFFE_NOM_GREFFE_MIN, R_TYPEGREFFE_NOM_GREFFE_MAJ, R_TYPEGREFFE_NOM_TRIBUNAL_MIN, R_TYPEGREFFE_NOM_TRIBUNAL_MAJ FROM v2.TYPE_GREFFE", "v2.TYPE_GREFFE");
@@ -1181,10 +1174,10 @@ internal static class Banc
             FROM jeu.ParametreEditionV2 WHERE PRMED_CODE IN (SELECT ParametreEdition FROM edi.CourrierJudiciaire) OR PRMED_CODE = 'COURRIER_DIV'
             """, "jeu.ParametreEditionV2");
         const string Maquettes = "SELECT PRMED_CODE_MAQUETTE FROM jeu.ParametreEditionV2 WHERE PRMED_CODE IN (SELECT ParametreEdition FROM edi.CourrierJudiciaire)";
-        await Copier($"SELECT MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE IN ({Maquettes})", "v2.MAQUETTE");
+        await Copier($"SELECT MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX FROM jeu.MaquetteV2 WHERE MQTT_CODE_MAQUETTE IN ({Maquettes})", "jeu.MaquetteV2");
         await Copier($"""
             SELECT g.GDRG_NUM_DOCUMENT, g.GDRG_EXTENSION, g.GDRG_FICHIER, g.GDRG_NOM_FICHIER, g.GDRG_REFERENCE, g.GDRG_LOGIN_NT_ARCHIVAGE, g.GDRG_DATE_ARCHIVAGE
-            FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT IN (SELECT MQTT_NUM_DOCUMENT_DOCX FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE IN ({Maquettes}))
+            FROM v2.GED_RIG AS g WHERE g.GDRG_NUM_DOCUMENT IN (SELECT MQTT_NUM_DOCUMENT_DOCX FROM jeu.MaquetteV2 WHERE MQTT_CODE_MAQUETTE IN ({Maquettes}))
             """, "v2.GED_RIG");
         await Copier("SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NOM_COURANT, INSTN_DATE_ENROLEMENT, INSTN_NUM_REP_GENERAL, INSTN_ID_PREVE FROM jeu.InstanceV2 WHERE INSTN_ID_INSTN = @i",
                      "jeu.InstanceV2", ("@i", idInstance));

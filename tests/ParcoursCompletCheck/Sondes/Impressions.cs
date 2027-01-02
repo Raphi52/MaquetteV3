@@ -10,7 +10,7 @@ namespace ParcoursCompletCheck;
 /// tests/EditionsImpressionCheck ; ici, le parcours par le pont, sans rien envoyer à une imprimante.
 ///
 /// LE JEU : les quatre fonctions de RIG v2 de l'écran (EDT_DIFF, RELANCELOT, IMP_WIN, PROC_PAPERCUT) données aux rôles du banc ; les tables des
-/// imprimantes du greffe (v2.IMPRIMANTE_EDITION, v2.TAG_POSTSCRIPT, aux types de RIG_DEV) créées si aucun jeu ne les a posées. Les files et les
+/// imprimantes du greffe (jeu.ImprimanteV2, jeu.PapierImprimanteV2, aux types de RIG_DEV) créées si aucun jeu ne les a posées. Les files et les
 /// lots sont ceux des jeux (PROC_EDT_DIFF.sql).
 /// LE GESTE : DÉCLARER une imprimante par le pont, la relire dans la partie « Imprimantes », puis la retirer ; jumeau refusé joué d'abord : la
 /// déclarer sans imprimante physique -- le refus de RIG v2, rien d'écrit (journal inchangé).
@@ -44,12 +44,6 @@ public sealed class SondeImpressions : ISondeEcran
         INSERT INTO soc.RoleFonction (Role, Fonction) SELECT r.Nom, f.Code FROM soc.Role AS r
         CROSS JOIN (VALUES ('EDT_DIFF'), ('RELANCELOT'), ('IMP_WIN'), ('PROC_PAPERCUT')) f (Code)
         WHERE NOT EXISTS (SELECT 1 FROM soc.RoleFonction AS x WHERE x.Role = r.Nom AND x.Fonction = f.Code);
-        IF OBJECT_ID(N'v2.IMPRIMANTE_EDITION') IS NULL
-            CREATE TABLE v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE varchar(255) NOT NULL PRIMARY KEY, IMPED_NOM_PHYSIQUE varchar(255) NULL,
-                IMPED_ONLY_AMITEL bit NOT NULL DEFAULT 0);
-        IF OBJECT_ID(N'v2.TAG_POSTSCRIPT') IS NULL
-            CREATE TABLE v2.TAG_POSTSCRIPT (TAGPS_NOM_TAG varchar(255) NOT NULL, TAGPS_NOM_IMPRIMANTE varchar(255) NOT NULL,
-                TAGPS_CHAINE_POSTSCRIPT varchar(max) NULL, TAGPS_BAC_MANUEL bit NOT NULL DEFAULT 0, PRIMARY KEY (TAGPS_NOM_TAG, TAGPS_NOM_IMPRIMANTE));
         """;
 
     public async Task<PreuveSonde> GesteAsync(ContexteSonde c)

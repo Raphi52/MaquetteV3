@@ -221,12 +221,9 @@ EXEC (N'INSERT INTO jeu.JugeDesigneV2 (ETJCM_ID_ETJCM, ETJCM_ID_JUG, ETJCM_ID_PR
 -- convocation du debiteur (2CONCECDEB), celle du creancier (2CONCEC, 2CONCEC8 de la facture) et l'ordonnance du type JCCRENRRJT. Destinataire
 -- « DI » : un document interne par evenement. Libelles, destinataires et modeles NE SONT PAS ceux de RIG_DEV (non lus) : le socle
 -- (EditionsEvenement.CreerAsync, EditionsEvenementV2) les lit comme RIG v2, et sans maquette il ne cree rien.
-IF OBJECT_ID(N'v2.CEP_EDITION') IS NULL
-    CREATE TABLE v2.CEP_EDITION (CEPED_ID_CEPED int NOT NULL PRIMARY KEY, CEPED_CODE_EVE_PRO varchar(10) NOT NULL, CEPED_TYPE_EP varchar(1) NOT NULL,
-        CEPED_CODE_EDITION varchar(32) NOT NULL, CEPED_DESTI_MODE_ENVOI varchar(max) NULL);
 EXEC (N'
-IF NOT EXISTS (SELECT 1 FROM v2.CEP_EDITION WHERE CEPED_ID_CEPED = 2270101)
-    INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI) VALUES
+IF NOT EXISTS (SELECT 1 FROM jeu.EditionParEvenementV2 WHERE CEPED_ID_CEPED = 2270101)
+    INSERT INTO jeu.EditionParEvenementV2 (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI) VALUES
         (2270101, ''2CONCECDEB'', ''I'', ''CONVDEB27'', ''DI''), (2270102, ''2CONCEC'', ''I'', ''CONVCRE27'', ''DI''),
         (2270103, ''2CONCEC8'', ''I'', ''CONVCRE27'', ''DI'');
 IF NOT EXISTS (SELECT 1 FROM jeu.ParametreEditionV2 WHERE PRMED_CODE = ''CONVDEB27'')

@@ -150,12 +150,12 @@ public static partial class EcritureCommandesWeb
             generation = parametre.TypeGeneration;
         }
         if (generation != MoteurModelesHtml.TypeGeneration ||
-            !(await EditionsV2.ColonnesAsync(geste, "v2.MAQUETTE", ct)).Contains("MQTT_NUM_DOCUMENT")) return null;
+            !(await EditionsV2.ColonnesAsync(geste, "edi.Maquette", ct)).Contains("NumeroDocument")) return null;
         await using var r = await geste.LireAsync("""
-            SELECT TOP (1) m.MQTT_CODE_MAQUETTE,g.GDRG_NOM_FICHIER,g.GDRG_FICHIER
-            FROM v2.MAQUETTE m WITH (HOLDLOCK) LEFT JOIN v2.GED_RIG g WITH (HOLDLOCK) ON g.GDRG_NUM_DOCUMENT=m.MQTT_NUM_DOCUMENT
-            WHERE m.MQTT_CODE_MAQUETTE IN (@html,@docx,@code) AND NULLIF(TRIM(m.MQTT_NUM_DOCUMENT),'') IS NOT NULL
-            ORDER BY CASE m.MQTT_CODE_MAQUETTE WHEN @html THEN 0 WHEN @docx THEN 1 ELSE 2 END
+            SELECT TOP (1) m.Code,g.GDRG_NOM_FICHIER,g.GDRG_FICHIER
+            FROM edi.Maquette m WITH (HOLDLOCK) LEFT JOIN v2.GED_RIG g WITH (HOLDLOCK) ON g.GDRG_NUM_DOCUMENT=m.NumeroDocument
+            WHERE m.Code IN (@html,@docx,@code) AND NULLIF(TRIM(m.NumeroDocument),'') IS NOT NULL
+            ORDER BY CASE m.Code WHEN @html THEN 0 WHEN @docx THEN 1 ELSE 2 END
             """, ct, new("@html", code+"_HTML_V3"), new("@docx", code+"_DOCX_V3"), new("@code", code));
         if (!await r.ReadAsync(ct) || r[2] is not byte[] archive) return null;
         string nom = r[1].ToString()!.Trim();

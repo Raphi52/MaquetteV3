@@ -79,6 +79,6 @@ internal sealed class ExtracteurDossierRcs : IExtracteurEdition
         var siren = Siren(S(2));
         return ([Etape("Info sur le Dossier RCS", Operation("Info sur le Dossier RCS",
             ("ID dossier RCS", S(0)), ("Denomination", S(3)), ("Adresse", adresse), ("SIREN - N° SIREN", siren),
-            ("RCS Ville", "RCS " + (parametres.GetValueOrDefault("PRMED_VILLE_MAJ") ?? "")), ("Num gestion", S(1))))], null);
+            ("RCS Ville", "RCS " + (parametres.GetValueOrDefault("VilleMajuscule") ?? "")), ("Num gestion", S(1))))], null);
     }
 }

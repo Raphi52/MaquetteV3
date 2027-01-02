@@ -30,6 +30,9 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
     /// <summary>Les colonnes V2 non reprises, chacune avec sa raison (<see cref="OrigineV2.ColonnesEcartees"/>).</summary>
     public ColonneEcartee[] Ecartees { get; init; } = [];
 
+    /// <summary>Les lignes V2 non reprises, chacune avec sa raison (<see cref="OrigineV2.Ecartees"/>).</summary>
+    public LignesEcartees[] LignesEcartees { get; init; } = [];
+
     /// <summary>La table, ou ces colonnes, sont arrivees tard dans RIG v2 (<see cref="TableImport.EstRecente"/>, <see cref="TableImport.ColonnesRecentes"/>).</summary>
     public bool EstRecente { get; init; }
 
@@ -132,14 +135,17 @@ public abstract record CarteTable(string V2, string V3, string CleV2, (string V2
     /// <summary>L'expression V2 d'une colonne V3.</summary>
     private string ExpressionDe(string v3) => Expression(Reprises.First(c => c.V3 == v3));
 
+    private OrigineV2 Origine => new(V2, CleV2, [.. Reprises]) { Ecartees = LignesEcartees, ColonnesEcartees = Ecartees, HorsListe = HorsListe, Jointure = Jointure, Jointes = Jointes };
+
     /// <summary>La regle d'import : la source, le nombre de lignes V2, un controle par lien, et l'origine de chaque colonne (chaque valeur est
     /// relue dans la colonne V2 que cette carte nomme).</summary>
     public TableImport Regle()
-        => new(Cible, SourceV2, $"SELECT COUNT(*) FROM dbo.{V2}")
+        => LignesEcartees.Length > 0 ? ReglesPersonnes.Regle(Cible, EstUneSource ? V2 : null, Origine, [.. Liens.Select(l => (l, Visees.GetValueOrDefault(l)))])
+            : new(Cible, SourceV2, $"SELECT COUNT(*) FROM dbo.{V2}")
         {
             TableV2 = EstUneSource ? V2 : null, EstRecente = EstRecente, ColonnesRecentes = ColonnesRecentes,
             SansColonnes = absentes => (this with { Colonnes = [.. Colonnes.Where(c => !absentes.Contains(c.V2))], ColonnesRecentes = [] }).Regle(),
-            Origine = new OrigineV2(V2, CleV2, [.. Reprises]) { ColonnesEcartees = Ecartees, HorsListe = HorsListe, Jointure = Jointure, Jointes = Jointes },
+            Origine = Origine,
             Liens = [.. Liens.Select(l => new LienImport(l, $"SELECT {Cle}, {ExpressionDe(l)} FROM {De}") { TableV2Visee = Visees.GetValueOrDefault(l) })],
             Numeros = [.. Numeros.Select(n => new ControleColonne(n, $"SELECT {ExpressionDe(n)} FROM {De}"))],
             Sommes = [.. Sommes.Select(m => new ControleColonne(m, $"SELECT SUM({ExpressionDe(m)}) FROM {De}"))],
@@ -160,7 +166,7 @@ public static class ModeleNeuf
     /// dirigeants, beneficiaires et divergences (rcs, lot 26 : des VUES, <see cref="Inscrits"/>, <see cref="Dirigeants"/>, <see cref="Beneficiaires"/>), etablissements, casier et passages au CFE (rcs, lot 27), suretes (rcs, lot 28), demandes du guichet (rcs, lot 19 : la vue rcs.DemandeLiee), affaires, arrivees et passages (rcs, lot 29), instances (pcol, lot 21).</summary>
     public static readonly IReadOnlyList<CarteTable> Tables = [.. Referentiels.Tables, .. DiligencesRcs.Tables, .. Audiences.Tables, .. Registre.Tables, .. Inscrits.Tables, .. Dirigeants.Tables, .. Beneficiaires.Tables,
         .. Etablissements.Tables, .. Casiers.Tables, .. Passages.Tables, .. Suretes.Tables, .. Demandes.Tables, .. Affaires.Tables, .. Reclamations.Tables, .. Commandes.Tables, .. Saisies.Tables, .. Procedures.Tables, .. Organes.Roles, .. PartiesInstance.Roles, .. Instances.Tables,
-        .. Preventions.Tables, .. Preventions.Roles, .. Banques.Tables, .. Tarifs.Tables, .. Comptabilite.Tables, .. Clients.Tables, .. Factures.Tables, CourriersJudiciaires.Modele, .. Recommandes.Tables, CommandesDuWeb.Commande, .. Partenaires.Tables, .. Annonces.Tables, .. BanqueDeFrance.Tables, .. InscriptionsDesCreanciers.Tables, .. NotificationsEntreGreffes.Tables, .. Editions.Tables, .. DepotsDemat.Tables];
+        .. Preventions.Tables, .. Preventions.Roles, .. Banques.Tables, .. Tarifs.Tables, .. Comptabilite.Tables, .. Clients.Tables, .. Factures.Tables, CourriersJudiciaires.Modele, .. Recommandes.Tables, CommandesDuWeb.Commande, .. Partenaires.Tables, .. Annonces.Tables, .. BanqueDeFrance.Tables, .. InscriptionsDesCreanciers.Tables, .. NotificationsEntreGreffes.Tables, .. Editions.Tables, .. Maquettes.Tables, .. DepotsDemat.Tables];
 
     /// <summary>La table neuve d'une table V2 (casse ignoree) ; null si elle n'est pas encore au modele neuf.</summary>
     public static CarteTable? DeV2(string tableV2) => Tables.FirstOrDefault(t => string.Equals(t.V2, tableV2, StringComparison.OrdinalIgnoreCase));
@@ -179,6 +185,7 @@ public static class ModeleNeuf
             "FROM rcs.Demande AS f WHERE f.IdClient IS NOT NULL)",
         ["INDUIRE"] = "INDUIRE AS (SELECT f.Id AS [X_INDR_ID_X_INDR], f.IdDemande AS [X_INDR_ID_DMND_DEMANDE_INDUITE], f.IdDemandeOrigine AS [X_INDR_ID_DMND_DEMANDE_INDUCTR] " +
             "FROM rcs.LienDemande AS f WHERE f.Nature = N'Induite')",
+        ["PARAM_EDITIONS"] = Maquettes.NomDuGreffeV2,
         ["CREANCIER_PC"] = Preventions.CreancierV2,
         ["MODE_PAIEMENT_BANQUE"] = "MODE_PAIEMENT_BANQUE AS (SELECT f.Code AS [MODBQ_MODE_PAIEMENT], f.IdBanque AS [MODBQ_ID_BANQU] FROM fac.ModePaiement AS f WHERE f.IdBanque IS NOT NULL)",
     };

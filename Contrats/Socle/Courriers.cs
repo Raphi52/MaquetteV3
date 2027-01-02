@@ -123,7 +123,7 @@ public sealed record ModeleCourrierLu(string Code, string Libelle, string Parame
 /// <param name="Adresse">Son adresse, une ligne par ligne (« \n ») : exigee avec un destinataire.</param>
 /// <param name="Texte">Le corps du courrier libre (exige pour lui, ignore pour un courrier type).</param>
 /// <param name="Canal"><see cref="RoutesCourriers.CanalCourrier"/> (null : celui-ci) ou <see cref="RoutesCourriers.CanalCourriel"/> -- alors
-/// <paramref name="Courriel"/> (les adresses, separees par « ; ») et <paramref name="ModeleCourriel"/> (un type de v2.EMAIL_MODEL) sont exiges,
+/// <paramref name="Courriel"/> (les adresses, separees par « ; ») et <paramref name="ModeleCourriel"/> (un type de soc.ModeleMessage) sont exiges,
 /// par les regles du tableau des editions de RIG v2.</param>
 public sealed record DemandeCourrier(string Entite, string IdSource, string Modele, string? Destinataire = null, string? Adresse = null,
                                      string? Texte = null, string? Canal = null, string? Courriel = null, string? ModeleCourriel = null)

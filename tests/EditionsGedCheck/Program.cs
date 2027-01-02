@@ -163,12 +163,6 @@ internal static class Banc
                 GDRG_EXTENSION varchar(10) NOT NULL, GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(160) NULL, GDRG_REFERENCE varchar(200) NULL,
                 GDRG_LOGIN_NT_ARCHIVAGE varchar(35) NOT NULL, GDRG_DATE_ARCHIVAGE datetime NOT NULL, GDRG_VIDIGED_X int NOT NULL,
                 GDRG_GUID_VIDIGED uniqueidentifier NULL, GDRG_BASE_VIDIGED varchar(50) NULL, GDRG_FICHIER_PDF varbinary(max) NULL, GDRG_NB_PAGE int NULL);
-            CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(40) NOT NULL PRIMARY KEY, MQTT_LIBELLE varchar(100) NULL, MQTT_NUM_DOCUMENT_DOCX varchar(50) NULL);
-            CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(255) NULL, PRMED_NOM_MAJ varchar(255) NULL, PRMED_DE_NOM_MIN varchar(255) NULL,
-                PRMED_DE_NOM_MAJ varchar(255) NULL, PRMED_VILLE_MIN varchar(255) NULL, PRMED_VILLE_MAJ varchar(255) NULL, PRMED_DE_VILLE_MIN varchar(255) NULL,
-                PRMED_DE_VILLE_MAJ varchar(255) NULL, PRMED_ABREGE_MIN varchar(255) NULL, PRMED_ABREGE_MAJ varchar(255) NULL, PRMED_ADRESSE_MIN varchar(255) NULL,
-                PRMED_ADRESSE_MAJ varchar(255) NULL, PRMED_ADRESSE_ENTETE1 varchar(255) NULL, PRMED_ADRESSE_ENTETE2 varchar(255) NULL,
-                PRMED_TELEPHONE varchar(255) NULL, PRMED_TELECOPIE varchar(255) NULL, PRMED_ADRESSE_TRIBUNAL varchar(255) NULL);
             CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_CODEGREFFE_TYPE_GREFFE varchar(15) NULL,
                 R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL);
             CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL,
@@ -193,7 +187,7 @@ internal static class Banc
             CREATE TABLE v2.VIDIGED_HISTO (VGHIS_ID_VGHIS int IDENTITY(3971201, 1) NOT NULL PRIMARY KEY, VGHIS_GUID_DOCUMENT uniqueidentifier NULL,
                 VGHIS_LOGIN varchar(50) NULL, VGHIS_DATE datetime NULL, VGHIS_ACTION varchar(200) NULL);
 
-            INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
+            INSERT INTO jeu.ParamEditionsV2 (PRMED_NOM_MIN, PRMED_NOM_MAJ, PRMED_DE_NOM_MIN, PRMED_DE_NOM_MAJ, PRMED_VILLE_MIN, PRMED_VILLE_MAJ, PRMED_DE_VILLE_MIN, PRMED_DE_VILLE_MAJ, PRMED_ABREGE_MIN, PRMED_ABREGE_MAJ, PRMED_ADRESSE_MIN, PRMED_ADRESSE_MAJ, PRMED_ADRESSE_ENTETE1, PRMED_ADRESSE_ENTETE2, PRMED_TELEPHONE, PRMED_TELECOPIE, PRMED_ADRESSE_TRIBUNAL) VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
                 'Grenoble', 'GRENOBLE', 'Greffe du banc|Palais du banc', 'GREFFE DU BANC', 'GREFFE DU BANC', 'Palais du banc - 38000 GRENOBLE',
                 '04.00.00.00.00', '04.00.00.00.01', 'Palais du banc');
             INSERT INTO v2.CODE_GREFFE VALUES ('9386', 'C', 'GTC Banc');
@@ -231,9 +225,6 @@ internal static class Banc
         await Executer(greffe.Connexion, """
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);
             IF NOT EXISTS (SELECT 1 FROM num.Compteur WHERE Type = 'ARRD') INSERT INTO num.Compteur (Type, Annee, Jour, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('ARRD', YEAR(GETDATE()), DATEPART(dayofyear, GETDATE()), 'LAQC', 2, 'A', 5, 1);
-            CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY, DTINS_LIBELLE varchar(100) NOT NULL, DTINS_BLOC_ADRESSE varchar(150) NULL,
-                DTINS_TYPE varchar(10) NOT NULL, DTINS_CIVILITE_DEVELOPPEE varchar(500) NULL, DTINS_FORMULE_POLITESSE varchar(1000) NULL, DTINS_ADRESSE_MAIL varchar(1000) NULL,
-                DTINS_NOM_COFFRE varchar(100) NULL, DTINS_DATE_DEMARRAGE_COFFRE datetime NULL, DTINS_ACTIF bit NOT NULL);
             """);
         await Executer(greffe.Connexion, """
             UPDATE jeu.ProcedureCollectiveV2 SET PRCLL_NOM_AFFAIRE = 'BANC GED' WHERE PRCLL_ID_PRCLL = 3970101;
@@ -396,7 +387,7 @@ internal static class Banc
         var docx = Docx(UnePage(), P(T("GED ENTETE")), P(T("GED ENTETE")), P(T("pied du banc")));
         var numeroDocx = await GedRigAsync(b, null, "docx", reference: "MAQUETTE.MQTT_NUM_DOCUMENT_DOCX");
         await Executer(b.Greffe.Connexion, "UPDATE v2.GED_RIG SET GDRG_FICHIER = @f, GDRG_NOM_FICHIER = 'maquette.docx' WHERE GDRG_NUM_DOCUMENT = @n;"
-                                           + "INSERT INTO v2.MAQUETTE VALUES ('BANC_GED', 'Banc : la GED', @n);",
+                                           + "INSERT INTO jeu.MaquetteV2 (MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX) VALUES ('BANC_GED', 'Banc : la GED', @n);",
                        ("@n", numeroDocx), ("@f", Zip("maquette.docx", docx)));
         async Task<string> FluxAsync() => await GedRigAsync(b, Encoding.Latin1.GetBytes(Flux), "xml", reference: "DEMANDE_EDITION.DMNED_NUM_DOCUMENT_FLUX");
 

@@ -98,16 +98,7 @@ await Sql("""
         GDRG_EXTENSION varchar(10) NOT NULL, GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(255) NULL, GDRG_REFERENCE varchar(100) NULL,
         GDRG_LOGIN_NT_ARCHIVAGE varchar(50) NOT NULL, GDRG_DATE_ARCHIVAGE datetime NOT NULL, GDRG_FICHIER_PDF varbinary(max) NULL, GDRG_NB_PAGE int NULL);
     -- MAQUETTE aux colonnes de la copie de RIG_DEV (sys.columns, 20/12/2026) : quatre bit obligatoires sans defaut, que le schema du depot V2 n'a pas.
-    CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(40) NOT NULL PRIMARY KEY, MQTT_NUM_DOCUMENT varchar(40) NULL, MQTT_LIBELLE varchar(32) NOT NULL,
-        MQTT_EXTENSION varchar(10) NULL, MQTT_CODE_PROCESSUS_COMPATIBLE varchar(40) NULL, MQTT_TYPE_MAQUETTE varchar(30) NULL, MQTT_NUM_DOCUMENT_HTML varchar(40) NULL,
-        MQTT_ENTETE_FORMAT_PLIEUSE bit NOT NULL, MQTT_NUM_DOCUMENT_DOCX varchar(40) NULL, MQTT_USE_DOCX bit NOT NULL, MQTT_INFO_ERREUR_CONVERSION varchar(max) NULL,
-        MQTT_IS_ENVOI_MAIL_FORMAT_ORIGINE bit NOT NULL, MQTT_AFFICHER_VDOSSIER bit NOT NULL);
-    CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(255) NULL, PRMED_NOM_MAJ varchar(255) NULL, PRMED_DE_NOM_MIN varchar(255) NULL,
-        PRMED_DE_NOM_MAJ varchar(255) NULL, PRMED_VILLE_MIN varchar(255) NULL, PRMED_VILLE_MAJ varchar(255) NULL, PRMED_DE_VILLE_MIN varchar(255) NULL,
-        PRMED_DE_VILLE_MAJ varchar(255) NULL, PRMED_ABREGE_MIN varchar(255) NULL, PRMED_ABREGE_MAJ varchar(255) NULL, PRMED_ADRESSE_MIN varchar(255) NULL,
-        PRMED_ADRESSE_MAJ varchar(255) NULL, PRMED_ADRESSE_ENTETE1 varchar(255) NULL, PRMED_ADRESSE_ENTETE2 varchar(255) NULL,
-        PRMED_TELEPHONE varchar(255) NULL, PRMED_TELECOPIE varchar(255) NULL, PRMED_ADRESSE_TRIBUNAL varchar(255) NULL);
-    INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
+    INSERT INTO jeu.ParamEditionsV2 (PRMED_NOM_MIN, PRMED_NOM_MAJ, PRMED_DE_NOM_MIN, PRMED_DE_NOM_MAJ, PRMED_VILLE_MIN, PRMED_VILLE_MAJ, PRMED_DE_VILLE_MIN, PRMED_DE_VILLE_MAJ, PRMED_ABREGE_MIN, PRMED_ABREGE_MAJ, PRMED_ADRESSE_MIN, PRMED_ADRESSE_MAJ, PRMED_ADRESSE_ENTETE1, PRMED_ADRESSE_ENTETE2, PRMED_TELEPHONE, PRMED_TELECOPIE, PRMED_ADRESSE_TRIBUNAL) VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
         'Grenoble', 'GRENOBLE', 'Greffe du Tribunal de Commerce de Grenoble', 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE',
         'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE', 'Palais de Justice Place Firmin Gautier - 38019 GRENOBLE CEDEX 1', '04.56.58.50.50', '04.56.58.50.00', 'Place Firmin Gautier');
     CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_CODEGREFFE_TYPE_GREFFE varchar(15) NULL, R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL);
@@ -414,7 +405,7 @@ Exiger(registre is { Fait: true, Editions: [{ Produite: true, Document: "Registr
        && await Val("SELECT CONCAT(DMNED_PHASE_TRAITEMENT, '|', DMNED_CODE_MAQUETTE, '|', CASE WHEN DMNED_NUM_DOCUMENT_EDITION IS NULL THEN 'sans' ELSE 'doc' END, '|', ISNULL(CONVERT(varchar, DMNED_ID_DMND), 'sans-demande')) FROM jeu.DemandeEditionV2 WHERE DMNED_ID_DMNED = @i", ("@i", idRegistre))
           == "E|RIGV3_REGISTRE_ARRIVEES|doc|sans-demande",
     $"TRA-005 CA03 : « Éditer le registre » pose l'édition et le moteur commun la produit : document dans la GED, édition émise (E), sans demande (« {registre.Message} »)");
-Exiger(await Val("SELECT COUNT(*) FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = 'RIGV3_REGISTRE_ARRIVEES'") == "1"
+Exiger(await Val("SELECT COUNT(*) FROM jeu.MaquetteV2 WHERE MQTT_CODE_MAQUETTE = 'RIGV3_REGISTRE_ARRIVEES'") == "1"
        && await Val("SELECT COUNT(*) FROM soc.Journal WHERE Objet IN (N'la maquette « Registre des arrivées »', N'l''édition « Registre des arrivées »') AND Verbe = 'a cree'") == "2"
        && await Val("SELECT COUNT(*) FROM soc.Journal WHERE Objet LIKE N'l''édition « Registre des arrivées » pour %' AND Verbe = 'a modifie'") == "1",
     "TRA-005 CA03 : la maquette du registre est deposee dans la base du greffe, et le geste va au journal (maquette, edition, production)");
@@ -436,7 +427,7 @@ Exiger(pages >= 1 && textePdf.Contains("Registre des arrivées", StringCompariso
     $"TRA-005 CA03 : le registre s'ouvre en PDF par le pont (« Visualiser ») et se relit : titre, greffe, periode, chaque arrivee de la periode dans l'ordre de la liste, ses demandes et leur nom, aucun champ non fusionne ({pages} page(s), {dansLOrdre.Count} arrivees ; ouverture : {ouvert.Mode} {ouvert.Message})");
 File.WriteAllBytes(Path.Combine(AppContext.BaseDirectory, "registre-des-arrivees.pdf"), ouvert.Document is { Pages: [var p0] } ? p0 : []);
 var second = await EcranArrivee.RegistreAsync(client, Greffe, crit with { CritPaiement = true });
-Exiger(second is { Fait: true } && await Val("SELECT COUNT(*) FROM v2.MAQUETTE") == "1" && await Val("SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_MAQUETTE = 'RIGV3_REGISTRE_ARRIVEES'") == "2",
+Exiger(second is { Fait: true } && await Val("SELECT COUNT(*) FROM jeu.MaquetteV2") == "1" && await Val("SELECT COUNT(*) FROM jeu.DemandeEditionV2 WHERE DMNED_CODE_MAQUETTE = 'RIGV3_REGISTRE_ARRIVEES'") == "2",
     "TRA-005 CA03 jumeau : un second registre reprend la maquette deja deposee (une seule ligne MAQUETTE) et pose sa propre edition");
 
 // ---- Les refus du registre (TRA-005 CA04).

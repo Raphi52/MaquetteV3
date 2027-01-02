@@ -261,11 +261,11 @@ public static class DepotsCoffreFort
     private static async Task<(string? Nom, string? Famille)> CoffreAsync(GesteEnCours geste, Depot d, CancellationToken ct)
     {
         var institution = d.IdDestinataire == 0 && string.IsNullOrEmpty(d.CodeDestinataire);
-        var sql = institution ? "SELECT DTINS_NOM_COFFRE, DTINS_TYPE_COFFRE_EXPERIAN FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_CODE = @t"
+        var sql = institution ? "SELECT NomCoffre, TypeCoffre FROM ref.Institution WHERE Code = @t"
             : (d.IdDestinataire == 0 ? "SELECT (SELECT TOP (1) h.NomCoffre FROM pcol.IntervenantProcedure AS p JOIN rcs.IntervenantHabituel AS h ON h.Id = p.IdRepertoire WHERE p.NumeroSource = @c)"
                                      : "SELECT (SELECT NomCoffre FROM pcol.MandataireNomme WHERE Id = @i)")
               + (d.TypeDestinataire == "MACO" ? ", 'AJMJ'" : ", (SELECT TypeCoffre FROM pcol.FonctionOrgane WHERE Code = @t)");
-        await using var r = await geste.LireAsync($"SELECT x.Nom, t.TP_CFEC_LIBELLE FROM ({sql}) AS x (Nom, Famille) LEFT JOIN v2.TYPE_CFEC AS t ON t.TP_CFEC_TYPE_COFFRE_EXPERIAN = x.Famille", ct,
+        await using var r = await geste.LireAsync($"SELECT x.Nom, t.CodePartenaire FROM ({sql}) AS x (Nom, Famille) LEFT JOIN edi.EquivalenceCode AS t ON t.Partenaire = N'CoffreFort' AND t.Liste = N'TYPE_COFFRE' AND t.CodeGreffe = x.Famille", ct,
             new SqlParameter("@t", d.TypeDestinataire), new SqlParameter("@c", (object?)d.CodeDestinataire ?? DBNull.Value), new SqlParameter("@i", d.IdDestinataire));
         return await r.ReadAsync(ct) ? ((r[0] as string)?.Trim(), (r[1] as string)?.Trim()) : (null, null);
     }

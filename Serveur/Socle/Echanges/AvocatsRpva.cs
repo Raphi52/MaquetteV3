@@ -342,7 +342,7 @@ public static class AvocatsRpva
 
         var motif = V("motifRenvoi/libelleAutreMotif");
         if (V("motifRenvoi/codeMotifRenvoi") != "AUTRE")
-            motif = await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) EXPCE_LIBELLE FROM v2.EXPERIAN_CORRESP_EDI WHERE EXPCE_CODE = @c AND EXPCE_TYPE = 'MOTIF_RENVOI'", ct,
+            motif = await RelancesRsurv.Scalaire(geste, "SELECT TOP (1) CodePartenaire FROM edi.EquivalenceCode WHERE Partenaire = N'PortailJudiciaire' AND Liste = N'MOTIF_RENVOI' AND CodeGreffe = @c", ct,
                 new SqlParameter("@c", V("motifRenvoi/codeMotifRenvoi"))) as string ?? "Impossible de récupérer le motif.";
         var (absente, le, heure, chambre) = ("Attention l'audience de renvoi n'existe pas - ", V("audienceRenvoi/dateAudience"), V("audienceRenvoi/heureAudience"), V("audienceRenvoi/chambreAudience"));
         if (int.TryParse(V("audienceRenvoi/numeroAudience"), NumberStyles.None, CultureInfo.InvariantCulture, out var renvoi))

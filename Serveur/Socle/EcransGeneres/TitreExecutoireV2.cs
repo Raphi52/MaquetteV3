@@ -30,7 +30,7 @@ namespace RigV3.Serveur.Socle.EcransGeneres;
 ///      l'ordonnance, le texte en pied a gauche (marge 6 mm, Arial demande mais non enregistre dans iTextSharp : Times Roman,
 ///      AmiAsposePdf.FormuleExecutoire.cs:20-23 ; 10 pt ramenes a l'A4), coupe aux espaces a la largeur laissee par le sceau
 ///      (_DecouperFormule, :19-61), lignes de GetPixelFromPoint (AmiAsposePdf.ItextSharp.cs:400-412), a partir de 10 mm sous la fin du
-///      datamatrix (:142-161, puis 5 points de plus, :248-251) ; le sceau a droite (marge 20 points), a sa hauteur maxi (ELMFS_HAUTEUR_MAX_MM),
+///      datamatrix (:142-161, puis 5 points de plus, :248-251) ; le sceau a droite (marge 20 points), a sa hauteur maxi (HauteurMaximale),
 ///      le haut au meme niveau que le texte (:290-326) ; s'il manque de la place, la page est reduite en hauteur, le haut fixe (UnzoomY,
 ///      AmiAsposePdf.ItextSharp.cs:867-960, :163-205). Le sceau : l'element de fusion du parametre TYPE_SCEAU_TITRE_EXECUTOIRE_IP (une IP)
 ///      ou TYPE_SCEAU_COPIE_EXECUTOIRE, « SCEAU_SEUL » par defaut, son document GED (VidigedIndex.cs:372-386) ;
@@ -324,20 +324,18 @@ internal static class TitreExecutoireV2
             cmd.Parameters.AddWithValue(nomParametre, valeur);
             return cmd;
         }
-        await using (var existe = Requete("SELECT OBJECT_ID(@t)", "@t", "v2.ELEMENT_FUSION"))
-            if (await existe.ExecuteScalarAsync(ct) is null or DBNull) return (null, null);
         string? document = null;
         int hauteur = 0, largeur = 0, rogner = 0;
         await using (var cmd = Requete("""
-            SELECT TOP (1) ELMFS_NUM_DOCUMENT, ELMFS_HAUTEUR_MAX_MM, ELMFS_LARGEUR_MAX_MM, ELMFS_ROGNER_MM FROM v2.ELEMENT_FUSION
-            WHERE ELMFS_REFERENCE = @r ORDER BY ELMFS_PAR_DEFAUT DESC, ELMFS_ID_ELMFS
+            SELECT TOP (1) NumeroDocument, HauteurMaximale, LargeurMaximale, Rognage FROM edi.ElementFusion
+            WHERE Reference = @r ORDER BY EstParDefaut DESC, Id
             """, "@r", reference))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             if (await r.ReadAsync(ct))
             {
                 int E(string c) => r[c] is DBNull ? 0 : Convert.ToInt32(r[c], CultureInfo.InvariantCulture);
-                document = FormeLigne.Texte(r, "ELMFS_NUM_DOCUMENT").Trim();
-                (hauteur, largeur, rogner) = (E("ELMFS_HAUTEUR_MAX_MM"), E("ELMFS_LARGEUR_MAX_MM"), E("ELMFS_ROGNER_MM"));
+                document = FormeLigne.Texte(r, "NumeroDocument").Trim();
+                (hauteur, largeur, rogner) = (E("HauteurMaximale"), E("LargeurMaximale"), E("Rognage"));
             }
         if (document is null) return (null, null);
         byte[]? archive = null;

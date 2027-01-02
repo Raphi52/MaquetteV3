@@ -100,9 +100,8 @@ internal static partial class Programme
             EXEC('CREATE SCHEMA edi');
             SELECT 1 Id,'JGTM' TypeDocument,'DECISION_JUD' EntiteSource,'7' ValeurSource,NULL NumeroDocument INTO edi.Edition;
             CREATE TABLE edi.ModeleEdition (Code nvarchar(40), CodeMaquette nvarchar(40));
-            CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(30), MQTT_NUM_DOCUMENT varchar(30));
-            CREATE TABLE v2.SECTION_MAQUETTE (SCTMQ_CODE_SECTION_MAQUETTE varchar(30), SCTMQ_NIVEAU_OCCURRENCE int,
-                SCTMQ_NIVEAU_PERSISTANCE int, SCTMQ_REQUETE_SQL varchar(30), SCTMQ_NIVEAU_FUSION int);
+            CREATE TABLE edi.Maquette (Code nvarchar(40), NumeroDocument nvarchar(40));
+            CREATE TABLE edi.SectionMaquette (Code nvarchar(32), NiveauFusion int, NiveauOccurrence int, NiveauPersistance int, RequeteOrigine nvarchar(max));
             ALTER TABLE v2.GED_RIG ADD GDRG_NUM_DOCUMENT varchar(30);
             """, cn);
         cmd.Parameters.AddWithValue("@police", attendues.Police);

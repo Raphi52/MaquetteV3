@@ -251,9 +251,9 @@ public static class AnomaliesEnrolement
             try
             {
                 await using var r = await LectureV2.LireAsync(cn,
-                    "SELECT TOP (1) EXPCE_LIBELLE FROM v2.EXPERIAN_CORRESP_EDI WHERE EXPCE_TYPE = @t AND EXPCE_CODE = @c", ct,
+                    "SELECT TOP (1) CodePartenaire FROM edi.EquivalenceCode WHERE Partenaire = N'PortailJudiciaire' AND Liste = @t AND CodeGreffe = @c", ct,
                     new SqlParameter("@t", type), new SqlParameter("@c", code));
-                return await r.ReadAsync(ct) ? r["EXPCE_LIBELLE"] as string ?? "" : null;
+                return await r.ReadAsync(ct) ? r["CodePartenaire"] as string ?? "" : null;
             }
             catch (SqlException)
             {

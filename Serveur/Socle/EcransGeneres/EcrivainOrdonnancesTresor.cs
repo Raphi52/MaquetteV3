@@ -444,8 +444,6 @@ internal sealed class EcrivainPcDemandeesTpg : IEcrivainEcran
     {
         await DemandesRcs.SupprimerEvenementsAsync(geste, "IdInstance = @id", o.Instance, ct);
         await geste.EcrireAsync("DELETE FROM pcol.Partie WHERE IdInstance = @i", ct, new SqlParameter("@i", o.Instance));
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.DESTINATAIRES_EDITIONS_LOT2", ct))
-            await geste.EcrireAsync("DELETE FROM v2.DESTINATAIRES_EDITIONS_LOT2 WHERE DESED_ID_INSTN = @i", ct, new SqlParameter("@i", o.Instance));
         await DemandesRcs.SupprimerInstanceAsync(geste, o.Instance, ct);
 
         // 3 - Libération des numéros (:1218-1270), dans l'année du rôle (« Left(strRoleComplet, 4) »).

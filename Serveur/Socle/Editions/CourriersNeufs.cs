@@ -157,7 +157,7 @@ internal static class CourriersNeufs
         {
             var code = n == 1 ? racine : $"{racine}_{n}";
             await using var cmd = new SqlCommand("""
-                SELECT (SELECT COUNT(*) FROM edi.ModeleCourrier WITH (UPDLOCK, HOLDLOCK) WHERE Code = @c) + (SELECT COUNT(*) FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = @c)
+                SELECT (SELECT COUNT(*) FROM edi.ModeleCourrier WITH (UPDLOCK, HOLDLOCK) WHERE Code = @c) + (SELECT COUNT(*) FROM edi.Maquette WHERE Code = @c)
                 """, cn, tx);
             cmd.Parameters.Add("@c", SqlDbType.NVarChar, 40).Value = code;
             if ((int)(await cmd.ExecuteScalarAsync(ct))! == 0) return code;

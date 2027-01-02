@@ -1380,9 +1380,9 @@ internal static class BancBodacc
         return LiensDuJeu.PoserAsync(connexion, sql, () => Jouer(connexion, sql, p));
     }
 
-    /// <summary>Un jeu ecrit une seule fois pour les deux versions (« {schema}.BODACC ») : sur une base du banc, les tables de RIG v2 du modele neuf sont leurs vues.</summary>
+    /// <summary>Un jeu ecrit une seule fois pour les deux versions (« {schema}.BODACC ») : sur une base du banc, les tables de RIG v2 du modele neuf sont leurs vues ; une copie restauree des donnees de dev (BasesDuPassage) n'a que les tables.</summary>
     internal static string Ici(string connexion, string sql)
-        => new SqlConnectionStringBuilder(connexion).InitialCatalog.StartsWith("rigv3_banc_", StringComparison.Ordinal) ? LiensDuJeu.SurLesVues(sql) : sql;
+        => new SqlConnectionStringBuilder(connexion).InitialCatalog is var nom && nom.StartsWith("rigv3_banc_", StringComparison.Ordinal) && !nom.StartsWith("rigv3_banc_DonneesDev", StringComparison.Ordinal) ? LiensDuJeu.SurLesVues(sql) : sql;
 
     private static async Task Jouer(string connexion, string sql, params (string Nom, object? Valeur)[] p)
     {

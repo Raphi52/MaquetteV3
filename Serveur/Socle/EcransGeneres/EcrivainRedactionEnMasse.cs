@@ -469,8 +469,8 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
         if (!int.TryParse(id, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)) return null;
         // Le modele par defaut du type, s'il est actif (OPE_LISTE_DJ_REDA_MASSE.cs:438-445) ; une base sans ces colonnes (un banc) n'en a pas.
         var modeleType = (await EditionsV2.ColonnesAsync(geste, "pcol.TypeDecision", ct)).Contains("ModeleDocument")
-                         && (await EditionsV2.ColonnesAsync(geste, "v2.MODELE_DOCUMENT", ct)).Contains("MDDCM_ACTIF")
-            ? "(SELECT m.MDDCM_CODE_MODELE_DOCUMENT FROM v2.MODELE_DOCUMENT AS m WHERE m.MDDCM_CODE_MODELE_DOCUMENT = td.ModeleDocument AND m.MDDCM_ACTIF = 1)"
+                         && (await EditionsV2.ColonnesAsync(geste, "edi.ModeleDocument", ct)).Contains("EstActif")
+            ? "(SELECT m.Code FROM edi.ModeleDocument AS m WHERE m.Code = td.ModeleDocument AND m.EstActif = 1)"
             : "NULL";
         await using var r = await geste.LireAsync($"""
             SELECT d.Id AS DCJDC_ID_DCJDC, d.IdInstance AS DCJDC_ID_INSTN, i.NumeroRole AS INSTN_NUM_ROLE, i.NomCourant AS INSTN_NOM_COURANT, i.IdAffaire AS INSTN_ID_AFFRE, d.EtatRedaction AS DCJDC_ETAT_REDACTION,
@@ -496,8 +496,8 @@ internal sealed class EcrivainRedactionEnMasse : IEcrivainEcran
 
     /// <summary>Un modele de document actif de la base du greffe (la liste ULT_COMBO_MODELE_DOCUMENT, MODELE_DOCUMENT).</summary>
     private static async Task<bool> ModeleActifAsync(GesteEnCours geste, string code, CancellationToken ct)
-        => (await EditionsV2.ColonnesAsync(geste, "v2.MODELE_DOCUMENT", ct)).Contains("MDDCM_ACTIF")
-           && await RelancesRsurv.Scalaire(geste, "SELECT 1 FROM v2.MODELE_DOCUMENT WHERE MDDCM_CODE_MODELE_DOCUMENT = @c AND MDDCM_ACTIF = 1", ct,
+        => (await EditionsV2.ColonnesAsync(geste, "edi.ModeleDocument", ct)).Contains("EstActif")
+           && await RelancesRsurv.Scalaire(geste, "SELECT 1 FROM edi.ModeleDocument WHERE Code = @c AND EstActif = 1", ct,
                                            new SqlParameter("@c", code)) is not (null or DBNull);
 
     /// <summary>DocumentREDA.DateDelivranceGrosseDefaut (DocumentREDA.cs:247-262) : la date du prononce, ou le jour quand le parametre

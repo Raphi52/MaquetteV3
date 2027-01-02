@@ -1173,10 +1173,10 @@ internal sealed partial class EcrivainInscriptionsEndettement : IEcrivainEcran
             if (autresDebiteurs[i].Commande is { } commandeSuivante) commandes.Add((debiteurs[i + 1], idsDebiteurs[i + 1], commandeSuivante));
         var commandesEcrites = new List<TraceGeste>();
         if (commandes.Count > 0 || bateau is { CommanderEtat: true })
-            await geste.InsererAsync("v2.PSEUDO_VARIABLE", "PSDVR_CPT", new Dictionary<string, object?>
+            await geste.InsererAsync("edi.VariableEdition", "Id", new Dictionary<string, object?>
             {
-                ["PSDVR_ID_DEMANDE"] = demande.Id, ["PSDVR_NOM_VARIABLE"] = "DATE_CERTIFICAT",
-                ["PSDVR_VALEUR_VARIABLE"] = dateInscription.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+                ["IdDemande"] = demande.Id, ["Nom"] = "DATE_CERTIFICAT",
+                ["Valeur"] = dateInscription.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
             }, ct);
         foreach (var (debiteurCommande, idDebiteurCommande, c) in commandes)
         {

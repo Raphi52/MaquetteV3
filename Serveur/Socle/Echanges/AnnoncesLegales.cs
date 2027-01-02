@@ -88,7 +88,7 @@ public static class AnnoncesLegales
         {
             var (le, id) = (maintenant(), flux.RigId ?? 0);
             var journal = await JournalAsync(baseGreffe, id, ct);
-            var erreur = journal is null ? "Erreur lors de la création du nom de fichier : le journal de ce bordereau n'a pas de nom d'échange (DESTINATAIRE_INSTITUTIONNEL.DTINS_NOM_JAL_EDI)"
+            var erreur = journal is null ? "Erreur lors de la création du nom de fichier : le journal de ce bordereau n'a pas de nom d'échange (ref.Institution.NomEchange)"
                 : MessagesExtelia.Valider(flux.Flux ?? [], reglages.SchemaEnvoi) is { } invalide ? $"La publicité créée n'est pas conforme au schéma ({Path.GetFileName(reglages.SchemaEnvoi)}) : {invalide}" : null;
             await using var tx = (SqlTransaction)await commune.BeginTransactionAsync(ct);
             // Le rang du jour, tous greffes confondus ; le verrou empeche deux greffes de prendre le meme.
@@ -129,7 +129,7 @@ public static class AnnoncesLegales
     private static async Task<BordereauEnvoye> EnvoyeAsync(SqlConnection baseGreffe, int bordereau, string fichier, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT ISNULL(b.NombreAnnonces, 0), ISNULL(d.DTINS_NOM_JAL_EDI, ''), d.DTINS_ADRESSE_MAIL FROM edi.Bordereau AS b LEFT JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS d ON d.DTINS_CODE = b.Destinataire WHERE b.Id = @id
+            SELECT ISNULL(b.NombreAnnonces, 0), ISNULL(d.NomEchange, ''), d.Courriel FROM edi.Bordereau AS b LEFT JOIN ref.Institution AS d ON d.Code = b.Destinataire WHERE b.Id = @id
             """, baseGreffe);
         cmd.Parameters.AddWithValue("@id", bordereau);
         await using var r = await cmd.ExecuteReaderAsync(ct);
@@ -139,7 +139,7 @@ public static class AnnoncesLegales
 
     private static async Task<string?> JournalAsync(SqlConnection baseGreffe, int bordereau, CancellationToken ct)
     {
-        await using var cmd = new SqlCommand("SELECT d.DTINS_NOM_JAL_EDI FROM edi.Bordereau AS b JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS d ON d.DTINS_CODE = b.Destinataire WHERE b.Id = @id", baseGreffe);
+        await using var cmd = new SqlCommand("SELECT d.NomEchange FROM edi.Bordereau AS b JOIN ref.Institution AS d ON d.Code = b.Destinataire WHERE b.Id = @id", baseGreffe);
         cmd.Parameters.AddWithValue("@id", bordereau);
         return await cmd.ExecuteScalarAsync(ct) is string { Length: > 0 } nom && nom.Trim() is { Length: > 0 } net && net.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 ? net : null;
     }
@@ -232,7 +232,7 @@ public static class AnnoncesLegales
         var anciennes = new Dictionary<string, object?>();
         await using (var r = await geste.LireAsync($"""
             SELECT TOP (1) p.Id, p.IdEvenement, {AnnoncesEdi.NumeroGed} AS NumeroGed, p.NumeroParution, p.DatePublication, p.NumeroFacture, p.DateFacture, CONVERT(float, p.MontantFacture) AS MontantFacture, p.DeviseFacture,
-                   ISNULL(p.Journal, '') AS Journal, (SELECT TOP (1) DTINS_LIBELLE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_CODE = p.Journal) AS NomJournal
+                   ISNULL(p.Journal, '') AS Journal, (SELECT TOP (1) Libelle FROM ref.Institution WHERE Code = p.Journal) AS NomJournal
             FROM edi.Annonce AS p WITH (UPDLOCK) WHERE p.Support = N'Journal' AND p.IdentifiantClient = @i
             """, ct, new SqlParameter("@i", identifiant)))
         {

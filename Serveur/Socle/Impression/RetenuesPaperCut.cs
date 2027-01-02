@@ -71,8 +71,8 @@ internal static class RetenuesPaperCut
         }
         var physiques = new List<string>();
         await using (var cmd = new SqlCommand($"""
-            SELECT DISTINCT LTRIM(RTRIM(IMPED_NOM_PHYSIQUE)) FROM v2.IMPRIMANTE_EDITION
-            WHERE ISNULL(IMPED_NOM_PHYSIQUE, '') <> '' {(estAmitel ? "" : "AND ISNULL(IMPED_ONLY_AMITEL, 0) = 0")}
+            SELECT DISTINCT LTRIM(RTRIM(NomPhysique)) FROM edi.Imprimante
+            WHERE Genre = N'Edition' AND ISNULL(NomPhysique, '') <> '' {(estAmitel ? "" : "AND EstReserveeAmitel = 0")}
             """, cn))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
             while (await r.ReadAsync(ct)) physiques.Add(r.GetString(0));

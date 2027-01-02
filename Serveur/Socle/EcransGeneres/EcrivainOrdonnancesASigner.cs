@@ -240,7 +240,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         var retires = (geste.Demande.Valeurs.GetValueOrDefault(DestinatairesRetires) ?? "")
             .Split([';', ',', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var code in retires)
-            if (await CompteAsync(geste, "SELECT COUNT(*) FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_CODE = @a", code, ct) == 0)
+            if (await CompteAsync(geste, "SELECT COUNT(*) FROM ref.Institution WHERE Code = @a", code, ct) == 0)
             {
                 var refusCode = $"« {code} » n'est pas un destinataire institutionnel du greffe (le code d'un huissier, de la préfecture...).";
                 return IssueGeste.Refuser(refusCode, [new ChampEnErreur(DestinatairesRetires, refusCode)]);
@@ -917,7 +917,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
         : code is "MAH" or "CON" or "MDJ" or "MJ" or "RDC" or "LIQ" or "LQJ" or "CEP" or "COP" or "ADJ" ? "MANDATAIRE" : code;
 
     /// <summary>La date de demarrage de chaque coffre-fort qui peut recevoir la decision, par genre (<see cref="GenreCoffre"/>) et identifiant de
-    /// destinataire (:1886-1906) : les destinataires institutionnels (DTINS_CODE), les mandataires de la PC ou de la prevention (leur identifiant), les
+    /// destinataire (:1886-1906) : les destinataires institutionnels (ref.Institution), les mandataires de la PC ou de la prevention (leur identifiant), les
     /// intervenants repertories de la PC dont la fonction a un coffre (FONCTION_PC.GetCodesFonctionPcIntervenantCoffre : type « 0 », NumeroSource).</summary>
     private static async Task<Dictionary<(string Genre, string Valeur), DateTime>> CoffresOuvertsAsync(GesteEnCours geste, Contexte c, CancellationToken ct)
     {
@@ -932,8 +932,7 @@ internal sealed class EcrivainOrdonnancesASigner : IEcrivainEcran
             var colonnes = await EditionsV2.ColonnesAsync(geste, table, ct);
             return voulues.All(colonnes.Contains);
         }
-        if (await Porte("v2.DESTINATAIRE_INSTITUTIONNEL", "DTINS_DATE_DEMARRAGE_COFFRE"))
-            await Lire("SELECT 'INST' AS Genre, DTINS_CODE AS Valeur, DTINS_DATE_DEMARRAGE_COFFRE AS Debut FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_DATE_DEMARRAGE_COFFRE IS NOT NULL");
+        await Lire("SELECT 'INST' AS Genre, Code AS Valeur, CoffreOuvertLe AS Debut FROM ref.Institution WHERE CoffreOuvertLe IS NOT NULL");
         if ((c.IdPc ?? c.IdPrevention) is not { } porteur) return ouverts;
         var lien = c.IdPc is null ? "PREVE" : "PRCLL";
         await Lire($"""

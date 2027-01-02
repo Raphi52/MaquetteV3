@@ -176,12 +176,12 @@ internal sealed partial class ExtractionJudiciaire
           .Ult("Initiales Utilisateur", T(demande, "Initiales"));
         op.Ult("Date en Clair", DateClaire(Maintenant)).Ult("Date hier", DateClaire(Maintenant.AddDays(-1)));
         var p = await Ligne("""
-            SELECT TOP (1) PRMED_ADRESSE_ENTETE1, PRMED_ADRESSE_ENTETE2, PRMED_TELEPHONE, PRMED_TELECOPIE, PRMED_ADRESSE_TRIBUNAL, PRMED_ADRESSE_MIN
-            FROM v2.PARAM_EDITIONS
+            SELECT TOP (1) AdresseEnTete, AdresseEnTeteSuite, Telephone, Telecopie, AdresseTribunal, AdresseComplete
+            FROM ref.InformationGreffe
             """);
-        op.Ult("Adresse1", T(p, "PRMED_ADRESSE_ENTETE1")).Ult("Adresse2", T(p, "PRMED_ADRESSE_ENTETE2")).Ult("Telephone", T(p, "PRMED_TELEPHONE"))
-          .Ult("Telecopie", T(p, "PRMED_TELECOPIE")).Ult("Adresse Tribunal", T(p, "PRMED_ADRESSE_TRIBUNAL"))
-          .Ult("Nom et adresse greffe multiligne", T(p, "PRMED_ADRESSE_MIN"));
+        op.Ult("Adresse1", T(p, "AdresseEnTete")).Ult("Adresse2", T(p, "AdresseEnTeteSuite")).Ult("Telephone", T(p, "Telephone"))
+          .Ult("Telecopie", T(p, "Telecopie")).Ult("Adresse Tribunal", T(p, "AdresseTribunal"))
+          .Ult("Nom et adresse greffe multiligne", T(p, "AdresseComplete"));
 
         // ULT_TMC_GTMC (Bin Ult Dot Net\ULT_STHEVENON_NET) : le type du greffe ou du tribunal (TYPE_GREFFE du greffe), en majuscules, tel quel
         // (« MinusculeSaufP ») ou en minuscules avec « economique » accentue.
@@ -215,7 +215,7 @@ internal sealed partial class ExtractionJudiciaire
         // ULT_PIEDPAGJUD : les trois lignes de pied de page du greffe separees par « | », sinon l'en-tete 2 de PARAM_EDITIONS.
         var pied = string.Join("|", new[] { "PiedPageLigne1", "PiedPageLigne2",
                                             "PiedPageLigne3" }.Select(c => T(g, c)).Where(x => x.Length > 0));
-        if (g is not null && pied.Trim().Length == 0) pied = T(p, "PRMED_ADRESSE_ENTETE2");
+        if (g is not null && pied.Trim().Length == 0) pied = T(p, "AdresseEnTeteSuite");
         op.Ult("Pied de page", g is null ? "" : pied.Trim());
 
         // ULT_NOTIFPCEXT : pour un etablissement exterieur destinataire, la mention de la notification par voie electronique si son greffe la recoit.
@@ -259,7 +259,7 @@ internal sealed partial class ExtractionJudiciaire
           .Ult("date acte introductif", T(i, "INSTN_DATE_ACTE")).Ult("date enrôlement", T(i, "INSTN_DATE_ENROLEMENT")).Ult("n° de répertoire", T(i, "INSTN_NUM_REP_GENERAL"));
         await InstanceCalculeeAsync(op, i);
         await InstanceRareAsync(op, id, i);
-        op.Ult("ModeEnvoi", FluxModelesHtml.Texte(await Scalaire("SELECT R_MODEENVOI_DEVELOPPE_EDIT FROM v2.MODE_ENVOI WHERE R_MODEENVOI_VALEUR = @m",
+        op.Ult("ModeEnvoi", FluxModelesHtml.Texte(await Scalaire("SELECT LibelleDeveloppe AS R_MODEENVOI_DEVELOPPE_EDIT FROM edi.ModeEnvoi WHERE Code = @m",
                                                                   ("@m", ModeEnvoi.Length > 0 ? ModeEnvoi : "LS"))));
 
         // Les audiences de l'instance (scripts « audience future », « audience future sans le jour », « audience future jour mois », « 1re audience »).
@@ -462,8 +462,8 @@ internal sealed partial class ExtractionJudiciaire
             return (await Lire("SELECT e.Civilite FROM pcol.Prevention AS p INNER JOIN rcs.Identite AS e ON e.Id = p.IdIdentite WHERE p.NumeroSource = @v"), "", "");
         if (CodeDestination.StartsWith("INST_", StringComparison.Ordinal) || CodeDestination == "RMPC")
         {
-            var d = await Ligne("SELECT DTINS_CIVILITE_DEVELOPPEE, DTINS_FORMULE_POLITESSE FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_CODE = @v", ("@v", v));
-            return ("", T(d, "DTINS_CIVILITE_DEVELOPPEE"), T(d, "DTINS_FORMULE_POLITESSE"));
+            var d = await Ligne("SELECT Civilite, FormulePolitesse FROM ref.Institution WHERE Code = @v", ("@v", v));
+            return ("", T(d, "Civilite"), T(d, "FormulePolitesse"));
         }
         return ("", "", "");
     }

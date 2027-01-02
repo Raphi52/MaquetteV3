@@ -29,7 +29,7 @@ namespace RigV3.Serveur.Socle.EcransMain;
 ///     sans date de dépôt en orange.
 ///   - « Date envoi infogreffe » (:347-351) et l'historique des envois : la base commune (edi.FluxSortant, edi.FichierSortant,
 ///     edi.Transport), où le service du coffre-fort (Echanges/CoffreFortDepots.cs) les écrit ; un envoi de RIG v2 n'y est pas, sa date reste vide.
-///   - Le nom d'une institution (GetNomDestinataire) : v2.DESTINATAIRE_INSTITUTIONNEL, par le type de destinataire.
+///   - Le nom d'une institution (GetNomDestinataire) : ref.Institution, par le type de destinataire.
 /// La liste « À transmettre » : TransmissionCoffreFort.cs.
 /// </summary>
 public static class LectureCoffreFort
@@ -39,13 +39,13 @@ public static class LectureCoffreFort
 
     private static readonly string Requete = $"""
         SELECT TOP (@plafond) c.CFEC_ID_CFEC, c.CFEC_NUM_ENTITE, c.CFEC_TYPE_ENTITE, c.CFEC_NATURE_DOC, c.CFEC_TYPE_DE_DESTINATAIRE,
-               m.Abrege AS MNDPC_ABREGE, ISNULL(m.Denomination, n.DTINS_LIBELLE) AS MNDPC_NOM, ISNULL(m.NomCoffre, n.DTINS_NOM_COFFRE) AS NomCoffre, c.CFEC_ETAT, et.Libelle AS EtatLibelle, c.CFEC_ERREUR, c.CFEC_NOM_DOCUMENT_DS_COFFRE,
+               m.Abrege AS MNDPC_ABREGE, ISNULL(m.Denomination, n.Libelle) AS MNDPC_NOM, ISNULL(m.NomCoffre, n.NomCoffre) AS NomCoffre, c.CFEC_ETAT, et.Libelle AS EtatLibelle, c.CFEC_ERREUR, c.CFEC_NOM_DOCUMENT_DS_COFFRE,
                c.CFEC_IDENTIFIANT_DEPOT, c.CFEC_DATE_TRAITEMENT_RIG, c.CFEC_DATE_RECEPTION_AR, c.CFEC_DATE_DEPOT,
                c.CFEC_DATE_ACCUSE_RECEPTION, c.CFEC_DATE_LECTURE, COUNT(*) OVER () AS Total
         FROM v2.DEMAT_CFEC AS c
         INNER JOIN {ListeDeCodes.Fermees["DEMAT_ETAT"]} AS et ON c.CFEC_ETAT = et.Code
         LEFT JOIN pcol.MandataireNomme AS m ON c.CFEC_ID_DESTINATAIRE = m.Id
-        LEFT JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS n ON ISNULL(c.CFEC_ID_DESTINATAIRE, 0) = 0 AND n.DTINS_CODE = c.CFEC_TYPE_DE_DESTINATAIRE
+        LEFT JOIN ref.Institution AS n ON ISNULL(c.CFEC_ID_DESTINATAIRE, 0) = 0 AND n.Code = c.CFEC_TYPE_DE_DESTINATAIRE
         ORDER BY c.CFEC_DATE_TRAITEMENT_RIG DESC, c.CFEC_DATE_ACCUSE_RECEPTION DESC, c.CFEC_DATE_DEPOT DESC, c.CFEC_DATE_RECEPTION_AR DESC, c.CFEC_DATE_LECTURE DESC,
                  c.CFEC_ID_CFEC DESC
         """;

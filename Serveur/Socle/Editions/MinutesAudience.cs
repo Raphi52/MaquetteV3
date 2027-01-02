@@ -13,7 +13,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// 19/12/2026, decision de Raphael Vilain conv-2904). RIG v2 encadre le jugement redige de « $edi_Entete_&lt;Type&gt;.doc » et
 /// « $edi_Fin_&lt;Type&gt;.doc » (RigEditionLot2\REDA\TemplateDocumentREDA.cs:268-288) : d'abord ceux de sa base (PARAMETRE_EDITION « Entete_&lt;Type&gt; »
 /// et « Fin_&lt;Type&gt; », LES DEUX avec leur maquette en GED, :278), sinon les fichiers du dossier &lt;REDA_MAIN_PATH&gt;\&lt;greffe&gt;\Editions du
-/// serveur qui fabrique les minutes. La V3 garde le meme ordre : la base V2 reprise (edi.ModeleEdition, v2.MAQUETTE, v2.GED_RIG), puis la
+/// serveur qui fabrique les minutes. La V3 garde le meme ordre : la base V2 reprise (edi.ModeleEdition, edi.Maquette, v2.GED_RIG), puis la
 /// reprise de ces fichiers (<see cref="ReprendreAsync"/>, soc.GabaritReda).
 /// </summary>
 public static class GabaritsReda
@@ -145,8 +145,8 @@ public static class GabaritsReda
     {
         await using var cmd = new SqlCommand("""
             SELECT TOP (1) g.GDRG_FICHIER, ISNULL(g.GDRG_NOM_FICHIER, '') FROM edi.ModeleEdition AS p
-            JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = p.CodeMaquette
-            JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
+            JOIN edi.Maquette AS m ON m.Code = p.CodeMaquette
+            JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.NumeroDocument
             WHERE p.Code = @c AND g.GDRG_FICHIER IS NOT NULL
             """, cn);
         cmd.Parameters.AddWithValue("@c", code);
@@ -202,18 +202,18 @@ public static class MinutesAudience
     private static readonly Dictionary<string, Refonte> Requetes = new(StringComparer.OrdinalIgnoreCase)
     {
         ["ENTETE_EDITION"] = new("518316361f614342", """
-            SELECT dj.NumeroRepertoire AS [$NumMinute], pe.PRMED_NOM_MAJ AS [$VilleGreffe], td.NomDecision AS [$NomDecision],
+            SELECT dj.NumeroRepertoire AS [$NumMinute], pe.NomMajuscule AS [$VilleGreffe], td.NomDecision AS [$NomDecision],
                    CONVERT(varchar(10), a.DateAudience, 103) AS [$DateEntete], CONVERT(varchar(10), a.DateAudience, 103) AS [$DateEnteteEnLettres]
             FROM pcol.Decision AS dj
             INNER JOIN pcol.AppelAffaire AS ap ON dj.IdAppelPrononce = ap.Id
             INNER JOIN pcol.Audience AS a ON ap.IdAudience = a.Id
             INNER JOIN pcol.TypeDecision AS td ON dj.TypeDecision = td.Code
-            CROSS JOIN v2.PARAM_EDITIONS AS pe
+            CROSS JOIN ref.InformationGreffe AS pe
             WHERE dj.Id = @dj
-            GROUP BY a.DateAudience, pe.PRMED_NOM_MAJ, dj.NumeroRepertoire, td.NomDecision
+            GROUP BY a.DateAudience, pe.NomMajuscule, dj.NumeroRepertoire, td.NomDecision
             """),
         ["FIN_EDITION"] = new("d090c11f9b3e693e", """
-            SELECT (SELECT PRMED_VILLE_MAJ FROM v2.PARAM_EDITIONS) AS [$VilleGreffe],
+            SELECT (SELECT VilleMajuscule FROM ref.InformationGreffe) AS [$VilleGreffe],
                    CASE DCMDS_POUR_LE_PRESIDENT WHEN '0' THEN N'Le Président' ELSE N'Pour le Président' END AS [$MentionPresident],
                    CASE DCMDS_POUR_LE_PRESIDENT WHEN '0' THEN '' ELSE N'un juge en ayant délibéré' END AS [$TexteMentionPresident],
                    CASE DCMDS_POUR_LE_PRESIDENT WHEN '0' THEN N'Président' ELSE N'un juge en ayant délibéré' END AS [$TexteSignataire1],
@@ -323,8 +323,8 @@ public static class MinutesAudience
         var sections = new List<SectionMinuteReda>();
         var definitions = new List<(string Code, int Occurrence, int Persistance, string Sql)>();
         await using (var cmd = new SqlCommand("""
-            SELECT SCTMQ_CODE_SECTION_MAQUETTE, ISNULL(SCTMQ_NIVEAU_OCCURRENCE, 1), ISNULL(SCTMQ_NIVEAU_PERSISTANCE, 0), ISNULL(SCTMQ_REQUETE_SQL, '')
-            FROM v2.SECTION_MAQUETTE WHERE SCTMQ_NIVEAU_FUSION = 2 ORDER BY SCTMQ_CODE_SECTION_MAQUETTE
+            SELECT Code, ISNULL(NiveauOccurrence, 1), ISNULL(NiveauPersistance, 0), ISNULL(RequeteOrigine, '')
+            FROM edi.SectionMaquette WHERE NiveauFusion = 2 ORDER BY Code
             """, cn))
         {
             await using var r = await cmd.ExecuteReaderAsync(ct);

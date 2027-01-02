@@ -46,6 +46,10 @@ public static class Editions
 
     private static Conversion Quand(string bit, string motif) => new(motif, $"CASE WHEN {bit} = 1 THEN {{0}} END") { Vides = $"{bit} = 0" };
 
+    /// <summary>Les types de surete qu'une ligne demande (« GAGE,WARRANT ») : une ligne de RIG v2 par type, et une pour l'adresse, que la V3 ne lit pas.</summary>
+    private const string TypesChoisis = "LEFT JOIN (SELECT X_SLCTN_ID_LGEDT AS Id, STRING_AGG(CONVERT(varchar(max), RTRIM(X_SLCTN_TYPE)), ',') WITHIN GROUP (ORDER BY X_SLCTN_ID_X_SLCTN) AS Types " +
+        "FROM dbo.PRECISER_SELECTION WHERE X_SLCTN_TYPE <> 'ADRESSE' GROUP BY X_SLCTN_ID_LGEDT) AS choix ON choix.Id = LGEDT_ID_LGEDT";
+
     public static readonly Recommandes.Table
         File = new("FILE_EDITION", "FileImpression", "FLEDT_ID_FLEDT", Sous("FLEDT_",
             [("ID_FLEDT", "Id"), ("LIBELLE", "Nom"), ("NOM_RIG", "Code"), ("NUM_ORDRE", "Ordre"), ("ACTIVE", "EstActive"), ("IMPRESSION_AUTO", "EstAutomatique"), ("HEURE_IMPRESSION_AUTO", "HeureAutomatique"), ("IMPRIMANTE1", "NomImprimante")]))
@@ -82,7 +86,7 @@ public static class Editions
             ("HAS_OBSERVATION", "AvecObservation"),
         ]))
         {
-            EstUneSource = true, Filtre = "f.Id IS NOT NULL", Conversions = new() { ["PRMED_LISTE"] = RequetesRangees.EnForme },
+            EstUneSource = true, Filtre = "f.Genre = N'Edition'", Conversions = new() { ["PRMED_LISTE"] = RequetesRangees.EnForme },
             Ecartees = EcartsDeListe.Ecarter("PRMED_", ("la requete est deja dans ses parametres (LISTE, attribut SQL, dont l'import garde la forme)", "SQL REQUETE_SQL"),
                 ("reglage du service d'edition de RIG v2, que la V3 remplace", "NE_PAS_GENERER NUM_GROUPE_IMPRESSION TYPE_LR GARDER_EDITION_LOT1 IS_PLIEUSE_INTERDIT"),
                 ("vide partout dans RIG v2", "FILTRE LOT_LR LOT_ILR")),
@@ -130,7 +134,8 @@ public static class Editions
             ("PLIEUSE_POIDS", "Poids"), ("PLIEUSE_NB_FEUILLE", "NombreFeuilles"),
         ]))
         {
-            Liens = ["IdDemande", "IdDestinataire", "IdCompte", "IdCourriel"], Sommes = ["PrixAffranchissement"], Visees = new() { ["IdDestinataire"] = "INFO_DESTINATAIRE", ["IdCourriel"] = "EMAIL_ENVOYE" }, EstUneSource = true, Filtre = "f.Id IS NOT NULL", Jointure = Clients.AgentConnu("LGEDT_ID_UTLST"),
+            Liens = ["IdDemande", "IdDestinataire", "IdCompte", "IdCourriel"], Sommes = ["PrixAffranchissement"], Visees = new() { ["IdDestinataire"] = "INFO_DESTINATAIRE", ["IdCourriel"] = "EMAIL_ENVOYE" }, EstUneSource = true, Filtre = "f.Id IS NOT NULL", Jointure = $"{Clients.AgentConnu("LGEDT_ID_UTLST")} {TypesChoisis}",
+            Complements = [new("", "Selection", new("les types de surete choisis pour l'etat, dans l'ordre (PRECISER_SELECTION)", "choix.Types"))],
             Conversions = new() { ["LGEDT_ID_UTLST"] = Clients.SiConnu("agt", "l'agent, si RIG v2 l'a encore"), ["LGEDT_ETAT"] = new("« 1 » : prete", "CASE WHEN {0} = '1' THEN 1 ELSE 0 END") },
             Ecartees = EcartsDeListe.Ecarter("LGEDT_",
                 ("vide partout dans RIG v2", "ID_DEST MODE_REPORTE EMPLACEMENT TENTATIVE VOIE_BAC_TRS SIGNATURE MENTION MENTION_CERTIF TRI_EDITION_DIFFEREE RUPTURE_TRI_DIFFEREE AXE_5 ID_GED SESSIONID NUM_GED_DONNEES " +

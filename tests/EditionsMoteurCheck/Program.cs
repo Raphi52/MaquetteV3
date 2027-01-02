@@ -147,18 +147,11 @@ internal static class Banc
                 GDRG_EXTENSION varchar(10) NOT NULL, GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(255) NULL, GDRG_REFERENCE varchar(100) NULL,
                 GDRG_LOGIN_NT_ARCHIVAGE varchar(50) NOT NULL, GDRG_DATE_ARCHIVAGE datetime NOT NULL, GDRG_FICHIER_PDF varbinary(max) NULL,
                 GDRG_NB_PAGE int NULL);
-            CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(40) NOT NULL PRIMARY KEY, MQTT_LIBELLE varchar(100) NULL,
-                MQTT_NUM_DOCUMENT_DOCX varchar(50) NULL);
-            CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(255) NULL, PRMED_NOM_MAJ varchar(255) NULL, PRMED_DE_NOM_MIN varchar(255) NULL,
-                PRMED_DE_NOM_MAJ varchar(255) NULL, PRMED_VILLE_MIN varchar(255) NULL, PRMED_VILLE_MAJ varchar(255) NULL, PRMED_DE_VILLE_MIN varchar(255) NULL,
-                PRMED_DE_VILLE_MAJ varchar(255) NULL, PRMED_ABREGE_MIN varchar(255) NULL, PRMED_ABREGE_MAJ varchar(255) NULL, PRMED_ADRESSE_MIN varchar(255) NULL,
-                PRMED_ADRESSE_MAJ varchar(255) NULL, PRMED_ADRESSE_ENTETE1 varchar(255) NULL, PRMED_ADRESSE_ENTETE2 varchar(255) NULL,
-                PRMED_TELEPHONE varchar(255) NULL, PRMED_TELECOPIE varchar(255) NULL, PRMED_ADRESSE_TRIBUNAL varchar(255) NULL);
             CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_CODEGREFFE_TYPE_GREFFE varchar(15) NULL,
                 R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL);
             CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL,
                 R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MAJ varchar(100) NULL);
-            INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
+            INSERT INTO jeu.ParamEditionsV2 (PRMED_NOM_MIN, PRMED_NOM_MAJ, PRMED_DE_NOM_MIN, PRMED_DE_NOM_MAJ, PRMED_VILLE_MIN, PRMED_VILLE_MAJ, PRMED_DE_VILLE_MIN, PRMED_DE_VILLE_MAJ, PRMED_ABREGE_MIN, PRMED_ABREGE_MAJ, PRMED_ADRESSE_MIN, PRMED_ADRESSE_MAJ, PRMED_ADRESSE_ENTETE1, PRMED_ADRESSE_ENTETE2, PRMED_TELEPHONE, PRMED_TELECOPIE, PRMED_ADRESSE_TRIBUNAL) VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
                 'Grenoble', 'GRENOBLE', 'Greffe du Tribunal de Commerce de Grenoble|PL Firmin Gautier', 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE',
                 'GREFFE DU TRIBUNAL DE COMMERCE DE GRENOBLE', 'Palais de Justice Place Firmin Gautier CS 90150 - 38019 GRENOBLE CEDEX 1',
                 '04.56.58.50.50', '04.56.58.50.00', 'Place Firmin Gautier');
@@ -226,7 +219,7 @@ internal static class Banc
         await Executer(b.Greffe.Connexion, """
             INSERT INTO v2.GED_RIG (GDRG_NUM_DOCUMENT, GDRG_EXTENSION, GDRG_FICHIER, GDRG_NOM_FICHIER, GDRG_REFERENCE, GDRG_LOGIN_NT_ARCHIVAGE, GDRG_DATE_ARCHIVAGE)
             VALUES (@n, 'docx', @f, @nom, 'MAQUETTE.MQTT_NUM_DOCUMENT_DOCX', 'banc', SYSDATETIME());
-            INSERT INTO v2.MAQUETTE (MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX) VALUES (@c, @c, @n);
+            INSERT INTO jeu.MaquetteV2 (MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX) VALUES (@c, @c, @n);
             """, ("@n", numero), ("@f", Zip($"maquette{code}.docx", docx)), ("@nom", $"maquette{code}.docx"), ("@c", code));
     }
 
@@ -520,7 +513,7 @@ internal static class Banc
     /// </summary>
     internal static async Task CopieDevAsync(Action<bool, string> exiger, string sortie, string maquette, int idPc)
     {
-        var reglages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json");
+        var reglages = JeuDeDev.Fichier;
         using var json = JsonDocument.Parse(await File.ReadAllTextAsync(reglages));
         var baseV3 = json.RootElement.GetProperty("baseV3").GetString()!;
         var greffeDev = json.RootElement.GetProperty("greffe").GetString()!;
@@ -541,12 +534,13 @@ internal static class Banc
             for (var i = 0; i < r.FieldCount; i++) copie.ColumnMappings.Add(r.GetName(i), r.GetName(i));
             await copie.WriteToServerAsync(r);
         }
-        await Executer(b.Greffe.Connexion, "DELETE FROM v2.PARAM_EDITIONS; DELETE FROM ref.Greffe; DELETE FROM ref.TypeGreffe; " +
+        await Executer(b.Greffe.Connexion, "DELETE FROM ref.InformationGreffe; DELETE FROM ref.Greffe; DELETE FROM ref.TypeGreffe; " +
                                            "DELETE FROM pcol.Solution; DELETE FROM pcol.MotifCloture; DELETE FROM pcol.TypeProcedure;");
-        await Copier("SELECT TOP (1) * FROM v2.PARAM_EDITIONS", "v2.PARAM_EDITIONS");
         // Le greffe et son tribunal au modele cible (REF-002), comme le moteur les lit : ref.TypeGreffe, puis la ligne ref.Greffe du greffe de la copie.
         await Copier("SELECT Code, Libelle, NomGreffeMinuscule, NomGreffeMajuscule, NomTribunalMinuscule, NomTribunalMajuscule FROM ref.TypeGreffe", "ref.TypeGreffe");
         await Copier("SELECT @g AS Code, TypeGreffe, LibelleDeveloppe FROM ref.Greffe WHERE Code = @dev", "ref.Greffe", ("@g", Greffe), ("@dev", greffeDev));
+        await Copier($"SELECT @g AS CodeGreffe, {string.Join(", ", RigV3.Serveur.Import.Maquettes.DuGreffe.Select(c => c.V3))} FROM ref.InformationGreffe WHERE CodeGreffe = @dev",
+                     "ref.InformationGreffe", ("@g", Greffe), ("@dev", greffeDev));
         foreach (var liste in new[] { "pcol.Solution", "pcol.MotifCloture", "pcol.TypeProcedure" }) await Copier($"SELECT Code, LibelleEdition FROM {liste}", liste);
         await Copier("SELECT * FROM pcol.ProcedureCollective WHERE Id = @id", "pcol.ProcedureCollective", ("@id", idPc));
         await Copier("SELECT q.* FROM rcs.Personne AS q JOIN rcs.Identite AS e ON e.IdPersonne = q.Id JOIN rcs.Dossier AS d ON d.IdIdentite = e.Id JOIN pcol.ProcedureCollective AS p ON p.IdDossier = d.Id WHERE p.Id = @id",
@@ -557,9 +551,9 @@ internal static class Banc
                      "rcs.Dossier", ("@id", idPc));
         await Copier("""
             SELECT g.GDRG_NUM_DOCUMENT, g.GDRG_EXTENSION, g.GDRG_FICHIER, g.GDRG_NOM_FICHIER, g.GDRG_REFERENCE, g.GDRG_LOGIN_NT_ARCHIVAGE, g.GDRG_DATE_ARCHIVAGE
-            FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT_DOCX WHERE m.MQTT_CODE_MAQUETTE = @m
+            FROM edi.Maquette AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.NumeroDocumentWord WHERE m.Code = @m
             """, "v2.GED_RIG", ("@m", maquette));
-        await Copier("SELECT MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = @m", "v2.MAQUETTE", ("@m", maquette));
+        await Copier("SELECT Code, Libelle, Genre, NumeroDocumentWord, EstWord FROM edi.Maquette WHERE Code = @m", "edi.Maquette", ("@m", maquette));
         var affaire = await Valeur(b.Greffe.Connexion, "SELECT NumeroProcedure + ' ' + NomAffaire FROM pcol.ProcedureCollective");
         exiger(affaire.Length > 0, $"copie de dev : l'affaire {idPc} est lue ({affaire})");
 

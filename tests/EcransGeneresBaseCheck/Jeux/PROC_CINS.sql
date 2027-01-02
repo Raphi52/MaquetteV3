@@ -3,9 +3,6 @@
 -- sinon ; lignes par sp_executesql. L'inscription, sa creance, ses parties, ses biens, ses actes et ses reglages sont les tables rcs.* du modele neuf (RCS-013). Les inscriptions des
 -- gestes sont datees de 2025 : leurs series (ELM, EAR 2025) ne decalent pas le registre « 26e0000001 » que PROC_MMA.gestes attend pour 2026.
 -- La pseudo-variable DATE_CERTIFICAT de la commande d'état d'endettement (PseudoVariable.cs:18-20).
-IF OBJECT_ID(N'v2.PSEUDO_VARIABLE') IS NULL
-    CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3190701, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
-        PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(255) NULL);
 -- ARTICLE_CORRESP a la definition de PROC_DCA.sql (joue apres, qui ne la cree que s'il la trouve absente), pour les correspondances de
 -- l'article de la location ; ARTICLE et ARTICLE_COMPOSITION sont de Retires/PROC_ARTICLE.sql (joue avant), les periodes de PROC_DCA.sql.
 -- PARAMETRE_EDITION : la definition de Retires/PROC_BORDLR.sql (joue avant) si elle manque, et le libelle du document de PROC_DASBEN.sql

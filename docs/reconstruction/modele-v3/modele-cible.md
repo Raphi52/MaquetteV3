@@ -12,16 +12,16 @@ Les lots 4 et 5 ont renommé des tables V2 une pour une. Ici, on part de l'objet
 |---|---|
 | Tables V2 | 863 dans `inventaire.md` (860 dans la copie de RIG_DEV du 01/12/2026, plus 3 créées le 11/12/2026) |
 | **Tables V3 d'arrivée, venues de la V2** | **414** : 271 entités et 143 listes de codes. C'est 48 % des 860 tables V2 |
-| Tables V2 sans arrivée (« archive ») | 246 (26 786 213 lignes sur 129 746 885) : elles restent dans la base V2 gardée en lecture seule |
+| Tables V2 sans arrivée (« archive ») | 239 (24 914 423 lignes sur 129 746 885) : elles restent dans la base V2 gardée en lecture seule |
 | Tables propres à la V3, sans source V2 | 57 déjà en place (`soc`, `num`, `edi`, `imp`), 1 à créer (`imp.Correspondance`) ; `commun` (17) est hors de ce compte |
 
 | Sort | Tables V2 | Ce que ça veut dire |
 |---|---:|---|
-| `reprise` | 156 | la table V2 est saine (une ligne = une chose) : même objet en V3, élagué et renommé ; une petite table peut s'y ajouter |
-| `fusion` | 214 | ses lignes entrent dans une table V3 qui réunit plusieurs tables V2, ou qui existe déjà (`soc`, `num`) |
-| `découpage` | 43 | chaque ligne se répartit entre plusieurs tables V3 (ex. la personne d'un côté, son rôle de l'autre) |
-| `codes` | 204 | liste de codes : une table de la forme unique, ou un `CHECK` si la liste est fermée |
-| `archive` | 246 | pas importée ; reste dans la base V2 gardée en lecture seule |
+| `reprise` | 163 | la table V2 est saine (une ligne = une chose) : même objet en V3, élagué et renommé ; une petite table peut s'y ajouter |
+| `fusion` | 205 | ses lignes entrent dans une table V3 qui réunit plusieurs tables V2, ou qui existe déjà (`soc`, `num`) |
+| `découpage` | 44 | chaque ligne se répartit entre plusieurs tables V3 (ex. la personne d'un côté, son rôle de l'autre) |
+| `codes` | 213 | liste de codes : une table de la forme unique, ou un `CHECK` si la liste est fermée |
+| `archive` | 239 | pas importée ; reste dans la base V2 gardée en lecture seule |
 | **total** | **863** | |
 
 | Schéma | Entités | Listes de codes | Total |
@@ -2114,17 +2114,20 @@ erDiagram
 | `edi.EditionCourriel` | le courriel qui a porté une édition, ou une ligne commandée | — | IdEdition → `edi.Edition`?, IdLigneEdition → `edi.LigneEdition`?, IdCourriel → `soc.CourrielEnvoye`, IdCourrielPrepare → `soc.CourrielEnvoye`? | — | EnvoyeLe |
 | `edi.Impression` | un paquet imprimé d'un coup | `NumeroGroupe` | IdFileImpression → `edi.FileImpression`? | Etat borné | DebuteeLe, FinieLe |
 | `edi.FileImpression` | une file où attendent des éditions à imprimer | `Genre`, `Nom` | — (imprimante : son nom, clé au lot 35) | Genre borné ; EstActive, EstAutomatique | HeureAutomatique |
-| `edi.Imprimante` | une imprimante déclarée | `NomLogique` | — | EstActive | — |
+| `edi.Imprimante` | une imprimante déclarée, pour les éditions ou pour les lignes de la première génération | `Genre`, `Nom` | — | Genre borné ; EstActive | — |
+| `edi.PapierImprimante` | un papier qu'une imprimante sert | `IdImprimante`, `TypePapier` | IdImprimante → `edi.Imprimante` | — | — |
+| `edi.RequeteStatistique` | une case de l'observatoire et sa requête, propre au greffe | `Element`, `Ordre` | — | EstRequete | — |
+| `edi.TypeCopie` | une copie que le guichet vend | `Code` | CodeTarif → `fac.Article` (par son code) | EstActif | — |
 | `edi.ModeleEdition` | un type d'édition et ses réglages (exemplaires, file, papier) ; son code le désigne partout | `Code` | — (maquette : son code, clé au lot 35) | EstAuCatalogue | — |
-| `edi.Maquette` | un modèle de courrier repris de RIG v2, jamais modifié : sa page web (896 modèles sur 904 : texte, styles, champs, images) ou son fichier Word (8) | `Code` | IdDocument → `doc.Document`? | Nature bornée | — |
+| `edi.Maquette` | un modèle de courrier repris de RIG v2, jamais modifié : sa page web (896 modèles sur 904 : texte, styles, champs, images) ou son fichier Word (8) | `Code` | — (ses fichiers par leur numéro, clé au lot 9) | Genre borné ; EstWord | — |
 | `edi.VersionModele` (déjà en place, `EDI-075`) | le texte d'un modèle enregistré dans l'application, sans Word (écran « Modèles de courriers ») ; la V3 fabrique avec la dernière version, la version 1 est `edi.Maquette` | `CodeMaquette`, `Numero` | CodeMaquette → `edi.Maquette` (par son code, tant que la table n'est pas là), IdCompte → `soc.Compte` | — | EnregistreLe |
 | `edi.ModeleCourrier` (déjà en place, `EDI-076`) | un courrier créé dans l'application (page blanche ou copie d'un modèle), qui n'existe que dans la V3 : son texte de départ, le genre de dossier où il s'écrit ; ses versions suivantes sont dans `edi.VersionModele` | `Code` (préfixe `V3_`), `Libelle` | EntiteSource (INSTANCE, PROC_COLL, DOSSIER_RCS), CodeOrigine → `edi.Maquette` (par son code ; vide : page blanche), IdCompte → `soc.Compte` | — | CreeLe, RetireLe (retiré : plus proposé dans les dossiers) |
 | `edi.ModeleLotUn` (déjà en place, `EDI-106`) | un modèle « lot 1 » du greffe (réclamation et retour des comptes annuels, bordereau d'inscription), que RIG v2 lisait dans un dossier du réseau, repris au transfert | `Code`, `Version` | — | — | — |
-| `edi.CompositionModele` | une maquette d'un modèle de document, avec son rang | `ModeleDocument`, `Rang` | IdMaquette → `edi.Maquette` | ModeleDocument | — |
-| `edi.SectionMaquette` | un bloc de données fourni aux maquettes | `Code` | — | Niveau borné | — |
-| `edi.ElementFusion` | une image posée dans les maquettes (sceau, signature) | `Reference`, `Version` | IdDocument → `doc.Document` | EstParDefaut | — |
-| `edi.EditionParEcran` | une édition proposée d'office par un écran | `Fonction`, `Ordre` | IdModeleEdition → `edi.ModeleEdition` | — | — |
-| `edi.EditionParEvenement` | une édition produite par un événement de procédure | `TypeEvenement`, `IdModeleEdition` | IdModeleEdition → `edi.ModeleEdition` | TypeEvenement, ModeEnvoi | — |
+| `edi.CompositionModele` | une maquette d'un modèle de document, avec son rang | `IdV2` (deux maquettes peuvent avoir le même rang) | ModeleDocument → `edi.ModeleDocument`, IdMaquette → `edi.Maquette` | — | — |
+| `edi.SectionMaquette` | un bloc de données fourni aux maquettes | `Code` | — | NiveauFusion, NiveauOccurrence | — |
+| `edi.ElementFusion` | une image posée dans les maquettes (sceau, signature) | `Reference`, `Version` | — (son fichier par son numéro, clé au lot 9) | EstParDefaut | — |
+| `edi.EditionParEcran` | une édition proposée d'office par un écran | `CodeProcessus`, `Ordre` | CodeModele → `edi.ModeleEdition` (par son code) | ModeSelection | — |
+| `edi.EditionParEvenement` | une édition produite par un événement de procédure | `IdV2` | TypeEvenement → `pcol.TypeEvenement`, CodeModele → `edi.ModeleEdition` (par son code) | Famille | — |
 | `edi.CourrierJudiciaire` | un courrier proposé par un écran judiciaire | `Code` | IdModeleEdition → `edi.ModeleEdition` | EstActif | — |
 | `edi.VariableEdition` | une valeur tapée pour une édition en préparation | `IdDemande`, `Nom` | IdDemande → `rcs.Demande` | — | — |
 | `edi.DestinatairePrevu` | la liste des destinataires choisis pour une instance, une procédure, une prévention ou une mesure (une seule) | `IdV2` | IdInstance → `pcol.Instance`?, IdProcedure → `pcol.ProcedureCollective`?, IdPrevention → `pcol.Prevention`?, IdMesure → `pcol.Mesure`? | Destinataires en JSON | — |
@@ -2145,7 +2148,7 @@ erDiagram
 | `edi.EditionCourriel` | `DEMANDE_EDITION_EMAIL_HISTO`, `LIGNE_EDITION_EMAIL_HISTO` | Lien entre une édition et le courriel qui l'a portée. | 1 |
 | `edi.Impression` | `GROUPE_IMPRESSION`, `TRAITEMENT_EDITION` | Passage d'impression de la première génération : même objet que GROUPE_IMPRESSION. | 8 |
 | `edi.FileImpression` | `LOT`, `FILE_EDITION` | File d'impression (62) : même objet que FILE_EDITION pour la deuxième génération. | 6 |
-| `edi.Imprimante` | `IMPRIMANTE_EDITION`, `IMPRIMANTE_PS` | Imprimantes déclarées, deux tables pour les deux générations d'éditions. | 4 |
+| `edi.Imprimante` | `IMPRIMANTE_EDITION`, `IMPRIMANTE_PS` | Imprimantes déclarées, deux tables pour les deux générations d'éditions (`Genre`) ; leurs papiers viennent de `TAG_POSTSCRIPT` (lot 35 : `maquettes-modele.md`). | 4 |
 | `edi.ModeleEdition` | `PARAMETRE_EDITION`, `CODE_MODELE_DOC`, `MODELE_LI_EDITION` | Une ligne = un type d'édition et ses réglages (exemplaires, lot, papier), 14 lecteurs. | 15 |
 | `edi.LettreRecommandee` | `LRAR_INFOS`, `LETTRE_RECOMMANDEE` | Une ligne = un recommandé et son retour ; les quatre dates en _X (déjà traduites en TYPE_DATE) ne passent pas. | 20 |
 | `edi.EnvoiTribunalDigital` | `DEMANDE_EDITION_TRIBUNAL_DIGITAL`, `TRIBUNAL_DIGITAL_ENVOI` | Édition remise au Tribunal Digital, avec TRIBUNAL_DIGITAL_ENVOI : le document et son envoi. | 3 |
@@ -2594,8 +2597,7 @@ erDiagram
 | `edi.DebiteurSurveille` | `EDI_IS_DEBITEUR` | Une ligne = une société surveillée pour un client. | 0 |
 | `edi.SocieteSurveillee` | `DEBITEUR_TRANSCOD_NUMDEB` | Le numéro sous lequel les partenaires connaissent une entreprise à une adresse. | 2 |
 | `edi.EvenementTransmis` | `EXPERIAN_HISTO_CENTRALISATION` | Un événement d'instance déjà transmis, et son rang chez le partenaire. | 2 |
-| `edi.EquivalenceCode` | `CODE_EDI_BODACC_JUDICIAIRE`, `CODE_MOTIF_IFG`, `CODE_MOTIF_INPI`, `CODE_EDI_JAL_JUDICIAIRE`, `DEMAT_GEIDE_PARAMETRAGE`, `TYPE_MENTION_BDF`, `EDI_IS_CATALOGUE`, `EXPERIAN_CORRESP_EDI`, `EXPERIAN_PARAM_IP`, `CODE_EVENEMENT_EXPERIAN`, `INFOGREFFE_J22`, `INFOGREFFE_J29`, `INFOGREFFE_J32`, `TYPE_NOTIF_EVENEMENT` | Équivalences de codes avec un partenaire : quatorze petites tables de même forme (code RIG, code partenaire, libellé), une seule. | 3 |
-| `edi.FluxEntrant` | `EDI_DOSSIER` | Demande contenue dans un fichier reçu : la V3 a déjà cette table (EDI-068), son lecteur suit. | 1 |
+| `edi.EquivalenceCode` | `CODE_EDI_BODACC_JUDICIAIRE`, `CODE_MOTIF_IFG`, `CODE_MOTIF_INPI`, `CODE_EDI_JAL_JUDICIAIRE`, `DEMAT_GEIDE_PARAMETRAGE`, `TYPE_MENTION_BDF`, `EDI_IS_CATALOGUE`, `EXPERIAN_CORRESP_EDI`, `EXPERIAN_PARAM_IP`, `CODE_EVENEMENT_EXPERIAN`, `INFOGREFFE_J22`, `INFOGREFFE_J29`, `INFOGREFFE_J32`, `TYPE_NOTIF_EVENEMENT`, `TYPE_CFEC`, `WEB_PARAMETRAGE` | Équivalences de codes avec un partenaire : seize petites tables de même forme (code RIG, code partenaire, libellé), une seule. | 3 |
 | `edi.FichierEntrant` | `EDI_FICHIER` | Fichier reçu d'un partenaire : la V3 a déjà cette table (EDI-068). | 0 |
 
 ### 4.17 Documents
@@ -2834,7 +2836,7 @@ erDiagram
 | `ref.MenuSousMenuProcessus` | un écran rangé dans un sous-menu | `SousMenu`, `Fonction` | — | MenuSousMenu | — |
 | `ref.FonctionParForme` | une fonction de dirigeant admise pour une forme juridique | `FormeJuridique`, `FonctionDirigeant` | — | FormeJuridique, FonctionDirigeant ; EstObligatoire | — |
 | `ref.PieceParForme` | une pièce attendue pour une forme juridique | `FormeJuridique`, `TypeActe` | — | FormeJuridique, TypeActe | — |
-| `ref.Institution` | une administration ou un partenaire destinataire de courriers | `Code` | IdAdresse → `rcs.Adresse`? | EstActive | — |
+| `ref.Institution` | une administration ou un partenaire destinataire de courriers | `Code` | — (son bloc d'adresse est du texte) | Type ; EstActive | — |
 | `soc.LigneSupprimee` | une ligne retirée d'une table, gardée entière en JSON : qui, quand, pourquoi | `TableV3`, `IdLigne` | IdCompte → `soc.Compte`? | Confidentielle (prévention) | SupprimeeLe |
 | `imp.Correspondance` | où est passée une ligne V2 : table et identifiant V2, table et identifiant V3 | `TableV2`, `IdV2`, `TableV3` | — | Sort : Reprise, Fusionnee, Ecartee | — |
 | `imp.AncienNumero` | un numéro d'un logiciel d'avant la V2 | `Origine`, `AncienNumero` | — | — | — |
@@ -2855,7 +2857,7 @@ erDiagram
 | `soc.CompteFonction` | `EXPRESSO_DROITS` | Déjà reprise : droits directs d'un agent (SOC-002). | 0 |
 | `soc.CompteRole` | `HABILIT_UTILISATEUR_ROLE_USER`, `UTILISATEUR_A_POUR_ROLE` | Déjà reprise : rôles d'un agent (SOC-002). | 0 |
 | `soc.CourrielEnvoye` | `DEMANDE_EDITION_EMAIL`, `EMAIL_ENVOYE`, `DEMANDE_EMAIL` | Courriel à envoyer pour une édition : même contenu que EMAIL_ENVOYE, un état AEnvoyer / Envoye / Echec les réunit. | 6 |
-| `soc.ErreurTechnique` | `JOURNAL_EVENEMENT`, `BODACC_AUTO_ERREUR`, `DOCUMENT_DOSSIER_ERREUR` | Une ligne = une erreur d'édition signalée : la V3 a déjà sa table (SOC-017), son écran y passe. | 2 |
+| `soc.ErreurTechnique` | `BODACC_AUTO_ERREUR`, `DOCUMENT_DOSSIER_ERREUR` | Une ligne = une erreur d'édition signalée : la V3 a déjà sa table (SOC-017), son écran y passe. | 2 |
 | `soc.FileTraitement` | `FILE_TRAITEMENT` | File des pièces à signer : la V3 a la sienne (SOC-011). Seules les pièces non signées à la bascule comptent, il ne doit pas en rester. | 1 |
 | `soc.Fonction` | `PROCESSUS_ET_FONCTIONALITE`, `EXPRESSO_MENU` | Déjà reprise : fonctions ouvrables (SOC-002). | 0 |
 | `soc.Journal` | `AUDIT_IMPORT_RAPTURE` | Trace des valeurs changées par un retour d'audience : le journal de la V3 garde l'avant et l'après. | 0 |
@@ -2865,7 +2867,7 @@ erDiagram
 | `soc.ModeleMessageListe` | `EMAIL_MODEL_LISTE_DISTRIB_DEFAUT` | Déjà la même table dans la V3 (SOC-006). | 0 |
 | `soc.ParametreGreffe` | `GREFFE_PARAMETRE` | Déjà reprise (SOC-003). | 0 |
 | `soc.Preference` | `PARAMETRE_UTILISATEUR` | Un réglage personnel de plus : même objet que soc.Preference (SOC-013). ref.ParametreUtilisateur (lot 4) disparaît, son seul lecteur (EcrivainRequetesMetier.cs) change de table. | 2 |
-| `soc.Reglage` | `PARAMETRAGE`, `WEB_PARAMETRAGE` | Déjà reprise : réglages du greffe (SOC-003), avec leur texte d'origine. | 1 |
+| `soc.Reglage` | `PARAMETRAGE` | Déjà reprise : réglages du greffe (SOC-003), avec leur texte d'origine. | 1 |
 | `soc.Role` | `HABILIT_ROLE_USER`, `UTILISATEUR_ROLE` | Déjà reprise : rôles (SOC-002). | 0 |
 | `soc.RoleFonction` | `HABILIT_ROLE_USER_PROCESSUS`, `COMPOSER_HABILITATION` | Déjà reprise : droits d'un rôle (SOC-002). | 0 |
 | `soc.Service` | `SERVICE` | Déjà reprise (SOC-004). | 0 |
@@ -3063,18 +3065,18 @@ erDiagram
 
 ## 6. Ce qui reste dans la base V2
 
-246 tables, 26 786 213 lignes. Une table n'est pas reprise quand rien dans la V3 ne la lit et que son contenu n'a plus d'usage ; la raison de chacune est dans le `.tsv`.
+239 tables, 24 914 423 lignes. Une table n'est pas reprise quand rien dans la V3 ne la lit et que son contenu n'a plus d'usage ; la raison de chacune est dans le `.tsv`.
 
 | Raison | Tables | Lignes | Lesquelles |
 |---|---:|---:|---|
 | Moteur des écrans V2 (étapes, champs, conditions, aides) | 25 | 455 985 | `ADAPTATEUR_ETAPE`, `ADAPTATEUR_OPERATION`, `ADAPTATEUR_ULT`, `AIDE_TABLE_RIG`, `CHANTIER`, `CONDITION`, `ETAPE_OBLIGATOIRE`, `EXPRESSO_ONGLET`, `MODELE_ETAPE`, `MODELE_ETAPE_XML`, `MODELE_OPERATION`, `MODELE_OPERATION_XML`, `MODELE_PROCESSUS`, `MODELE_ULT`, `MODELE_ULT_XML`, `M_ETAPE`, `M_OPERATION`, `M_ULT`, `NATURE_ETAPE`, `PARAMETRAGE_PROCESSUS`, `PC_ETAT_SAISIE`, `PC_ETAT_ZONE`, `PROC_ETAPE`, `ULT_OP_ET_EVENEMENT_RCS`, `ULT_RECHERCHE` |
 | Déjà rangées « non reprise » par l’inventaire (mortes, temporaires, techniques) | 40 | 3 487 483 | `AIRM_SYNTHESE_RNE`, `BATCH`, `CNG_REQUETES_OLD`, `CODE_ARTICLES`, `DICO_CHEMIN`, `DICO_NOM_TABLE_RIG`, `DICO_RIG`, `DICO_VAX`, `DICO_XML`, `DROIT_TMP`, `EXEC_SCRIPT_LIVRAISON`, `GESTIONNAIRE_TRS`, `GTPE_RIGDEV_BAK_20260824_163853`, `GTPF_RIGDEV_BAK_20260824_163853`, `INFORMATIQUE`, `INSEE_RADIATION_AE_JUILLET`, `INSEE_RADIATION_AE_JUIN_2026`, `NAF2003`, `PROCESSUS_ID`, `REF_ARRIVEE_MODE`, `REF_CASE_COURRIER`, `REF_HF_ETAT`, `REF_HF_TYPE`, `REF_PROFESSION_CODE`, `REF_RETOUR_MODE`, `REF_RETOUR_MOTIF`, `REGASSOCIES`, `RETRO_GJMOD`, `RETRO_GJMOTPC`, `RETRO_GJPARTI`, `RETRO_GJPC`, `RETRO_GJROLE`, `TEST_WI256_ANNONCES_INVALIDES`, `TMP_REFONTE_ADRESSE`, `ZZ_CLAUDE_TPG_DEM_BACKUP`, `ZZ_CLAUDE_TPG_ECR_BACKUP`, `ZZ_CLAUDE_TPG_FREE_BACKUP`, `ZZ_CLAUDE_TPG_PC_BACKUP`, `situer_autre_x`, `sysdiagrams` |
-| Requêtes et réglages écrits en SQL sur les tables V2 | 26 | 5 612 | `CFE_CASE_LIASSE`, `CFE_CHAMP_LIASSE`, `CFE_COMPATIBILITE_EVT`, `CFE_ENTITE`, `CFE_EVENEMENT`, `CFE_EVT_GPMDL_MDL`, `CFE_GPMDL_MDL`, `CFE_GROUPE_MODULE`, `CFE_MODULE`, `CFE_NORME`, `CFE_ORDRE_GPMDL_MDL`, `CFE_REGEX`, `CFE_RUBRIQUE`, `CFE_SOUS_RUBRIQUE`, `CNG_PARAMETRAGE_REQUETES`, `CNG_REQUETES`, `PARAMETRAGE_LISTE`, `PARAMETRAGE_LISTE_XLS`, `PARAMETRAGE_LISTE_XLS_COMPOSITION`, `PARAMETRAGE_LISTE_XLS_DETAIL`, `PARAMETRAGE_LISTE_XLS_LISTE`, `PARAMETRAGE_LISTE_XLS_TYPE_LISTE`, `PILOTAGE_REQUETES`, `RECH_LOT2_AVANCE`, `STFORMA_REQ`, `TDB_REQUETES` |
+| Requêtes et réglages écrits en SQL sur les tables V2 | 25 | 5 121 | `CFE_CASE_LIASSE`, `CFE_CHAMP_LIASSE`, `CFE_COMPATIBILITE_EVT`, `CFE_ENTITE`, `CFE_EVENEMENT`, `CFE_EVT_GPMDL_MDL`, `CFE_GPMDL_MDL`, `CFE_GROUPE_MODULE`, `CFE_MODULE`, `CFE_NORME`, `CFE_ORDRE_GPMDL_MDL`, `CFE_REGEX`, `CFE_RUBRIQUE`, `CFE_SOUS_RUBRIQUE`, `CNG_PARAMETRAGE_REQUETES`, `PARAMETRAGE_LISTE`, `PARAMETRAGE_LISTE_XLS`, `PARAMETRAGE_LISTE_XLS_COMPOSITION`, `PARAMETRAGE_LISTE_XLS_DETAIL`, `PARAMETRAGE_LISTE_XLS_LISTE`, `PARAMETRAGE_LISTE_XLS_TYPE_LISTE`, `PILOTAGE_REQUETES`, `RECH_LOT2_AVANCE`, `STFORMA_REQ`, `TDB_REQUETES` |
 | Échanges, campagnes et statistiques arrêtés | 38 | 695 746 | `ACCRE_SITUATION_DEMANDEUR`, `ACTIVITE_ORIGINE_CFE`, `ACTIVITE_SPECIALE_CFE`, `AFFILIATION_REGIME_LIASSE_CFE`, `ASSURANCE_MALADIE_CFE`, `AUTRE_ACTIVITE_DEC_CFE`, `CFE_DESTINATAIRE`, `CMD_MINITEL`, `CODE_CRITERE`, `CODE_ELECTEUR`, `CODE_STAT_CHANCELLERIE`, `COMPOSITION_HISTO`, `CORRES_SUPER`, `DEMAT_RPJC`, `EDI_INFOLEGALE`, `JOUR_NON_TRAVAILLE`, `JUSTIFICATIF_RCS`, `LIEN_PARENTE_CFE`, `LOT_INPI`, `LOT_INPI_ETAT`, `LOT_INPI_NUMEROS`, `MODELE_PREVENTIONS`, `MODELE_PREVENTIONS_CRITERES`, `MODELE_STAT_MIN`, `NATURE_EQUI_EDI`, `PREVENTION_DOS`, `PREVENTION_DOS_CRITERE`, `PREVENTION_DOS_GEN`, `PROFIL_ELECTORAL`, `STAT_MINISTERE`, `SURVEILLANCE_DEPOSITAIRE`, `SURVEILLANCE_DUREE`, `SURVEILLANCE_SOCIETE`, `TNS`, `TYPE_ELECTEUR`, `TYPE_SITUATION_DEMANDEUR`, `XML_EQUI_EDI`, `XML_REF_EDI` |
-| Index et sélections recalculables | 10 | 14 758 018 | `COLLECTION`, `COLLEC_NONINSCRIT`, `ELEMENT_ID`, `LIEN_DEBITEUR`, `PRECISER_SELECTION`, `RIG_MOTS_DIRECTEURS_ENTRP`, `RIG_MOTS_DIRECTEUR_DATE_AUDIENCE`, `RIG_MOTS_DIRECTEUR_PCINST`, `SELECTION`, `TYPE_MOT` |
+| Index et sélections recalculables | 9 | 13 260 731 | `COLLECTION`, `COLLEC_NONINSCRIT`, `ELEMENT_ID`, `LIEN_DEBITEUR`, `RIG_MOTS_DIRECTEURS_ENTRP`, `RIG_MOTS_DIRECTEUR_DATE_AUDIENCE`, `RIG_MOTS_DIRECTEUR_PCINST`, `SELECTION`, `TYPE_MOT` |
 | Journaux et chaînes signées de la V2, archives VAX | 15 | 1 774 566 | `ARCHIVE_FISCALE_EXERCICE`, `AUDIT`, `FACTURE_DUPLICATA`, `GRAND_TOTAUX_PERIODIQUES_ENCAISSEMENT`, `GRAND_TOTAUX_PERIODIQUES_FACTURE`, `GRAND_TOTAUX_PERIODIQUES_TVA_FACTURE`, `JET_NP`, `JET_P`, `JET_STAGING`, `VAX_GJPARTI`, `VAX_GJROLE`, `VAX_GOORD`, `VAX_GOPARTI`, `VAX_GPREVENTION`, `VAX_IJBASEMINUTE` |
 | Tables vides, sans lecteur | 33 | 0 | `ACTE_PROCEDURE`, `ACTION_EDI`, `ALERTE_UTILISATEUR`, `ARTICLE_CORRESP_INCOHERENCE_JUSTIF`, `AUDIENCE_CABINET_INVITATION_MAIL`, `BIEN_CONCERNE_PC`, `BORNE_FACTURE`, `CAUSE_CREANCE`, `CAUSE_JONCTION`, `CODE_ACTE_PROC_TGI`, `CODE_DECISION_TGI`, `DOMICILE_ELU_PC`, `EDITION_RAC`, `ELECTEUR`, `ELECTION_DOMICILE`, `GED_DOCUMENT`, `INSTANCE_TGI`, `JOURNAL_ANNONCES_AGORA`, `MIGRATION_CHAMP`, `MIGRATION_REFERENCE`, `MIGRATION_TABLE`, `NATURE_AFFAIRE_TGI`, `NAT_AFF_PART_TGI`, `NOM_COMMERCIAL`, `NOTIFICATION`, `OFFRE`, `PARAMETRAGE_XML`, `PROCEDURE_TGI`, `RAPPROCHER`, `SITE_LOCAL_RETOUR_AUDIENCE`, `SMS`, `TYPE_INFO`, `TYPE_MD` |
-| Autres : doublons, listes sans emploi, données sans usage V3 | 59 | 5 608 803 | `ACTEUR_SUPP`, `ADAPTAT_LIGNE_EDIT`, `ARTICLE_CORRESP_REPLAY`, `CFE_LOT_XML`, `CNG_RUBRIQUE_NON_PARAMETRABLE`, `CNG_RUBRIQUE_NON_PARAMETRABLE_DETAIL`, `CODE_ADRESSE_BODACC`, `CODE_DOCUMENT`, `CODE_POSTAL`, `CODE_PRECISION_EVENEMENT`, `CODE_TARIF_INPI`, `CODE_ZONE_BODACC`, `DESTINATAIRE_INSTITUTIONNEL_HISTO`, `DIRECTION`, `EQUIV_NAF`, `ETAT_INFO`, `ETAT_PIECE`, `EVENEMENT_INTERGREFFE`, `EXPERIAN_HISTO_CENTRALISATION`, `FISCAL_DECLARATION_CFE`, `FISCAL_FRANCHISE_TVA_CFE`, `FISCAL_OPTION_TVA_CFE`, `FORME_COURRIER`, `FORME_JURIDIQUE_LIASSE`, `GED_ARCHIVE`, `GED_REFERENCE`, `GLOSSAIRE`, `INFO_DISPATCHER`, `INSEE_CAT_JUR`, `INSEE_COORDONNEES`, `INSEE_TRANCHE_EFFECTIF`, `LIASSE`, `LIEN_DATES_JAL`, `LOCALISATION`, `MAIL_TAG`, `MODELE_TABLEAU`, `MODELISER_TABLEAU`, `NUMERO_EVENEMENT`, `PARAM_AIDE_MOF`, `PARAM_REFERENCE`, `PARTENAIRE`, `PRENOMS`, `REGIME_ASSURANCE_CFE`, `REGLE_DESTINATAIRE`, `SECTION_MAQUETTE_DOC`, `SESSION_VALIDATION`, `SOUS_RUBRIQUE_NAF`, `SYNONYME_AVISIR`, `TAG_POSTSCRIPT`, `TAUX_RECOMMANDATION`, `TNS_BENEFICIAIRE`, `TYPE_AFFILIATION_REGIME`, `TYPE_ARRIVEE`, `TYPE_CFEC`, `TYPE_COMPLEMENT_VOIE`, `TYPE_DOCUMENTS_SURVEILLANCE`, `TYPE_FACTURATION`, `TYPE_HF`, `TYPE_LIAISON_2EMEADR` |
+| Autres : doublons, listes sans emploi, données sans usage V3 | 58 | 6 140 052 | `ACTEUR_SUPP`, `ADAPTAT_LIGNE_EDIT`, `ARTICLE_CORRESP_REPLAY`, `CFE_LOT_XML`, `CNG_RUBRIQUE_NON_PARAMETRABLE`, `CNG_RUBRIQUE_NON_PARAMETRABLE_DETAIL`, `CODE_ADRESSE_BODACC`, `CODE_POSTAL`, `CODE_PRECISION_EVENEMENT`, `CODE_TARIF_INPI`, `CODE_ZONE_BODACC`, `DESTINATAIRE_INSTITUTIONNEL_HISTO`, `DIRECTION`, `EQUIV_NAF`, `ETAT_INFO`, `ETAT_PIECE`, `EVENEMENT_INTERGREFFE`, `EXPERIAN_HISTO_CENTRALISATION`, `FISCAL_DECLARATION_CFE`, `FISCAL_FRANCHISE_TVA_CFE`, `FISCAL_OPTION_TVA_CFE`, `FORME_COURRIER`, `FORME_JURIDIQUE_LIASSE`, `GED_ARCHIVE`, `GED_REFERENCE`, `GLOSSAIRE`, `INFO_DISPATCHER`, `INSEE_CAT_JUR`, `INSEE_COORDONNEES`, `INSEE_TRANCHE_EFFECTIF`, `LIASSE`, `LIEN_DATES_JAL`, `LOCALISATION`, `MAIL_TAG`, `MODELE_TABLEAU`, `MODELISER_TABLEAU`, `NUMERO_EVENEMENT`, `PARAM_AIDE_MOF`, `PARAM_REFERENCE`, `PARTENAIRE`, `PRENOMS`, `REGIME_ASSURANCE_CFE`, `REGLE_DESTINATAIRE`, `SECTION_MAQUETTE_DOC`, `SESSION_VALIDATION`, `SOUS_RUBRIQUE_NAF`, `SYNONYME_AVISIR`, `TAUX_RECOMMANDATION`, `TNS_BENEFICIAIRE`, `TYPE_AFFILIATION_REGIME`, `TYPE_ARRIVEE`, `TYPE_COMPLEMENT_VOIE`, `TYPE_DOCUMENTS_SURVEILLANCE`, `TYPE_FACTURATION`, `TYPE_HF`, `TYPE_LIAISON_2EMEADR`, `DESTINATAIRES_EDITIONS_LOT2`, `JOURNAL_EVENEMENT` |
 
 Cinq d'entre elles sont encore lues par la V3 aujourd'hui, et leurs lecteurs changent de source : l'index de recherche des procédures
 (`RIG_MOTS_DIRECTEUR_PCINST`, `RIG_MOTS_DIRECTEUR_DATE_AUDIENCE` : 4 fichiers, lot 20) et les chaînes signées de la V2 (`JET_P`, `JET_NP`,
@@ -3547,7 +3549,7 @@ coûte* : chercher dans les suppressions est moins commode ; il y en a peu (envi
 RIG v2 écrit encore les courriers dans deux systèmes à la fois (6,6 et 4,3 millions de lignes). *Écarté* : garder les deux côte à côte. *Pourquoi* : c'est un document pour un destinataire dans les deux cas.
 *C'est la réunion la plus risquée* : les deux tables n'ont que 8 colonnes de même nom, le rapprochement se fait sur le sens. Le lot 8 commence par écrire cette correspondance, colonne par colonne, et la fait relire.
 
-**10. 246 tables ne sont pas importées.**
+**10. 239 tables ne sont pas importées.**
 Le moteur des écrans V2, les requêtes écrites pour les tables V2, les échanges arrêtés depuis des années, les journaux signés par le logiciel V2. *Écarté* : tout importer « au cas où ». *Pourquoi* : la base V2 du
 greffe est gardée en lecture seule, rien n'est perdu ; importer ce que personne ne lit, c'est entretenir l'ancienne organisation. *À savoir* : le journal d'audit de la facturation et les
 affaires de l'ancien système VAX se consultent là-bas, tant qu'aucun écran V3 ne les montre.

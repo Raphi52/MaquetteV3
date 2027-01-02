@@ -14,7 +14,7 @@ internal static class VraisModeles
     /// <summary>La chaine de la base V3 de la copie de dev ; null si elle n'est pas sur ce poste.</summary>
     private static string? BaseDeDev()
     {
-        var fichier = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "RigV3", "donnees-dev.json");
+        var fichier = RigV3.Bancs.JeuDeDev.Fichier;
         if (!File.Exists(fichier)) return null;
         using var d = JsonDocument.Parse(File.ReadAllText(fichier));
         string T(string cle) => d.RootElement.GetProperty(cle).GetString()!;
@@ -70,7 +70,7 @@ internal static class VraisModeles
 
     private static async Task<List<string>> CodesAsync(SqlConnection cn)
     {
-        await using var cmd = new SqlCommand("SELECT MQTT_CODE_MAQUETTE FROM v2.MAQUETTE WHERE MQTT_TYPE_MAQUETTE = 'RIG' ORDER BY MQTT_CODE_MAQUETTE", cn);
+        await using var cmd = new SqlCommand("SELECT Code FROM edi.Maquette WHERE Genre = 'RIG' ORDER BY Code", cn);
         var codes = new List<string>();
         await using var r = await cmd.ExecuteReaderAsync();
         while (await r.ReadAsync()) codes.Add(r.GetString(0).Trim());

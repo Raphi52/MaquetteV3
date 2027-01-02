@@ -168,7 +168,7 @@ public static class DecisionsCommandesWeb
             foreach (var p in pieces.Where(p => p.Fusion is null))
             {
                 var modele = await Lire("""
-                    SELECT R_CODEMODELE_LIBELLE_ECRAN FROM v2.CODE_MODELE_DOC WITH (HOLDLOCK) WHERE R_CODEMODELE_VALEUR=@m
+                    SELECT Libelle FROM edi.ModeleEdition WITH (HOLDLOCK) WHERE Code=@m
                     """, r => Texte(r,0), ("@m",p.Vue.Maquette));
                 if (string.IsNullOrWhiteSpace(modele.SingleOrDefault())) return Refuser($"Maquette {p.Vue.Maquette} absente du greffe.");
             }

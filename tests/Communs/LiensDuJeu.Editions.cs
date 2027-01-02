@@ -15,7 +15,7 @@ internal static partial class LiensDuJeu
     public static async Task EditionsAsync(string connexion)
     {
         await ExecuterAsync(connexion, "IF SCHEMA_ID(N'jeu') IS NULL EXEC (N'CREATE SCHEMA jeu');");
-        foreach (var ordre in EditionsSousNomsV2().Concat(DemandesEditionSousNomsV2())) await ExecuterAsync(connexion, ordre);
+        foreach (var ordre in EditionsSousNomsV2().Concat(DemandesEditionSousNomsV2()).Concat(MaquettesSousNomsV2())) await ExecuterAsync(connexion, ordre);
     }
 
     private static string VueEdition(string vue, string colonnes, string table, string filtre, string schema = "edi")

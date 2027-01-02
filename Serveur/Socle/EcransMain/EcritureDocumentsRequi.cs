@@ -398,9 +398,9 @@ internal static class EcritureDocumentsRequi
     }
 
     private static Task<int> VariableAsync(GesteEnCours geste, int demande, string nom, string valeur, CancellationToken ct)
-        => geste.InsererAsync("v2.PSEUDO_VARIABLE", "PSDVR_CPT", new Dictionary<string, object?>
+        => geste.InsererAsync("edi.VariableEdition", "Id", new Dictionary<string, object?>
         {
-            ["PSDVR_ID_DEMANDE"] = demande, ["PSDVR_NOM_VARIABLE"] = nom, ["PSDVR_VALEUR_VARIABLE"] = valeur,
+            ["IdDemande"] = demande, ["Nom"] = nom, ["Valeur"] = valeur,
         }, ct);
 
     private static async Task<string?> ReglageAsync(GesteEnCours geste, string code, CancellationToken ct)

@@ -113,16 +113,16 @@ public static class EcritureCloture
         // Les éditions de l'évènement pour une PC (CEP_EDITION, type « P ») ; une condition n'est pas reprise.
         var editions = new List<string>();
         await using (var r = await geste.LireAsync("""
-            SELECT CEPED_CODE_EDITION, ISNULL(CEPED_CONDITION, '') AS Condition FROM v2.CEP_EDITION
-            WHERE CEPED_CODE_EVE_PRO = @c AND CEPED_TYPE_EP = 'P' ORDER BY CEPED_ID_CEPED
+            SELECT CodeModele, ISNULL(Condition, '') AS Condition FROM edi.EditionParEvenement
+            WHERE TypeEvenement = @c AND Famille = 'P' ORDER BY Id
             """, ct, new SqlParameter("@c", code)))
             while (await r.ReadAsync(ct))
             {
                 var condition = FormeLigne.Texte(r, "Condition").Trim();
                 if (condition.Length > 0)
-                    return IssueGeste.Refuser($"La condition « {condition} » de l'édition {FormeLigne.Texte(r, "CEPED_CODE_EDITION").Trim()} de l'évènement {code} " +
+                    return IssueGeste.Refuser($"La condition « {condition} » de l'édition {FormeLigne.Texte(r, "CodeModele").Trim()} de l'évènement {code} " +
                                               "n'est pas reprise par RIG v3 : rien n'est enregistré, faire le courrier aux débiteurs dans RIG v2.");
-                editions.Add(FormeLigne.Texte(r, "CEPED_CODE_EDITION").Trim());
+                editions.Add(FormeLigne.Texte(r, "CodeModele").Trim());
             }
 
         // Les PC cochées de la sélection, puis leur verrou (une PC verrouillée est décochée) : PcSelectionneesAsync.

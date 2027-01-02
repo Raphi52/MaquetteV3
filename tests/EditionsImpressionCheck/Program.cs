@@ -142,21 +142,11 @@ internal static partial class Banc
                 GDRG_EXTENSION varchar(10) NOT NULL, GDRG_FICHIER image NULL, GDRG_NOM_FICHIER varchar(255) NULL, GDRG_REFERENCE varchar(100) NULL,
                 GDRG_LOGIN_NT_ARCHIVAGE varchar(50) NOT NULL, GDRG_DATE_ARCHIVAGE datetime NOT NULL, GDRG_FICHIER_PDF varbinary(max) NULL,
                 GDRG_NB_PAGE int NULL);
-            CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(40) NOT NULL PRIMARY KEY, MQTT_LIBELLE varchar(100) NULL, MQTT_NUM_DOCUMENT_DOCX varchar(50) NULL);
-            CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(255) NULL, PRMED_NOM_MAJ varchar(255) NULL, PRMED_DE_NOM_MIN varchar(255) NULL,
-                PRMED_DE_NOM_MAJ varchar(255) NULL, PRMED_VILLE_MIN varchar(255) NULL, PRMED_VILLE_MAJ varchar(255) NULL, PRMED_DE_VILLE_MIN varchar(255) NULL,
-                PRMED_DE_VILLE_MAJ varchar(255) NULL, PRMED_ABREGE_MIN varchar(255) NULL, PRMED_ABREGE_MAJ varchar(255) NULL, PRMED_ADRESSE_MIN varchar(255) NULL,
-                PRMED_ADRESSE_MAJ varchar(255) NULL, PRMED_ADRESSE_ENTETE1 varchar(255) NULL, PRMED_ADRESSE_ENTETE2 varchar(255) NULL,
-                PRMED_TELEPHONE varchar(255) NULL, PRMED_TELECOPIE varchar(255) NULL, PRMED_ADRESSE_TRIBUNAL varchar(255) NULL);
             CREATE TABLE v2.CODE_GREFFE (R_CODEGREFFE_VALEUR varchar(4) NOT NULL PRIMARY KEY, R_CODEGREFFE_TYPE_GREFFE varchar(15) NULL,
                 R_CODEGREFFE_DEVELOPPE_EDIT varchar(70) NULL);
             CREATE TABLE v2.TYPE_GREFFE (R_TYPEGREFFE_VALEUR varchar(15) NOT NULL PRIMARY KEY, R_TYPEGREFFE_NOM_GREFFE_MIN varchar(100) NULL,
                 R_TYPEGREFFE_NOM_GREFFE_MAJ varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MIN varchar(100) NULL, R_TYPEGREFFE_NOM_TRIBUNAL_MAJ varchar(100) NULL);
-            CREATE TABLE v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE varchar(255) NOT NULL PRIMARY KEY, IMPED_NOM_PHYSIQUE varchar(255) NULL,
-                IMPED_ONLY_AMITEL bit NOT NULL DEFAULT 0);
-            CREATE TABLE v2.TAG_POSTSCRIPT (TAGPS_NOM_TAG varchar(255) NOT NULL, TAGPS_NOM_IMPRIMANTE varchar(255) NOT NULL,
-                TAGPS_CHAINE_POSTSCRIPT varchar(max) NULL, TAGPS_BAC_MANUEL bit NOT NULL DEFAULT 0, PRIMARY KEY (TAGPS_NOM_TAG, TAGPS_NOM_IMPRIMANTE));
-            INSERT INTO v2.PARAM_EDITIONS VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
+            INSERT INTO jeu.ParamEditionsV2 (PRMED_NOM_MIN, PRMED_NOM_MAJ, PRMED_DE_NOM_MIN, PRMED_DE_NOM_MAJ, PRMED_VILLE_MIN, PRMED_VILLE_MAJ, PRMED_DE_VILLE_MIN, PRMED_DE_VILLE_MAJ, PRMED_ABREGE_MIN, PRMED_ABREGE_MAJ, PRMED_ADRESSE_MIN, PRMED_ADRESSE_MAJ, PRMED_ADRESSE_ENTETE1, PRMED_ADRESSE_ENTETE2, PRMED_TELEPHONE, PRMED_TELECOPIE, PRMED_ADRESSE_TRIBUNAL) VALUES ('Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE', 'Grenoble', 'GRENOBLE', 'de Grenoble', 'DE GRENOBLE',
                 'Grenoble', 'GRENOBLE', 'Greffe du banc|Palais du banc', 'GREFFE DU BANC', 'GREFFE DU BANC', 'Palais du banc - 38000 GRENOBLE',
                 '04.00.00.00.00', '04.00.00.00.01', 'Palais du banc');
             INSERT INTO v2.CODE_GREFFE VALUES ('9383', 'C', 'GTC Banc');
@@ -169,8 +159,8 @@ internal static partial class Banc
                 ('DIRECT_BANC', 1, 1, NULL, 1, 1), ('FILE_BANC', 2, 1, 'IMP_ACCUEIL', 0, 1), ('FILE_ERREUR', 3, 1, 'IMP_FANTOME', 0, 1),
                 ('FILE_SANS', 4, 1, NULL, 0, 1), ('AMI_BANC', 5, 1, 'IMP_AMITEL', 0, 1), ('FILE_INACTIF', 6, 0, NULL, 0, 1);
             -- L'imprimante d'Amitel, deja declaree (reservee).
-            INSERT INTO v2.IMPRIMANTE_EDITION VALUES ('IMP_AMITEL', 'AMITEL-MSP', 1);
-            INSERT INTO v2.TAG_POSTSCRIPT (TAGPS_NOM_TAG, TAGPS_NOM_IMPRIMANTE, TAGPS_CHAINE_POSTSCRIPT, TAGPS_BAC_MANUEL) VALUES ('BAC_NORMAL', 'IMP_AMITEL', '', 0);
+            INSERT INTO jeu.ImprimanteV2 (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_ONLY_AMITEL) VALUES ('IMP_AMITEL', 'AMITEL-MSP', 1);
+            INSERT INTO jeu.PapierImprimanteV2 (TAGPS_NOM_TAG, TAGPS_NOM_IMPRIMANTE, TAGPS_CHAINE_POSTSCRIPT, TAGPS_BAC_MANUEL) VALUES ('BAC_NORMAL', 'IMP_AMITEL', '', 0);
             -- L'impression retenue d'un autre agent : elle ne se libere pas par l'agent du banc.
             INSERT INTO commun.TRAVAIL_IMPRESSION (TRVIMPR_NOM_IMPRIMANTE, TRVIMPR_DATE_SOUMISSION, TRVIMPR_STATUS, TRVIMPR_NB_FICHIERS, TRVIMPR_CODE_GREFFE)
             VALUES ('ACCUEIL-ETAGE', SYSDATETIME(), 'ImpressionReussie', 1, '9201');
@@ -259,8 +249,8 @@ internal static partial class Banc
                                                 DMNED_NUM_DOCUMENT_EDITION), ',') WITHIN GROUP (ORDER BY DMNED_ID_DMNED) FROM jeu.DemandeEditionV2), ' / ',
                       (SELECT STRING_AGG(CONCAT(GPIMP_NUM_GROUPE, ':', GPIMP_PHASE_TRAITEMENT, ':', GPIMP_NOM_IMPRIMANTE, ':', CONVERT(varchar(30), GPIMP_DATE_FIN, 126)), ',')
                        WITHIN GROUP (ORDER BY GPIMP_NUM_GROUPE) FROM jeu.GroupeImpressionV2), ' / ',
-                      (SELECT STRING_AGG(CONCAT(IMPED_NOM_LOGIQUE, ':', IMPED_NOM_PHYSIQUE), ',') WITHIN GROUP (ORDER BY IMPED_NOM_LOGIQUE) FROM v2.IMPRIMANTE_EDITION), ' / ',
-                      (SELECT COUNT(*) FROM v2.TAG_POSTSCRIPT), ' / ',
+                      (SELECT STRING_AGG(CONCAT(IMPED_NOM_LOGIQUE, ':', IMPED_NOM_PHYSIQUE), ',') WITHIN GROUP (ORDER BY IMPED_NOM_LOGIQUE) FROM jeu.ImprimanteV2), ' / ',
+                      (SELECT COUNT(*) FROM jeu.PapierImprimanteV2), ' / ',
                       (SELECT STRING_AGG(CONCAT(PPC_ID_PPC, ':', PPC_NE_PAS_IMPRIMER, ':', CONVERT(varchar(30), PPC_DATE_IMPRESSION, 126)), ',') WITHIN GROUP (ORDER BY PPC_ID_PPC)
                        FROM commun.PAPERCUT), ' / ',
                       (SELECT COUNT(*) FROM commun.TRAVAIL_IMPRESSION), ' / ', (SELECT COUNT(*) FROM soc.Journal), ' / ', (SELECT COUNT(*) FROM v2.GED_RIG))
@@ -328,7 +318,7 @@ internal static partial class Banc
                           + Champ("TableEnd:Infos_PC") + Champ("TableEnd:Affichage_PC") + T(" GREFFE")),
                         P(T("IMPRESSION ENTETE")), P(T("IMPRESSION ENTETE")), P(T("Page ") + Page("PAGE")));
         var numeroDocx = await RangerAsync(b, docx, "docx", "MAQUETTE.MQTT_NUM_DOCUMENT_DOCX");
-        await Executer(b.Greffe.Connexion, "INSERT INTO v2.MAQUETTE VALUES ('BANC_PIECE', 'Banc : une pièce', @n)", ("@n", numeroDocx));
+        await Executer(b.Greffe.Connexion, "INSERT INTO jeu.MaquetteV2 (MQTT_CODE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT_DOCX) VALUES ('BANC_PIECE', 'Banc : une pièce', @n)", ("@n", numeroDocx));
 
         await using var app = await ServeurAsync(b, dossier);
         using var http = Client(app, Agent);
@@ -358,7 +348,7 @@ internal static partial class Banc
                && mDoublon == "Le type de papier 'NORMAL' existe déjà." && await EtatAsync(b) == etat1,
             $"SED-006 CA02 : déclarer sans nom, sans imprimante physique, trop long ou avec un type de papier en double est refusé au mot près de RIG v2, rien n'est écrit ({mVide} | {mPhysique} | {mDoublon})");
         var (stDecl, decl) = await Poster(http, RoutesImpression.Imprimantes, new RedirectionImprimante("IMP_ACCUEIL", "ACCUEIL-RDC"));
-        var tags = await Valeur(b.Greffe.Connexion, "SELECT STRING_AGG(TAGPS_NOM_TAG, ',') WITHIN GROUP (ORDER BY TAGPS_NOM_TAG) FROM v2.TAG_POSTSCRIPT WHERE TAGPS_NOM_IMPRIMANTE = 'IMP_ACCUEIL'");
+        var tags = await Valeur(b.Greffe.Connexion, "SELECT STRING_AGG(TAGPS_NOM_TAG, ',') WITHIN GROUP (ORDER BY TAGPS_NOM_TAG) FROM jeu.PapierImprimanteV2 WHERE TAGPS_NOM_IMPRIMANTE = 'IMP_ACCUEIL'");
         var (_, imp1) = await Lire<ImprimantesDuGreffe>(http, RoutesImpression.Imprimantes);
         exiger(stDecl == HttpStatusCode.OK && decl is { Fait: true } && tags == "BAC_LRAR,BAC_NORMAL,BAC_SECURISE"
                && await DernierJournalAsync(b) == $"a cree|{MessagesImpression.Ecran}|IMP_ACCUEIL|reglage"
@@ -367,8 +357,8 @@ internal static partial class Banc
             $"SED-006 CA02 : le nom que le lot utilise est déclaré, redirigé vers ACCUEIL-RDC, avec les trois types de papier de RIG v2 ; au journal ; il n'est plus à déclarer ({decl?.Message} ; {tags})");
 
         var (stModif, modif) = await Poster(http, RoutesImpression.Imprimantes, new RedirectionImprimante("imp_accueil", "ACCUEIL-ETAGE", "normal, a3"));
-        var tags2 = await Valeur(b.Greffe.Connexion, "SELECT STRING_AGG(TAGPS_NOM_TAG, ',') WITHIN GROUP (ORDER BY TAGPS_NOM_TAG) FROM v2.TAG_POSTSCRIPT WHERE TAGPS_NOM_IMPRIMANTE = 'IMP_ACCUEIL'");
-        var physiqueApres = await Valeur(b.Greffe.Connexion, "SELECT STRING_AGG(CONCAT(IMPED_NOM_LOGIQUE, '=', IMPED_NOM_PHYSIQUE), ',') FROM v2.IMPRIMANTE_EDITION WHERE IMPED_NOM_LOGIQUE LIKE 'IMP_ACC%'");
+        var tags2 = await Valeur(b.Greffe.Connexion, "SELECT STRING_AGG(TAGPS_NOM_TAG, ',') WITHIN GROUP (ORDER BY TAGPS_NOM_TAG) FROM jeu.PapierImprimanteV2 WHERE TAGPS_NOM_IMPRIMANTE = 'IMP_ACCUEIL'");
+        var physiqueApres = await Valeur(b.Greffe.Connexion, "SELECT STRING_AGG(CONCAT(IMPED_NOM_LOGIQUE, '=', IMPED_NOM_PHYSIQUE), ',') FROM jeu.ImprimanteV2 WHERE IMPED_NOM_LOGIQUE LIKE 'IMP_ACC%'");
         var etat2 = await EtatAsync(b);
         var mRien = await Refus(http, RoutesImpression.Imprimantes, new RedirectionImprimante("IMP_ACCUEIL", "ACCUEIL-ETAGE"));
         exiger(stModif == HttpStatusCode.OK && tags2 == "BAC_A3,BAC_NORMAL" && physiqueApres == "IMP_ACCUEIL=ACCUEIL-ETAGE"
@@ -380,7 +370,7 @@ internal static partial class Banc
         var etat3 = await EtatAsync(b);
         await Poster(http, RoutesImpression.Imprimantes, new RedirectionImprimante("IMP_LIBRE", "LIBRE-1"));
         var (stSup, sup) = await Poster(http, RoutesImpression.SupprimerImprimante, new NomImprimante("imp_libre"));
-        var libreReste = await Valeur(b.Greffe.Connexion, "SELECT CONCAT((SELECT COUNT(*) FROM v2.IMPRIMANTE_EDITION WHERE IMPED_NOM_LOGIQUE = 'IMP_LIBRE'), '/', (SELECT COUNT(*) FROM v2.TAG_POSTSCRIPT WHERE TAGPS_NOM_IMPRIMANTE = 'IMP_LIBRE'))");
+        var libreReste = await Valeur(b.Greffe.Connexion, "SELECT CONCAT((SELECT COUNT(*) FROM jeu.ImprimanteV2 WHERE IMPED_NOM_LOGIQUE = 'IMP_LIBRE'), '/', (SELECT COUNT(*) FROM jeu.PapierImprimanteV2 WHERE TAGPS_NOM_IMPRIMANTE = 'IMP_LIBRE'))");
         exiger(mAppelee.Contains("0 groupe(s) d'impression et 1 lot(s)") && etat3 == etat2 && stSup == HttpStatusCode.OK && libreReste == "0/0"
                && sup!.Message.Contains("3 étiquette(s)") && await DernierJournalAsync(b) == $"a supprime|{MessagesImpression.Ecran}|IMP_LIBRE|reglage",
             $"SED-006 CA04 : une imprimante qu'un lot appelle ne se supprime pas (rien n'est écrit) ; une imprimante que rien n'appelle est retirée avec ses étiquettes ({mAppelee} | {sup?.Message})");

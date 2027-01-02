@@ -473,7 +473,7 @@ public sealed partial class InpiReponses(CatalogueGreffes catalogue, BaseRig com
         if (due.Etat == 'V') return lettres;
         // Les lignes d'édition de la première génération, que seul RIG v2 écrit : une réclamation ne joint que celles du dernier envoi au client.
         await using var l = await g.LireAsync($"""
-            SELECT RTRIM(l.CodeModele), COALESCE(NULLIF(RTRIM(c.R_CODEMODELE_DEVELOPPE_EDIT), ''), RTRIM(c.R_CODEMODELE_LIBELLE_ECRAN), '') FROM edi.LigneEdition l LEFT JOIN v2.CODE_MODELE_DOC c ON c.R_CODEMODELE_VALEUR = l.CodeModele
+            SELECT RTRIM(l.CodeModele), COALESCE(NULLIF(RTRIM(c.LibelleDocument), ''), RTRIM(c.Libelle), '') FROM edi.LigneEdition l LEFT JOIN edi.ModeleEdition c ON c.Code = l.CodeModele
             WHERE l.IdDemande = @d AND {(due.Etat == 'O' ? "(l.CodeModele LIKE 'ARECLARET%' OR l.CodeModele LIKE 'FACT[_]%')"
                 : "l.CodeModele LIKE 'ARECLAREJ%' AND l.IdDestinataire = (SELECT MAX(i.Id) FROM edi.LigneEdition k JOIN edi.DestinataireEdition i ON i.Id = k.IdDestinataire WHERE k.IdDemande = @d AND i.EstClient = 1)")}
             ORDER BY l.Destination, l.Ordre, l.Id

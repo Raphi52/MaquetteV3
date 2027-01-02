@@ -255,14 +255,13 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
         return (reponse.StatusCode, await reponse.Content.ReadFromJsonAsync<ImprimanteDeclaree>(Json));
     }
 
-    /// <summary>Les lignes IMPRIMANTE_EDITION d'une base, « logique|physique|amitel », par nom ; table absente : aucune.</summary>
+    /// <summary>Les lignes IMPRIMANTE_EDITION d'une base, « logique|physique|amitel », par nom.</summary>
     private static async Task<string[]> LignesImprimantesAsync(string connexion, string table)
     {
         await using var cn = new SqlConnection(connexion);
         await cn.OpenAsync();
         await using var cmd = new SqlCommand($"""
-            IF OBJECT_ID(N'{table}') IS NOT NULL
-                SELECT CONCAT(IMPED_NOM_LOGIQUE, '|', IMPED_NOM_PHYSIQUE, '|', CAST(IMPED_ONLY_AMITEL AS int)) FROM {table} ORDER BY IMPED_NOM_LOGIQUE
+            SELECT CONCAT(IMPED_NOM_LOGIQUE, '|', IMPED_NOM_PHYSIQUE, '|', CAST(IMPED_ONLY_AMITEL AS int)) FROM {table} ORDER BY IMPED_NOM_LOGIQUE
             """, cn);
         await using var r = await cmd.ExecuteReaderAsync();
         var lignes = new List<string>();
@@ -272,17 +271,11 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
 
     private async Task JouerDeclarationAsync(string connexionV2)
     {
-        Task<string[]> V3() => LignesImprimantesAsync(Connexion, "v2.IMPRIMANTE_EDITION");
+        Task<string[]> V3() => LignesImprimantesAsync(Connexion, "(SELECT Nom AS IMPED_NOM_LOGIQUE, NomPhysique AS IMPED_NOM_PHYSIQUE, EstReserveeAmitel AS IMPED_ONLY_AMITEL FROM edi.Imprimante WHERE Genre = N'Edition') AS i");
         Task<string[]> V2() => LignesImprimantesAsync(connexionV2, "dbo.IMPRIMANTE_EDITION");
-        // La table aux types de RIG_DEV (sys.columns de SQL-DEV\DEV, lu le 10/12/2026), la plieuse voisine telle qu'elle y est. RIG v2
-        // donne 0 par defaut a IMPED_ONLY_AMITEL ; sa COPIE dans la base V3 n'a pas ce defaut (le transfert ne copie pas les DEFAULT) :
-        // une insertion qui ne la nomme pas y echoue (« Cannot insert the value NULL into column 'IMPED_ONLY_AMITEL' », serveur de dev
-        // du 10/12/2026, premier clic reel sur « Déclarer à RIG »). Le banc garde cette difference.
+        // La table aux types de RIG_DEV (sys.columns de SQL-DEV\DEV, lu le 10/12/2026), la plieuse voisine telle qu'elle y est.
         const string TableV2 = """
             (IMPED_NOM_LOGIQUE varchar(255) NOT NULL, IMPED_NOM_PHYSIQUE varchar(255) NULL, IMPED_ONLY_AMITEL bit NOT NULL DEFAULT 0);
-            """;
-        const string TableV3 = """
-            (IMPED_NOM_LOGIQUE varchar(255) NOT NULL, IMPED_NOM_PHYSIQUE varchar(255) NULL, IMPED_ONLY_AMITEL bit NOT NULL);
             """;
 
         var refuse = await DeclarerAsync("amitelplieuse11");
@@ -290,11 +283,7 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
             $"declarer : agent du greffe -> 403, « {refuse.Reponse?.Motif} » (comme Gestion des imprimantes de RIG v2)");
 
         await AmitelAsync(true);
-        var sansTable = await DeclarerAsync("amitelplieuse11");
-        Exiger(sansTable.Reponse == new ImprimanteDeclaree(false, EcritureDeclarationImprimante.MotifSansTable),
-            $"declarer : la copie V3 sans IMPRIMANTE_EDITION -> rien, le motif ({sansTable.Reponse?.Motif})");
-
-        await Sql($"CREATE TABLE v2.IMPRIMANTE_EDITION {TableV3} INSERT INTO v2.IMPRIMANTE_EDITION VALUES ('Amitel Plieuse12', 'Amitel Plieuse12', 0);");
+        await Sql("INSERT INTO edi.Imprimante (Nom, NomPhysique) VALUES ('Amitel Plieuse12', 'Amitel Plieuse12');");
         await using (var cn = new SqlConnection(connexionV2))
         {
             await cn.OpenAsync();
@@ -313,7 +302,7 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
         var (v3, v2) = (await V3(), await V2());
         Exiger(declaree.Reponse == new ImprimanteDeclaree(true, null) && encore.Reponse == new ImprimanteDeclaree(true, null)
                && v3.SequenceEqual(attendu) && v2.SequenceEqual(["Amitel Plieuse12|Amitel Plieuse12|0"]),
-            $"declarer : une ligne logique = physique = la file, non reservee, dans la base V3 ; RIG v2 n'est pas ecrit directement (la recopie l'y porte) ; redeclaree (autre casse) -> pas de doublon ; la voisine intacte (V3 : {string.Join(" ; ", v3)} / V2 : {string.Join(" ; ", v2)})");
+            $"declarer : une ligne logique = physique = la file, non reservee, dans la base V3 seule ; redeclaree (autre casse) -> pas de doublon ; la voisine intacte (V3 : {string.Join(" ; ", v3)} / V2 : {string.Join(" ; ", v2)})");
         Exiger((await RouteAsync()).Imprimantes!.Contains("amitelplieuse11"),
             "declarer : la route des scanners la rend proposee (l'etape « Déclaré » de l'ecran passe au vert)");
 
@@ -322,9 +311,9 @@ internal sealed record BancScanners(Func<string, (string Nom, object? Valeur)[],
         Exiger(pont.Declaree && horsCatalogue is { Declaree: false, Motif: not null } && (await V3()).Length == 2,
             $"pont Parametres : declarer par le serveur ; greffe absent -> rien, le motif ({horsCatalogue.Motif})");
 
-        // Rendus a leur etat : l'agent n'est plus d'Amitel, la copie V3 n'a plus la table (les bancs suivants n'ont pas d'imprimante).
+        // Rendus a leur etat : l'agent n'est plus d'Amitel, la base V3 n'a plus d'imprimante (les bancs suivants n'ont pas d'imprimante).
         await AmitelAsync(false);
-        await Sql("DROP TABLE v2.IMPRIMANTE_EDITION;");
+        await Sql("DELETE FROM edi.Imprimante;");
     }
 
     // ---- I. Declarer un scanner

@@ -44,8 +44,8 @@ INSERT INTO fac.Article (Id, CodeArticle, Libelle, PrixUnitaire, TypeArticle, Da
 SET IDENTITY_INSERT fac.Article OFF;
 UPDATE fac.Article SET TypeArticle = ''TI'' WHERE Id = 2100973;
 INSERT INTO fac.ArticleComposant (IdArticle, IdArticleCompris, Quantite) VALUES (2100973, 2100974, 1), (2100973, 2100975, 1);
--- v2.EMAIL_MODEL et jeu.CourrielPrepareV2 : les colonnes de Jeux/PROC_RELCLI.sql, joue avant.
-INSERT INTO v2.EMAIL_MODEL (EMAILMOD_TYPE, EMAILMOD_SUJET, EMAILMOD_CORPS, EMAILMOD_FROM, EMAILMOD_CORPS_HTML, EMAILMOD_COPY_TO) VALUES
+-- jeu.ModeleMessageV2 et jeu.CourrielPrepareV2 : les colonnes de Jeux/PROC_RELCLI.sql, joue avant.
+INSERT INTO jeu.ModeleMessageV2 (EMAILMOD_TYPE, EMAILMOD_SUJET, EMAILMOD_CORPS, EMAILMOD_FROM, EMAILMOD_CORPS_HTML, EMAILMOD_COPY_TO) VALUES
     (''RELFACT'', ''Relance facture'', N''Bonjour,'' + CHAR(13) + CHAR(10) + N''facture $$demande.facture.factu_numero_facture.'', '''', 1, '''');
 DELETE FROM soc.Reglage WHERE Code IN (''FIMP_ENVOI_COURRIEL'', ''FIMP_MODEL_EMAIL_DEFAUT'', ''FIMP_ARTICLES_FRAIS_COURRIER'', ''EXPRESSO_RELEVE_MAIL_ENVOI'', ''EXPRESSO_RELEVE_MAIL_COPIE'');
 INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES (''FIMP_ENVOI_COURRIEL'', ''Banc EcransGeneresBase lot 25 (plan-30d57fd7)'', ''N''),

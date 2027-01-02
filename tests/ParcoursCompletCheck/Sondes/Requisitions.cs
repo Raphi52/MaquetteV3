@@ -31,9 +31,6 @@ public sealed class SondeRequisitions : ISondeEcran
         -- AFFAIRE.sql, DEMANDE.sql, COMMANDE.sql, PSEUDO_VARIABLE.sql, LIGNE_EDITION.sql).
         DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 3700001) WITH NO_INFOMSGS;
         DBCC CHECKIDENT(N'rcs.Commande', RESEED, 3700001) WITH NO_INFOMSGS;
-        IF OBJECT_ID('v2.PSEUDO_VARIABLE') IS NULL
-            CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3700001, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
-                PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(8000) NOT NULL);
         -- La table d'un autre jeu n'en porte qu'une partie (LGEDT_CODE_MODELE_DOC absente, mesure du 28/11/2026) : NULL a l'ajout.
         """;
 

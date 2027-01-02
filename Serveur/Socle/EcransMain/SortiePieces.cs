@@ -54,9 +54,9 @@ internal static partial class SortiePieces
     {
         var imprimantes = new List<string>();
         await using (var cmd = new SqlCommand("""
-            SELECT IMPED_NOM_LOGIQUE FROM v2.IMPRIMANTE_EDITION
-            WHERE LTRIM(RTRIM(ISNULL(IMPED_NOM_PHYSIQUE, ''))) <> '' AND UPPER(IMPED_NOM_LOGIQUE) <> @b AND (@a = 1 OR ISNULL(IMPED_ONLY_AMITEL, 0) = 0)
-            ORDER BY IMPED_NOM_LOGIQUE
+            SELECT Nom FROM edi.Imprimante
+            WHERE Genre = N'Edition' AND LTRIM(RTRIM(ISNULL(NomPhysique, ''))) <> '' AND UPPER(Nom) <> @b AND (@a = 1 OR EstReserveeAmitel = 0)
+            ORDER BY Nom
             """, cn))
         {
             cmd.Parameters.AddWithValue("@b", Brouillon);
@@ -125,7 +125,7 @@ internal static partial class SortiePieces
         if (inconnue is not null) return IssueGeste.Refuser(inconnue);
         if (!geste.Agent.EstAmitel)
         {
-            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM v2.IMPRIMANTE_EDITION WHERE IMPED_NOM_LOGIQUE = @i AND IMPED_ONLY_AMITEL = 1", ct, new SqlParameter("@i", imprimante));
+            await using var r = await geste.LireAsync("SELECT COUNT(*) FROM edi.Imprimante WHERE Genre = N'Edition' AND Nom = @i AND EstReserveeAmitel = 1", ct, new SqlParameter("@i", imprimante));
             if (await r.ReadAsync(ct) && r.GetInt32(0) > 0) return IssueGeste.Refuser(LecteurEditionsAttente.ImprimanteReserveeAmitel);
         }
         if (lues.Count == 0) return Introuvables(absentes);

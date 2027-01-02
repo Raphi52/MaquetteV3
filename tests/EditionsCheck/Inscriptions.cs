@@ -164,6 +164,8 @@ internal static partial class Programme
         fluxV2.Save(Path.Combine(dossier, $"{modele}-{id}-v2.xml"));
         fluxV3.Save(Path.Combine(dossier, $"{modele}-{id}-v3.xml"));
         var (attendu, lu) = (Arbre(fluxV2), Arbre(fluxV3));
+        // Le code du motif de rejet est une clé de la liste depuis EDI-029 : sans le blanc final que RIG v2 range (« 67  ») ; le document imprimé est le même mot à mot.
+        foreach (var cle in attendu.Keys.Where(k => k.Contains("[code motif rejet]", StringComparison.Ordinal)).ToList()) attendu[cle] = attendu[cle].TrimEnd();
         var ecarts = attendu.Where(p => !lu.TryGetValue(p.Key, out var v) || v != p.Value).Select(p => $"{p.Key} = « {Court(p.Value)} » (V3 {(lu.TryGetValue(p.Key, out var v) ? $"« {Court(v)} »" : "absent")})")
             .Concat(lu.Where(p => !attendu.ContainsKey(p.Key)).Select(p => $"{p.Key} en trop dans la V3 (« {Court(p.Value)} »)")).ToList();
         Exiger(ecarts.Count == 0, $"{cas} : XML de la V3 = XML de RIG v2, {attendu.Count} étapes, opérations et champs{(ecarts.Count == 0 ? "" : $" -- {ecarts.Count} écart(s) : " + string.Join(" ; ", ecarts.Take(8)))}");

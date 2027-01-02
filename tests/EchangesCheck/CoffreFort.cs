@@ -204,7 +204,8 @@ internal static partial class BancJudiciaire
         await Copier(b, $"SELECT DCNED_ID_CFEC, DCNED_ID_DMNED FROM {liens}", "jeuCfec.Lien");
         await Copier(b, $"SELECT * FROM {editions}", "jeu.DemandeEditionV2");
         await Copier(b, $"SELECT * FROM dbo.DEMANDE WHERE DMND_ID_DMND IN (SELECT DMNED_ID_DMND FROM {editions})", "jeu.DemandeV2");
-        foreach (var t in new[] { "DEMAT_CFEC_PARAMETRAGE", "TYPE_CFEC", "DESTINATAIRE_INSTITUTIONNEL", "VIDIGED_PARAMETRAGE", "TYPE_DECISION", "NATURE_AFFAIRE", "PREVENTION", "MESURE" }) await Copier(b, $"SELECT * FROM dbo.{t}", "v2." + t);
+        await Copier(b, "SELECT TP_CFEC_TYPE_COFFRE_EXPERIAN, TP_CFEC_LIBELLE FROM dbo.TYPE_CFEC", "v2.TYPE_CFEC");   // sans TABLE_CONCERNEE, que la V3 ne reprend pas
+        foreach (var t in new[] { "DEMAT_CFEC_PARAMETRAGE", "DESTINATAIRE_INSTITUTIONNEL", "VIDIGED_PARAMETRAGE", "TYPE_DECISION", "NATURE_AFFAIRE", "PREVENTION", "MESURE" }) await Copier(b, $"SELECT * FROM dbo.{t}", "v2." + t);
         await Copier(b, "SELECT CHFPC_ID_PRCLL, CHFPC_ID_PREVE, CHFPC_CHIFFRE_AFFAIRE, CHFPC_SALARIES_OUVERTURE FROM dbo.CHIFFRES_PC", "jeu.ChiffresProcedureV2");
         await Copier(b, "SELECT INSTN_ID_INSTN, INSTN_NUM_ROLE, INSTN_NUMERO_SOURCE, INSTN_NOM_COURANT, INSTN_ID_PRCLL, INSTN_ID_PREVE, INSTN_NATURE_AFFAIRE FROM dbo.INSTANCE", "v2.INSTANCE");
         await Copier(b, $"SELECT * FROM dbo.VIDIGED_INDEX WHERE CONVERT(varchar(12), VGIDX_ID_VGIDX) IN ({Vers("'VIDIGED_INDEX'")})", "v2.VIDIGED_INDEX");
@@ -244,7 +245,7 @@ internal static partial class BancJudiciaire
         var fabriques = (await Lire(b.Greffe, "SELECT COUNT(*) n FROM v2.GED_RIG WHERE GDRG_FICHIER IS NULL AND GDRG_FICHIER_PDF IS NULL"))[0]["n"];
         await Lire(b.Greffe, "UPDATE v2.GED_RIG SET GDRG_FICHIER_PDF = @p, GDRG_DATE_FICHIER_PDF = DATEADD(day, 1, GDRG_DATE_ARCHIVAGE) WHERE GDRG_FICHIER IS NULL AND GDRG_FICHIER_PDF IS NULL", ("@p", PdfFabrique));
         // Le sceau des copies conformes, comme l'import le reprend : sans lui, une ordonnance a joindre en copie conforme ne part pas.
-        await Copier(b, "SELECT * FROM dbo.ELEMENT_FUSION", "v2.ELEMENT_FUSION");
+        await Copier(b, "SELECT * FROM dbo.ELEMENT_FUSION", "jeu.ElementFusionV2");
         await Copier(b, "SELECT * FROM dbo.GED_RIG WHERE GDRG_NUM_DOCUMENT IN (SELECT ELMFS_NUM_DOCUMENT FROM dbo.ELEMENT_FUSION)", "v2.GED_RIG");
 
         await cocher(fichiers[0]);

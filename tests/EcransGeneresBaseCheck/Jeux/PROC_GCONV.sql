@@ -88,27 +88,17 @@ SET IDENTITY_INSERT rcs.Relance ON; INSERT INTO rcs.Relance (Id, IdDiligence, Nu
 -- fix-ok: objection du controle final du lot 7 (27/11/2026), mesuree -- la citation ne mettait aucune edition dans la file alors que
 -- RIG v2 le fait (OPE_CITATIONS.cs:334-459) ; l'ancienne maquette « DI / H,LRAR » n'etait pas celle de RIG_DEV (« H,CFEC ») et
 -- n'avait ni reglage d'edition ni huissier de type H : aucune edition ne pouvait s'y calculer. Ce jeu pose le parametrage reel.
-IF OBJECT_ID(N'v2.CEP_EDITION') IS NULL
-    CREATE TABLE v2.CEP_EDITION (CEPED_ID_CEPED int NOT NULL PRIMARY KEY, CEPED_CODE_EVE_PRO varchar(10) NOT NULL, CEPED_TYPE_EP varchar(1) NOT NULL,
-        CEPED_CODE_EDITION varchar(32) NOT NULL, CEPED_DESTI_MODE_ENVOI varchar(max) NULL);
 -- LES EDITIONS DE LA CITATION (EditionsEvenementV2, OPE_CITATIONS.cs:334-459), au format du parametrage de RIG_DEV (lu le 27/11/2026 :
 -- trois maquettes CITATION de type I, « H,CFEC », conditions « -NAINJRBE » / « +NAINJRBE » ; reglages EDIT_EPI / FUSION_RIG ;
 -- huissiers = destinataires institutionnels de type H, avec ou sans coffre). Colonnes aux types de RIG_DEV, nullables :
-IF COL_LENGTH('v2.CEP_EDITION', 'CEPED_CONDITION') IS NULL ALTER TABLE v2.CEP_EDITION ADD CEPED_CONDITION varchar(250) NULL;
-IF COL_LENGTH('v2.CEP_EDITION', 'CEPED_AUTRE_PARAMETRE') IS NULL ALTER TABLE v2.CEP_EDITION ADD CEPED_AUTRE_PARAMETRE varchar(100) NULL;
 -- Les tables des reglages d'edition et des destinataires : les definitions de PROC_DCA_RELANCE.sql et PROC_GDEST_INST.sql.
-IF OBJECT_ID(N'v2.DESTINATAIRE_INSTITUTIONNEL') IS NULL
-    CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY, DTINS_LIBELLE varchar(100) NOT NULL,
-        DTINS_BLOC_ADRESSE varchar(150) NULL, DTINS_TYPE varchar(10) NOT NULL, DTINS_CIVILITE_DEVELOPPEE varchar(500) NULL,
-        DTINS_FORMULE_POLITESSE varchar(1000) NULL, DTINS_ADRESSE_MAIL varchar(1000) NULL, DTINS_NOM_COFFRE varchar(100) NULL,
-        DTINS_DATE_DEMARRAGE_COFFRE datetime NULL, DTINS_ACTIF bit NOT NULL);
 -- Les colonnes de la demande et de la demande d'edition que le geste ecrit (aux types de RIG_DEV ; celles d'IPE et de REGJUD).
 EXEC sp_executesql N'
 INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_INSMES)
     VALUES (''CITATION'', ''Citation par huissier'', ''S'', 0);
 -- A : hors nature INJ17 (1706014, sans nature) ; B : nature INJ17 seule (1706011) ; C : nature REF17 seule (1706012), a un destinataire
 -- demandeur (« D ») que la V3 ne reprend pas : la citation de 1706012 est refusee (bloc 6).
-INSERT INTO v2.CEP_EDITION (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, CEPED_CONDITION) VALUES
+INSERT INTO jeu.EditionParEvenementV2 (CEPED_ID_CEPED, CEPED_CODE_EVE_PRO, CEPED_TYPE_EP, CEPED_CODE_EDITION, CEPED_DESTI_MODE_ENVOI, CEPED_CONDITION) VALUES
     (1706801, ''CITATION'', ''I'', ''CITATION17A'', ''H,CFEC'', ''-NAINJ17''), (1706802, ''CITATION'', ''I'', ''CITATION17B'', ''H,CFEC'', ''+NAINJ17''),
     (1706803, ''CITATION'', ''I'', ''CITATION17C'', ''D,LRAR'', ''+NAREF17'');
 INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRMED_NOMBRE_EXEMPLAIRES, PRMED_READ_ONLY, PRMED_CODE_DOCUMENT, PRMED_IMPRESSION) VALUES
@@ -119,7 +109,7 @@ INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_LISTE, PRME
 -- Les huissiers (type H) : H17COF a un coffre, H17SIM non (lettre simple), H17INA est inactif (jamais destinataire), H17FUT a un coffre
 -- qui ne demarre que dans un an (NomCoffre vide : lettre simple). Lignes vues aussi par PROC_GDEST_INST (lu sans filtre, ajoutees a
 -- son .attendu).
-INSERT INTO v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE, DTINS_LIBELLE, DTINS_BLOC_ADRESSE, DTINS_TYPE, DTINS_ADRESSE_MAIL, DTINS_NOM_COFFRE,
+INSERT INTO jeu.InstitutionV2 (DTINS_CODE, DTINS_LIBELLE, DTINS_BLOC_ADRESSE, DTINS_TYPE, DTINS_ADRESSE_MAIL, DTINS_NOM_COFFRE,
     DTINS_DATE_DEMARRAGE_COFFRE, DTINS_ACTIF) VALUES
     (''H17COF'', ''SCP HUISSIER COFFRE'', ''1 rue du Coffre 38000 Grenoble'', ''H'', ''coffre@exemple.test'', ''COFFRE_H17'', NULL, 1),
     (''H17SIM'', ''SCP HUISSIER SIMPLE'', ''2 rue Simple 38000 Grenoble'', ''H'', NULL, NULL, NULL, 1),

@@ -1072,7 +1072,7 @@ public static class Facture
 
     public static async Task<string> NomGreffeAsync(SqlConnection cn, CancellationToken ct, SqlTransaction? tx = null)
     {
-        await using var cmd = new SqlCommand("SELECT TOP (1) ISNULL(PRMED_NOM_MAJ, '') FROM v2.PARAM_EDITIONS", cn, tx);
+        await using var cmd = new SqlCommand("SELECT TOP (1) ISNULL(NomMajuscule, '') FROM ref.InformationGreffe", cn, tx);
         return (Convert.ToString(await cmd.ExecuteScalarAsync(ct), CultureInfo.InvariantCulture) ?? "").Replace("|", " ", StringComparison.Ordinal).Trim();
     }
 

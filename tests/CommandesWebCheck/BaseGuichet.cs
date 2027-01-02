@@ -103,8 +103,6 @@ internal static class BancGuichet
             DBCC CHECKIDENT(N'rcs.Affaire', RESEED, 3190001) WITH NO_INFOMSGS;
             DBCC CHECKIDENT(N'edi.CommandeWeb', RESEED, 3190401) WITH NO_INFOMSGS;
             DBCC CHECKIDENT(N'rcs.Commande', RESEED, 3190501) WITH NO_INFOMSGS;
-            CREATE TABLE v2.PSEUDO_VARIABLE (PSDVR_CPT int IDENTITY(3180701, 1) NOT NULL PRIMARY KEY, PSDVR_ID_DEMANDE int NOT NULL,
-                PSDVR_NOM_VARIABLE varchar(50) NOT NULL, PSDVR_VALEUR_VARIABLE varchar(max) NULL);
             -- Ce que lit la recherche du rapprochement (LectureEntreprisesRequi.cs), vide.
             -- fix-ok: cause mesuree : ce banc ne creait ni rcs.Arrivee, ni rcs.DemandePassage, ni le compteur ARRD (BaseGuichet.cs, DDL des lignes 102-156), donc la REQUI du guichet n'avait aucune arrivee a controler. DDL du banc DCA (PROC_DCA_INJ.sql:139-146).
             INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChrono, Debut) VALUES ('DMD', YEAR(GETDATE()), 'LAQC', 2, 'D', 5, 1);

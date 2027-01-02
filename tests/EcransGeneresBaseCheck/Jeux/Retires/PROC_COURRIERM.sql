@@ -6,8 +6,6 @@
 -- Ce qui est retenu ou ecarte, et pourquoi : PROC_COURRIERM.attendu.
 -- La demande et la demande d'edition (definition de PROC_GCONV.sql ; les colonnes que l'ecrivain ecrit, s'il manque).
 -- Les parametres d'edition (definition de PROC_DCA_RELANCE.sql).
-IF OBJECT_ID(N'v2.IMPRIMANTE_EDITION') IS NULL
-    CREATE TABLE v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE varchar(100) NOT NULL PRIMARY KEY, IMPED_NOM_PHYSIQUE varchar(255) NULL, IMPED_ONLY_AMITEL bit NULL);
 
 -- Les compteurs DMD (s'il manque) et les fiches et secondes editions des volets Instances (EDIT_INS) et Procedures (EDIT_PC). FICHE_PC
 -- manque : « Générer la fiche » d'une procedure est refuse. Une imprimante du greffe et une d'Amitel.
@@ -18,7 +16,7 @@ INSERT INTO jeu.ParametreEditionV2 (PRMED_CODE, PRMED_LIBELLE, PRMED_CODE_PROCES
     (''FICHE_INSTANCE'', ''Fiche instance'', ''EDIT_INS'', ''FUSION_RIG''),
     (''CONVOC20'', ''Convocation du banc lot 10'', ''EDIT_INS'', ''FUSION_RIG''),
     (''LETTREPC20'', ''Lettre procédure du banc lot 10'', ''EDIT_PC'', ''FUSION_RIG'');
-INSERT INTO v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_ONLY_AMITEL) VALUES
+INSERT INTO jeu.ImprimanteV2 (IMPED_NOM_LOGIQUE, IMPED_NOM_PHYSIQUE, IMPED_ONLY_AMITEL) VALUES
     (''Imprimante banc 10'', ''RL'', 0), (''Imprimante Amitel banc 10'', ''RL'', 1);
 INSERT INTO jeu.TypeAffaireV2 (R_CODEAFFAIR_VALEUR, R_CODEAFFAIR_LIBELLE_ECRAN, R_CODEAFFAIR_TYPE_INSTANCE, R_CODEAFFAIR_SYNONYME) VALUES
     (''CM20'', ''Affaire du banc lot 10'', ''CX'', ''CM20'');';

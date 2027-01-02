@@ -141,24 +141,16 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
         INSERT INTO ref.TypeGreffe (Code, NomGreffeMinuscule, NomGreffeMajuscule, NomTribunalMinuscule, NomTribunalMajuscule)
         VALUES ('BANC', N'Greffe du Tribunal', N'GREFFE DU TRIBUNAL', N'Tribunal', N'TRIBUNAL');
         INSERT INTO ref.Greffe (Code, TypeGreffe) VALUES (@g, 'BANC');
-        INSERT INTO ref.InformationGreffe (CodeGreffe) VALUES (@g);
+        INSERT INTO ref.InformationGreffe (CodeGreffe, VilleEdition, VilleMajuscule) VALUES (@g, 'Villebanc', 'VILLEBANC');
         """, ("@g", Greffe));
     // Les tables copiees telles quelles de RIG v2 : les seules colonnes que le moteur lit.
     await Executer(v3.Connexion, "IF SCHEMA_ID(N'v2') IS NULL EXEC (N'CREATE SCHEMA v2');");
     await Executer(v3.Connexion, """
         CREATE TABLE v2.GED_RIG (GDRG_NUM_DOCUMENT varchar(40) NOT NULL, GDRG_NOM_FICHIER varchar(255) NULL, GDRG_FICHIER varbinary(max) NULL);
-        CREATE TABLE v2.MAQUETTE (MQTT_CODE_MAQUETTE varchar(40) NOT NULL, MQTT_TYPE_MAQUETTE varchar(20) NULL, MQTT_LIBELLE varchar(100) NULL, MQTT_NUM_DOCUMENT varchar(40) NULL,
-            MQTT_USE_DOCX bit NOT NULL DEFAULT 0);
-        CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(80) NULL, PRMED_NOM_MAJ varchar(80) NULL, PRMED_DE_NOM_MIN varchar(80) NULL, PRMED_DE_NOM_MAJ varchar(80) NULL,
-            PRMED_VILLE_MIN varchar(80) NULL, PRMED_VILLE_MAJ varchar(80) NULL, PRMED_DE_VILLE_MIN varchar(80) NULL, PRMED_DE_VILLE_MAJ varchar(80) NULL,
-            PRMED_ABREGE_MIN varchar(80) NULL, PRMED_ABREGE_MAJ varchar(80) NULL, PRMED_ADRESSE_MIN varchar(200) NULL, PRMED_ADRESSE_MAJ varchar(200) NULL,
-            PRMED_TELEPHONE varchar(40) NULL, PRMED_TELECOPIE varchar(40) NULL);
-        INSERT INTO v2.PARAM_EDITIONS (PRMED_VILLE_MIN, PRMED_VILLE_MAJ) VALUES ('Villebanc', 'VILLEBANC');
-        CREATE TABLE v2.ELEMENT_FUSION (ELMFS_ID_ELMFS int NOT NULL, ELMFS_REFERENCE varchar(40) NOT NULL, ELMFS_VERSION varchar(20) NULL, ELMFS_PAR_DEFAUT bit NULL, ELMFS_NUM_DOCUMENT varchar(40) NULL);
-        INSERT INTO v2.MAQUETTE (MQTT_CODE_MAQUETTE, MQTT_TYPE_MAQUETTE, MQTT_LIBELLE, MQTT_NUM_DOCUMENT) VALUES ('BANC_RELANCE', 'RIG', 'Relance du banc', 'D1'), ('BANC_RAPPEL', 'RIG', 'Rappel du banc', 'D2'), ('BANC_AUTRE', 'RIG', 'Autre courrier', 'D3'),
-            ('BANC_ILLISIBLE', 'RIG', 'Modèle sans texte', 'D4'), ('BANC_WORD', 'WORD', 'Pas un modèle RIG', 'D1');
+        INSERT INTO edi.Maquette (Code, Genre, Libelle, NumeroDocument) VALUES ('BANC_RELANCE', 'RIG', 'Relance du banc', 'D1'), ('BANC_RAPPEL', 'RIG', 'Rappel du banc', 'D2'), ('BANC_AUTRE', 'RIG', 'Autre courrier', 'D3'),
+            ('BANC_ILLISIBLE', 'RIG', 'Modèle sans texte', 'D4'), ('BANC_WORD', 'ASPOSE', 'Pas un modèle RIG', 'D1');
         INSERT INTO v2.GED_RIG VALUES ('D1', 'maquette.html', @m1), ('D2', 'maquette.html', @m2), ('D3', 'maquette.html', @m3), ('D4', 'maquette.doc', 0x0102), ('SC', 'sceau.gif', @gif), ('FX', 'flux.xml', @flux);
-        INSERT INTO v2.ELEMENT_FUSION VALUES (1, 'SCEAU', '', 1, 'SC');
+        INSERT INTO edi.ElementFusion (Reference, Version, EstParDefaut, NumeroDocument, LargeurMaximale, HauteurMaximale, Rognage) VALUES ('SCEAU', '', 1, 'SC', 0, 0, 0);
         -- Un dossier du registre, pour remplir un courrier cree dans l'application.
         SET IDENTITY_INSERT rcs.Demande ON;
         INSERT INTO rcs.Demande (Id, NumeroDemande, Etat, CreeLe, CodeFonction) VALUES (10, 'D2612200001', 'V', '20261201', 'BANC');
@@ -341,7 +333,7 @@ await using (var v3 = await BaseJetable.CreerAsync("MCV3"))
     Exiger((await Remplir(deuxieme, null, "D70")).Entete?.Contains("EN-TETE VILLEBANC", StringComparison.Ordinal) == true, "la copie d'une copie garde l'en-tete du modele d'origine");
     await Enregistrer(Redacteur, new SaisieVersionModele(copie, 1, m3.Corps.Replace("Exercice clos", "Comptes clos", StringComparison.Ordinal), "", []));
     Exiger((await Fabrique(Relance)).Contains("Exercice clos", StringComparison.Ordinal) && !(await Fabrique(deuxieme)).Contains("Comptes clos", StringComparison.Ordinal), "modifier la copie ne touche ni le modele, ni les autres copies");
-    Exiger(await Valeur<int>("SELECT COUNT(*) FROM v2.MAQUETTE") == 5, "rien n'est ecrit dans les tables de RIG v2");
+    Exiger(await Valeur<int>("SELECT COUNT(*) FROM edi.Maquette") == 5, "rien n'est ecrit dans les maquettes reprises de RIG v2");
 
     // --- La liste, le retrait
     async Task<ModeleCourrierResume[]> Liste() => (await Appeler<ModeleCourrierResume[]>(HttpMethod.Get, RoutesModelesCourriers.Pour(RoutesModelesCourriers.Modeles, Greffe), Lecteur)).Corps!;

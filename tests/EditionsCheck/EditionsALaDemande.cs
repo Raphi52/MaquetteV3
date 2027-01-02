@@ -231,21 +231,21 @@ internal static partial class Programme
             ("soc.Compte", "SELECT UTLST_ID_UTLST AS Id, UTLST_ID_UTLST AS IdV2, UTLST_ABREGE AS Abrege, UTLST_INITIALES AS Initiales, UTLST_PRENOM AS Prenom, UTLST_NOM AS Nom FROM dbo.UTILISATEUR"),
         ];
         // Les nomenclatures et ce que lit la fusion : telles que la base V3 de dev les porte.
-        string[] deLaV3 = ["ref.FormeJuridique", "ref.TypeVoie", "ref.Pays", "ref.Civilite", "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe", "soc.Reglage", "v2.PARAM_EDITIONS", "v2.ELEMENT_FUSION"];
+        string[] deLaV3 = ["ref.FormeJuridique", "ref.TypeVoie", "ref.Pays", "ref.Civilite", "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe", "soc.Reglage", "edi.ElementFusion"];
         await using var jetable = await BaseJetable.CreerAsync("EditionsDemande");
         await using var cn = new SqlConnection(jetable.Connexion);
         await cn.OpenAsync();
-        foreach (var schema in new[] { "v2", "soc", "rcs", "ref", "rec", "fac" }) await new SqlCommand($"CREATE SCHEMA {schema}", cn).ExecuteNonQueryAsync();
+        foreach (var schema in new[] { "v2", "soc", "rcs", "ref", "rec", "fac", "edi" }) await new SqlCommand($"CREATE SCHEMA {schema}", cn).ExecuteNonQueryAsync();
         foreach (var (table, requete) in tables) await RecopierAsync(v2, requete, cn, table);
         await RecopierDemandesAsync(v2, cn, $"DMND_ID_DMND IN ({demandes})");
         // Un depot saisi apres l'impression du registre (A2020/007951, enregistre le lendemain a la date de la veille) n'y est pas.
         if (r.Modele == "PDAS_1_IMP")
             await new SqlCommand($"DELETE rcs.Depot WHERE NumeroDepot NOT IN ({string.Join(", ", ValeursMot(mot, "N° de dépôt d'acte").Select(n => $"'{n}'"))})", cn).ExecuteNonQueryAsync();
         foreach (var table in deLaV3) await RecopierAsync(v3, $"SELECT * FROM {table}", cn, table);
-        await RecopierAsync(v3, "SELECT * FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT IN (SELECT ELMFS_NUM_DOCUMENT FROM v2.ELEMENT_FUSION)", cn, "v2.GED_RIG");
+        await RecopierAsync(v3, "SELECT * FROM v2.GED_RIG WHERE GDRG_NUM_DOCUMENT IN (SELECT NumeroDocument FROM edi.ElementFusion)", cn, "v2.GED_RIG");
         async Task Jouer(string sql) { await using var cmd = new SqlCommand(sql, cn); await cmd.ExecuteNonQueryAsync(); }
         // Le greffe qui a imprime ces documents est celui des essais d'Amitel : son nom dans le modele, pas une donnee de l'edition.
-        await Jouer($"UPDATE v2.PARAM_EDITIONS SET PRMED_DE_NOM_MIN = N'd''Amitel dev', PRMED_NOM_MIN = N'Amitel dev', PRMED_NOM_MAJ = N'{(date.Year < 2026 ? "AMITEL DEV" : "GRENOBLE")}', PRMED_VILLE_MIN = N'Villeurbanne'; UPDATE ref.Greffe SET Ville = N'Villeurbanne'");
+        await Jouer($"UPDATE ref.InformationGreffe SET DeNom = N'd''Amitel dev', Nom = N'Amitel dev', NomMajuscule = N'{(date.Year < 2026 ? "AMITEL DEV" : "GRENOBLE")}', VilleEdition = N'Villeurbanne'; UPDATE ref.Greffe SET Ville = N'Villeurbanne'");
         // Le tribunal d'Amitel etait « de Commerce » a l'impression ; RIG_DEV en a fait un tribunal des activites economiques.
         if (date.Year < 2026) await Jouer("UPDATE ref.Greffe SET TypeGreffe = N'C'");
         if (r.Modele == "LCHRORC_3_IMP")
@@ -269,7 +269,6 @@ internal static partial class Programme
             await cmd.ExecuteNonQueryAsync();
         }
         await Jouer($"INSERT INTO edi.Edition (Id, Parametres) VALUES (1, N'<PARAMETRES {parametres} />')");
-        await Jouer("IF SCHEMA_ID('edi') IS NULL EXEC ('CREATE SCHEMA edi')");
         await Jouer("CREATE TABLE edi.ModeleLotUn (Id int IDENTITY, Code nvarchar(40), Version int, Fichier nvarchar(260), Contenu varbinary(max), Empreinte binary(32), ReprisLe datetime2 DEFAULT SYSDATETIME(), Origine nvarchar(260) NULL)");
 
         var e = new ModelesLotUn.Edition(1, idDemande, r.Modele, r.Modele, "", "", null, "", null);

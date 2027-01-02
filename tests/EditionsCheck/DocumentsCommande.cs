@@ -1,7 +1,9 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
+using RigV3.Bancs;
 using RigV3.Base;
+using RigV3.Serveur.Import;
 using RigV3.Serveur.Socle.Editions;
 
 // LES DOCUMENTS DES COMMANDES, DES REQUISITIONS ET LES LISTES (lot 12 du plan-9ec7f16d, 23/12/2026).
@@ -103,9 +105,10 @@ internal static partial class Programme
         // Colonnes nommees : RIG_RECETTE n'a pas DEMANDE_EDITION_IMPRESSION_DIFFEREE, que l'import joint pour la date voulue.
         await RecopierAsync(recette, $"SELECT {string.Join(", ", RigV3.Serveur.Import.Editions.Edition.Colonnes.Select(c => c.V2))} FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", ids)})", cn, "edi.Edition");
         await RecopierDemandesAsync(recette, cn, $"DMND_ID_DMND IN (SELECT DMNED_ID_DMND FROM dbo.DEMANDE_EDITION WHERE DMNED_ID_DMNED IN ({string.Join(", ", ids)}))");
-        await RecopierAsync(recette, "SELECT * FROM dbo.PARAM_EDITIONS", cn, "v2.PARAM_EDITIONS");
-        await RecopierAsync(recette, "SELECT * FROM dbo.ELEMENT_FUSION", cn, "v2.ELEMENT_FUSION");
-        await RecopierAsync(recette, $"SELECT * FROM dbo.MAQUETTE WHERE MQTT_CODE_MAQUETTE = '{code}'", cn, "v2.MAQUETTE");
+        await RecopierAsync(recette, LiensDuJeu.NomDuGreffeDeV2, cn, "ref.NomDuGreffe");
+        await SqlAsync(cn, $"UPDATE g SET {string.Join(", ", Maquettes.DuGreffe.Select(c => $"{c.V3} = n.{c.V3}"))} FROM ref.InformationGreffe AS g CROSS JOIN ref.NomDuGreffe AS n");
+        await RecopierAsync(recette, "SELECT * FROM dbo.ELEMENT_FUSION", cn, "edi.ElementFusion");
+        await RecopierAsync(recette, $"SELECT * FROM dbo.MAQUETTE WHERE MQTT_CODE_MAQUETTE = '{code}'", cn, "edi.Maquette");
         await RecopierAsync(recette, $"""
             SELECT GDRG_NUM_DOCUMENT, GDRG_NOM_FICHIER, GDRG_FICHIER FROM dbo.GED_RIG
             WHERE GDRG_NUM_DOCUMENT IN (SELECT ELMFS_NUM_DOCUMENT FROM dbo.ELEMENT_FUSION) OR GDRG_NUM_DOCUMENT IN (SELECT MQTT_NUM_DOCUMENT FROM dbo.MAQUETTE WHERE MQTT_CODE_MAQUETTE = '{code}')
@@ -143,7 +146,7 @@ internal static partial class Programme
         await using var cn = new SqlConnection(jetable.Connexion);
         await cn.OpenAsync();
         foreach (var schema in new[] { "v2", "ref", "rcs" }) await SqlAsync(cn, $"CREATE SCHEMA {schema}");
-        foreach (var table in new[] { "ref.Civilite", "ref.TypeVoie", "ref.Pays", "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe", "v2.PARAM_EDITIONS" }) await RecopierAsync(v3, $"SELECT * FROM {table}", cn, table);
+        foreach (var table in new[] { "ref.Civilite", "ref.TypeVoie", "ref.Pays", "ref.Greffe", "ref.TypeGreffe", "ref.InformationGreffe" }) await RecopierAsync(v3, $"SELECT * FROM {table}", cn, table);
         var instances = $"SELECT INSTN_ID_INSTN FROM dbo.INSTANCE WHERE INSTN_NUM_ROLE IN ({string.Join(", ", tirees.SelectMany(t => t.Roles).Select(r => $"'{r}'"))})";
         await RecopierAsync(v2, $"SELECT * FROM dbo.INSTANCE WHERE INSTN_ID_INSTN IN ({instances})", cn, "pcol.Instance");
         await RecopierAsync(v2, $"SELECT * FROM dbo.PARTIE WHERE PRT_ID_INSTN IN ({instances})", cn, "pcol.PartieNommee");

@@ -16,7 +16,7 @@ namespace RigV3.Serveur.Socle.Chronologique;
 /// </summary>
 internal static class MaquetteRegistreChronologique
 {
-    /// <summary>Le code de la maquette (v2.MAQUETTE.MQTT_CODE_MAQUETTE, 40 caracteres au plus) et son libelle (32 au plus).</summary>
+    /// <summary>Le code de la maquette (edi.Maquette.Code, 40 caracteres au plus) et son libelle (200 au plus).</summary>
     internal const string Code = "RIGV3_REGISTRE_CHRONOLOGIQUE", Libelle = "Registre chronologique";
 
     /// <summary>Les colonnes des formalites : titre, ULT de l'operation « Formalite », largeur (vingtiemes de point).</summary>

@@ -278,14 +278,14 @@ internal static partial class FluxEditionsRcs
         // PieceJointe : les autres editions de la demande et de ses filles, du meme groupe d'impression, hors document interne et reclamation,
         // imprimees ou envoyees par courriel (sauf DCA ou DAS dematerialises).
         await using var cmd = new SqlCommand("""
-            SELECT de.Id, ISNULL(de.CodeMaquette, ''), ISNULL(m.MQTT_LIBELLE, de.LibelleDocument), de.NombreExemplaires,
+            SELECT de.Id, ISNULL(de.CodeMaquette, ''), ISNULL(m.Libelle, de.LibelleDocument), de.NombreExemplaires,
                    ISNULL(de.EstImprimee, 0), ISNULL(de.EstEnvoyeeParCourriel, 0), ISNULL(de.NatureEdition, ''), ISNULL(dm.CodeFonction, ''),
                    ISNULL(de.NumeroGroupe, ''), ISNULL(de.NomDestinataire, ''),
                    (SELECT x.DateCloture FROM rcs.Action AS a JOIN rcs.Depot AS r ON r.Id = a.IdDepot
                     JOIN rcs.Exercice AS x ON x.Id = r.IdExercice WHERE a.Id = dm.IdAction) AS Cloture,
                    CASE WHEN dm.CodeFonction = 'DAS' AND EXISTS (SELECT 1 FROM edi.ActesRecus AS das WHERE das.IdDemande = dm.Id) THEN 1 ELSE 0 END AS DasDemat
             FROM edi.Edition AS de JOIN rcs.DemandeLiee AS dm ON dm.Id = de.IdDemande
-            LEFT JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = de.CodeMaquette
+            LEFT JOIN edi.Maquette AS m ON m.Code = de.CodeMaquette
             WHERE de.IdDemande = @d OR dm.IdDemandeMere = @d
             ORDER BY CASE WHEN de.IdDemande = @d THEN 0 ELSE 1 END, de.IdDemande, de.Id
             """, cn);

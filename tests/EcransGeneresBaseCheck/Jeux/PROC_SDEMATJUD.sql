@@ -4,8 +4,6 @@
 -- pas les voir ; l'affaire d'une ligne (PC, sinon prevention, MetierSdematJud.cs:556-564) se voit sur la base de developpement.
 -- Ces annonces n'ont ni cout ni controle qualite : FIBEN et la surveillance
 -- BODACC ne les voient pas. PROC_XXAFF.sql cree v2.VIDIGED_INDEX APRES ce jeu : ses colonnes sont posees ici aussi.
-IF OBJECT_ID(N'v2.DESTINATAIRE_INSTITUTIONNEL') IS NULL
-    CREATE TABLE v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE varchar(10) NOT NULL PRIMARY KEY, DTINS_LIBELLE varchar(100) NOT NULL);
 IF OBJECT_ID(N'v2.VIDIGED_INDEX') IS NULL
     CREATE TABLE v2.VIDIGED_INDEX (VGIDX_ID_VGIDX int NOT NULL PRIMARY KEY, VGIDX_ID_ENTITE int NULL, VGIDX_TYPE_ENTITE varchar(50) NULL,
         VGIDX_ID_DCJDC int NULL, VGIDX_ID_PBLCT int NULL, VGIDX_NATURE_DOC varchar(50) NULL, VGIDX_DATE_RECEPTION datetime NULL);

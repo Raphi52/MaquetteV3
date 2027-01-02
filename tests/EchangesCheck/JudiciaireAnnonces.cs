@@ -29,7 +29,7 @@ internal static partial class BancJudiciaire
         Console.WriteLine($"INFO  : Annonces légales, {(await Lire(b.Rig, $"SELECT COUNT(*) n FROM BORDEREAU_JAL WHERE BRDRJ_DATE_CREATION >= '{Depuis}'"))[0]["n"]} bordereaux depuis 2025 dans RIG_DEV");
         var tires = (await Lire(b.Rig, $"SELECT TOP ({Tirage}) BRDRJ_ID_BRDRJ i FROM BORDEREAU_JAL WHERE BRDRJ_DATE_CREATION >= '{Depuis}' AND BRDRJ_ETAT_XML = '3' ORDER BY HASHBYTES('SHA2_256', CONVERT(varchar(12), BRDRJ_ID_BRDRJ))")).Select(l => (int)l["i"]!).ToList();
         await Copier(b, $"SELECT * FROM dbo.BORDEREAU_JAL WHERE BRDRJ_ID_BRDRJ IN ({string.Join(",", tires)})", "jeu.BordereauJournalV2");
-        await Copier(b, "SELECT * FROM dbo.DESTINATAIRE_INSTITUTIONNEL", "v2.DESTINATAIRE_INSTITUTIONNEL");
+        await Copier(b, "SELECT * FROM dbo.DESTINATAIRE_INSTITUTIONNEL", "jeu.InstitutionV2");
         await Lire(b.Greffe, "UPDATE jeu.BordereauJournalV2 SET BRDRJ_ETAT_XML = '2', BRDRJ_DATE_CREA_XML = NULL");
         var (reception, sortie) = (Path.Combine(b.Dossier, "jal-recus"), Path.Combine(b.Dossier, "jal-sortie"));
         Directory.CreateDirectory(reception);

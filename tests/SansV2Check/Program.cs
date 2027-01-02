@@ -32,7 +32,7 @@ using RigV3Desktop.Pont;
 //      la numerisation de RIG v2) : un 200, le choix garde dans la V3, le motif dit que RIG v2 ne l'a pas.
 //   3. MESSAGERIE (PROC_GESTEMAIL) : les boites du greffe (INFO_GREFFE) et l'apercu d'un modele (adresses d'INFO_GREFFE, ville de
 //      PARAM_EDITIONS dans l'habillage), lus dans la base V3, aucun manque qui parle de la base V2.
-//   4. LA RECOPIE LES PORTE DANS LA V2 TANT QU'ELLE EXISTE : une base V2 jetable (SCANNER, IMPRIMANTE_EDITION aux types de RIG_DEV),
+//   4. LA RECOPIE LES PORTE DANS LA V2 TANT QU'ELLE EXISTE : une base V2 jetable (SCANNER aux types de RIG_DEV ; IMPRIMANTE_EDITION, qui n'est plus recopiee),
 //      Base\v2\recopie-v2.sql, le transfert, la mise en service avec les regles de Serveur/Recopie/ReglesParametresGreffe.cs ; les gestes
 //      de l'ecran n'ecrivent que la V3, un passage de la recopie les porte dans la V2, et un scanner que la numerisation de RIG v2 insere
 //      remonte dans la V3.
@@ -169,6 +169,7 @@ async Task<string[]> Lignes(string connexion, string sql)
 }
 Task<string[]> Scanners(string connexion, string table)
     => Lignes(connexion, $"SELECT CONCAT(ISNULL(SCANR_LIBELLE, '(null)'), '|', SCANR_NOM, '|', CAST(SCANR_ENABLED AS int)) FROM {table} ORDER BY SCANR_NOM");
+const string DansLaV3 = "(SELECT Nom AS IMPED_NOM_LOGIQUE, NomPhysique AS IMPED_NOM_PHYSIQUE, EstReserveeAmitel AS IMPED_ONLY_AMITEL FROM edi.Imprimante WHERE Genre = N'Edition') AS i";
 Task<string[]> Imprimantes(string connexion, string table)
     => Lignes(connexion, $"SELECT CONCAT(IMPED_NOM_LOGIQUE, '|', IMPED_NOM_PHYSIQUE, '|', CAST(IMPED_ONLY_AMITEL AS int)) FROM {table} ORDER BY IMPED_NOM_LOGIQUE");
 
@@ -202,15 +203,10 @@ await Executer(greffe.Connexion, $"""
     SET IDENTITY_INSERT v2.SCANNER ON;
     INSERT INTO v2.SCANNER (SCANR_ID_SCANR, SCANR_LIBELLE, SCANR_NOM, SCANR_ENABLED) VALUES (2800501, 'Accueil', '{Accueil}', 1), (2800502, 'Copieur', '{Copieur}', 0);
     SET IDENTITY_INSERT v2.SCANNER OFF;
-    CREATE TABLE v2.IMPRIMANTE_EDITION (IMPED_NOM_LOGIQUE varchar(255) NOT NULL CONSTRAINT PK_v2_IMPRIMANTE_EDITION PRIMARY KEY,
-                                        IMPED_NOM_PHYSIQUE varchar(255) NULL, IMPED_ONLY_AMITEL bit NOT NULL);
-    INSERT INTO v2.IMPRIMANTE_EDITION VALUES ('Amitel Plieuse12', 'Amitel Plieuse12', 0);
-    
+    INSERT INTO edi.Imprimante (Nom, NomPhysique) VALUES ('Amitel Plieuse12', 'Amitel Plieuse12');
     INSERT INTO ref.Greffe (Code) VALUES ('3801');
-    INSERT INTO ref.InformationGreffe (CodeGreffe, CourrielRcs, CourrielJudiciaire, CourrielSansReponse)
-    VALUES ('3801', 'rcs@sansv2.example', 'judiciaire@sansv2.example', 'ne-pas-repondre@sansv2.example');
-    CREATE TABLE v2.PARAM_EDITIONS (PRMED_VILLE_MAJ varchar(35) NULL, PRMED_VILLE_MIN varchar(35) NULL);
-    INSERT INTO v2.PARAM_EDITIONS VALUES ('GRENOBLE', 'Grenoble');
+    INSERT INTO ref.InformationGreffe (CodeGreffe, CourrielRcs, CourrielJudiciaire, CourrielSansReponse, VilleMajuscule, VilleEdition)
+    VALUES ('3801', 'rcs@sansv2.example', 'judiciaire@sansv2.example', 'ne-pas-repondre@sansv2.example', 'GRENOBLE', 'Grenoble');
     INSERT INTO soc.ModeleMessage (Type, Sujet, Corps, CorpsHtml, Expediteur, Reponse) VALUES
         ('SANSV2', 'Banc sans V2', 'Bonjour.', 0, 'Greffe <[ADRESSE_MAIL_JUDICIAIRE]>', '[ADRESSE_MAIL_NO_REPLY]');
     INSERT INTO soc.ModeleCourriel (Code, Contenu) VALUES ('SHELL', @habillage);
@@ -277,10 +273,10 @@ Exiger(vide.Reponse == new ScannerDeclare(false, EcritureDeclarationScanner.Moti
 
 var imprimante = await Poster<ImprimanteDeclaree>(RoutesScanners.DeclarerImprimante, Greffe, new DeclarationImprimante("sansv2plieuse"));
 Exiger(imprimante.Reponse == new ImprimanteDeclaree(true, null)
-       && (await Imprimantes(greffe.Connexion, "v2.IMPRIMANTE_EDITION")).SequenceEqual(["Amitel Plieuse12|Amitel Plieuse12|0", "sansv2plieuse|sansv2plieuse|0"]),
+       && (await Imprimantes(greffe.Connexion, DansLaV3)).SequenceEqual(["Amitel Plieuse12|Amitel Plieuse12|0", "sansv2plieuse|sansv2plieuse|0"]),
     "Parametres sans base V2 : declarer une imprimante -> sa ligne dans la base V3 (logique = physique = la file, non reservee)");
 var longue = await Poster<ImprimanteDeclaree>(RoutesScanners.DeclarerImprimante, Greffe, new DeclarationImprimante(new string('x', EcritureDeclarationImprimante.LongueurMax + 1)));
-Exiger(longue.Reponse == new ImprimanteDeclaree(false, EcritureDeclarationImprimante.MotifNomLong) && (await Imprimantes(greffe.Connexion, "v2.IMPRIMANTE_EDITION")).Length == 2,
+Exiger(longue.Reponse == new ImprimanteDeclaree(false, EcritureDeclarationImprimante.MotifNomLong) && (await Imprimantes(greffe.Connexion, DansLaV3)).Length == 2,
     "Parametres sans base V2 (jumeau) : une file de plus de 255 caracteres -> rien d'ecrit");
 
 // (c) Le scanner de la fiche RIG v2 de l'agent : la numerisation de RIG v2 le lit ; sans elle, rien a ecrire, le choix reste dans la V3.
@@ -307,7 +303,7 @@ var activeParPont = await EcranParametres.ActiverAsync(client, Greffe, Accueil, 
 var imprimanteParPont = await EcranParametres.DemanderDeclarationAsync(client, Greffe, "sansv2plieuse2", CancellationToken.None);
 var scannerParPont = await EcranParametres.DemanderDeclarationScannerAsync(client, Greffe, "DR-S150 SANSV2-PONT:10.98.0.8", CancellationToken.None);
 Exiger(activeParPont.Active && imprimanteParPont.Declaree && scannerParPont.Declare
-       && (await Imprimantes(greffe.Connexion, "v2.IMPRIMANTE_EDITION")).Length == 3 && (await Scanners(greffe.Connexion, "v2.SCANNER")).Length == 4,
+       && (await Imprimantes(greffe.Connexion, DansLaV3)).Length == 3 && (await Scanners(greffe.Connexion, "v2.SCANNER")).Length == 4,
     "pont Parametres sans base V2 : activer, declarer une imprimante, declarer un scanner -- par le serveur, dans la base V3");
 await Amitel(greffe.Connexion, false);
 
@@ -335,8 +331,9 @@ await using (var cn = new SqlConnection(greffe.Connexion))
         VALUES ('3801', 'rcs@sansv2.example', 'judiciaire@sansv2.example', 'ne-pas-repondre@sansv2.example');
         """, cn);
     await remettre.ExecuteNonQueryAsync();
-    Exiger(sansCopie.InfoGreffe.Count == 0 && sansCopie.Manques.Any(m => m.StartsWith("INFO_GREFFE vide", StringComparison.Ordinal)) && sansCopie.VilleTribunal == "GRENOBLE",
-        "Messagerie (jumeau) : une base V3 dont ref.InformationGreffe est vide (import pas encore fait) -> aucune adresse, le manque le dit, la ville lue quand meme");
+    Exiger(sansCopie.InfoGreffe.Count == 0 && sansCopie.Manques.Any(m => m.StartsWith("INFO_GREFFE vide", StringComparison.Ordinal))
+           && sansCopie.VilleTribunal == "" && sansCopie.Manques.Any(m => m.StartsWith("ville du tribunal", StringComparison.Ordinal)),
+        "Messagerie (jumeau) : une base V3 dont ref.InformationGreffe est vide (import pas encore fait) -> ni adresse ni ville (la meme ligne les porte), et chaque manque est dit");
 }
 Exiger(!await BaseExiste(baseV2), $"apres les ecrans : la base RIG v2 du greffe ({baseV2}) n'existe toujours pas -- rien ne l'a creee ni ouverte");
 
@@ -354,29 +351,28 @@ await Executer(rigV2.Connexion, """
     INSERT INTO dbo.IMPRIMANTE_EDITION VALUES ('Amitel Plieuse12', 'Amitel Plieuse12', 0);
     """);
 var regles = ReglesRecopie.Decouvrir().Where(r => r.TableV2 is "SCANNER" or "IMPRIMANTE_EDITION").ToList();
-Exiger(regles.Count == 2 && regles.All(r => r.TableV3 == "v2." + r.TableV2 && !r.ColonneParColonne && !r.RemonteeSeule),
-    $"recopie : SCANNER et IMPRIMANTE_EDITION ont chacune une regle telle quelle, dans les deux sens (ReglesParametresGreffe : {string.Join(", ", regles.Select(r => r.TableV3))})");
+Exiger(regles.Count == 1 && regles.All(r => r.TableV3 == "v2." + r.TableV2 && !r.ColonneParColonne && !r.RemonteeSeule),
+    $"recopie : SCANNER a sa regle telle quelle, dans les deux sens ; IMPRIMANTE_EDITION n'en a plus, importee a sens unique (lot 35) (ReglesParametresGreffe : {string.Join(", ", regles.Select(r => r.TableV3))})");
 var script = await NumerotationV2Check.Sqlcmd.JouerAsync(rigV2.Connexion, Path.Combine(racine, "Base", "v2", "recopie-v2.sql"), new Dictionary<string, string>
 {
-    ["BaseV2"] = rigV2.Nom, ["RetentionJours"] = "7", ["Tables"] = "SCANNER,IMPRIMANTE_EDITION",
+    ["BaseV2"] = rigV2.Nom, ["RetentionJours"] = "7", ["Tables"] = "SCANNER",
 });
 await using var greffeRecopie = await BaseJetable.CreerAsync("SansV2RecopieV3");
 await Migrateur.AppliquerAsync(greffeRecopie.Connexion, migrations);
-// Le transfert de ces deux tables telles quelles (leur regle definitive est celle des tables lues par la V3, lot 5) : posee ici, le banc
+// Le transfert de cette table telle quelle (sa regle definitive est celle des tables lues par la V3, lot 5) : posee ici, le banc
 // ne depend pas de sa reunion.
 var transfert = await MoteurTransfert.TransfererAsync(new OptionsTransfert(rigV2.Connexion, greffeRecopie.Connexion)
 {
-    Regles = [RegleTable.TelleQuelle("SCANNER", "REC-001", "SCANR_ID_SCANR", "SCANR_LIBELLE", "SCANR_NOM", "SCANR_ENABLED"),
-              RegleTable.TelleQuelle("IMPRIMANTE_EDITION", "REC-001", "IMPED_NOM_LOGIQUE", "IMPED_NOM_PHYSIQUE", "IMPED_ONLY_AMITEL")],
+    Regles = [RegleTable.TelleQuelle("SCANNER", "REC-001", "SCANR_ID_SCANR", "SCANR_LIBELLE", "SCANR_NOM", "SCANR_ENABLED"), RegleTable.NonReprise("IMPRIMANTE_EDITION", "REC-001", "importee a sens unique dans edi.Imprimante")],
     Reprises = [],
     TailleLot = 500,
 });
 Exiger(transfert.Etat == "fini" && transfert.VersionSuivi is not null,
-    $"recopie, prealable : Base\\v2\\recopie-v2.sql ({script.Messages.LastOrDefault()}) puis le transfert des deux tables ({transfert.Etat}, version de suivi {transfert.VersionSuivi}) {transfert.Motif}");
+    $"recopie, prealable : Base\\v2\\recopie-v2.sql ({script.Messages.LastOrDefault()}) puis le transfert de la table ({transfert.Etat}, version de suivi {transfert.VersionSuivi}) {transfert.Motif}");
 var fiches = await FichesRecopiees.ChargerAsync(greffeRecopie.Connexion, rigV2.Nom, regles, default);
 var mes = await PontRecopie.MettreEnServiceAsync(greffeRecopie.Connexion, rigV2.Nom, fiches);
-Exiger(fiches.Problemes.Count == 0 && mes.Faite && mes.Declencheurs.Count == 2,
-    $"recopie : mise en service des deux regles ({string.Join(", ", mes.Declencheurs)}) {string.Join(" ; ", fiches.Problemes.Concat(mes.Refus))}");
+Exiger(fiches.Problemes.Count == 0 && mes.Faite && mes.Declencheurs.Count == 1,
+    $"recopie : mise en service de la regle ({string.Join(", ", mes.Declencheurs)}) {string.Join(" ; ", fiches.Problemes.Concat(mes.Refus))}");
 await AgentEtGreffe(GreffeRecopie, greffeRecopie.Connexion, rigV2.Nom);
 await Amitel(greffeRecopie.Connexion, true);
 Task<BilanPassage> Passer() => ServiceRecopie.PasserAsync(greffeRecopie.Connexion, rigV2.Nom, fiches);
@@ -398,9 +394,10 @@ var correspondance = await Scalaire(greffeRecopie.Connexion,
     "WHERE c.TableV2 = 'SCANNER' AND s.SCANR_NOM = 'DR-S150 RECOPIE-NEUF:10.97.0.9' AND c.IdV2 = CONVERT(nvarchar(200), @id)", ("@id", idV2));
 Exiger(declareRecopie.Reponse == new ScannerDeclare(true, null) && imprimanteRecopie.Reponse == new ImprimanteDeclaree(true, null) && passage2.Erreur is null
        && (await Scanners(rigV2.Connexion, "dbo.SCANNER")).Contains("DR-S150 RECOPIE-NEUF:10.97.0.9|DR-S150 RECOPIE-NEUF:10.97.0.9|0")
-       && (await Imprimantes(rigV2.Connexion, "dbo.IMPRIMANTE_EDITION")).Contains("recopieplieuse|recopieplieuse|0")
+       && (await Imprimantes(greffeRecopie.Connexion, DansLaV3)).Contains("recopieplieuse|recopieplieuse|0")
+       && (await Imprimantes(rigV2.Connexion, "dbo.IMPRIMANTE_EDITION")).SequenceEqual(["Amitel Plieuse12|Amitel Plieuse12|0"])
        && Convert.ToInt32(correspondance) == 1,
-    $"recopie : un scanner et une imprimante declares dans la V3 sont crees dans RIG v2 au passage suivant ; le scanner y prend son numero ({idV2}), " +
+    $"recopie : un scanner declare dans la V3 est cree dans RIG v2 au passage suivant, une imprimante reste dans la V3 seule ; le scanner y prend son numero ({idV2}), " +
     $"relie au sien par la correspondance ({passage2.Appliquees} appliquee(s) {passage2.Erreur})");
 
 // La numerisation de RIG v2 insere d'elle-meme un scanner que le poste trouve (CreateScanner, desactive) : il remonte dans la V3.

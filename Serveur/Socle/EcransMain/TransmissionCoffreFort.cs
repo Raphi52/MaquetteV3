@@ -85,9 +85,9 @@ public static class TransmissionCoffreFort
               AND (CHARINDEX(d.FonctionOrgane, p.Liste) > 0 OR (d.FonctionOrgane IN ('RDC', 'LIQ', 'LQJ', 'MDJ', 'CON', 'MAH', 'HUI', 'MJ')
                    AND (p.Liste LIKE '%MDJ%' OR p.Liste LIKE '%CEP%' OR p.Liste LIKE '%MACO%' OR p.Liste LIKE '%CON%' OR p.Liste LIKE '%MAH%')))
             UNION ALL
-            SELECT p.TypeEntite, p.IdEntite, n.DTINS_CODE, 0, n.DTINS_LIBELLE, n.DTINS_NOM_COFFRE
-            FROM Piece AS p JOIN v2.DESTINATAIRE_INSTITUTIONNEL AS n ON CHARINDEX(n.DTINS_CODE, p.Liste) > 0 AND n.DTINS_DATE_DEMARRAGE_COFFRE <= p.Jour
-            WHERE n.DTINS_NOM_COFFRE IS NOT NULL
+            SELECT p.TypeEntite, p.IdEntite, n.Code, 0, n.Libelle, n.NomCoffre
+            FROM Piece AS p JOIN ref.Institution AS n ON CHARINDEX(n.Code, p.Liste) > 0 AND n.CoffreOuvertLe <= p.Jour
+            WHERE n.NomCoffre IS NOT NULL
             )
             SELECT p.TypeEntite, p.IdEntite, p.Numero, p.Affaire, ISNULL(p.Nature, '') AS Nature, p.Document, p.Jour, p.Redaction, p.Objet,
                    (SELECT TOP (1) CFECP_LIBELLE FROM v2.DEMAT_CFEC_PARAMETRAGE WHERE CFECP_CODE = p.NatureCoffre) AS LibelleNature, r.TypeDestinataire, r.IdDestinataire, r.NomDestinataire, r.NomCoffre

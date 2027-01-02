@@ -205,8 +205,8 @@ internal static partial class BancDemat
 
     private static async Task ReponsesReellesAsync(string cn, string edi, SqlConnection commune, SqlConnection greffe, Action<bool, string> exiger, int parSorte)
     {
-        await Jouer(cn, "DELETE FROM ref.Motif; DELETE FROM edi.EquivalenceCode WHERE Partenaire = 'Inpi' AND Liste = 'MotifInpi'; DELETE FROM v2.CODE_MODELE_DOC;");
-        await CopierLignes(RigDev, cn, "dbo.CODE_MODELE_DOC", "1=1", "v2.CODE_MODELE_DOC");
+        await Jouer(cn, "DELETE FROM ref.Motif; DELETE FROM edi.EquivalenceCode WHERE Partenaire = 'Inpi' AND Liste = 'MotifInpi'; DELETE FROM jeu.ModeleEditionDeLigneV2;");
+        await CopierLignes(RigDev, cn, "dbo.CODE_MODELE_DOC", "1=1", "jeu.ModeleEditionDeLigneV2");
         await BancBodacc.CopierSelection(RigDev, cn, "edi.EquivalenceCode", "SELECT 'Inpi' Partenaire, 'MotifInpi' Liste, CONVERT(varchar(20), CMI_ID_CMI) CodeGreffe, CMI_CODE_MOTIF CodePartenaire FROM dbo.CODE_MOTIF_INPI");
         await BancBodacc.CopierSelection(RigDev, cn, "ref.Motif", ModeleNeuf.DeV2("CODE_MOTIF")!.SourceV2);
         var produites = 0;

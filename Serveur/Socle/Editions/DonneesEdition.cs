@@ -10,7 +10,7 @@ namespace RigV3.Serveur.Socle.Editions;
 /// donnees deja range, les valeurs du greffe et du destinataire. Tout est une LECTURE, dans la transaction du geste quand il y en a une.
 ///
 /// SOURCE (ancien RIG) :
-///   - la maquette : DemandeEdition.Maquette / MaquetteDoc (v2.MAQUETTE du code DMNED_CODE_MAQUETTE, son document MQTT_NUM_DOCUMENT_DOCX dans
+///   - la maquette : DemandeEdition.Maquette / MaquetteDoc (edi.Maquette du code DMNED_CODE_MAQUETTE, son document NumeroDocumentWord dans
 ///     GED_RIG) ; absente : « la maquette ({0}) n'existe pas » (PlugIn_G_FUSION_RIG.Generer, :41-44, evenement E4) ;
 ///   - le flux : DemandeEdition.FichierFlux (GED_RIG de DMNED_NUM_DOCUMENT_FLUX) ; absent : « On a pas de flux de donnees » (:70-73, E10) ;
 ///   - les valeurs du greffe : RigGreffe.ParamEdition (RigTools\TOOLS\RigGreffe.cs:1640-1715 : PARAM_EDITIONS, puis TYPE_GREFFE et
@@ -53,7 +53,7 @@ internal static class DonneesEdition
     {
         if (string.IsNullOrWhiteSpace(code)) return (null, "L'édition n'a pas de maquette (CodeMaquette vide).");
         string? numero = null;
-        await using (var cmd = Commande(cn, tx, "SELECT TOP (1) MQTT_NUM_DOCUMENT_DOCX FROM v2.MAQUETTE WHERE MQTT_CODE_MAQUETTE = @c",
+        await using (var cmd = Commande(cn, tx, "SELECT TOP (1) NumeroDocumentWord FROM edi.Maquette WHERE Code = @c",
                                         new SqlParameter("@c", code.Trim())))
         await using (var r = await cmd.ExecuteReaderAsync(ct))
         {
@@ -98,13 +98,13 @@ internal static class DonneesEdition
         }
         return new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            ["NomMin"] = V("PRMED_NOM_MIN"), ["NomMaj"] = V("PRMED_NOM_MAJ"), ["De NomMin"] = V("PRMED_DE_NOM_MIN"), ["De NomMaj"] = V("PRMED_DE_NOM_MAJ"),
-            ["VilleMin"] = V("PRMED_VILLE_MIN"), ["VilleMaj"] = V("PRMED_VILLE_MAJ"), ["De VilleMin"] = V("PRMED_DE_VILLE_MIN"),
-            ["De VilleMaj"] = V("PRMED_DE_VILLE_MAJ"), ["AbregeMin"] = V("PRMED_ABREGE_MIN"), ["AbregeMaj"] = V("PRMED_ABREGE_MAJ"),
-            ["AdresseMin"] = V("PRMED_ADRESSE_MIN"), ["AdresseMaj"] = V("PRMED_ADRESSE_MAJ"),
+            ["NomMin"] = V("Nom"), ["NomMaj"] = V("NomMajuscule"), ["De NomMin"] = V("DeNom"), ["De NomMaj"] = V("DeNomMajuscule"),
+            ["VilleMin"] = V("VilleEdition"), ["VilleMaj"] = V("VilleMajuscule"), ["De VilleMin"] = V("DeVille"),
+            ["De VilleMaj"] = V("DeVilleMajuscule"), ["AbregeMin"] = V("NomAbrege"), ["AbregeMaj"] = V("NomAbregeMajuscule"),
+            ["AdresseMin"] = V("AdresseComplete"), ["AdresseMaj"] = V("AdresseMajuscule"),
             ["TypeGreffeMin"] = typeGreffeMin, ["TypeGreffeMaj"] = typeGreffeMaj, ["TypeTribunalMin"] = typeTribunalMin, ["TypeTribunalMaj"] = typeTribunalMaj,
-            ["TypeEtNomGreffeMin"] = Joint(typeGreffeMin, V("PRMED_DE_NOM_MIN")), ["TypeEtNomGreffeMaj"] = Joint(typeGreffeMaj, V("PRMED_DE_NOM_MAJ")),
-            ["TypeEtNomTribunalMin"] = Joint(typeTribunalMin, V("PRMED_DE_NOM_MIN")), ["TypeEtNomTribunalMaj"] = Joint(typeTribunalMaj, V("PRMED_DE_NOM_MAJ")),
+            ["TypeEtNomGreffeMin"] = Joint(typeGreffeMin, V("DeNom")), ["TypeEtNomGreffeMaj"] = Joint(typeGreffeMaj, V("DeNomMajuscule")),
+            ["TypeEtNomTribunalMin"] = Joint(typeTribunalMin, V("DeNom")), ["TypeEtNomTribunalMaj"] = Joint(typeTribunalMaj, V("DeNomMajuscule")),
             ["TypeGTC"] = typeGtc,
             ["Date"] = generation.ToString("dd/MM/yyyy", Fr), ["Heure"] = generation.ToString("HH:mm", Fr), ["Personnalisation"] = "",
             ["AdresseDestinataire"] = adresse ?? "", ["DesignationDestinataire"] = designation ?? "", ["ReferenceDestinataire"] = reference ?? "",
@@ -113,12 +113,11 @@ internal static class DonneesEdition
         static string Joint(string type, string deNom) => type.Length == 0 ? "" : type + " " + deNom;
     }
 
-    /// <summary>La ligne de PARAM_EDITIONS du greffe (une seule), colonne par colonne ; vide sans table.</summary>
+    /// <summary>La ligne de ref.InformationGreffe (une seule), colonne par colonne.</summary>
     internal static async Task<Dictionary<string, string?>> ParametresEditionAsync(SqlConnection cn, SqlTransaction? tx, CancellationToken ct)
     {
         var valeurs = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
-        if (!await TableAsync(cn, tx, "v2.PARAM_EDITIONS", ct)) return valeurs;
-        await using var cmd = Commande(cn, tx, "SELECT TOP (1) * FROM v2.PARAM_EDITIONS");
+        await using var cmd = Commande(cn, tx, "SELECT TOP (1) * FROM ref.InformationGreffe");
         await using var r = await cmd.ExecuteReaderAsync(ct);
         if (!await r.ReadAsync(ct)) return valeurs;
         for (var i = 0; i < r.FieldCount; i++) valeurs[r.GetName(i)] = r.IsDBNull(i) ? null : Convert.ToString(r.GetValue(i), CultureInfo.InvariantCulture);

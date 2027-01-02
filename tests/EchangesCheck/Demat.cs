@@ -570,7 +570,9 @@ internal static partial class BancDemat
         tableCible = LiensDuJeu.CibleDe(tableCible ?? table);
         static async Task<HashSet<string>> Colonnes(string cn, string table)
             => [.. (await Lignes(cn, $"SELECT name FROM sys.columns WHERE is_computed = 0 AND object_id = OBJECT_ID('{table}')")).Select(l => (string)l["name"]!)];
-        var communes = (await Colonnes(source, table)).Intersect(await Colonnes(cible, tableCible), StringComparer.OrdinalIgnoreCase).ToList();
+        var (lues, recues) = (await Colonnes(source, table), await Colonnes(cible, tableCible));
+        var communes = lues.Intersect(recues, StringComparer.OrdinalIgnoreCase).ToList();
+        if (communes.Count == 0) throw new InvalidOperationException($"{table} ({source.Split(';').FirstOrDefault(s => s.StartsWith("Initial", StringComparison.Ordinal))}) n'a aucune colonne commune avec {tableCible} ({lues.Count} et {recues.Count} colonnes)");
         await using var cnSource = new SqlConnection(source);
         await cnSource.OpenAsync();
         // SqlBulkCopy ne range pas un « money » de RIG_DEV dans la colonne decimal du modele neuf : converti a la lecture, sans perte (4 decimales).

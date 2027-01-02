@@ -583,6 +583,5 @@ internal sealed class EcrivainCreancesIntegrees : IEcrivainEcran
     private static readonly (string Table, string Sql)[] Dependances =
     [
         ("pcol.AppelAffaire", "DELETE FROM pcol.AppelAffaire WHERE IdInstance = @i"),
-        ("v2.DESTINATAIRES_EDITIONS_LOT2", "DELETE FROM v2.DESTINATAIRES_EDITIONS_LOT2 WHERE DESED_ID_INSTN = @i"),
     ];
 }

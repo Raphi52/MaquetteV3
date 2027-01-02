@@ -62,7 +62,7 @@ internal static partial class RejouerFormalite
             if (await PubliciteDeAsync(evenement["EVNPR_ID_EVNPR"]) is { } jal)
             {
                 // Le journal choisi ce jour-la, sorti de la liste depuis (« ES »).
-                await ExecuterSqlAsync(v3, "UPDATE v2.DESTINATAIRE_INSTITUTIONNEL SET DTINS_ACTIF = 1 WHERE DTINS_TYPE = 'JAL' AND DTINS_CODE = @j", ("@j", jal["j"]));
+                await ExecuterSqlAsync(v3, "UPDATE ref.Institution SET EstActive = 1 WHERE Type = 'JAL' AND Code = @j", ("@j", jal["j"]));
                 (valeurs[GesteEcran.Cle("Événements", "Journal d'annonces légales")], valeurs[GesteEcran.Cle("Événements", "Texte de la publicité JAL")]) = (T(jal, "j"), T(jal, "t"));
             }
             quoi = $"{(autres.Length > 0 ? $"{autres.Split('\n').Length} autre(s) evenement(s) + " : "")}evenement {T(evenement, "EVNPR_CODE_EVE_PRO")}{(depot is null ? "" : $" et son depot {T(depot, "DPTPC_CATEGORIE_DEPOT")}")}";

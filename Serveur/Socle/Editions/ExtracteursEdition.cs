@@ -56,9 +56,9 @@ internal static class ExtracteursEdition
             ("Numero Demande", numeroDemande), ("Nom Utilisateur", morceaux.ElementAtOrDefault(1) ?? nomAgent),
             ("Prenom Utilisateur", morceaux.Length > 1 ? morceaux[0] : ""), ("Initiales Utilisateur", initiales), ("Code Greffe", codeGreffe),
             ("Date du jour", Date(maintenant)), ("Nom du greffe", greffe.GetValueOrDefault("TypeGTC")), ("Date en Clair", DateEnClair(maintenant)),
-            ("Ville du greffe", P("PRMED_VILLE_MAJ")), ("Adresse1", P("PRMED_ADRESSE_ENTETE1")), ("Adresse2", P("PRMED_ADRESSE_ENTETE2")),
-            ("Telephone", P("PRMED_TELEPHONE")), ("Telecopie", P("PRMED_TELECOPIE")), ("Adresse Tribunal", Multiligne(P("PRMED_ADRESSE_TRIBUNAL"))),
-            ("Pied de page", P("PRMED_ADRESSE_ENTETE2"))));
+            ("Ville du greffe", P("VilleMajuscule")), ("Adresse1", P("AdresseEnTete")), ("Adresse2", P("AdresseEnTeteSuite")),
+            ("Telephone", P("Telephone")), ("Telecopie", P("Telecopie")), ("Adresse Tribunal", Multiligne(P("AdresseTribunal"))),
+            ("Pied de page", P("AdresseEnTeteSuite"))));
     }
 }
 

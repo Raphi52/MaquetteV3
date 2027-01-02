@@ -256,7 +256,7 @@ internal static partial class BancJudiciaire
 
         // --- Ce que les integrations lisent : les avocats, les affaires et leurs appels (sans note : elle n'etait pas encore posee), les motifs de renvoi.
         await Copier(b, "SELECT * FROM dbo.MANDATAIRE", "jeu.AvocatNommeV2");
-        await Copier(b, "SELECT * FROM dbo.EXPERIAN_CORRESP_EDI", "v2.EXPERIAN_CORRESP_EDI");
+        await Copier(b, "SELECT * FROM dbo.EXPERIAN_CORRESP_EDI", "jeu.EquivalencePortailV2");
         await Copier(b, "SELECT AUDNC_ID_ADNC Id, AUDNC_AUDIENCE EstAudience, '' TypeAudience, AUDNC_DATE DateAudience, AUDNC_HEURE Heure, AUDNC_CHAMBRE Chambre, AUDNC_SECTION Section, AUDNC_CODE_CABINET Cabinet FROM dbo.AUDIENCE_CABINET", "pcol.Audience");
         await Copier(b, """
             SELECT APPAF_ID_APPAF Id, APPAF_ID_INSTN IdInstance, APPAF_NUM_ORDRE NumeroOrdre, APPAF_ID_ADNC IdAudience, ISNULL(APPAF_TYPE_CLASSEMENT, '') TypeClassement, APPAF_HEURE_APPEL HeureAppel

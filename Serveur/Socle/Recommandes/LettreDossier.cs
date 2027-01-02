@@ -120,12 +120,9 @@ internal static class LettreDossier
         // RIG v2 l'ecrit comme La Poste l'imprime : « 2C 034 738 4568 0 ».
         var numero = Editions.BordereauLrar.Identifiant(lettre.Numero);
 
-        int? collection = null;
-        if (await DemandeClotureeV2.TableAsync(geste, "v2.COLLECTION", ct))
-            collection = await geste.InsererAsync("v2.COLLECTION", "CLLCT_ID_CLLCT", new Dictionary<string, object?> { ["CLLCT_LIBELLE"] = "LRAR", ["CLLCT_DATE_CREATION"] = geste.Maintenant.Date }, ct);
         await EditionsRcsV2.LettreAsync(geste, lettre.Numero, new Dictionary<string, object?>
         {
-            ["IdAdresse"] = idAdresse, ["IdDossier"] = lu.Vue.IdDossier, ["IdCollection"] = collection, ["DateEnvoi"] = geste.Maintenant.Date,
+            ["IdAdresse"] = idAdresse, ["IdDossier"] = lu.Vue.IdDossier, ["DateEnvoi"] = geste.Maintenant.Date,
             ["Civilite"] = Vide(civilite), ["Nom"] = Vide(nom), ["Prenom"] = Vide(prenom), ["Denomination"] = Vide(denomination), ["ComplementNom"] = Vide(complement),
             ["Reference1"] = Vide(N(s.Reference1)), ["Reference2"] = Vide(N(s.Reference2)), ["Reference3"] = Vide(N(s.Reference3)),
             ["EstAvecAccuse"] = avecAccuse, ["TauxRecommandation"] = "R1",

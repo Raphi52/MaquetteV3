@@ -8,7 +8,7 @@ namespace RigV3.Serveur.Socle.Arrivees;
 /// LA MAQUETTE WORD DU REGISTRE DES ARRIVÉES (TRA-005, lot 6 du plan-78e3a1ea). RIG v2 n'a aucun état « registre des arrivées » (le titre de
 /// sa fenêtre de saisie seulement : FORM_ARRIVEE.Designer.cs:55 ; aucune maquette ARRIVEE hors LOT2_ARRIVEE_1_IMP, le bordereau de
 /// numérisation) : la V3 en donne une, au format des maquettes .docx des greffes, que le moteur commun fusionne (MoteurEditions, lot 1).
-/// Posée dans la base du greffe (v2.MAQUETTE + v2.GED_RIG) à la première production si elle n'y est pas : un greffe qui la remplace par
+/// Posée dans la base du greffe (edi.Maquette + v2.GED_RIG) à la première production si elle n'y est pas : un greffe qui la remplace par
 /// la sienne (même code) garde la sienne.
 ///
 /// SES CHAMPS (le flux de RegistreArrivees.Flux) : en tête, le greffe (TypeEtNomGreffeMin, valeur du greffe du moteur) et l'opération
@@ -18,7 +18,7 @@ namespace RigV3.Serveur.Socle.Arrivees;
 // fix-ok: pas un correctif -- une contre-épreuve du banc (champ de la maquette renommé) restaurée à l'identique (cmp), 20/12/2026.
 internal static class MaquetteRegistre
 {
-    /// <summary>Le code de la maquette (v2.MAQUETTE.MQTT_CODE_MAQUETTE, 40 caractères au plus) et son libellé (32 au plus).</summary>
+    /// <summary>Le code de la maquette (edi.Maquette.Code, 40 caractères au plus) et son libellé (200 au plus).</summary>
     internal const string Code = "RIGV3_REGISTRE_ARRIVEES", Libelle = "Registre des arrivées";
 
     /// <summary>Les colonnes du registre : titre, ULT de l'opération « Arrivee », largeur (vingtièmes de point).</summary>

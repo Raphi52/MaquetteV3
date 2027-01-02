@@ -18,7 +18,6 @@ public sealed class SondeDemandes : ISondeEcran
     public string Code => "PROC_DEMANDE";
 
     public string? Jeu => """
-        IF OBJECT_ID('v2.EDI_DOSSIER') IS NULL CREATE TABLE v2.EDI_DOSSIER (EDIDO_ID_EDIDO int NOT NULL PRIMARY KEY, EDIDO_ID_DMND int NULL);
         DBCC CHECKIDENT(N'rcs.DemandePassage', RESEED, 3700001) WITH NO_INFOMSGS;
         EXEC sp_executesql N'
         INSERT INTO jeu.Demande (Id, NumeroDemande, Nom, Etat, EstEnCours, CodeFonction, CreeLe)

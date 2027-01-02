@@ -177,7 +177,7 @@ internal static partial class BancDemat
             "FROM sys.indexes i JOIN sys.tables t ON t.object_id = i.object_id WHERE SCHEMA_NAME(t.schema_id) IN (N'rcs', N'pcol') AND i.is_unique = 1 AND i.is_primary_key = 0 AND i.is_unique_constraint = 0 AND i.type = 2); EXEC (@s)");
         await Jouer(cn, "ALTER TABLE rcs.DemandeObjet NOCHECK CONSTRAINT ALL");
         await StructureV2Async(cn, ["CNG_REQUETES"]);
-        await VerserAsync(cn, "v2.CNG_REQUETES", "SELECT * FROM dbo.CNG_REQUETES");
+        await VerserAsync(cn, "jeu.RequeteStatistiqueV2", "SELECT CNGR_ID_CNGR, CNGR_ELEMENT, CNGR_NUM_ORDRE, CNGR_IS_REQUETE, CNGR_REQUETE_SQL FROM dbo.CNG_REQUETES WHERE CNGR_ELEMENT IS NOT NULL");
         var mots = Regex.Matches(string.Join("\n", (await Lignes(source, "SELECT CNGR_REQUETE_SQL s FROM dbo.CNG_REQUETES WHERE CNGR_IS_REQUETE = 1")).Select(l => l["s"])).ToUpperInvariant(), @"[A-Z_][A-Z0-9_]+").Select(m => m.Value).ToHashSet();
 
         string Dans(string colonne) => "(" + string.Join(" OR ", mois.Select(m => $"({colonne} >= '{m:yyyyMMdd}' AND {colonne} < '{m.AddMonths(1):yyyyMMdd}')")) + ")";

@@ -156,11 +156,11 @@ public static class LecturePiecesDossier
               LEFT JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = x.NumeroDocument
               WHERE x.IdDemande IN (SELECT Id FROM demandes)
               UNION ALL
-              SELECT y.IdDemande, y.Id, 1, ISNULL(CONVERT(int, m.R_CODEMODELE_VDAS), 0),
-                     CASE WHEN y.CodeModele = 'MOF_PC' THEN 'Modification d''office PC' ELSE ISNULL(m.R_CODEMODELE_LIBELLE_ECRAN, y.CodeModele) END,
+              SELECT y.IdDemande, y.Id, 1, ISNULL(CONVERT(int, m.EstPieceDuDossier), 0),
+                     CASE WHEN y.CodeModele = 'MOF_PC' THEN 'Modification d''office PC' ELSE ISNULL(m.Libelle, y.CodeModele) END,
                      y.EditeeLe, n.Nom, NULL, NULL, 0, y.GuidDocument
               FROM edi.LigneEdition AS y
-              LEFT JOIN v2.CODE_MODELE_DOC AS m ON m.R_CODEMODELE_VALEUR = y.CodeModele
+              LEFT JOIN edi.ModeleEdition AS m ON m.Code = y.CodeModele
               LEFT JOIN edi.DestinataireEdition AS n ON n.Id = y.IdDestinataire
               WHERE y.IdDemande IN (SELECT Id FROM demandes)
                 AND NOT (y.CodeModele IN ('{string.Join("', '", ModelesLotUn.ALaDemande.Keys)}')

@@ -67,11 +67,11 @@ public static class FusionAspose
         return Ansi.GetString(m.ToArray());
     }
 
-    /// <summary>La maquette .docx de <paramref name="code"/> dans la base V3 (v2.MAQUETTE.MQTT_NUM_DOCUMENT, v2.GED_RIG) ; null sans elle.</summary>
+    /// <summary>La maquette .docx de <paramref name="code"/> dans la base V3 (edi.Maquette.NumeroDocument, v2.GED_RIG) ; null sans elle.</summary>
     public static async Task<byte[]?> MaquetteAsync(SqlConnection cn, string code, CancellationToken ct)
     {
         await using var cmd = new SqlCommand("""
-            SELECT g.GDRG_FICHIER FROM v2.MAQUETTE AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT WHERE m.MQTT_CODE_MAQUETTE = @m
+            SELECT g.GDRG_FICHIER FROM edi.Maquette AS m JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.NumeroDocument WHERE m.Code = @m
             """, cn);
         cmd.Parameters.AddWithValue("@m", code);
         return await cmd.ExecuteScalarAsync(ct) is byte[] fichier ? BordereauNumerisation.Docx(fichier) : null;
@@ -105,8 +105,8 @@ public static class FusionAspose
         await using var cmd = new SqlCommand($"""
             SELECT de.Id FROM edi.Edition AS de
             JOIN v2.GED_RIG AS f ON f.GDRG_NUM_DOCUMENT = de.NumeroDonnees
-            JOIN v2.MAQUETTE AS m ON m.MQTT_CODE_MAQUETTE = de.CodeMaquette
-            JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.MQTT_NUM_DOCUMENT
+            JOIN edi.Maquette AS m ON m.Code = de.CodeMaquette
+            JOIN v2.GED_RIG AS g ON g.GDRG_NUM_DOCUMENT = m.NumeroDocument
             WHERE de.Id IN ({string.Join(", ", marques)}) AND de.NumeroDocument IS NULL AND de.TypeGeneration = @t
             """, cn);
         var n = 0;

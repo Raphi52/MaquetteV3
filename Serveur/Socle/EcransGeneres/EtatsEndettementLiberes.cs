@@ -82,7 +82,7 @@ internal static class EtatsEndettementLiberes
             demandes.Add(creee);
             await EditionsV2.LierAsync(geste, creee, c.Demande, [], ct);
             await DemandesRcs.LierAsync(geste, creee, ct, ("IdEntreprise", debiteur.Entreprise ?? c.Entreprise), ("IdDossier", dossier), ("IdSurete", c.Inscription));
-            await geste.EcrireAsync("UPDATE v2.PSEUDO_VARIABLE SET PSDVR_ID_DEMANDE = @n WHERE PSDVR_ID_DEMANDE = @d", ct, new SqlParameter("@n", creee), new SqlParameter("@d", c.Demande));
+            await geste.EcrireAsync("UPDATE edi.VariableEdition SET IdDemande = @n WHERE IdDemande = @d", ct, new SqlParameter("@n", creee), new SqlParameter("@d", c.Demande));
 
             var destinataire = await DestinataireAsync(geste, c, ct);
             EditionsRcsV2.EditionPrevue Prevue(string code, int demande, string? source, string entite, int id, string? libelle)

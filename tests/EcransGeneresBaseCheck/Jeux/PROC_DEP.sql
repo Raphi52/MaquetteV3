@@ -124,12 +124,6 @@ INSERT INTO num.Compteur (Type, Annee, Structure, CodageAnnee, Lettre, TailleChr
 -- RIG v2 (D:\RigApplication\Source\BaseDeDonnées\RigDatabase\dbo\Tables\PARAM_EDITIONS.sql ; DE_VILLE_MAJ varchar(35) relu le 04/12/2026 sur
 -- rigv3_rep_RIGDEV_20261204_110028). La meme creation dans PROC_DCA_RELANCE.sql et Retires/PROC_GESTBOD.sql : le premier joue la fait.
 -- La ville des editions (ParametresEdition.DeVilleMaj, RigGreffe.cs:1603, :1651 ; en-tete de la liste SRBE, PROC_SRBE_RAPPEL.cs:226).
-IF OBJECT_ID(N'v2.PARAM_EDITIONS') IS NULL
-    CREATE TABLE v2.PARAM_EDITIONS (PRMED_NOM_MIN varchar(128) NULL, PRMED_NOM_MAJ varchar(128) NULL, PRMED_DE_NOM_MIN varchar(128) NULL,
-        PRMED_DE_NOM_MAJ varchar(128) NULL, PRMED_VILLE_MIN varchar(35) NULL, PRMED_VILLE_MAJ varchar(35) NULL, PRMED_DE_VILLE_MIN varchar(35) NULL,
-        PRMED_DE_VILLE_MAJ varchar(35) NULL, PRMED_ABREGE_MIN varchar(35) NULL, PRMED_ABREGE_MAJ varchar(35) NULL, PRMED_ADRESSE_MIN varchar(max) NULL,
-        PRMED_ADRESSE_MAJ varchar(max) NULL, PRMED_ADRESSE_ENTETE1 varchar(max) NULL, PRMED_ADRESSE_ENTETE2 varchar(max) NULL,
-        PRMED_TELEPHONE varchar(30) NULL, PRMED_TELECOPIE varchar(30) NULL, PRMED_ADRESSE_TRIBUNAL varchar(max) NULL);
 EXEC sp_executesql N'
 -- Ordre des cles etrangeres du modele neuf (REF-001) : le type, le greffe, puis le greffe de la base.
 IF NOT EXISTS (SELECT 1 FROM ref.TypeGreffe WHERE Code = ''C'')
@@ -139,9 +133,9 @@ IF NOT EXISTS (SELECT 1 FROM ref.Greffe WHERE Code = ''9201'')
 IF NOT EXISTS (SELECT 1 FROM ref.InformationGreffe) INSERT INTO ref.InformationGreffe (CodeGreffe) VALUES (''9201'');
 UPDATE ref.TypeGreffe SET NomTribunalMinuscule = ''Tribunal de Commerce'', NomGreffeMinuscule = ''Greffe du Tribunal de Commerce''
 WHERE Code = ''C'';
-IF NOT EXISTS (SELECT 1 FROM v2.PARAM_EDITIONS) INSERT INTO v2.PARAM_EDITIONS (PRMED_DE_NOM_MAJ) VALUES (''DU BANC|ONZE'');
-UPDATE v2.PARAM_EDITIONS SET PRMED_DE_NOM_MIN = ''du Banc'';
-UPDATE v2.PARAM_EDITIONS SET PRMED_DE_VILLE_MAJ = ''DE BANC'' WHERE PRMED_DE_VILLE_MAJ IS NULL;
+IF NOT EXISTS (SELECT 1 FROM jeu.ParamEditionsV2) INSERT INTO jeu.ParamEditionsV2 (PRMED_DE_NOM_MAJ) VALUES (''DU BANC|ONZE'');
+UPDATE jeu.ParamEditionsV2 SET PRMED_DE_NOM_MIN = ''du Banc'';
+UPDATE jeu.ParamEditionsV2 SET PRMED_DE_VILLE_MAJ = ''DE BANC'' WHERE PRMED_DE_VILLE_MAJ IS NULL;
 INSERT INTO jeu.TypeEvenementV2 (R_CODEEVEPRO_VALEUR, R_CODEEVEPRO_LIBELLE_ECRAN, R_CODEEVEPRO_TYPE_EVE_PRO, R_CODEEVEPRO_CATEGORIE_DEPOT,
     R_CODEEVEPRO_AVEC_DEPOT_PC, R_CODEEVEPRO_AVEC_PIECE_NUMERISE_PCPRV, R_CODEEVEPRO_DEVELOPPE_EDIT, R_CODEEVEPRO_TYPE_MENTION, R_CODEEVEPRO_CODE_JGT_BDF,
     R_CODEEVEPRO_MASQUE_NARRATIF) VALUES
@@ -190,7 +184,7 @@ INSERT INTO jeu.TypeAnnonceJournalV2 (R_TYPEJAL_VALEUR, R_TYPEJAL_LIBELLE_ECRAN,
     (''P0005'', ''Jugement du banc sans EDI'', ''Jugement publié par <NOMJAL>.'', NULL, NULL);
 INSERT INTO edi.EquivalenceCode (Partenaire, Liste, CodeGreffe, CodePartenaire) VALUES
     (''Journal'', ''FamilleJugement'', ''F01'', ''Avis de dépôt du banc''), (''Journal'', ''NatureJugement'', ''N01'', ''Ouverture du banc'');
-INSERT INTO v2.DESTINATAIRE_INSTITUTIONNEL (DTINS_CODE, DTINS_LIBELLE, DTINS_TYPE, DTINS_ACTIF) VALUES
+INSERT INTO jeu.InstitutionV2 (DTINS_CODE, DTINS_LIBELLE, DTINS_TYPE, DTINS_ACTIF) VALUES
     (''AGD'', ''Les Affiches de Grenoble et du Dauphiné'', ''JAL'', 1), (''ES'', ''Essor de l Isère (inactif)'', ''JAL'', 0);';
 IF NOT EXISTS (SELECT 1 FROM soc.Reglage WHERE Code = 'JAL_ENVOIE_EDI')
     INSERT INTO soc.Reglage (Code, Libelle, Valeur) VALUES ('JAL_ENVOIE_EDI', 'Les JAL sont envoyés par EDI', '1');

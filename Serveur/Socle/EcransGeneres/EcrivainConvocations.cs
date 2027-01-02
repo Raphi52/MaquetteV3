@@ -434,9 +434,9 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
     private static async Task<bool> MaquetteAvecHuissierAsync(GesteEnCours geste, string code, CancellationToken ct)
     {
         var modes = new List<string>();
-        await using (var r = await geste.LireAsync("SELECT CEPED_DESTI_MODE_ENVOI FROM v2.CEP_EDITION WHERE CEPED_CODE_EVE_PRO = @c", ct,
+        await using (var r = await geste.LireAsync("SELECT Destinataires FROM edi.EditionParEvenement WHERE TypeEvenement = @c", ct,
                          new SqlParameter("@c", code)))
-            while (await r.ReadAsync(ct)) modes.Add(FormeLigne.Texte(r, "CEPED_DESTI_MODE_ENVOI"));
+            while (await r.ReadAsync(ct)) modes.Add(FormeLigne.Texte(r, "Destinataires"));
         return modes.Any(m => (m.Length == 0 ? "DI" : m.Replace("\r\n", ";", StringComparison.Ordinal)).Split(';')
                                  .Any(x => x == "H" || x.StartsWith("H,", StringComparison.Ordinal) || x == "HUI"));
     }
@@ -452,8 +452,8 @@ internal sealed class EcrivainConvocations : IEcrivainEcran
                 FROM rcs.IntervenantHabituel WHERE Id = @id
                 """, ct, new SqlParameter("@id", id))
             : await geste.LireAsync("""
-                SELECT DTINS_CODE AS Nom, DTINS_BLOC_ADRESSE AS Adresse, DTINS_ADRESSE_MAIL AS Email, DTINS_NOM_COFFRE AS Coffre
-                FROM v2.DESTINATAIRE_INSTITUTIONNEL WHERE DTINS_CODE = @c
+                SELECT Code AS Nom, BlocAdresse AS Adresse, Courriel AS Email, NomCoffre AS Coffre
+                FROM ref.Institution WHERE Code = @c
                 """, ct, new SqlParameter("@c", saisi));
         return await r.ReadAsync(ct)
             ? new Huissier(FormeLigne.Texte(r, "Nom"), numerique, FormeLigne.Texte(r, "Adresse"), FormeLigne.Texte(r, "Email"), FormeLigne.Texte(r, "Coffre"))
