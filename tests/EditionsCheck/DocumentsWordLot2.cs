@@ -8,7 +8,8 @@ using RigV3.Serveur.Socle.Editions;
 // LES MODELES QUE RIG v2 IMPRIME AVEC LEUR VERSION WORD (MQTT_USE_DOCX ; Serveur/Socle/Editions/ModelesWord.cs, lot 5 du plan-30d57fd7, 24/12/2026). Le document de RIG v2
 // fait avec le .docx se reconnait a son nom de fichier (« maquetteOri<CODE>.v2.doc »). Pour celui-la, la V3 fabrique aussi sa version Word et le banc compare, lus par le meme Word :
 //   - le texte mot a mot et les images (comme les autres modeles) ;
-//   - la mise en page : nombre de pages, tableaux (lignes et colonnes), taille de chaque image, et chaque paragraphe du corps, meme vide, avec sa page et sa hauteur sur la page.
+//   - la mise en page : nombre de pages, tableaux (lignes et colonnes), taille de chaque image, et chaque paragraphe du corps, meme vide, avec sa page et sa hauteur sur la page ;
+//   - la position horizontale du debut et de la fin de chaque paragraphe qui porte du texte ou une image (PositionHorizontale.cs, lot 36 du plan-30d57fd7).
 internal static partial class Programme
 {
     /// <summary>Le document de RIG v2 vient-il de la version Word du modele ?</summary>
@@ -52,13 +53,15 @@ internal static partial class Programme
     private static void ZonesRepetees()
     {
         static string Champ(string code) => $"<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>MERGEFIELD {code}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>x</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
-        static string Fusion(string corps, params string[][] etapes)
+        static string Fusion(string corps, params string[][] etapes) => string.Join("|", Fusionnee(corps, etapes).Select(p => p.Texte));
+        static List<(string Texte, string Retrait)> Fusionnee(string corps, string[][] etapes)
         {
             var flux = new XElement("DOCUMENT", etapes.Select(e => new XElement("ETAPE", new XAttribute("LIBELLE", "Chefs"), e.Select(s => new XElement("OPERATION", new XAttribute("LIBELLE", "Chef"),
                 new XElement("ULT", new XAttribute("LIBELLE", "texte"), new XAttribute("VALEUR", s)))))));
             var partie = $"<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>{corps}</w:body></w:document>";
             var fusionnee = XDocument.Parse(Encoding.UTF8.GetString(FusionMaquette.FusionnerPartie(Encoding.UTF8.GetBytes(partie), new DonneesFusion(new Dictionary<string, string>(), flux) { CommeAspose = true })).TrimStart('\uFEFF'));
-            return string.Join("|", fusionnee.Descendants(FusionMaquette.W + "p").Select(p => string.Concat(p.Descendants(FusionMaquette.W + "t").Select(t => t.Value))));
+            return [.. fusionnee.Descendants(FusionMaquette.W + "p").Select(p => (string.Concat(p.Descendants(FusionMaquette.W + "t").Select(t => t.Value)),
+                (string?)p.Element(FusionMaquette.W + "pPr")?.Element(FusionMaquette.W + "ind")?.Attribute(FusionMaquette.W + "left") ?? "0"))];
         }
         var zone = $"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}{Champ("Chefs-Chef-texte")}</w:p><w:p>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>";
         var deux = Fusion(zone, ["100 euros"], ["20 euros"]);
@@ -72,6 +75,24 @@ internal static partial class Programme
         // Le morceau de paragraphe qui precede la zone n'est pas a elle : les occurrences se joignent (recepisse 4448284).
         var jointe = Fusion($"<w:p><w:r><w:t>Soit </w:t></w:r>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}{Champ("Chefs-Chef-texte")}</w:p><w:p>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", ["100 euros"]);
         Exiger(jointe == "Soit 100 euros|", $"fusion Word : une zone précédée de texte garde ce texte ({jointe})");
+        // Le retrait du paragraphe ou se rejoignent deux morceaux : la partie (retrait 0), puis son avocat (retrait 567).
+        static string Retraits(string premier, string dernier, params string[][] etapes)
+            => string.Join("|", Fusionnee($"<w:p>{premier}</w:p><w:p><w:pPr><w:ind w:left=\"567\"/></w:pPr>{dernier}</w:p>", etapes).Select(p => $"{p.Texte}@{p.Retrait}"));
+        const string Partie = "<w:r><w:t>Partie</w:t></w:r>", Suite = "<w:r><w:t>suite</w:t></w:r>", Avocat = "<w:r><w:t>Avocat</w:t></w:r>";
+        var absent = Champ("TableStart:Absente") + Avocat + Champ("TableEnd:Absente");
+        var sansAvocat = Retraits(Partie + Champ("TableStart:Absente"), Avocat + Champ("TableEnd:Absente"));
+        Exiger(sansAvocat == "Partie@0", $"fusion Word : une partie sans avocat garde son retrait (3801_CONVOC_CX, 4448139 ; {sansAvocat})");
+        var sansAvocatImbrique = Retraits(Partie + Champ("TableStart:Chefs"), absent + Champ("TableEnd:Chefs"), ["100 euros"]);
+        Exiger(sansAvocatImbrique == "Partie@0", $"fusion Word : de même quand la zone vide finit celle de la partie (LOT2_RECU, 4448367 ; {sansAvocatImbrique})");
+        var rienAvant = Retraits(Champ("TableStart:Absente") + Avocat, Champ("TableEnd:Absente") + Suite);
+        Exiger(rienAvant == "suite@567", $"fusion Word : sans rien avant elle, la zone vide laisse la mise en forme de ce qui la suit (récépissé 4448284 ; {rienAvant})");
+        var avecAvocat = Retraits(Partie + Champ("TableStart:Chefs"), Avocat + Champ("TableEnd:Chefs"), ["100 euros"]);
+        Exiger(avecAvocat == "Partie@0|Avocat@567", $"fusion Word : l'avocat, lui, a son retrait ({avecAvocat})");
+        var jointes = Retraits(Champ("TableStart:Chefs") + Partie, Champ("TableEnd:Chefs") + Suite, ["100 euros"]);
+        Exiger(jointes == "Partie@0|suite@567", $"fusion Word : après une zone remplie, la suite a la mise en forme du dernier morceau (récépissé 4448419 ; {jointes})");
+        // Un tiret, la region, puis son contenu dans le paragraphe suivant : rien ne se joint d'une occurrence a la suivante (fix-ok: le tiret avant la region suffisait a les joindre).
+        var tiret = Retraits("<w:r><w:t>- </w:t></w:r>" + Champ("TableStart:Chefs"), Partie + Champ("TableEnd:Chefs"), ["100 euros"], ["20 euros"]);
+        Exiger(tiret == "- @0|Partie@567|@0|Partie@567", $"fusion Word : chaque créancier sous un tiret garde son paragraphe et son retrait (3801_ORDO_JCRPGELSOM, 4447787 ; {tiret})");
         // « Chefs-Chef(tabulation)-texte » : RIG v2 lit le champ « Chefs-Chef », qui n'a pas de valeur ; sans tabulation, la valeur.
         var coupe = Fusion($"<w:p>{Champ("TableStart:Chefs")}{Champ("TableStart:Chef")}<w:r><w:t>[</w:t></w:r>{Champ("Chefs-Chef</w:instrText></w:r><w:r><w:tab/></w:r><w:r><w:instrText>-texte")}<w:r><w:t>]</w:t></w:r>{Champ("TableEnd:Chef")}{Champ("TableEnd:Chefs")}</w:p>", ["100 euros"]);
         Exiger(coupe == "[]", $"fusion Word : le nom d'un champ s'arrête à la première tabulation ({coupe})");
@@ -100,8 +121,8 @@ internal static partial class Programme
         return await cmd.ExecuteScalarAsync() is string maquette ? await DocumentV2Async(v2, maquette) : null;
     }
 
-    /// <summary>La mise en page d'un document, lue par Word. Une ligne : page, hauteur du paragraphe sur la page (points), texte.</summary>
-    private sealed record MiseEnPage(int Pages, string[] Tableaux, string[] Images, (int Page, double Hauteur, string Texte)[] Lignes)
+    /// <summary>La mise en page d'un document, lue par Word. Une ligne : page, hauteur du paragraphe sur la page (points), texte, et sa place en largeur.</summary>
+    private sealed record MiseEnPage(int Pages, string[] Tableaux, string[] Images, (int Page, double Hauteur, string Texte, Largeur Largeur)[] Lignes)
     {
         /// <summary>Un paragraphe a moins de deux points de sa place : l'arrondi du .doc (Word 97) face au .docx.</summary>
         private const double Tolerance = 2;
@@ -118,7 +139,13 @@ internal static partial class Programme
                 if (i >= Lignes.Length || i >= v3.Lignes.Length) { ecarts.Add($"paragraphes : {Lignes.Length} dans RIG v2, {v3.Lignes.Length} dans la V3"); break; }
                 var (a, b) = (Lignes[i], v3.Lignes[i]);
                 // Les blancs de fin de ligne ne se voient pas ; les mots sont compares avant.
-                if (a.Texte.TrimEnd() == b.Texte.TrimEnd() && a.Page == b.Page && Math.Abs(a.Hauteur - b.Hauteur) <= Tolerance) continue;
+                if (a.Texte.TrimEnd() == b.Texte.TrimEnd() && a.Page == b.Page && Math.Abs(a.Hauteur - b.Hauteur) <= Tolerance)
+                {
+                    // Un paragraphe decale en largeur se nomme lui-meme, avant la ligne plus bas que son texte coupe plus tot a fait descendre.
+                    if (a.Largeur.Ecart(b.Largeur) is not { } decale) continue;
+                    ecarts.Add($"paragraphe {i + 1} : « {Court(a.Texte)} » page {a.Page}, {decale}");
+                    break;
+                }
                 ecarts.Add($"paragraphe {i + 1} : « {Court(a.Texte)} » page {a.Page} à {a.Hauteur:0.#} pt dans RIG v2, « {Court(b.Texte)} » page {b.Page} à {b.Hauteur:0.#} pt dans la V3");
                 break;
             }
@@ -174,28 +201,30 @@ internal static partial class Programme
                     images.Add($"{Math.Round((double)i.Width)}×{Math.Round((double)i.Height)} pt");
             foreach (dynamic forme in d.Shapes) images.Add($"flottante {Math.Round((double)forme.Width)}×{Math.Round((double)forme.Height)} pt");
             // Une hauteur lue pendant que Word finit sa mise en page est fausse (3801_01FRAISETAT, 4448317 : trois lectures, trois valeurs) : deux lectures de suite identiques, quand un ecart est a confirmer (avec le PDF).
-            List<(int, double, string)> lignes = Paragraphes(d);
+            List<(int, double, string, Largeur)> lignes = Paragraphes(d);
             for (var essai = 0; pdf is not null && essai < 5; essai++)
             {
                 d.Repaginate();
-                List<(int, double, string)> encore = Paragraphes(d);
+                List<(int, double, string, Largeur)> encore = Paragraphes(d);
                 if (encore.SequenceEqual(lignes)) break;
                 lignes = encore;
             }
             return new((int)d.ComputeStatistics(2), [.. tableaux], [.. images.Order(StringComparer.Ordinal)], [.. lignes]);
         }
 
-        private static List<(int, double, string)> Paragraphes(dynamic d)
+        private static List<(int, double, string, Largeur)> Paragraphes(dynamic d)
         {
-            var lignes = new List<(int, double, string)>();
+            var lignes = new List<(int, double, string, Largeur)>();
             foreach (dynamic p in d.Paragraphs)
             {
                 dynamic r = p.Range;
                 var texte = Regex.Replace(((string)r.Text).Replace('\v', '¶'), @"[\x00-\x1F]", "");
                 // Une image dans le texte : « / » dans un .docx, un caractere de controle dans un .doc ; ses dimensions sont comparees a part.
-                if ((int)r.InlineShapes.Count > 0) texte = texte.Replace("/", "", StringComparison.Ordinal);
+                var image = (int)r.InlineShapes.Count > 0;
+                var largeur = image || !string.IsNullOrWhiteSpace(texte) ? Largeur.Lire(r) : Largeur.Invisible;
+                if (image) texte = texte.Replace("/", "", StringComparison.Ordinal);
                 r.Collapse(1);
-                lignes.Add(((int)r.Information(3), Math.Round(Convert.ToDouble((object)r.Information(6), CultureInfo.InvariantCulture), 1), texte));
+                lignes.Add(((int)r.Information(3), Math.Round(Convert.ToDouble((object)r.Information(6), CultureInfo.InvariantCulture), 1), texte, largeur));
             }
             return lignes;
         }

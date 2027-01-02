@@ -202,6 +202,13 @@ internal static partial class Programme
             documentEgal = false;
             ecarts.AddRange(page);
         }
+        // Un modele « .html » : ses paragraphes au meme endroit en largeur (PositionHorizontale.cs).
+        if (documentEgal && docx is null && ArgumentTirage is not null && word.Lire(docV2, ".doc", null) is { } pageV2 && word.Lire(octetsV3, extension, null) is { } pageV3
+            && EcartsHorizontauxHtml(pageV2, pageV3).Ecarts is { Count: > 0 } decales)
+        {
+            documentEgal = false;
+            ecarts.AddRange(decales);
+        }
         return new(xmlEgal, documentEgal, champsV2.Count, total, ecarts.Count == 0 ? $"{champsV2.Count} champs, {total} mots{(docx is null ? "" : ", version Word")}" : string.Join(" ; ", ecarts.Take(5)), etat ? e.Parametres.Count : Remplis(champsV2));
     }
 

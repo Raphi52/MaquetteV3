@@ -429,7 +429,7 @@ internal static class FusionMaquette
     /// <summary>La region coupee EXACTEMENT a ses marques, comme Aspose (ExecuteWithRegions, UseWholeParagraphAsRegion = false : AmiAsposeWord.cs, SetAsposeForMailMerge). Une maquette
     /// convertie de l'ancien .html ferme une region et ouvre la suivante dans le MEME paragraphe (« TableEnd:CREANCIER_PP TableStart:CREANCIER_PM ») : repeter les paragraphes
     /// entiers emporterait la voisine. Mesure sur les recepisses d'inscription 4448284 et 4448419 de RIG_DEV (24/12/2026) : le paragraphe ou deux morceaux se rejoignent
-    /// prend la mise en forme du dernier ; une region sans donnee qui ne laisse rien de son paragraphe l'emporte. Faux : une autre disposition, que l'appelant traite.</summary>
+    /// prend la mise en forme du dernier, ou garde celle du premier quand la region n'en laisse aucun ; une region sans donnee qui ne laisse rien de son paragraphe l'emporte. Faux : une autre disposition, que l'appelant traite.</summary>
     private static bool RepeterCommeAspose(XElement debut, XElement fin, IReadOnlyList<Contexte> lignes, Contexte parent)
     {
         var (pDebut, pFin) = (debut.Ancestors(W + "p").FirstOrDefault(), fin.Ancestors(W + "p").FirstOrDefault());
@@ -445,8 +445,9 @@ internal static class FusionMaquette
             if (fin.ElementsAfterSelf().Any(Porte)) modele[^1].Add(new XElement(W + "r", new XAttribute(Bord, "")));
             // Une region qui tient exactement dans ses paragraphes se repete par paragraphes entiers : rien ne se joint d'une occurrence a la suivante (deux sommes de 3801_IP_ACCTT separees par
             // une ligne blanche, 4447829 ; deux dirigeants de 3801_LETTRE_HUIS_DIR, chacun a sa ligne, 4447185). Sauf celle qu'une autre contient et dont le dernier paragraphe n'a que sa
-            // marque de fin : ce paragraphe vide ne se repete pas (treize etablissements de 3801_01LJTCEXT sans ligne blanche entre eux, 4447184).
-            var entiers = (parent.EstRacine || fin.ElementsBeforeSelf().Any(Compte)) && !debut.ElementsBeforeSelf().Any(Compte) && !fin.ElementsAfterSelf().Any(Compte) && milieu.All(e => e.Name == W + "p");
+            // marque de fin : ce paragraphe vide ne se repete pas (treize etablissements de 3801_01LJTCEXT sans ligne blanche entre eux, 4447184). Ce qui precede la region n'y change rien : apres
+            // « - », chaque creancier de 3801_ORDO_JCRPGELSOM (4447787) reprend les deux paragraphes de la region, le premier vide.
+            var entiers = (parent.EstRacine || fin.ElementsBeforeSelf().Any(Compte)) && !fin.ElementsAfterSelf().Any(Compte) && milieu.All(e => e.Name == W + "p");
             var rien = true;
             var sortie = new List<XElement>();
             // Ce qui precede et ce qui suit la region ne se copie pas, il se deplace : une marque que l'appelant tient (celle d'une region voisine) reste la meme.
@@ -479,7 +480,10 @@ internal static class FusionMaquette
                 }
             }
             courant ??= new XElement(W + "p");
-            Joindre(courant, pFin, []);
+            // Le paragraphe qui reste garde la mise en forme de ce qu'il porte deja : le dernier bloc de la region lui a donne la sienne, s'il en est sorti un. Une partie sans avocat n'en a pas
+            // (zone vide, 3801_CONVOC_CX 4448139 ; zone vide seule dans le dernier paragraphe d'une autre, LOT2_RECU 4448367) : elle reste a son retrait, pas a celui de l'avocat. Sans rien
+            // avant elle, la zone vide emporte le premier morceau : la mise en forme est celle du paragraphe de fin (recepisse 4448284). Mesure le 02/01/2027 sur 112 editions de 70 maquettes.
+            if (!courant.Elements().Any(Porte)) Joindre(courant, pFin, []);
             courant.Add(apres);
             sortie.Add(courant);
             foreach (var e in milieu) e.Remove();

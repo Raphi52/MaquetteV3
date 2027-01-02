@@ -42,6 +42,7 @@ internal static partial class Programme
     {
         Console.OutputEncoding = Encoding.UTF8;
         if (!ExtracteursLrar()) return 1;
+        if (Argument("--pages=")?.Split('=', 2)[1] is { } gardees) return PagesGardees(gardees, Path.Combine(Path.GetTempPath(), "EditionsCheck", $"pages-{Environment.ProcessId}"));
         var dev = DonneesDev.Lire();
         if (dev is null)
         {
